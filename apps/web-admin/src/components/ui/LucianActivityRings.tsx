@@ -180,7 +180,7 @@ export const LucianActivityRings = React.memo(function LucianActivityRings({
                 </small>
                 <b>
                   <span>{ring.actualText}</span>
-                  <span className="text-[10px] opacity-75">
+                  <span className="text-xs opacity-75">
                     {formatKpiTargetLabel(ring.targetRate)}
                   </span>
                 </b>

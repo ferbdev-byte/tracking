@@ -29,7 +29,7 @@
 }
 
 .u099-dt {
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--fp-text-muted);
 }
@@ -96,7 +96,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
   color: var(--fp-text-muted);
 }
@@ -121,14 +121,14 @@
 }
 
 .u099-it b span {
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--fp-text-muted);
 }
 
 .u099-note {
   margin-top: 12px;
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 500;
   color: var(--fp-text-muted);
   line-height: 1.4;

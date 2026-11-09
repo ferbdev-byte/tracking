@@ -26,7 +26,7 @@ export default function FieldHeader({
           accessibilityRole="button"
           accessibilityLabel="Quay lại"
         >
-          <ArrowLeft size={22} color={theme.colors.textPrimary} strokeWidth={2.4} />
+          <ArrowLeft size={22} color={theme.colors.textPrimary} strokeWidth={2} />
         </TouchableOpacity>
       ) : (
         <View style={styles.placeholderBtn} />
@@ -54,11 +54,11 @@ export default function FieldHeader({
 
 const styles = StyleSheet.create({
   header: {
-    minHeight: 72,
+    minHeight: 60,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: theme.spacing.md,
+    paddingHorizontal: theme.spacing.sm,
     backgroundColor: theme.colors.surface,
     borderBottomWidth: 1,
     borderBottomColor: theme.colors.border,
@@ -81,14 +81,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: theme.spacing.sm,
   },
   title: {
-    fontSize: 22,
-    fontWeight: '600',
+    ...theme.typography.routeTitle,
     color: theme.colors.textPrimary,
-    letterSpacing: -0.2,
   },
   subtitle: {
-    fontSize: 12,
-    fontWeight: '600',
+    ...theme.typography.caption,
     color: theme.colors.textTertiary,
     marginTop: 2,
   },

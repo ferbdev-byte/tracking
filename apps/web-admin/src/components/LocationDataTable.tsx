@@ -10,9 +10,10 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Loader2, AlertCircle } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
+import { Chip, type ChipTone } from './calm/Chip';
+import { StateBlock } from './calm/StateBlock';
+import './calm/dashboard/calm-dashboard.css';
 
 interface LocationRecord {
   id: string;
@@ -27,6 +28,17 @@ interface LocationRecord {
 interface LocationDataTableProps {
   employeeId: string;
   dateStr: string; // YYYY-MM-DD
+}
+
+/** DB-361 · nhãn độ trễ: ≤60 s xanh "Ns", >60 s hổ phách "Nm Ns", >600 s đỏ "Nm". */
+export function formatDelay(delaySeconds: number): { text: string; tone: ChipTone } {
+  if (delaySeconds > 600) { // > 10 phút
+    return { text: `${Math.floor(delaySeconds / 60)}m`, tone: 'danger' };
+  }
+  if (delaySeconds > 60) { // > 1 phút
+    return { text: `${Math.floor(delaySeconds / 60)}m ${delaySeconds % 60}s`, tone: 'warn' };
+  }
+  return { text: `${delaySeconds}s`, tone: 'ok' };
 }
 
 export function LocationDataTable({ employeeId, dateStr }: LocationDataTableProps) {
@@ -54,7 +66,7 @@ export function LocationDataTable({ employeeId, dateStr }: LocationDataTableProp
       }
 
       const data = await res.json();
-      
+
       if (cursor) {
         setLocations(prev => [...prev, ...data.data]);
       } else {
@@ -79,48 +91,36 @@ export function LocationDataTable({ employeeId, dateStr }: LocationDataTableProp
   }, [employeeId, dateStr]);
 
   if (loading && locations.length === 0) {
-    return (
-      <div className="flex items-center justify-center p-8 text-slate-400">
-        <Loader2 className="animate-spin w-6 h-6 mr-2" />
-        <span className="text-sm">Đang tải dữ liệu GPS...</span>
-      </div>
-    );
+    return <StateBlock kind="loading" title="Đang tải dữ liệu GPS..." lines={4} />;
   }
 
   if (error && locations.length === 0) {
-    return (
-      <div className="flex flex-col items-center justify-center p-8 text-red-500 bg-red-50 rounded-lg border border-red-100">
-        <AlertCircle className="w-6 h-6 mb-2" />
-        <span className="text-sm font-medium">{error}</span>
-      </div>
-    );
+    return <StateBlock kind="error" message={error} onAction={() => fetchLocations()} />;
   }
 
   return (
-    <div className="flex flex-col w-full h-full bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-      <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between bg-slate-50">
-        <div>
-          <h3 className="font-semibold text-slate-800 text-sm">Nhật ký Tọa độ</h3>
-          <p className="text-xs text-slate-500 mt-0.5">
-            {totalCount !== null ? `Tổng cộng: ${totalCount} bản ghi` : 'Đang đồng bộ...'}
-          </p>
-        </div>
+    <div className="calm-card" style={{ display: 'flex', flexDirection: 'column', width: '100%', height: '100%', overflow: 'hidden' }}>
+      <div style={{ padding: '10px 12px', borderBottom: '1px solid var(--calm-line)', display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+        <span style={{ fontWeight: 600 }}>Nhật ký Tọa độ</span>
+        <span className="calm-small">
+          {totalCount !== null ? `Tổng cộng: ${totalCount} bản ghi` : 'Đang đồng bộ...'}
+        </span>
       </div>
-      
-      <div className="flex-1 overflow-auto relative">
-        <Table>
-          <TableHeader className="bg-slate-50 sticky top-0 z-10 shadow-sm">
+
+      <div className="calm-table-wrap">
+        <Table style={{ minWidth: 420 }}>
+          <TableHeader style={{ position: 'sticky', top: 0, zIndex: 1, background: 'var(--calm-surface-sunken)' }}>
             <TableRow>
-              <TableHead className="w-[180px] font-semibold text-xs uppercase tracking-wider">Thời gian (Thiết bị)</TableHead>
-              <TableHead className="font-semibold text-xs uppercase tracking-wider">Tọa độ (Lat, Lng)</TableHead>
-              <TableHead className="text-right font-semibold text-xs uppercase tracking-wider">Độ chính xác</TableHead>
-              <TableHead className="text-right font-semibold text-xs uppercase tracking-wider">Độ trễ</TableHead>
+              <TableHead className="w-[180px]" style={{ color: 'var(--calm-ink-muted)', fontWeight: 500 }}>Thời gian (Thiết bị)</TableHead>
+              <TableHead style={{ color: 'var(--calm-ink-muted)', fontWeight: 500 }}>Tọa độ (Lat, Lng)</TableHead>
+              <TableHead className="text-right" style={{ color: 'var(--calm-ink-muted)', fontWeight: 500 }}>Độ chính xác</TableHead>
+              <TableHead className="text-right" style={{ color: 'var(--calm-ink-muted)', fontWeight: 500 }}>Độ trễ</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {locations.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={4} className="h-32 text-center text-slate-500">
+                <TableCell colSpan={4} className="h-32 text-center" style={{ color: 'var(--calm-ink-muted)' }}>
                   Không có dữ liệu tọa độ nào trong ngày này.
                 </TableCell>
               </TableRow>
@@ -129,37 +129,25 @@ export function LocationDataTable({ employeeId, dateStr }: LocationDataTableProp
                 const deviceTime = new Date(loc.deviceTime);
                 const serverTime = new Date(loc.serverTime);
                 const delaySeconds = Math.max(0, Math.floor((serverTime.getTime() - deviceTime.getTime()) / 1000));
-                
-                let delayColor = "bg-emerald-100 text-emerald-700";
-                let delayText = `${delaySeconds}s`;
-                
-                if (delaySeconds > 600) { // > 10 phút
-                  delayColor = "bg-rose-100 text-rose-700";
-                  delayText = `${Math.floor(delaySeconds / 60)}m`;
-                } else if (delaySeconds > 60) { // > 1 phút
-                  delayColor = "bg-amber-100 text-amber-700";
-                  delayText = `${Math.floor(delaySeconds / 60)}m ${delaySeconds % 60}s`;
-                }
+                const delay = formatDelay(delaySeconds);
 
                 return (
-                  <TableRow key={loc.id} className="hover:bg-slate-50/50">
-                    <TableCell className="font-medium text-slate-700 whitespace-nowrap text-sm">
-                      {deviceTime.toLocaleTimeString('vi-VN')}
+                  <TableRow key={loc.id} style={{ borderTop: '1px solid var(--calm-line)' }}>
+                    <TableCell className="whitespace-nowrap">
+                      <span className="calm-amt">{deviceTime.toLocaleTimeString('vi-VN')}</span>
                     </TableCell>
-                    <TableCell className="font-mono text-xs text-slate-600">
-                      {loc.latitude.toFixed(6)}, {loc.longitude.toFixed(6)}
+                    <TableCell className="whitespace-nowrap">
+                      <span className="calm-amt" style={{ fontSize: 13, color: 'var(--calm-ink-muted)' }}>{loc.latitude.toFixed(6)}, {loc.longitude.toFixed(6)}</span>
                     </TableCell>
                     <TableCell className="text-right">
                       {loc.accuracy ? (
-                        <span className="text-xs text-slate-600">±{Math.round(loc.accuracy)}m</span>
+                        <span className="calm-amt" style={{ fontSize: 13 }}>±{Math.round(loc.accuracy)}m</span>
                       ) : (
-                        <span className="text-xs text-slate-400">—</span>
+                        <span className="calm-small" aria-label="Không có">—</span>
                       )}
                     </TableCell>
                     <TableCell className="text-right">
-                      <Badge variant="outline" className={`font-mono text-[10px] border-none ${delayColor}`}>
-                        {delayText}
-                      </Badge>
+                      <Chip tone={delay.tone} className="calm-amt">{delay.text}</Chip>
                     </TableCell>
                   </TableRow>
                 );
@@ -167,19 +155,19 @@ export function LocationDataTable({ employeeId, dateStr }: LocationDataTableProp
             )}
           </TableBody>
         </Table>
-        
+
         {nextCursor && (
-          <div className="p-4 flex justify-center border-t border-slate-100 bg-white sticky bottom-0">
-            <Button 
-              variant="outline" 
-              size="sm"
+          <div className="calm-table-more">
+            <button
+              type="button"
+              className="calm-btn calm-btn--sm"
               onClick={() => fetchLocations(nextCursor)}
               disabled={loadingMore}
-              className="text-slate-600 border-slate-200 hover:bg-slate-50 w-full max-w-[200px]"
+              style={{ width: '100%', maxWidth: 200, justifyContent: 'center' }}
             >
-              {loadingMore && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+              {loadingMore && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
               Tải thêm dữ liệu
-            </Button>
+            </button>
           </div>
         )}
       </div>

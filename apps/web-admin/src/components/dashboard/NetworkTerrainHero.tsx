@@ -8,8 +8,19 @@ import { useGfxQuality } from '../three/hooks/useGfxQuality';
 import { useReducedMotion } from '../three/hooks/useReducedMotion';
 import ScrambleText from '../fx/ScrambleText';
 import { ChevronUp, ChevronDown } from 'lucide-react';
+import '../calm/dashboard/calm-dashboard.css';
+import VisualGuide from '../guide/VisualGuide';
 
 export type KpiCategory = 'CHECKED_IN' | 'LIVE' | 'STALE' | 'OFFLINE';
+
+/** Nhịp GPS hôm nay: chỉ tên/thời điểm khi đang trong khung giờ GPS (quy tắc quyền riêng tư giữ nguyên). */
+export interface GpsPulse {
+  inWindow: boolean;
+  nextBoundary: number;
+  now: number;
+  latest: { name: string; t: number } | null;
+  stalest: { id: string; name: string; t: number } | null;
+}
 
 export interface NetworkTerrainHeroProps {
   countCheckedIn: number;
@@ -17,6 +28,8 @@ export interface NetworkTerrainHeroProps {
   countStale: number;
   countOffline: number;
   hoveredKpi?: KpiCategory | null;
+  pulse?: GpsPulse;
+  onSelectEmployee?: (id: string) => void;
 }
 
 // Global banner canvas active tracker to ensure at most 1 WebGL canvas exists across the page
@@ -732,12 +745,72 @@ function PlanetHorizonScene({
   );
 }
 
+const clockVN = (t: number) => new Date(t).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' });
+const dayVN = (t: number) => Math.floor((t + 25200000) / 86400000);
+const ago = (ms: number) => {
+  const m = Math.max(0, Math.round(ms / 60000));
+  return m < 1 ? 'vừa xong' : m < 60 ? `${m} phút trước` : `${Math.floor(m / 60)} giờ ${m % 60} phút trước`;
+};
+const lost = (ms: number) => {
+  const m = Math.max(1, Math.round(ms / 60000));
+  return m < 60 ? `${m} phút` : `${Math.floor(m / 60)} giờ ${m % 60} phút`;
+};
+
+/** Bốn ô thông tin của "Nhịp GPS hôm nay", luôn hiện kể cả khi dải 3D thu gọn. */
+function GpsPulseFacts({ pulse, countCheckedIn, countLive, onSelectEmployee }: { pulse: GpsPulse; countCheckedIn: number; countLive: number; onSelectEmployee?: (id: string) => void }) {
+  const { inWindow, nextBoundary, now, latest, stalest } = pulse;
+  const nextText = `${clockVN(nextBoundary)}${dayVN(nextBoundary) !== dayVN(now) ? ' sáng mai' : ''}`;
+  const coverage = countCheckedIn > 0 ? Math.min(100, Math.round((countLive / countCheckedIn) * 100)) : 0;
+  return (
+    <div className="calm-db-pulse" aria-label="Nhịp GPS hôm nay">
+      <div className="calm-db-pulse-item" data-tone={inWindow ? 'ok' : 'mute'}>
+        <span className="calm-db-pulse-k">Khung giờ GPS</span>
+        <span className="calm-db-pulse-v">{inWindow ? 'Đang theo dõi' : 'Đang tạm dừng'}</span>
+        <span className="calm-db-pulse-n">{inWindow ? `Tạm dừng lúc ${nextText}` : `Bảo vệ quyền riêng tư · mở lại ${nextText}`}</span>
+      </div>
+      {inWindow ? (
+        <div className="calm-db-pulse-item" data-tone={countCheckedIn === 0 ? 'mute' : coverage >= 80 ? 'ok' : 'warn'}>
+          <span className="calm-db-pulse-k">Đang gửi GPS</span>
+          <span className="calm-db-pulse-v">{countCheckedIn === 0 ? 'Chưa ai vào ca' : `${countLive}/${countCheckedIn} người trong ca`}</span>
+          <span className="calm-db-pulse-bar" aria-hidden="true"><span style={{ width: `${coverage}%` }} /></span>
+        </div>
+      ) : (
+        <div className="calm-db-pulse-item" data-tone="mute">
+          <span className="calm-db-pulse-k">Trong ca</span>
+          <span className="calm-db-pulse-v">{countCheckedIn === 0 ? 'Chưa ai vào ca' : `${countCheckedIn} người`}</span>
+          <span className="calm-db-pulse-n">GPS tạm dừng nên không đếm tín hiệu</span>
+        </div>
+      )}
+      <div className="calm-db-pulse-item" data-tone="info">
+        <span className="calm-db-pulse-k">Tín hiệu mới nhất</span>
+        <span className="calm-db-pulse-v">{inWindow && latest ? ago(now - latest.t) : '—'}</span>
+        <span className="calm-db-pulse-n truncate">{inWindow ? latest?.name ?? 'Chưa có tín hiệu trong khung giờ' : 'Ẩn ngoài khung giờ GPS'}</span>
+      </div>
+      {inWindow && stalest ? (
+        <button type="button" className="calm-db-pulse-item calm-db-pulse-item--btn" data-tone="danger" onClick={() => onSelectEmployee?.(stalest.id)} title="Mở nhân viên trên bản đồ">
+          <span className="calm-db-pulse-k">Cần chú ý</span>
+          <span className="calm-db-pulse-v truncate">{stalest.name}</span>
+          <span className="calm-db-pulse-n">Mất tín hiệu {lost(now - stalest.t)} · bấm để xem</span>
+        </button>
+      ) : (
+        <div className="calm-db-pulse-item" data-tone={inWindow ? 'ok' : 'mute'}>
+          <span className="calm-db-pulse-k">Cần chú ý</span>
+          <span className="calm-db-pulse-v">{inWindow ? 'Không ai mất tín hiệu' : '—'}</span>
+          <span className="calm-db-pulse-n">{inWindow ? 'Mọi người trong ca đều đang gửi GPS' : 'Theo dõi lại khi mở khung giờ'}</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function NetworkTerrainHero({
   countCheckedIn,
   countLive,
   countStale,
   countOffline,
   hoveredKpi,
+  pulse,
+  onSelectEmployee,
 }: NetworkTerrainHeroProps) {
   // Option: Top bar 32px + 3D Scene ~72px = Total 104px when expanded; 32px when collapsed
   const [collapsed, setCollapsed] = useState(true);
@@ -803,40 +876,43 @@ export default function NetworkTerrainHero({
   const is3DDisabled = tier === 'off' || prefersReduced;
 
   return (
-    <div
+    <section
       onMouseMove={handleMouseMove}
       onMouseLeave={handleMouseLeave}
-      className="relative w-full border-b border-[var(--fp-border)] bg-[var(--fp-bg-base)] shrink-0 select-none transition-all duration-200"
+      className="calm-card calm-db-hero"
+      aria-label="Nhịp GPS hôm nay"
     >
-      {/* Top Title Bar: Always visible, exactly 32px high, perfectly flush with content below */}
-      <div className="h-8 px-3 sm:px-3.5 flex items-center justify-between bg-[var(--fp-bg-panel)]/80 backdrop-blur-sm border-b border-[var(--fp-border)]/40 text-[11px] font-mono">
-        <div className="flex items-center gap-2 truncate">
-          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
-          {/* ScrambleText decoding once on mount */}
-          <ScrambleText
-            text="KHÔNG GIAN MẠNG LƯỚI GPS THỜI GIAN THỰC"
-            duration={1200}
-            loop={false}
-            monospace={false}
-            className="font-bold tracking-wider uppercase text-[var(--fp-text-primary)] text-xs truncate"
-          />
-        </div>
-
+      {/* DB-030 · hàng tiêu đề 32 px, luôn hiện (mặc định gọn) */}
+      <div className="calm-db-hero-row">
+        <span className="calm-db-hero-dot animate-pulse" aria-hidden="true" />
+        {/* ScrambleText decoding once on mount (web restyle 06/11/2026: chữ thường thay chữ in hoa) */}
+        <ScrambleText
+          text="Nhịp GPS hôm nay"
+          duration={1200}
+          loop={false}
+          monospace={false}
+          className="calm-db-hero-title truncate"
+        />
+        <span style={{ flex: 1 }} />
+        <VisualGuide area="dashboard" />
+        {/* DB-031 · nút mở / thu gọn, lưu fp_hero_collapsed, phát resize */}
         <button
           type="button"
           onClick={toggleCollapsed}
-          className="flex items-center gap-1 px-2.5 py-0.5 rounded text-[11px] font-mono text-[var(--fp-text-muted)] hover:text-white hover:bg-[var(--fp-bg-hover)] transition-colors cursor-pointer shrink-0 ml-2"
-          title={collapsed ? 'Mở rộng dải 3D (104px)' : 'Thu gọn dải 3D'}
+          className="calm-btn calm-btn--sm"
+          title={collapsed ? 'Hiện không gian 3D (104px)' : 'Thu gọn dải 3D'}
           aria-expanded={!collapsed}
         >
-          <span>{collapsed ? 'Mở 3D' : 'Thu gọn'}</span>
-          {collapsed ? <ChevronDown size={13} /> : <ChevronUp size={13} />}
+          <span>{collapsed ? 'Hiện không gian 3D' : 'Thu gọn'}</span>
+          {collapsed ? <ChevronDown size={13} aria-hidden="true" /> : <ChevronUp size={13} aria-hidden="true" />}
         </button>
       </div>
 
-      {/* Full-Width 3D Banner Band: Fixed height 72px (total 104px), covers 100% width */}
+      {pulse && <GpsPulseFacts pulse={pulse} countCheckedIn={countCheckedIn} countLive={countLive} onSelectEmployee={onSelectEmployee} />}
+
+      {/* DB-032/033 · dải 3D 72 px (tổng 104 px) khi mở; fallback SVG khi tắt đồ họa / giảm chuyển động */}
       {!collapsed && isClient && (
-        <div className="relative h-[72px] w-full overflow-hidden bg-gradient-to-r from-zinc-950 via-[var(--fp-bg-base)] to-zinc-950">
+        <div className="calm-db-hero-band">
           {is3DDisabled ? (
             /* Static SVG fallback for Off tier or reduced motion */
             <StaticHorizonSvg />
@@ -861,6 +937,6 @@ export default function NetworkTerrainHero({
           )}
         </div>
       )}
-    </div>
+    </section>
   );
 }

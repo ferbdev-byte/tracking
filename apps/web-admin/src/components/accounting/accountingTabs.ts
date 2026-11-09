@@ -1,0 +1,97 @@
+/**
+ * Kế toán, giao diện mới (07/11/2026): the owner asked for one clear menu — "nhìn vào là biết cái tab này là cái gì".
+ * Seven colour-coded tabs, each with a one-line "what this is for"; the old pages live one level down inside their tab.
+ * The accountant sees the first five; "Tiền công ty" and "Thiết lập" are the SUPER_ADMIN's (balances, account setup).
+ * Pure data and rules only (no React), so the menu per role can be tested without a browser. URLs do not change.
+ */
+
+export type AccountingModuleSection = "overview" | "cash" | "advances" | "debts" | "payroll";
+export type AccountingSection =
+  | AccountingModuleSection
+  | "feed" | "money" | "worklist" | "cashbook" | "cashflow" | "entries" | "bank" | "reports" | "settings" | "guide" | "data" | "contracts" | "transparency";
+export const MODULE_SECTIONS: AccountingModuleSection[] = ["overview", "cash", "advances", "debts", "payroll"];
+export const isModuleSection = (s: string): s is AccountingModuleSection => (MODULE_SECTIONS as string[]).includes(s);
+
+export type AccountingTabId = "today" | "feed" | "cash" | "owed" | "papers" | "money" | "settings";
+export type AccountingTab = {
+  id: AccountingTabId;
+  label: string;
+  /** One line under the name: what the tab is for. */
+  hint: string;
+  href: string;
+  /** Text / icon colour on its light tint. */
+  color: string;
+  tint: string;
+  /** SUPER_ADMIN only (isAccountingOwner). */
+  ownerOnly?: boolean;
+  /** The job screen on /accounting this tab switches to in place. */
+  module?: AccountingModuleSection;
+};
+
+export const ACCOUNTING_TABS: AccountingTab[] = [
+  { id: "today", label: "Hôm nay", href: "/accounting", hint: "Việc cần làm hôm nay", color: "#185FA5", tint: "#E6F1FB", module: "overview" },
+  { id: "feed", label: "Biến động ACB", href: "/accounting/feed", hint: "Tiền ra vào tài khoản, tự về", color: "#0F6E56", tint: "#E1F5EE" },
+  { id: "cash", label: "Thu chi", href: "/accounting", hint: "Sổ thu chi · ghi tay khoản tiền mặt", color: "#854F0B", tint: "#FAEEDA", module: "cash" },
+  { id: "owed", label: "Ứng và công nợ", href: "/accounting", hint: "Ứng lương, ứng chuyến, xã còn nợ, trả lương", color: "#993C1D", tint: "#FAECE7", module: "advances" },
+  { id: "papers", label: "Giấy tờ", href: "/accounting/data", hint: "Hóa đơn, hợp đồng, chứng từ", color: "#534AB7", tint: "#EEEDFE" },
+  { id: "money", label: "Tiền công ty", href: "/accounting/money", hint: "Tiền công ty đang ở tài khoản nào", color: "#3B6D11", tint: "#EAF3DE", ownerOnly: true },
+  { id: "settings", label: "Thiết lập", href: "/accounting/accounts", hint: "Tài khoản, người giữ, nối tự động", color: "#5F5E5A", tint: "#F1EFE8", ownerOnly: true },
+];
+
+/** The tabs a role sees: the SUPER_ADMIN all seven, everyone else (the accountant) the first five. */
+export const tabsFor = (owner: boolean) => ACCOUNTING_TABS.filter((t) => owner || !t.ownerOnly);
+export const tabById = (id: AccountingTabId) => ACCOUNTING_TABS.find((t) => t.id === id)!;
+
+export type AreaPage = { id: AccountingSection; label: string; href: string; ownerOnly?: boolean; accountantOnly?: boolean };
+/** The pages inside each tab (a row of sub-tabs, shown when a tab holds two or more pages). Nothing from the old menu is removed. */
+export const TAB_PAGES: Record<AccountingTabId, AreaPage[]> = {
+  today: [],
+  feed: [
+    { id: "feed", label: "Biến động", href: "/accounting/feed" },
+    // the company's statement lines, read only (owner decision 06/11/2026); the SUPER_ADMIN works them under Tiền công ty
+    { id: "bank", label: "Sao kê công ty (chỉ xem)", href: "/accounting/bank", accountantOnly: true },
+  ],
+  cash: [],
+  owed: [
+    { id: "advances", label: "Ứng tiền", href: "/accounting" },
+    { id: "debts", label: "Công nợ", href: "/accounting" },
+    { id: "payroll", label: "Trả lương", href: "/accounting" },
+  ],
+  papers: [
+    { id: "data", label: "Chứng từ & dữ liệu", href: "/accounting/data" },
+    { id: "contracts", label: "Hợp đồng", href: "/accounting/contracts" },
+  ],
+  money: [
+    { id: "money", label: "Theo tài khoản", href: "/accounting/money", ownerOnly: true },
+    { id: "reports", label: "Tổng quan", href: "/accounting/cofounder", ownerOnly: true },
+    { id: "transparency", label: "Minh bạch thu chi", href: "/accounting/transparency", ownerOnly: true },
+    { id: "cashflow", label: "Chi tiết tiền & tiền cấp", href: "/accounting/cashflow", ownerOnly: true },
+    { id: "worklist", label: "Sao kê cần xử lý", href: "/accounting/worklist", ownerOnly: true },
+    { id: "bank", label: "Nhập sao kê & đối soát", href: "/accounting/bank", ownerOnly: true },
+    { id: "cashbook", label: "Sổ quỹ ACB (cũ)", href: "/accounting/cashbook", ownerOnly: true },
+  ],
+  settings: [
+    { id: "settings", label: "Tài khoản & người giữ", href: "/accounting/accounts", ownerOnly: true },
+    { id: "guide", label: "Hướng dẫn", href: "/accounting/guide" },
+  ],
+};
+export const pagesFor = (tab: AccountingTabId, owner: boolean) =>
+  TAB_PAGES[tab].filter((p) => (owner ? !p.accountantOnly : !p.ownerOnly));
+
+const TAB_OF: Record<AccountingSection, AccountingTabId> = {
+  overview: "today",
+  feed: "feed",
+  cash: "cash", entries: "cash",
+  advances: "owed", debts: "owed", payroll: "owed",
+  data: "papers", contracts: "papers",
+  money: "money", reports: "money", transparency: "money", cashflow: "money", worklist: "money", cashbook: "money", bank: "money",
+  settings: "settings", guide: "settings",
+};
+/**
+ * The tab a page belongs to. The read-only statement list (/accounting/bank) sits under "Biến động ACB" for the accountant and
+ * under "Tiền công ty" for the SUPER_ADMIN, who imports and matches there.
+ */
+export function tabOf(section: AccountingSection, owner: boolean): AccountingTabId {
+  if (section === "bank" && !owner) return "feed";
+  return TAB_OF[section] ?? "today";
+}

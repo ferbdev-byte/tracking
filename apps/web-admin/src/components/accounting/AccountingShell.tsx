@@ -1,0 +1,276 @@
+"use client";
+import React, { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import {
+  ArrowLeftRight,
+  BookOpen,
+  Building2,
+  FolderOpen,
+  HandCoins,
+  ListTodo,
+  NotebookPen,
+  PlayCircle,
+  Settings,
+} from "lucide-react";
+import { Chip } from "../calm/Chip";
+import { StateBlock } from "../calm/StateBlock";
+import { getUserInfo } from "@/lib/auth";
+import { operationalFetch } from "@/lib/operationalCache";
+import VisualGuide from "../guide/VisualGuide";
+import type { Module } from "./types";
+import { lessonForSection, lessonHref } from "./videoGuideLogic";
+import {
+  tabsFor, pagesFor, tabOf, tabById, isModuleSection,
+  type AccountingModuleSection, type AccountingSection, type AccountingTabId,
+} from "./accountingTabs";
+import "../calm/calm-primitives.css";
+import "./accounting-calm.css";
+
+export { MODULE_SECTIONS, isModuleSection } from "./accountingTabs";
+export type { AccountingModuleSection, AccountingSection, AccountingTabId } from "./accountingTabs";
+
+const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
+
+/** Vai trò được vào Kế toán phía client — giữ đúng hôm nay (AC-001, AC-R06); IT không có. */
+export const ACCOUNTING_ROLES = ["ACCOUNTANT", "SUPER_ADMIN"];
+export const isAccountingRole = (role: string | null | undefined) => !!role && ACCOUNTING_ROLES.includes(role);
+/**
+ * Owner decision 06/11/2026: the accountant records and processes thu chi, ứng tiền, công nợ and chứng từ and may only READ the
+ * company's statement lines (Ngân hàng, read-only); importing, labelling, matching, Báo cáo, balances and account setup are the
+ * SUPER_ADMIN's. The server answers 403 there too. Since 07/11/2026 the keeper of an account also confirms its movements (Biến động ACB).
+ */
+export const isAccountingOwner = (role: string | null | undefined) => role === "SUPER_ADMIN";
+
+/** One icon per tab (the colours and words live in accountingTabs.ts). */
+const TAB_ICON: Record<AccountingTabId, React.ElementType> = {
+  today: ListTodo,
+  feed: ArrowLeftRight,
+  cash: NotebookPen,
+  owed: HandCoins,
+  papers: FolderOpen,
+  money: Building2,
+  settings: Settings,
+};
+const tabStyle = (id: AccountingTabId) => ({ "--tab-color": tabById(id).color, "--tab-tint": tabById(id).tint } as React.CSSProperties);
+
+/* ── "Hồ sơ" từ màn khác: /accounting không có query (AC-001 giữ state nội bộ), nên mục module cần mở
+   được truyền qua bộ nhớ module-level, AccountingWorkspace đọc một lần khi mount. ── */
+let requestedModule: Module | null = null;
+export function requestAccountingModule(module: Module) { requestedModule = module; }
+export function takeRequestedModule(): Module | null { const m = requestedModule; requestedModule = null; return m; }
+/** "Mở hồ sơ" from another accounting page (the import log): the record to open once /accounting mounts. */
+let requestedEntry: string | null = null;
+export function requestAccountingEntry(id: string) { requestedEntry = id; }
+export function takeRequestedEntry(): string | null { const id = requestedEntry; requestedEntry = null; return id; }
+
+/** Số việc cho chip "Hôm nay (n)": cùng GET /accounting/tasks (chỉ đọc) qua operationalFetch (cache 30 s, dedupe). Chỉ gọi khi vai trò được phép. */
+export function useWorklistCount(enabled: boolean): number | null {
+  const [count, setCount] = useState<number | null>(null);
+  useEffect(() => {
+    if (!enabled) return;
+    let live = true;
+    operationalFetch(`${API}/api/v1/accounting/tasks`, undefined, 30_000)
+      .then((r) => (r.ok ? r.json() : null))
+      // same number as "Việc của tôi": work still to DO (a payroll adjustment waiting for the owner is information, not a task)
+      .then((d) => { if (live && d && Array.isArray(d.groups)) setCount(d.groups.filter((g: { id: string }) => g.id !== "PAYROLL_ADJUSTMENT_WAITING").reduce((n: number, g: { total: number }) => n + g.total, 0)); })
+      .catch(() => {});
+    return () => { live = false; };
+  }, [enabled]);
+  return count;
+}
+
+/** Vai trò đọc từ JWT sau khi mount (an toàn hydration). null = chưa đọc. */
+export function useClientRole(): string | null {
+  const [role, setRole] = useState<string | null>(null);
+  useEffect(() => { setRole(getUserInfo()?.role ?? null); }, []);
+  return role;
+}
+
+/** In-page switch on /accounting (no URL change), or a link that asks /accounting to open that job screen. */
+function ModuleLink({ module, onSelect, className, current, label, style, children }: {
+  module: AccountingModuleSection; onSelect?: (s: AccountingModuleSection) => void; className: string; current: boolean; label?: string; style?: React.CSSProperties; children: React.ReactNode;
+}) {
+  if (onSelect)
+    return <button type="button" className={className} style={style} aria-current={current ? "page" : undefined} aria-label={label} onClick={() => onSelect(module)}>{children}</button>;
+  return <Link href="/accounting" className={className} style={style} aria-current={current ? "page" : undefined} aria-label={label} onClick={() => requestAccountingModule(module as Module)}>{children}</Link>;
+}
+
+export interface AccountingTabsProps {
+  section: AccountingSection;
+  count?: number | null;
+  /** Khi có (trên /accounting): các tab của việc hằng ngày đổi màn tại chỗ; các tab khác vẫn là liên kết. */
+  onSelect?: (section: AccountingModuleSection) => void;
+}
+
+/**
+ * The accounting menu (07/11/2026): a column of colour-coded tabs on the left (a scrolling row on a phone). Each tab is an icon in
+ * a tinted square, its name and one line saying what it is for. Owner-only tabs appear once the role is known to be SUPER_ADMIN.
+ */
+export function AccountingTabs({ section, count, onSelect }: AccountingTabsProps) {
+  const owner = isAccountingOwner(useClientRole());
+  const active = tabOf(section, owner);
+  const tabs = tabsFor(owner);
+  const current = tabs.find((t) => t.id === active);
+  const list = useRef<HTMLUListElement>(null);
+  // a phone shows the tabs as one scrolling row: bring the open tab into view (no vertical scroll, no animation loop)
+  useEffect(() => {
+    const row = list.current;
+    const open = row?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (row && open && row.scrollWidth > row.clientWidth) row.scrollLeft = Math.max(0, open.offsetLeft - 16);
+  }, [active, owner]);
+  return (
+    <nav aria-label="Kế toán" className="acct-nav">
+      <ul ref={list} className="acct-nav-list">
+        {tabs.map((tab) => {
+          const Icon = TAB_ICON[tab.id];
+          const isActive = tab.id === active;
+          const hasCount = tab.id === "today" && typeof count === "number";
+          const inner = (
+            <>
+              <span className="acct-nav-icon" aria-hidden="true"><Icon size={18} strokeWidth={2} /></span>
+              <span className="acct-nav-text">
+                <span className="acct-nav-label">{tab.label}{hasCount && <Chip tone={count! > 0 ? "warn" : "mute"} aria-hidden="true">{count}</Chip>}</span>
+                <span className="acct-nav-hint">{tab.hint}</span>
+              </span>
+            </>
+          );
+          const label = hasCount ? `${tab.label}, ${count} việc` : undefined;
+          return (
+            <li key={tab.id} className="acct-nav-li">
+              {tab.module ? (
+                <ModuleLink module={tab.module} onSelect={onSelect} className="acct-nav-tab" style={tabStyle(tab.id)} current={isActive} label={label}>{inner}</ModuleLink>
+              ) : (
+                <Link href={tab.href} className="acct-nav-tab" style={tabStyle(tab.id)} aria-current={isActive ? "page" : undefined}>{inner}</Link>
+              )}
+            </li>
+          );
+        })}
+        {/* the written guide: a small link for everyone (the SUPER_ADMIN also finds it under Thiết lập) */}
+        <li className="acct-nav-li acct-nav-li--guide">
+          <Link href="/accounting/guide" className="acct-nav-guide" aria-current={section === "guide" && !owner ? "page" : undefined}>
+            <BookOpen size={15} aria-hidden="true" /> Hướng dẫn
+          </Link>
+        </li>
+      </ul>
+      {current && <p className="acct-nav-now" style={tabStyle(current.id)}>{current.hint}</p>}
+    </nav>
+  );
+}
+
+/** The pages inside the open tab: in-page buttons for the job screens on /accounting, links for the other pages. Hidden for a single page. */
+export function AreaSubNav({ section, onSelect }: { section: AccountingSection; onSelect?: (s: AccountingModuleSection) => void }) {
+  const owner = isAccountingOwner(useClientRole());
+  const tab = tabOf(section, owner);
+  const pages = pagesFor(tab, owner);
+  if (pages.length < 2) return null;
+  return (
+    <nav aria-label={tabById(tab).label} className="acct-area-nav" style={tabStyle(tab)}>
+      {pages.map((p) =>
+        isModuleSection(p.id) ? (
+          <ModuleLink key={p.id} module={p.id} onSelect={onSelect} className="acct-area-tab" current={p.id === section}>{p.label}</ModuleLink>
+        ) : (
+          <Link key={p.id} href={p.href} className="acct-area-tab" aria-current={p.id === section ? "page" : undefined}>{p.label}</Link>
+        ),
+      )}
+    </nav>
+  );
+}
+
+/**
+ * Menu + page area shared by every accounting screen (AccountingShell, and AccountingWorkspace on /accounting). The page area is
+ * keyed by the section, so switching tabs plays a short entrance (CSS, off with prefers-reduced-motion).
+ */
+export function AccountingFrame({ section, count, onSelect, children }: { section: AccountingSection; count?: number | null; onSelect?: (s: AccountingModuleSection) => void; children: React.ReactNode }) {
+  const owner = isAccountingOwner(useClientRole());
+  // the step-by-step video of this page, when one exists (the guide page is the player itself)
+  const lesson = section === "guide" ? null : lessonForSection(section, owner);
+  return (
+    <div className="acct-frame" data-accounting-tab={tabOf(section, owner)} style={tabStyle(tabOf(section, owner))}>
+      <AccountingTabs section={section} count={count} onSelect={onSelect} />
+      <div className="acct-page" key={section}>
+        <AreaSubNav section={section} onSelect={onSelect} />
+        {lesson && (
+          <div className="acct-guide-row">
+            <Link href={lessonHref(lesson)} className="acct-btn acct-video-link"><PlayCircle size={16} aria-hidden="true" /> Xem video hướng dẫn</Link>
+          </div>
+        )}
+        {children}
+      </div>
+    </div>
+  );
+}
+
+export interface AccountingShellProps {
+  section: AccountingSection;
+  children: React.ReactNode;
+  onSelectSection?: (section: AccountingModuleSection) => void;
+  /** Mặc định: đếm việc khi vai trò được phép. Truyền false để tắt (ví dụ màn chưa xác định quyền). */
+  countEnabled?: boolean;
+  /** Which visual guide to show (defaults to the section); false when the page has no picture guide (it explains itself). */
+  guide?: AccountingSection | false;
+  /** SUPER_ADMIN-only page (statement work, reports, balances, account setup): anyone else gets a short explanation, never the page. */
+  ownerOnly?: boolean;
+  /** The page's picture guide shows SUPER_ADMIN work (importing, matching): not shown to anyone else. */
+  ownerGuide?: boolean;
+}
+
+/** Khung chung các trang Kế toán: menu tab màu + vùng trang cuộn riêng. Không gate — từng màn tự giữ cổng quyền như hôm nay (trừ màn ownerOnly). */
+export default function AccountingShell({ section, children, onSelectSection, countEnabled, guide, ownerOnly, ownerGuide }: AccountingShellProps) {
+  const role = useClientRole();
+  const count = useWorklistCount(countEnabled ?? isAccountingRole(role));
+  const blocked = ownerOnly && !isAccountingOwner(role);
+  // a page with a video lesson shows that (AccountingFrame); the older picture guide stays on the pages without one
+  const guideAllowed = (!ownerGuide || isAccountingOwner(role)) && !lessonForSection(guide || section, isAccountingOwner(role));
+  return (
+    <div className="acct" data-accounting-section={section}>
+      <AccountingFrame section={section} count={count} onSelect={onSelectSection}>
+        {blocked ? (
+          role === null ? <AccountingChecking /> : <AccountingOwnerOnly role={role} />
+        ) : (
+          <>
+            {/* Hướng dẫn bằng hình ảnh của đúng trang đang mở (Kết nối ngân hàng có nút riêng trong mục đó). */}
+            {guide !== false && guideAllowed && <div className="acct-guide-row"><VisualGuide area="accounting" section={guide ?? section} /></div>}
+            {children}
+          </>
+        )}
+      </AccountingFrame>
+    </div>
+  );
+}
+
+/** What the accountant (or anyone but the SUPER_ADMIN) sees on a statement, report, balance or account-setup page. */
+export function AccountingOwnerOnly({ role }: { role: string | null }) {
+  return (
+    <StateBlock
+      kind="forbidden"
+      title="Mục này chỉ SUPER_ADMIN xem"
+      role={role ?? undefined}
+      message="Nhập và ghép sao kê, số dư, báo cáo tiền và thiết lập tài khoản do SUPER_ADMIN làm. Kế toán ghi và xử lý hồ sơ ở Thu chi, Ứng và công nợ, Giấy tờ, xác nhận biến động của tài khoản mình giữ ở Biến động ACB, và xem sao kê công ty (chỉ xem)."
+      actionLabel="Về Hôm nay"
+      actionHref="/accounting"
+    />
+  );
+}
+
+/** Trạng thái "Không có quyền" dùng chung (AC-009): nêu vai trò bị từ chối + câu riêng của màn + câu IT nguyên văn. */
+export function AccountingForbidden({ role, sentence, error }: { role: string | null; sentence?: string; error?: string }) {
+  return (
+    <StateBlock
+      kind="forbidden"
+      title="Không có quyền truy cập"
+      role={role ?? undefined}
+      message={
+        <>
+          {`Vai trò ${role ?? "hiện tại"} không được xem mục này. `}
+          {sentence ?? "Chỉ Kế toán và SUPER_ADMIN được truy cập."} IT là vai trò hỗ trợ kỹ thuật, không có quyền tài chính.
+          {error && <span role="alert" className="acct-danger-text"> {error}</span>}
+        </>
+      }
+    />
+  );
+}
+
+/** Chữ chờ quyền chung (AC-008). */
+export function AccountingChecking({ title = "Đang kiểm tra quyền kế toán…" }: { title?: string }) {
+  return <StateBlock kind="loading" title={title} lines={3} />;
+}

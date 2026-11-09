@@ -1,11 +1,17 @@
 'use client';
+import { useSurfaceMotion } from '@/hooks/useSurfaceMotion';
 
-import { useState, useEffect } from 'react';
-import { Camera, Image as ImageIcon, User, MapPin, Calendar, Clock, ChevronRight, X, Loader2 } from 'lucide-react';
-import { authFetch } from '@/lib/auth';
+import { useState, useEffect, useRef } from 'react';
+import { Camera, User, Calendar, Clock, ChevronRight, ChevronLeft, Search } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { authFetch, getUserInfo } from '@/lib/auth';
 import Image from 'next/image';
 import { LucianFieldProofModal, FieldProofData } from '@/components/ui/LucianFieldProofModal';
-import { EmptyState } from '@/components/ui/EmptyState3D';
+import { StateBlock } from '@/components/calm/StateBlock';
+import { Chip } from '@/components/calm/Chip';
+import { SysHead } from '@/components/calm/sys/SysHead';
+import VisualGuide from '@/components/guide/VisualGuide';
+import '@/components/calm/sys/calm-sys.css';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
@@ -27,21 +33,28 @@ interface Checkin {
 }
 
 export default function GalleryPage() {
+  // ACCOUNTANT không có Thư viện ảnh (DECISIONS-2026-11-03 §2) → Kế toán
+  const router = useRouter();
+  useEffect(() => { if (getUserInfo()?.role === 'ACCOUNTANT') router.replace('/accounting'); }, [router]);
+
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedUser, setSelectedUser] = useState<Employee | null>(null);
   const [userPhotos, setUserPhotos] = useState<Checkin[]>([]);
   const [loadingPhotos, setLoadingPhotos] = useState(false);
+  const [query, setQuery] = useState('');
+  const motionScope = useRef<HTMLDivElement>(null);
+  useSurfaceMotion(motionScope, !loading && !loadingPhotos, selectedUser?.id || 'gallery');
   const [selectedProofData, setSelectedProofData] = useState<FieldProofData | null>(null);
 
-  // Load employee list
+  // Load employee list (SH-260): lỗi chỉ console.error, roster rỗng không thông báo
   useEffect(() => {
     async function loadUsers() {
       try {
         const res = await authFetch(`${API_URL}/api/v1/admin/employees`);
         if (!res.ok) throw new Error('API Error');
         const data = await res.json();
-        setEmployees(data.employees || []);
+        setEmployees(Array.isArray(data) ? data : data.employees || []);
       } catch (error) {
         console.error('Failed to load employees:', error);
       } finally {
@@ -51,7 +64,7 @@ export default function GalleryPage() {
     loadUsers();
   }, []);
 
-  // Load photos when a user is selected
+  // Load photos when a user is selected (SH-262): check-in HÔM NAY theo ngày trình duyệt, giữ check-in có imageUrl
   useEffect(() => {
     if (!selectedUser) return;
     async function loadPhotos() {
@@ -64,7 +77,7 @@ export default function GalleryPage() {
         const res = await authFetch(`${API_URL}/api/v1/admin/employees/${selectedUser.id}/history?date=${today}`);
         if (!res.ok) throw new Error('API Error');
         const data = await res.json();
-        
+
         // Filter only checkins with images
         const checkinsWithPhotos = (data.checkins || []).filter((chk: any) => chk.imageUrl);
         setUserPhotos(checkinsWithPhotos);
@@ -77,6 +90,7 @@ export default function GalleryPage() {
     loadPhotos();
   }, [selectedUser]);
 
+  // Mở ảnh (SH-265): /uploads/ → route local; còn lại GET /files/checkins/:id/url; lỗi → alert
   const openImage = async (checkin: Checkin) => {
     try {
       let fullUrl = '';
@@ -109,139 +123,139 @@ export default function GalleryPage() {
 
   if (loading) {
     return (
-      <div className="flex h-[calc(100vh-64px)] items-center justify-center">
-        <Loader2 className="w-8 h-8 animate-spin text-[var(--fp-accent)]" />
+      <div className="sys-page">
+        <div className="sys-page-inner" style={{ maxWidth: 640 }}>
+          <StateBlock kind="loading" title="Đang tải danh sách nhân viên…" lines={4} />
+        </div>
       </div>
     );
   }
 
+  const roster = employees.filter((emp) => emp.name.toLowerCase().includes(query.trim().toLowerCase()));
+
   return (
-    <div className="flex flex-col h-[calc(100vh-64px)] w-full overflow-hidden bg-[var(--fp-bg-base)]">
-      <div className="flex flex-1 flex-col md:flex-row min-h-0 w-full overflow-hidden">
-        {/* Sidebar - User List */}
-        <div className={`w-full md:w-[320px] shrink-0 border-r border-[var(--fp-border)] bg-[var(--fp-bg-panel)] flex-col h-full overflow-hidden ${selectedUser ? 'hidden md:flex' : 'flex'}`}>
-          <div className="p-4 border-b border-[var(--fp-border)] shrink-0">
-            <h2 className="text-lg font-bold flex items-center gap-2">
-              <ImageIcon className="text-[var(--fp-accent)]" size={20} />
-              Thư viện ảnh hôm nay
-            </h2>
-            <p className="text-sm text-[var(--fp-text-muted)] mt-1">Chọn nhân viên để xem ảnh</p>
-          </div>
+    <div ref={motionScope} data-fp-motion-scope className="sys-page">
+      <div className="sys-page-inner">
+        <SysHead
+          as="h2"
+          title="Ảnh check-in hiện trường hôm nay"
+          subtitle="Chọn một nhân viên để xem các lượt check-in có ảnh trong ngày; mở ảnh để xem chứng thực GPS, thời gian và ảnh."
+          actions={<VisualGuide area="gallery" />}
+        />
 
-          <div className="flex-1 overflow-y-auto p-2">
-            {employees.map(emp => {
-              const isSelected = selectedUser?.id === emp.id;
-              return (
-                <button
-                  key={emp.id}
-                  onClick={() => setSelectedUser(emp)}
-                  className={`w-full flex items-center gap-3 p-3 rounded-xl transition-all text-left mb-1 ${
-                    isSelected 
-                      ? 'bg-[var(--fp-bg-hover)] ring-1 ring-[var(--fp-border-strong)]' 
-                      : 'hover:bg-[var(--fp-bg-hover)]'
-                  }`}
-                >
-                  <div className="w-10 h-10 rounded-full bg-[var(--fp-bg-base)] border border-[var(--fp-border)] flex items-center justify-center shrink-0 relative overflow-hidden">
-                    {emp.avatarUrl ? (
-                      <Image src={emp.avatarUrl.startsWith('http') ? emp.avatarUrl : `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000'}${emp.avatarUrl}`} alt={emp.name} fill className="object-cover" sizes="40px" />
-                    ) : (
-                      <User size={18} className="text-[var(--fp-text-muted)]" />
-                    )}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <h3 className={`text-[15px] font-bold truncate ${isSelected ? 'text-[var(--fp-accent)]' : 'text-[var(--fp-text-primary)]'}`}>
-                      {emp.name}
-                    </h3>
-                    <p className="text-xs text-[var(--fp-text-muted)] truncate">{emp.department || 'Không phòng ban'}</p>
-                  </div>
-                  <ChevronRight size={16} className={isSelected ? 'text-[var(--fp-accent)]' : 'text-[var(--fp-text-muted)]'} />
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Main Content - Gallery */}
-        <div className={`flex-1 flex-col h-full overflow-hidden bg-[var(--fp-bg-base)] ${selectedUser ? 'flex' : 'hidden md:flex'}`}>
-          {!selectedUser ? (
-            <div className="flex-1 flex flex-col items-center justify-center p-6">
-              <EmptyState
-                illustration="/illustrations/DeskChairFront-Textile-V-M-Slate500.svg"
-                illustrationHeight={150}
-                icon={<Camera size={26} />}
-                title="Chọn một nhân viên ở danh sách bên trái"
-                description="Chọn một nhân viên từ danh sách để xem toàn bộ lịch sử ảnh chụp check-in thực địa."
+        <div className={`sys-gallery${selectedUser ? ' has-sel' : ''}`}>
+          {/* SH-261: roster */}
+          <aside className="sys-card sys-roster" aria-label="Danh sách nhân viên">
+            <div>
+              <h3 data-fp-motion="heading" className="sys-strong" style={{ margin: 0, fontSize: 14 }}>Thư viện ảnh hôm nay</h3>
+              <div className="sys-caption">Chọn nhân viên để xem ảnh</div>
+            </div>
+            <div className="sys-field">
+              <span className="sys-field-icon"><Search size={15} aria-hidden="true" /></span>
+              <input
+                type="search"
+                aria-label="Tìm nhân viên"
+                placeholder="Tìm nhân viên"
+                value={query}
+                onChange={e => setQuery(e.target.value)}
+                className="sys-inp sys-inp--icon"
               />
             </div>
-          ) : (
-            <>
-              {/* Gallery Header */}
-              <div className="p-4 md:p-6 border-b border-[var(--fp-border)] shrink-0 flex items-center justify-between">
-                <div className="flex items-center gap-3">
+            <div className="sys-roster-list">
+              {roster.map(emp => {
+                const isSelected = selectedUser?.id === emp.id;
+                return (
                   <button
-                    onClick={() => setSelectedUser(null)}
-                    className="md:hidden w-8 h-8 flex items-center justify-center shrink-0 rounded-lg hover:bg-[var(--fp-bg-hover)] text-[var(--fp-text-secondary)] transition-colors -ml-2"
+                    key={emp.id}
+                    type="button"
+                    onClick={() => setSelectedUser(emp)}
+                    className="sys-emp"
+                    aria-current={isSelected ? 'true' : undefined}
+                    aria-label={`Xem ảnh của ${emp.name}`}
                   >
-                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+                    <span className="sys-av sys-av--md" aria-hidden="true">
+                      {emp.avatarUrl ? (
+                        <Image src={emp.avatarUrl.startsWith('http') ? emp.avatarUrl : `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000'}${emp.avatarUrl}`} alt="" fill className="object-cover" sizes="32px" />
+                      ) : (
+                        <User size={16} />
+                      )}
+                    </span>
+                    <span className="sys-emp-text">
+                      <span className="sys-emp-name">{emp.name}</span>
+                      <span className="sys-caption sys-truncate" style={{ display: 'block' }}>{emp.department || 'Không phòng ban'}</span>
+                    </span>
+                    <ChevronRight size={16} aria-hidden="true" className="sys-muted" />
                   </button>
-                  <div>
-                    <h2 className="text-xl font-bold">{selectedUser.name}</h2>
-                    <p className="text-sm text-[var(--fp-text-muted)] flex items-center gap-2 mt-1">
-                      <Calendar size={14} /> Ngày hôm nay
-                    </p>
-                  </div>
-                </div>
-                <div className="px-3 py-1 rounded-full bg-[var(--fp-bg-panel)] border border-[var(--fp-border)] text-sm font-medium">
-                  {userPhotos.length} ảnh
-                </div>
-              </div>
+                );
+              })}
+            </div>
+          </aside>
 
-              {/* Photos Grid */}
-              <div className="flex-1 overflow-y-auto p-4 md:p-6">
-                {loadingPhotos ? (
-                  <div className="flex justify-center items-center h-32">
-                    <Loader2 className="w-6 h-6 animate-spin text-[var(--fp-text-muted)]" />
+          {/* SH-263…SH-266: ảnh của nhân viên đã chọn */}
+          <section className="sys-card sys-photos" aria-label="Ảnh của nhân viên đã chọn">
+            {!selectedUser ? (
+              <div className="sys-photos-empty">
+                <Camera size={36} aria-hidden="true" className="sys-muted" />
+                <strong>Chọn một nhân viên ở danh sách bên trái</strong>
+                <span style={{ maxWidth: 420 }}>Chọn một nhân viên từ danh sách để xem toàn bộ lịch sử ảnh chụp check-in thực địa.</span>
+              </div>
+            ) : (
+              <>
+                <div className="sys-row">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedUser(null)}
+                    className="calm-btn calm-btn--sm sys-btn-icon sys-only-mobile"
+                    aria-label="Quay lại danh sách"
+                  >
+                    <ChevronLeft size={18} aria-hidden="true" />
+                  </button>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <h3 className="sys-strong" style={{ margin: 0, fontSize: 16, lineHeight: '24px' }}>{selectedUser.name}</h3>
+                    <div className="sys-caption" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                      <Calendar size={13} aria-hidden="true" /> Ngày hôm nay
+                    </div>
                   </div>
+                  <Chip tone="info">{userPhotos.length} ảnh</Chip>
+                </div>
+
+                {loadingPhotos ? (
+                  <StateBlock kind="loading" title="Đang tải ảnh…" lines={3} />
                 ) : userPhotos.length === 0 ? (
-                  <div className="flex flex-col items-center justify-center h-64">
-                    <EmptyState
-                      illustration="/illustrations/HologramMonitor-Metal-V-L-Stone300.svg"
-                      illustrationHeight={140}
-                      icon={<ImageIcon size={22} />}
-                      title="Chưa có ảnh chụp hôm nay"
-                      description="Nhân viên này chưa thực hiện lượt check-in kèm ảnh nào trong ngày hôm nay."
-                    />
+                  <div className="sys-photos-empty">
+                    <strong>Chưa có ảnh chụp hôm nay</strong>
+                    <span style={{ maxWidth: 420 }}>Nhân viên này chưa thực hiện lượt check-in kèm ảnh nào trong ngày hôm nay.</span>
                   </div>
                 ) : (
-                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
-                    {userPhotos.map((photo, idx) => (
-                    <div 
-                      key={photo.id}
-                      onClick={() => openImage(photo)}
-                      className="group cursor-pointer rounded-xl bg-[var(--fp-bg-panel)] border border-[var(--fp-border)] overflow-hidden transition-all hover:ring-2 hover:ring-[var(--fp-accent)] hover:shadow-[var(--fp-shadow-md)]"
-                    >
-                      {/* Fake preview thumbnail (using icon for now until signed URL is loaded) */}
-                      <div className="aspect-[3/4] bg-[var(--fp-bg-base)] flex items-center justify-center relative overflow-hidden">
-                        <Camera size={32} className="text-[var(--fp-border-strong)] opacity-50 group-hover:scale-110 transition-transform" />
-                        
-                        <div className="absolute bottom-0 left-0 right-0 p-3 bg-gradient-to-t from-black/80 to-transparent">
-                          <p className="text-xs font-bold text-white flex items-center gap-1.5 drop-shadow-md">
-                            <Clock size={12} />
-                            {new Date(photo.deviceTime).toLocaleTimeString('vi-VN')}
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </>
-        )}
+                  <div data-fp-motion="cards" className="sys-photo-grid">
+                    {userPhotos.map((photo) => {
+                      const time = new Date(photo.deviceTime).toLocaleTimeString('vi-VN');
+                      return (
+                        <button
+                          key={photo.id}
+                          type="button"
+                          onClick={() => openImage(photo)}
+                          className="sys-photo"
+                          aria-label={`Mở ảnh check-in lúc ${time}`}
+                        >
+                          {/* Ô giữ chỗ: không thumbnail cho tới khi mở ảnh (URL ký) — như hôm nay */}
+                          <Camera size={28} aria-hidden="true" />
+                          <span className="sys-photo-time sys-mono">
+                            <Clock size={12} aria-hidden="true" />
+                            {time}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </>
+            )}
+          </section>
         </div>
       </div>
 
-      {/* Lucian Field Attendance 3-Factor Proof Modal (187) */}
+      {/* SH-251: modal chứng thực 3 yếu tố */}
       <LucianFieldProofModal
         isOpen={!!selectedProofData}
         onClose={() => setSelectedProofData(null)}

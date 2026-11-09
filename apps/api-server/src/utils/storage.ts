@@ -5,6 +5,9 @@ import * as path from 'path';
 const supabaseUrl = process.env.SUPABASE_URL;
 const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
+/** Local directory used by the mock storage; tests point it at a temp folder via TEST_MOCK_STORAGE_ROOT. */
+const mockUploadsRoot = () => process.env.TEST_MOCK_STORAGE_ROOT || path.join(__dirname, '../../uploads');
+
 let supabase: any = null;
 if (supabaseUrl && supabaseKey) {
   supabase = createClient(supabaseUrl, supabaseKey);
@@ -114,7 +117,7 @@ export const getSignedUrl = async (bucket: string, objectKey: string, expiresInS
 
 export const deleteStorageObject = async (bucket: string, objectKey: string): Promise<void> => {
   if (process.env.TEST_MODE_MOCK_STORAGE === 'true') {
-    const targetPath = path.join(__dirname, '../../uploads', bucket, objectKey);
+    const targetPath = path.join(mockUploadsRoot(), bucket, objectKey);
     if (fs.existsSync(targetPath)) {
       fs.unlinkSync(targetPath);
     }
@@ -142,7 +145,7 @@ export const uploadSalarySlipBuffer = async (
   mimeType: string
 ): Promise<void> => {
   if (process.env.TEST_MODE_MOCK_STORAGE === 'true') {
-    const targetPath = path.join(__dirname, '../../uploads', SALARY_STORAGE_BUCKET, objectKey);
+    const targetPath = path.join(mockUploadsRoot(), SALARY_STORAGE_BUCKET, objectKey);
     fs.mkdirSync(path.dirname(targetPath), { recursive: true });
     fs.writeFileSync(targetPath, fileBuffer);
     return;
@@ -170,6 +173,29 @@ export const getSalarySlipSignedUrl = async (
   expiresInSeconds: number = 600
 ): Promise<string> => {
   return getSignedUrl(SALARY_STORAGE_BUCKET, objectKey, expiresInSeconds);
+};
+
+/**
+ * True only when the object really exists in the salary bucket. Fails closed: when existence cannot be
+ * established (storage not configured or the lookup errors) it throws instead of guessing.
+ */
+export const salarySlipObjectExists = async (objectKey: string): Promise<boolean> => {
+  if (process.env.TEST_MODE_MOCK_STORAGE === 'true') {
+    const root = path.resolve(mockUploadsRoot(), SALARY_STORAGE_BUCKET);
+    const target = path.resolve(root, objectKey);
+    return (target === root || target.startsWith(root + path.sep)) && fs.existsSync(target) && fs.statSync(target).isFile();
+  }
+  if (!supabase) {
+    throw new Error('Supabase Storage is not configured; cannot verify the file.');
+  }
+  const dir = path.posix.dirname(objectKey);
+  const name = path.posix.basename(objectKey);
+  const { data, error } = await supabase.storage.from(SALARY_STORAGE_BUCKET).list(dir === '.' ? '' : dir, { limit: 100, search: name });
+  if (error) {
+    console.error('[storage] salary slip existence check failed:', describeError(error));
+    throw new Error('Không xác minh được file trong kho lưu trữ.');
+  }
+  return Array.isArray(data) && data.some((entry: any) => entry?.name === name);
 };
 
 export const deleteSalarySlipObject = async (objectKey: string): Promise<void> => {

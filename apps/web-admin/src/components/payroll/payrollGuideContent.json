@@ -1,0 +1,214 @@
+[
+  {
+    "id": "month",
+    "title": "Công & Lương · Kiểm tra chấm công",
+    "steps": [
+      {
+        "title": "Chọn tháng và cách xem",
+        "image": "/guides/payroll/01-kiem-tra-cham-cong.png",
+        "alt": "Tab Kiểm tra chấm công: ô Kỳ làm việc, ba nút Tổng hợp nhân viên, Chi tiết từng ngày, Cần xác nhận, ô tìm nhân viên, nút Xuất công hệ thống toàn kỳ và bảng tổng hợp có nút Xem từng ngày.",
+        "width": 1280,
+        "height": 800,
+        "actions": [
+          "Bấm Công & Lương ở menu bên trái, chọn tab Kiểm tra chấm công. Chọn tháng ở ô Kỳ làm việc (khung 1).",
+          "Chọn cách xem (khung 2): Tổng hợp nhân viên (mỗi người một dòng), Chi tiết từng ngày (lưới ngày), Cần xác nhận (ngày có cảnh báo).",
+          "Gõ tên, mã NV hoặc phòng ban vào ô Tìm nhân viên (khung 3). Bấm Tải lại nếu cần lấy dữ liệu mới.",
+          "Bấm Xuất công hệ thống toàn kỳ (khung 4) để tải Excel của cả tháng. Bấm Xem từng ngày (khung 5) ở dòng một người để mở lưới ngày của người đó."
+        ],
+        "check": "Đây là công hệ thống ghi nhận từ app, chưa phải bảng công Excel đã duyệt để trả lương. File xuất lấy toàn bộ tháng, không chỉ dòng đang tìm."
+      },
+      {
+        "title": "Đọc lưới từng ngày",
+        "image": "/guides/payroll/02-tung-ngay.png",
+        "alt": "Bảng công hệ thống theo ngày: mỗi ô là số giờ làm, dấu • là ngày cần kiểm tra, dấu — là chưa có ghi nhận, cột Tổng giờ.",
+        "width": 1280,
+        "height": 800,
+        "actions": [
+          "Số trong ô là giờ làm hệ thống tổng hợp (khung 1). Kéo ngang để xem các ngày; cột Nhân viên và đầu bảng được ghim.",
+          "Bấm một ô (khung 2) để xem giờ vào ca, kết thúc, tăng ca ghi nhận, nghỉ phép và ghi chú của ngày đó.",
+          "Đọc chú thích (khung 3): — là chưa có ghi nhận, • là ngày cần kiểm tra."
+        ],
+        "check": "Không có GPS không đồng nghĩa nghỉ làm. Màn này không tự sửa hay duyệt công."
+      }
+    ]
+  },
+  {
+    "id": "review",
+    "title": "Công & Lương · Cần kiểm tra",
+    "steps": [
+      {
+        "title": "Rà các ngày cần xác nhận",
+        "image": "/guides/payroll/03-can-xac-nhan.png",
+        "alt": "Chế độ Cần xác nhận: danh sách các ngày cần xác nhận với tên, ngày, số giờ ghi nhận, lý do và nút Tra cứu ca / số lần check-in từng ngày.",
+        "width": 1280,
+        "height": 800,
+        "actions": [
+          "Ở tab Kiểm tra chấm công, bấm Cần xác nhận (khung 1). Số trong ngoặc là số ngày có cảnh báo.",
+          "Mỗi dòng ghi tên, ngày, số giờ ghi nhận và lý do, ví dụ Cần xác nhận kết thúc ca, Có ghi nhận đi trễ. Bấm vào dòng (khung 2) để xem bằng chứng.",
+          "Bấm Tra cứu ca / số lần check-in từng ngày (khung 3) để xem bảng ca theo một ngày cụ thể."
+        ],
+        "check": "Danh sách rà cờ đi trễ / quên kết thúc ca; cảnh báo chưa tự thay đổi công hay lương."
+      },
+      {
+        "title": "Xem bằng chứng một ngày",
+        "image": "/guides/payroll/04-bang-chung-ngay.png",
+        "alt": "Ngăn chi tiết công hệ thống một ngày: vào ca, kết thúc, giờ làm, giờ tăng ca ghi nhận, địa điểm, xin phép, lý do cần kiểm tra, nút Xem lộ trình & check-in ngày này.",
+        "width": 1280,
+        "height": 800,
+        "actions": [
+          "Đọc giờ vào ca, kết thúc, giờ làm, tăng ca ghi nhận, địa điểm và xin phép. Dòng Cần kiểm tra (khung 1) nói lý do.",
+          "Ngăn này chỉ để xem (khung 2): không có nút duyệt hay sửa công.",
+          "Bấm Xem lộ trình & check-in ngày này (khung 3) để đối chiếu đường đi và ảnh check-in. Ghi lại người, ngày và điểm cần xác nhận để báo cho kế toán."
+        ],
+        "check": "Muốn đổi công để tính lương thì sửa file Excel đã duyệt rồi nhập lại vào kỳ nháp ở Lập & gửi lương."
+      }
+    ]
+  },
+  {
+    "id": "payroll",
+    "title": "Công & Lương · Nhập Excel chấm công",
+    "roles": ["SUPER_ADMIN", "ACCOUNTANT"],
+    "steps": [
+      {
+        "title": "Bắt đầu ở Lập & gửi lương",
+        "image": "/guides/payroll/05-lap-gui-luong.png",
+        "alt": "Tab Lập & gửi lương: nút Bắt đầu · Tải Excel chấm công, nút Thêm, danh sách kỳ công với nút Tiếp tục lập lương.",
+        "width": 1280,
+        "height": 800,
+        "actions": [
+          "Chọn tháng ở Kỳ làm việc rồi mở tab Lập & gửi lương.",
+          "Chưa có kỳ của tháng đó: bấm Bắt đầu · Tải Excel chấm công (khung 1). Không cần tạo kỳ trống trước.",
+          "Nút Thêm (khung 2) mở Hồ sơ lương nhân viên (mức lương tháng của từng người).",
+          "Đã có kỳ: bấm Tiếp tục lập lương (khung 3) ở đúng dòng để kiểm tra và phát hành."
+        ],
+        "check": "Quy trình: Excel đã duyệt → kiểm tra công và tiền → phát hành bảng công và phiếu lương → kế toán chuyển khoản thủ công."
+      },
+      {
+        "title": "Chọn file Excel chấm công",
+        "image": "/guides/payroll/06-chon-file.png",
+        "alt": "Hộp Nhập bảng chấm công từ Excel: khung kéo thả file .xlsx tối đa 5 MB và cấu trúc file được hỗ trợ.",
+        "width": 1280,
+        "height": 800,
+        "actions": [
+          "Chuẩn bị file .xlsx đã được công ty duyệt, tối đa 5 MB. Tiêu đề có dạng THÁNG MM NĂM YYYY để hệ thống tự nhận kỳ.",
+          "Mỗi dòng cần cột Mã NV khớp Mã NV của tài khoản (xem ở Tài khoản), Họ tên, Tổng công, Tăng ca.",
+          "Bấm vào khung (khung 1) để chọn file, hoặc kéo file thả vào khung."
+        ],
+        "check": "File công cho ngày công và giờ tăng ca; mức lương tháng lấy từ Hồ sơ lương, không lấy từ file này."
+      },
+      {
+        "title": "Đối chiếu rồi áp dụng",
+        "image": "/guides/payroll/07-doi-chieu.png",
+        "alt": "Bản xem trước file Excel: áp dụng cho kỳ tháng 11 năm 2026, các nhóm Khớp, Không khớp, dòng Không tìm thấy và nút Áp dụng vào bảng công.",
+        "width": 1440,
+        "height": 900,
+        "actions": [
+          "Kiểm tra Áp dụng cho kỳ (khung 1): đúng tháng và năm. Chọn lại nếu cần, hoặc bấm Đổi file.",
+          "Bấm Không khớp (khung 2) để xem dòng có vấn đề. Dòng Không tìm thấy (khung 3) sẽ không được nhập: sửa Mã NV trong file hoặc tạo tài khoản rồi đọc lại file.",
+          "Đối chiếu mã NV, họ tên, công thực tế, công tính, nghỉ và tăng ca với file gốc.",
+          "Bấm Áp dụng vào bảng công (khung 4). Nếu kỳ nháp đã có dữ liệu, đọc hộp Xác nhận cập nhật bảng chấm công rồi bấm Xác nhận cập nhật."
+        ],
+        "check": "8 giờ = 1 công. Công chuẩn = số ngày trong tháng − 4 (tháng 30 ngày: 26 công, 31 ngày: 27 công); công chuẩn ghi trong file không được dùng. Kỳ đã phát hành không được nhập đè."
+      }
+    ]
+  },
+  {
+    "id": "payroll-detail",
+    "title": "Công & Lương · Kiểm tra lương và phát hành",
+    "roles": ["SUPER_ADMIN", "ACCOUNTANT"],
+    "steps": [
+      {
+        "title": "Màn chi tiết kỳ lương",
+        "image": "/guides/payroll/08-chi-tiet-ky.png",
+        "alt": "Chi tiết Bảng công tháng 11/2026: nút Hồ sơ lương, Đính kèm phiếu lương, Phát hành phiếu lương, Xóa kỳ công, Phát hành bảng công, các thẻ số và danh sách bảng công nhân viên.",
+        "width": 1280,
+        "height": 800,
+        "actions": [
+          "Sau khi áp dụng Excel, trang chi tiết kỳ mở ra. Các thẻ số cho biết tổng nhân viên, phiếu sẵn sàng, phiếu có file, tổng tăng ca và tổng ngày nghỉ.",
+          "Hàng nút trên cùng: Hồ sơ lương (khung 1), Đính kèm phiếu lương (khung 2), Phát hành bảng công (khung 3), Phát hành phiếu lương (khung 4).",
+          "Mỗi dòng nhân viên có Lương thực lãnh, số khoản, nút Xem & Sửa khoản, file phiếu lương và công chuẩn / thực.",
+          "Cần nhập lại file? Bấm Nhập bảng chấm công (khung 5) khi kỳ còn là bản nháp."
+        ],
+        "check": "Thực lãnh 0 đ thường do chưa có mức lương: mở Hồ sơ lương để bổ sung trước khi phát hành."
+      },
+      {
+        "title": "Thiết lập mức lương tháng",
+        "image": "/guides/payroll/09-ho-so-luong.png",
+        "alt": "Hộp Hồ sơ lương nhân viên: ô tìm, ô Chỉ hiện chưa có hồ sơ, bảng Lương cơ bản, Thưởng công việc, Lương trách nhiệm, Tổng danh nghĩa, nút Lưu thay đổi.",
+        "width": 1440,
+        "height": 900,
+        "actions": [
+          "Bấm Hồ sơ lương. Tìm nhân viên (khung 1), hoặc tích Chỉ hiện chưa có hồ sơ (khung 2) để thấy người chưa có mức lương.",
+          "Gõ số tiền vào ba ô (khung 3): Lương cơ bản, Thưởng công việc, Lương trách nhiệm. Dấu chấm tự thêm; cột Tổng danh nghĩa tự cộng.",
+          "Bấm Lưu thay đổi (khung 4). Muốn nhập nhiều người, dùng tab Nhập từ Excel và Tải file mẫu Excel."
+        ],
+        "check": "Mức lương được dùng cho các kỳ sau, chỉ sửa khi lương thay đổi. Lương theo công = mức tháng × min(công thực tế, công chuẩn) / công chuẩn."
+      },
+      {
+        "title": "Xem và sửa khoản lương của một người",
+        "image": "/guides/payroll/10-sua-khoan.png",
+        "alt": "Ngăn Chi tiết khoản lương nhân viên: tổng thu nhập, tổng khấu trừ, thực lĩnh, bảng khoản mục Lương cơ bản, Thưởng công việc với nút Sửa.",
+        "width": 1280,
+        "height": 800,
+        "actions": [
+          "Bấm Xem & Sửa khoản ở dòng nhân viên. Ngăn bên phải hiện Tổng thu nhập, Tổng khấu trừ và Thực lĩnh (khung 1).",
+          "Mỗi dòng là một khoản: tên, nhóm (Thu nhập / Khấu trừ), số tiền và nguồn tính (Tự động hoặc nhập tay).",
+          "Bấm Sửa (khung 2) để đổi số tiền của khoản đó (ví dụ tiền tăng ca, thưởng, khấu trừ đã được duyệt). Kiểm tra lại Thực lĩnh rồi bấm Đóng."
+        ],
+        "check": "Nhập SỐ TIỀN đã duyệt, không nhập số giờ. Thực lĩnh phải khớp số kế toán đã duyệt trước khi phát hành."
+      },
+      {
+        "title": "Đính kèm file phiếu lương (tùy chọn)",
+        "image": "/guides/payroll/11-dinh-kem.png",
+        "alt": "Hộp Đính kèm phiếu lương cho nhân viên: khung chọn nhiều file PDF, PNG, JPG, tối đa 5 MB mỗi file, tự khớp theo mã nhân viên trong tên file.",
+        "width": 1280,
+        "height": 800,
+        "actions": [
+          "Bấm Đính kèm phiếu lương nếu công ty có file phiếu riêng (PDF hoặc ảnh).",
+          "Đặt tên file theo mã nhân viên, ví dụ E2E-NV01.pdf, để hệ thống tự khớp đúng người.",
+          "Bấm vào khung (khung 1) chọn nhiều file cùng lúc, rồi bấm Tải lên file. Chỉ đính kèm cho một người thì bấm Đính kèm ở dòng của người đó."
+        ],
+        "check": "Mỗi file tối đa 5 MB. Kiểm tra cột Phiếu lương (File) để chắc mỗi người đúng file."
+      },
+      {
+        "title": "Phát hành bảng công",
+        "image": "/guides/payroll/12-phat-hanh-cong.png",
+        "alt": "Hộp Xác nhận phát hành bảng công: số nhân viên nhận bảng công, thông báo sẽ gửi, nút Hủy bỏ và Xác nhận phát hành.",
+        "width": 1280,
+        "height": 800,
+        "actions": [
+          "Bấm Phát hành bảng công khi đã kiểm tra xong ngày công.",
+          "Đọc số nhân viên nhận bảng công. Mỗi người sẽ nhận thông báo Bảng công đã có trên app.",
+          "Bấm Xác nhận phát hành (khung 1), hoặc Hủy bỏ (khung 2) nếu chưa chắc."
+        ],
+        "check": "Bảng công và phiếu lương là hai lần phát hành riêng. Phát hành bảng công chưa gửi phiếu lương."
+      },
+      {
+        "title": "Phát hành phiếu lương",
+        "image": "/guides/payroll/13-phat-hanh-phieu.png",
+        "alt": "Hộp Xác nhận phát hành phiếu lương: tổng số nhân sự trong kỳ, số phiếu sẵn sàng phát hành, thông báo sẽ gửi, nút Hủy bỏ.",
+        "width": 1280,
+        "height": 800,
+        "actions": [
+          "Bấm Phát hành phiếu lương. Số trong ngoặc là số phiếu sẵn sàng / tổng số người.",
+          "Đọc Số phiếu sẵn sàng phát hành (khung 1). Chỉ người đã có khoản lương hoặc file đính kèm mới nhận phiếu.",
+          "Bấm xác nhận phát hành để gửi. Bấm Hủy bỏ (khung 2) nếu cần kiểm tra lại."
+        ],
+        "check": "Phát hành phiếu lương không chuyển tiền. Kế toán chuyển khoản thủ công rồi ghi nhận ở Kế toán → Lương. Nhân viên xem phiếu trên app ở mục Phiếu lương."
+      },
+      {
+        "title": "Điều chỉnh phiếu đã phát hành",
+        "image": "/guides/payroll/14-dieu-chinh.png",
+        "alt": "Khung Điều chỉnh lương: lời nhắc, nút Lập yêu cầu điều chỉnh, các bộ lọc Tất cả, Chờ duyệt, Đã duyệt, Đã từ chối, Đã hủy và lịch sử thay đổi trạng thái kỳ công.",
+        "width": 1280,
+        "height": 800,
+        "actions": [
+          "Phiếu đã phát hành không sửa trực tiếp. Kéo xuống khung Điều chỉnh lương (khung 1).",
+          "Bấm Lập yêu cầu điều chỉnh (khung 2), chọn đúng phiếu của nhân viên, nhập khoản cần tăng hoặc giảm và ghi rõ lý do rồi gửi.",
+          "Theo dõi yêu cầu bằng các nút lọc (khung 3): Chờ duyệt, Đã duyệt, Đã từ chối, Đã hủy. Lịch sử thay đổi trạng thái kỳ công nằm ngay bên dưới."
+        ],
+        "check": "Yêu cầu điều chỉnh cần SUPER_ADMIN khác người lập duyệt. Duyệt không đổi phiếu gốc và chưa tạo thanh toán."
+      }
+    ]
+  }
+]

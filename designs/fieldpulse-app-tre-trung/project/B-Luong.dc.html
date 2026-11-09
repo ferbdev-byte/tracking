@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Lương</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#0F766E}a:hover{color:#115E59}
+@keyframes rise{0%{transform:translateY(16px);opacity:0}100%{transform:translateY(0);opacity:1}}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+.rise{animation:rise .5s cubic-bezier(.2,.8,.2,1) both}
+.d1{animation-delay:.08s}.d2{animation-delay:.16s}.d3{animation-delay:.24s}
+.float{animation:float 4s ease-in-out infinite}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F1FBF7; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; color: #0F2A26; display: flex; flex-direction: column; overflow: hidden">
+  <div style="flex: 1; overflow: hidden; display: flex; flex-direction: column; gap: 16px; padding: 52px 18px 0">
+    <span style="font-size: 30px; font-weight: 800; letter-spacing: -0.5px">Lương</span>
+
+    <div class="rise" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: 999px; background: #FFFFFF; box-shadow: 0 4px 12px rgba(15,118,110,.08)">
+      <button style="height: 40px; border-radius: 20px; border: 0; background: #0F766E; color: #FFFFFF; font-family: inherit; font-size: 14px; font-weight: 800">Phiếu lương</button>
+      <button style="height: 40px; border-radius: 20px; border: 0; background: transparent; color: #0F2A26; font-family: inherit; font-size: 14px; font-weight: 700">Bảng công</button>
+      <button style="height: 40px; border-radius: 20px; border: 0; background: transparent; color: #0F2A26; font-family: inherit; font-size: 14px; font-weight: 700">Ứng lương</button>
+    </div>
+
+    <div class="rise d1" style="border-radius: 28px; background: #0F766E; color: #FFFFFF; padding: 20px; display: flex; flex-direction: column; gap: 14px; position: relative; overflow: hidden; box-shadow: 0 16px 34px rgba(15,118,110,.3)">
+      <span class="float" style="position: absolute; right: -30px; bottom: -40px; width: 150px; height: 150px; border-radius: 75px; background: rgba(94,234,212,.22)"></span>
+      <div style="display: flex; align-items: center; justify-content: space-between">
+        <span style="font-size: 14px; font-weight: 700; color: #CCFBF1">Lương tháng 10/2026</span>
+        <span style="padding: 4px 10px; border-radius: 999px; background: #CCFBF1; color: #115E59; font-size: 12px; font-weight: 800">Mới</span>
+      </div>
+      <div style="display: flex; align-items: center; gap: 12px">
+        <span style="flex: 1; font-size: 34px; font-weight: 800; letter-spacing: 1px">•••••• ₫</span>
+        <button aria-label="Hiện số tiền" style="width: 44px; height: 44px; border-radius: 22px; border: 0; background: rgba(4,47,46,.35); display: flex; align-items: center; justify-content: center; padding: 0"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"></path><circle cx="12" cy="12" r="3"></circle></svg></button>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+        <div style="border-radius: 16px; background: rgba(4,47,46,.35); padding: 10px 12px; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 12px; font-weight: 600; color: #CCFBF1">Công thực tế</span><span style="font-size: 17px; font-weight: 800">25 / 27</span></div>
+        <div style="border-radius: 16px; background: rgba(4,47,46,.35); padding: 10px 12px; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 12px; font-weight: 600; color: #CCFBF1">Trạng thái</span><span style="font-size: 17px; font-weight: 800">Đã phát hành</span></div>
+      </div>
+      <a href="#" style="text-decoration: none; height: 50px; border-radius: 25px; background: #FFFFFF; color: #0F766E; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 15px; font-weight: 800">Xem chi tiết phiếu<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0F766E" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></a>
+    </div>
+
+    <span class="rise d2" style="font-size: 18px; font-weight: 800">Các tháng trước</span>
+    <div class="rise d3" style="border-radius: 24px; background: #FFFFFF; overflow: hidden; box-shadow: 0 6px 16px rgba(15,118,110,.08)">
+      <a href="#" style="text-decoration: none; color: #0F2A26; display: flex; align-items: center; gap: 12px; padding: 14px 16px"><span style="width: 44px; height: 44px; border-radius: 15px; background: #DDF5EC; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 11px; font-weight: 800; color: #0F766E; line-height: 13px">TH<span style="font-size: 16px; line-height: 18px">9</span></span><span style="flex: 1; display: flex; flex-direction: column"><span style="font-size: 15px; font-weight: 800">Tháng 9/2026</span><span style="font-size: 13px; color: #3F5F59">26/26 công · đã phát hành</span></span><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#3F5F59" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></a>
+      <a href="#" style="text-decoration: none; color: #0F2A26; display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-top: 1px solid #EEF5F2"><span style="width: 44px; height: 44px; border-radius: 15px; background: #DDF5EC; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 11px; font-weight: 800; color: #0F766E; line-height: 13px">TH<span style="font-size: 16px; line-height: 18px">8</span></span><span style="flex: 1; display: flex; flex-direction: column"><span style="font-size: 15px; font-weight: 800">Tháng 8/2026</span><span style="font-size: 13px; color: #3F5F59">27/27 công · đã phát hành</span></span><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#3F5F59" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></a>
+    </div>
+  </div>
+
+  <nav aria-label="Thanh điều hướng" style="height: 72px; background: #FFFFFF; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding-bottom: 8px; box-sizing: border-box; box-shadow: 0 -6px 18px rgba(15,118,110,.06)">
+    <a href="#" style="text-decoration: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: #3F5F59; font-size: 12px; font-weight: 600"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#3F5F59" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>Hôm nay<span style="width: 5px; height: 5px"></span></a>
+    <a href="#" style="text-decoration: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: #3F5F59; font-size: 12px; font-weight: 600"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#3F5F59" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>Ca làm<span style="width: 5px; height: 5px"></span></a>
+    <a href="#" style="text-decoration: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: #3F5F59; font-size: 12px; font-weight: 600"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#3F5F59" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"></rect><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path></svg>Công việc<span style="width: 5px; height: 5px"></span></a>
+    <a href="#" style="text-decoration: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: #0F766E; font-size: 12px; font-weight: 800"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0F766E" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"></path><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"></path></svg>Lương<span style="width: 5px; height: 5px; border-radius: 3px; background: #0F766E"></span></a>
+    <a href="#" style="text-decoration: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: #3F5F59; font-size: 12px; font-weight: 600"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#3F5F59" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>Tôi<span style="width: 5px; height: 5px"></span></a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

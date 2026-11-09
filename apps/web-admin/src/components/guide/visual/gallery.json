@@ -1,0 +1,48 @@
+[
+  {
+    "id": "gallery",
+    "title": "Thư viện ảnh · Ảnh check-in hôm nay",
+    "steps": [
+      {
+        "title": "Chọn nhân viên",
+        "image": "/guides/gallery/01-chon-nhan-vien.png",
+        "alt": "Thư viện ảnh: danh sách nhân viên bên trái có ô tìm kiếm, khung ảnh của Nguyễn Văn An bên phải với nhãn 2 ảnh.",
+        "width": 1280,
+        "height": 800,
+        "actions": [
+          "Bấm Thư viện ảnh ở menu bên trái. Bên trái là danh sách nhân viên, bên phải là khung ảnh.",
+          "Gõ vài chữ của tên vào ô Tìm nhân viên (khung 1) để tìm nhanh.",
+          "Bấm tên nhân viên (khung 2). Khung bên phải hiện các lượt check-in có ảnh của người đó trong ngày hôm nay, kèm số ảnh (khung 3)."
+        ],
+        "check": "Tên ở đầu khung ảnh đúng là người bạn chọn. Không có ảnh nghĩa là hôm nay người đó chưa gửi lượt check-in có ảnh."
+      },
+      {
+        "title": "Mở một ảnh",
+        "image": "/guides/gallery/02-mo-anh.png",
+        "alt": "Khung ảnh với các ô ảnh check-in, mỗi ô ghi giờ chụp.",
+        "width": 1280,
+        "height": 800,
+        "actions": [
+          "Mỗi ô là một lượt check-in, ghi giờ chụp (ví dụ 10:05:00).",
+          "Bấm vào ô (khung 1) để mở ảnh và thông tin chứng thực.",
+          "Muốn xem người khác, bấm tên khác ở danh sách bên trái; khung ảnh đổi ngay."
+        ],
+        "check": "Ảnh được tải khi bạn bấm mở. Nếu báo Lỗi khi tải ảnh, kiểm tra mạng rồi bấm lại."
+      },
+      {
+        "title": "Đọc chứng thực: vị trí, giờ và ảnh",
+        "image": "/guides/gallery/03-chung-thuc.png",
+        "alt": "Hộp Chứng thực Hiện trường 3 Yếu tố: tọa độ GPS và độ chính xác, thời gian chụp, ảnh hiện trường, nút Mở Google Maps và Đóng.",
+        "width": 1280,
+        "height": 800,
+        "actions": [
+          "Ô 1 (khung 1) là tọa độ GPS và độ chính xác, ví dụ ±6 m. Số càng nhỏ thì vị trí càng chính xác.",
+          "Ô 2 (khung 2) là giờ chụp theo giờ Việt Nam. Nhãn Đúng giờ hoặc Đi trễ cho biết so với giờ vào ca.",
+          "Bấm Mở Google Maps (khung 3) để xem chỗ chụp trên bản đồ ở tab mới. Ảnh hiện trường nằm phía dưới.",
+          "Bấm Đóng (khung 4), dấu X hoặc phím Esc để quay lại."
+        ],
+        "check": "Vị trí, giờ và ảnh khớp với nơi làm việc. Ảnh chỉ là bằng chứng hiện trường; việc tính công vẫn làm ở Công & Lương."
+      }
+    ]
+  }
+]

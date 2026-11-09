@@ -1,14 +1,21 @@
-import HomeDashboard from '../components/home/HomeDashboard';
+import HomeDashboard, { FinanceToday, TeamToday, Todo } from '../components/home/HomeDashboard';
+import { FINANCE_ROLES, getAccountingTasks, getMissingDocuments, getPendingAdjustments, hubKey, openTaskCount, prefetchHub } from '../api/finance';
+import { share } from '../api/cacheFirst';
 import React, { useState, useEffect, useCallback, useRef } from "react";
-import { ScrollView, RefreshControl, Animated } from "react-native";
+import { ScrollView, RefreshControl, Animated, DeviceEventEmitter } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useFocusEffect } from "@react-navigation/native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Location from "expo-location";
 import NetInfo from "@react-native-community/netinfo";
-import { getUnsyncedLocations } from "../services/LocationQueue";
+import axios from "axios";
+import { countLocationsSince, getUnsyncedLocations } from "../services/LocationQueue";
 import { getUnsyncedCheckins } from "../services/CheckinQueue";
 import { getUnsyncedAttendances } from "../services/AttendanceQueue";
+import { getAuthToken } from "../services/TokenStorage";
+import { fetchTasks } from "../services/TaskQueue";
+import { overtimeStartOf, privacyDay, SHIFT_TIMES } from "../services/ShiftPrivacy";
+import { canStartAttendance } from "../utils/trackingPolicy";
 import {
   getMyPayrollSlips,
   getMySalarySlips,
@@ -19,10 +26,53 @@ import { theme } from "../theme";
 import { isReduceMotionEnabled } from "../theme/motion";
 import { hapticFeedback } from "../utils/haptics";
 import { CUSTOM_TAB_BAR_HEIGHT } from "../navigation/AppNavigator";
+import { loadHomeToday } from "../services/HomeTodayData";
+import { buildTimeline, routeModel, RouteModel, TimelineItem } from "../utils/homeToday";
+import { ROUTE_W, ROUTE_H } from "../components/home/RouteWeek";
 
-
+const API_URL = process.env.EXPO_PUBLIC_API_URL || "https://tracking-ih70.onrender.com";
 const ATTENDANCE_STATUS_KEY = "attendance_shift_status";
 const ATTENDANCE_START_TIME_KEY = "attendance_shift_start_time";
+const APPROVER_ROLES = ['MANAGER', 'ADMIN', 'SUPER_ADMIN'];
+
+/** "HHh MMm" từ lúc vào ca, chặn 17:30 (ca có tăng ca: 22:00), trừ các khoảng tạm rời ca. */
+export function elapsedLabel(startMs: number, nowMs: number, overtime: boolean, breaks: { startTime: string; endTime?: string | null }[] = []) {
+  const cap = privacyDay(startMs) + (overtime ? SHIFT_TIMES.overtimeEnd : SHIFT_TIMES.end);
+  const now = Math.min(nowMs, cap);
+  let away = 0;
+  for (const b of breaks) {
+    const from = new Date(b.startTime).getTime(), to = b.endTime ? new Date(b.endTime).getTime() : now;
+    if (Number.isFinite(from) && Number.isFinite(to)) away += Math.max(0, to - from);
+  }
+  const diff = Math.max(0, now - startMs - away);
+  return `${String(Math.floor(diff / 3600000)).padStart(2, "0")}h ${String(Math.floor((diff % 3600000) / 60000)).padStart(2, "0")}m`;
+}
+
+/** Khối "Việc hôm nay" (IA §1, đề xuất đã duyệt): chỉ đọc API có sẵn. 403 = vai trò không dùng mục đó, bỏ qua. */
+export function buildTodos(me: { id: string; role?: string }, src: { reports?: any[] | null; leaves?: any[] | null; tasks?: any[] | null }, now = Date.now()): Todo[] {
+  const todos: Todo[] = [];
+  const today = new Date(privacyDay(now) + 25200000).toISOString().slice(0, 10);
+  if (src.reports && !src.reports.some(r => (r.userId ?? r.user?.id) === me.id && String(r.date).startsWith(today))) {
+    todos.push({ key: 'report', count: 1, tone: 'warn', title: 'Báo cáo ngày chưa gửi', sub: 'Hạn trong hôm nay', route: 'ReportScreen' });
+  }
+  if (src.leaves) {
+    const mine = src.leaves.filter(l => (l.userId ?? l.user?.id) === me.id && l.status === 'PENDING');
+    if (mine.length) todos.push({ key: 'leave', count: mine.length, tone: 'info', title: mine.length > 1 ? 'Đơn nghỉ đang chờ duyệt' : `Đơn nghỉ ${new Date(mine[0].startDate).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' })} đang chờ duyệt`, sub: 'Chờ quản lý duyệt', route: 'LeaveScreen' });
+    const toApprove = APPROVER_ROLES.includes(String(me.role || '').toUpperCase()) ? src.leaves.filter(l => (l.userId ?? l.user?.id) !== me.id && l.status === 'PENDING') : [];
+    if (toApprove.length) todos.push({ key: 'approve', count: toApprove.length, tone: 'warn', title: 'Đơn nghỉ cần bạn duyệt', sub: 'Trong phòng/đội được gán', route: 'LeaveScreen' });
+  }
+  const open = (src.tasks || []).filter(task => task?.status !== 'COMPLETED');
+  if (open.length) todos.push({ key: 'tasks', count: open.length, tone: 'mute', title: 'Công việc đang mở', sub: `${open.filter(task => task.status === 'IN_PROGRESS').length} việc đang xử lý`, route: 'TasksTab' });
+  return todos;
+}
+
+/** Đích của thẻ thông báo lương/bảng công: màn Lương mở đúng phiếu theo slipId, hoặc tháng/năm đọc từ nội dung thông báo. */
+export function noticeTarget(kind: 'salary' | 'payroll', notice: { id: string; title?: string; body?: string; data?: any; slipId?: string }) {
+  const slipId = notice.data?.slipId || notice.slipId;
+  const match = /tháng\s+(\d{1,2})\s*\/\s*(\d{4})/i.exec(`${notice.title || ''} ${notice.body || ''}`);
+  const month = notice.data?.month ?? (match ? Number(match[1]) : undefined), year = notice.data?.year ?? (match ? Number(match[2]) : undefined);
+  return { ...(kind === 'payroll' ? { tab: 'payroll' as const } : {}), ...(slipId ? { slipId } : month && year ? { month, year } : {}), notificationId: notice.id };
+}
 
 export default function HomeScreen({ navigation }: any) {
   const [profile, setProfile] = useState<any>(null);
@@ -33,19 +83,37 @@ export default function HomeScreen({ navigation }: any) {
   const [queueCount, setQueueCount] = useState<number>(0);
   const [hasLocationPerm, setHasLocationPerm] = useState(true);
   const [elapsedTime, setElapsedTime] = useState("00h 00m");
-
-  // Check-in transition state: 'idle' | 'processing' | 'success'
-  const [checkinStage, setCheckinStage] = useState<'idle' | 'processing' | 'success'>('idle');
+  const [now, setNow] = useState(Date.now());
+  const [todos, setTodos] = useState<Todo[] | null>(null);
+  const [todoError, setTodoError] = useState(false);
 
   // Payroll & Salary alerts and unread status
   const [hasUnreadPayroll, setHasUnreadPayroll] = useState(false);
   const [payrollNotification, setPayrollNotification] = useState<any>(null);
   const [hasUnreadSalary, setHasUnreadSalary] = useState(false);
   const [salaryNotification, setSalaryNotification] = useState<any>(null);
+  const [noticeError, setNoticeError] = useState<unknown>(undefined);
+  // Direction A Hôm nay: facts already on the phone or behind existing read APIs.
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [shiftStart, setShiftStart] = useState<number | null>(null);
+  const [breakMinutes, setBreakMinutes] = useState(0);
+  const [overtimeStart, setOvertimeStart] = useState<number | null>(null);
+  const [pointsToday, setPointsToday] = useState<number | null>(null);
+  const [salary, setSalary] = useState<{ month: number; year: number; net?: number | null } | null | undefined>(undefined);
+  const [timesheet, setTimesheet] = useState<{ month: number; year: number; actual?: number | null; standard?: number | null } | null | undefined>(undefined);
+  const [payError, setPayError] = useState(false);
+  const [team, setTeam] = useState<TeamToday | null>(null);
+  const [teamError, setTeamError] = useState(false);
+  const [finance, setFinance] = useState<FinanceToday | null | undefined>(undefined);
+  const [financeError, setFinanceError] = useState(false);
+  // Ideas 1–4: timeline, mini route and week strip, all read from this phone.
+  const [timeline, setTimeline] = useState<TimelineItem[] | null>(null);
+  const [route, setRoute] = useState<RouteModel | null>(null);
+  const [routeCheckins, setRouteCheckins] = useState(0);
+  const [weekStarts, setWeekStarts] = useState<number[]>([]);
 
   const fadeAnim = useRef(new Animated.Value(1)).current;
   const slideAnim = useRef(new Animated.Value(0)).current;
-  const successScaleAnim = useRef(new Animated.Value(0)).current;
   const runEntranceAnimation = useCallback(() => {
     if (isReduceMotionEnabled()) { fadeAnim.setValue(1); slideAnim.setValue(0); return; }
     fadeAnim.setValue(0); slideAnim.setValue(8);
@@ -58,46 +126,22 @@ export default function HomeScreen({ navigation }: any) {
   }, [fadeAnim, slideAnim]);
 
   const updateElapsedTime = useCallback(async () => {
-    const startTimeStr = await AsyncStorage.getItem(ATTENDANCE_START_TIME_KEY);
-    if (startTimeStr) {
-      const startMs = parseInt(startTimeStr, 10);
-      let nowMs = Date.now();
-
-      const savedStatus = await AsyncStorage.getItem(ATTENDANCE_STATUS_KEY);
-      const isOvertime = savedStatus === "OVERTIME";
-
-      const vnStartMs = startMs + 25200000; // UTC+7
-      const vnDayStartMs = vnStartMs - (vnStartMs % 86400000);
-      const cutoffHours = isOvertime ? 22 : 17.5;
-      const vnCutoffMs = vnDayStartMs + (cutoffHours * 3600000);
-      const capMs = vnCutoffMs - 25200000;
-
-      if (nowMs > capMs) {
-        nowMs = capMs;
-      }
-
-      // Trừ đi thời gian của các khoảng tạm rời ca (breaks)
-      let breakDurationMs = 0;
-      try {
-        const breaksStr = await AsyncStorage.getItem("attendance_shift_breaks");
-        if (breaksStr) {
-          const list = JSON.parse(breaksStr);
-          for (const b of list) {
-            const bStart = new Date(b.startTime).getTime();
-            const bEnd = b.endTime ? new Date(b.endTime).getTime() : nowMs;
-            breakDurationMs += Math.max(0, bEnd - bStart);
-          }
-        }
-      } catch {}
-
-      let diffMs = nowMs - startMs - breakDurationMs;
-      if (diffMs < 0) diffMs = 0;
-      const h = Math.floor(diffMs / 3600000);
-      const m = Math.floor((diffMs % 3600000) / 60000);
-      setElapsedTime(
-        `${h.toString().padStart(2, "0")}h ${m.toString().padStart(2, "0")}m`,
-      );
-    }
+    const [startTimeStr, savedStatus, overtimeStart, breaksStr] = await Promise.all([
+      AsyncStorage.getItem(ATTENDANCE_START_TIME_KEY), AsyncStorage.getItem(ATTENDANCE_STATUS_KEY),
+      AsyncStorage.getItem("attendance_shift_overtime_start"), AsyncStorage.getItem("attendance_shift_breaks"),
+    ]);
+    if (!startTimeStr) return;
+    let breaks = [];
+    try { breaks = breaksStr ? JSON.parse(breaksStr) : []; } catch {}
+    const start = parseInt(startTimeStr, 10), list = Array.isArray(breaks) ? breaks : [], nowMs = Date.now();
+    setElapsedTime(elapsedLabel(start, nowMs, savedStatus === "OVERTIME" || !!overtimeStart, list));
+    if (!isMounted.current) return;
+    setShiftStart(Number.isFinite(start) ? start : null);
+    setOvertimeStart(Number.isFinite(start) ? overtimeStartOf(savedStatus, start, overtimeStart) : null);
+    setBreakMinutes(Math.round(list.reduce((sum: number, b: any) => {
+      const from = new Date(b?.startTime).getTime(), to = b?.endTime ? new Date(b.endTime).getTime() : nowMs;
+      return Number.isFinite(from) && Number.isFinite(to) ? sum + Math.max(0, to - from) : sum;
+    }, 0) / 60000));
   }, []);
 
   const isMounted = useRef(true);
@@ -112,7 +156,6 @@ export default function HomeScreen({ navigation }: any) {
   }, [runEntranceAnimation]);
 
   const loadData = useCallback(async () => {
-    const t0 = Date.now();
     try {
       const [cachedUser, savedStatus, permResult, net] = await Promise.all([
         AsyncStorage.getItem("user"),
@@ -129,7 +172,7 @@ export default function HomeScreen({ navigation }: any) {
             currentUser = parsed;
             if (isMounted.current)
               setProfile((prev: any) =>
-                !prev || prev.id !== parsed.id ? parsed : prev,
+                !prev || prev.id !== parsed.id || prev.role !== parsed.role ? parsed : prev,
               );
           }
         } catch (e) {}
@@ -138,6 +181,7 @@ export default function HomeScreen({ navigation }: any) {
       if (isMounted.current && savedStatus) setShiftStatus(savedStatus);
       if (isMounted.current) setHasLocationPerm(permResult.status === "granted");
       if (isMounted.current) setIsOnline(!!net.isConnected);
+      if (isMounted.current) setNow(Date.now());
 
       if (currentUser?.id) {
         const [locs, chks, atts] = await Promise.all([
@@ -147,11 +191,24 @@ export default function HomeScreen({ navigation }: any) {
         ]);
         if (isMounted.current)
           setQueueCount(locs.length + chks.length + atts.length);
+        const points = await countLocationsSince(currentUser.id, new Date(privacyDay()).toISOString()).catch(() => null);
+        if (isMounted.current) setPointsToday(points);
+        try {
+          const today = await loadHomeToday(currentUser.id);
+          if (isMounted.current) {
+            const nowMs = Date.now();
+            const checkins = (today.checkins || []).filter(row => Date.parse(row.deviceTime) >= privacyDay(nowMs));
+            setTimeline(buildTimeline(today, nowMs));
+            setRoute(routeModel(today.points, ROUTE_W, ROUTE_H, checkins as any[]));
+            setRouteCheckins(checkins.length);
+            setWeekStarts(today.weekStarts);
+          }
+        } catch { if (isMounted.current) setTimeline(prev => prev ?? []); }
       }
 
       if ((savedStatus === "ACTIVE" || savedStatus === "ON_BREAK" || savedStatus === "OVERTIME") && isMounted.current) {
         await updateElapsedTime();
-      }
+      } else if (isMounted.current) { setShiftStart(null); setBreakMinutes(0); setOvertimeStart(null); }
     } catch (e) {
     } finally {
       if (isMounted.current) {
@@ -162,11 +219,12 @@ export default function HomeScreen({ navigation }: any) {
   }, [updateElapsedTime]);
 
   const checkPayrollAlerts = useCallback(async () => {
+    let notifError: unknown = undefined;
     try {
       const [slips, salarySlips, notifs, lastSeenId, lastSeenSalaryId] = await Promise.all([
-        getMyPayrollSlips().catch(() => []),
-        getMySalarySlips().catch(() => []),
-        getMyNotifications().catch(() => []),
+        getMyPayrollSlips().catch(() => null),
+        getMySalarySlips().catch(() => null),
+        getMyNotifications().catch((e) => { notifError = e ?? new Error('Network Error'); return null; }),
         AsyncStorage.getItem('last_seen_payroll_slip_id').catch(() => null),
         AsyncStorage.getItem('last_seen_salary_slip_id').catch(() => null),
       ]);
@@ -184,7 +242,13 @@ export default function HomeScreen({ navigation }: any) {
           setHasUnreadSalary(false);
         }
 
+        // "Tháng này": newest published salary slip and timesheet; a failed load is shown as an error, not "Chưa có".
+        setPayError(!Array.isArray(slips) || !Array.isArray(salarySlips));
+        if (Array.isArray(salarySlips)) setSalary(salarySlips[0] ? { month: salarySlips[0].month, year: salarySlips[0].year, net: salarySlips[0].netSalary } : null);
+        if (Array.isArray(slips)) setTimesheet(slips[0] ? { month: slips[0].month, year: slips[0].year, actual: slips[0].actualWorkDays, standard: slips[0].standardWorkDays } : null);
+
         if (Array.isArray(notifs)) {
+          setUnreadCount(notifs.filter((n: any) => !n.isRead).length);
           const unreadSalary = notifs.find(
             (n: any) => n.type === 'SALARY_SLIP' && !n.isRead
           );
@@ -195,55 +259,86 @@ export default function HomeScreen({ navigation }: any) {
           );
           setPayrollNotification(unreadPayroll || null);
         }
+        // Lỗi tải thông báo hiện thành lỗi (kèm Thử lại), không che thành "Mọi thứ đã sẵn sàng".
+        setNoticeError(notifError);
       }
     } catch (e) {}
+  }, []);
+
+  const loadTodos = useCallback(async () => {
+    try {
+      const user = JSON.parse(await AsyncStorage.getItem("user") || "null");
+      if (!user?.id) { if (isMounted.current) { setTodos([]); setTodoError(false); } return; }
+      const token = await getAuthToken();
+      const config = { headers: { Authorization: `Bearer ${token}` }, timeout: 20000 };
+      let failures = 0;
+      // 403: vai trò không có quyền mục đó → không phải lỗi, chỉ không có dòng việc.
+      const list = (path: string) => axios.get(`${API_URL}/api/v1/${path}`, config).then(r => (Array.isArray(r.data?.data) ? r.data.data : [])).catch((e: any) => { if (e?.response?.status !== 403) failures++; return null; });
+      const [reports, leaves, tasks] = await Promise.all([
+        list('reports'), list('leaves'),
+        fetchTasks(user.id).catch(() => null),
+      ]);
+      if (!isMounted.current) return;
+      // Cả báo cáo và đơn nghỉ đều lỗi mạng/máy chủ → hiện lỗi + Thử lại thay vì danh sách thiếu.
+      setTodoError(failures >= 2);
+      setTodos(buildTodos(user, { reports, leaves, tasks }));
+    } catch {
+      if (isMounted.current) { setTodoError(true); setTodos([]); }
+    }
+  }, []);
+
+  /** Đội hôm nay (quản lý/admin): same GET /admin/dashboard as the Đội tab; 403 hides the block. */
+  const loadTeam = useCallback(async () => {
+    try {
+      const user = JSON.parse(await AsyncStorage.getItem("user") || "null");
+      if (!APPROVER_ROLES.includes(String(user?.role || '').toUpperCase())) { if (isMounted.current) { setTeam(null); setTeamError(false); } return; }
+      const token = await getAuthToken();
+      const { data } = await axios.get(`${API_URL}/api/v1/admin/dashboard`, { headers: { Authorization: `Bearer ${token}` }, timeout: 20000 });
+      if (!isMounted.current) return;
+      setTeam({ total: Number(data?.totalEmployees) || 0, checkedIn: Number(data?.checkedIn ?? data?.working) || 0, notCheckedIn: Number(data?.notCheckedIn ?? data?.offline) || 0, stale: Number(data?.staleCount ?? data?.idle) || 0 });
+      setTeamError(false);
+    } catch (e: any) {
+      if (!isMounted.current) return;
+      setTeam(null); setTeamError(e?.response?.status !== 403);
+    }
+  }, []);
+
+  /** Kế toán hôm nay (ACCOUNTANT / SUPER_ADMIN): the same reads as the Kế toán tab; 403 hides the card. */
+  const loadFinance = useCallback(async () => {
+    try {
+      const user = JSON.parse(await AsyncStorage.getItem("user") || "null");
+      const role = String(user?.role || '').toUpperCase();
+      if (!FINANCE_ROLES.includes(role)) { if (isMounted.current) { setFinance(undefined); setFinanceError(false); } return; }
+      if (isMounted.current) setFinance(prev => prev ?? null);
+      // Same requests (and kept answers) as the Kế toán hub, so opening it right after shows these at once.
+      const [groups, missing, adjustments] = await Promise.all([
+        share(hubKey(user?.id, 'tasks'), getAccountingTasks), share(hubKey(user?.id, 'missing'), getMissingDocuments),
+        role === 'SUPER_ADMIN' ? share(hubKey(user?.id, 'adjustments'), getPendingAdjustments).then(list => list.length) : Promise.resolve(null),
+      ]);
+      if (!isMounted.current) return;
+      setFinance({ tasks: openTaskCount(groups), missing: missing.length, adjustments, route: role === 'ACCOUNTANT' ? 'FinanceTab' : 'Finance' });
+      setFinanceError(false);
+      prefetchHub(user?.id, role);
+    } catch (e: any) {
+      if (!isMounted.current) return;
+      if (e?.response?.status === 403) { setFinance(undefined); setFinanceError(false); } else setFinanceError(true);
+    }
   }, []);
 
   useFocusEffect(
     useCallback(() => {
       loadData();
       checkPayrollAlerts();
-    }, [loadData, checkPayrollAlerts])
+      loadTodos();
+      loadTeam();
+      loadFinance();
+    }, [loadData, checkPayrollAlerts, loadTodos, loadTeam, loadFinance])
   );
 
-  const handleCheckinPress = () => {
-    if (isActive) {
-      hapticFeedback.touch();
-      navigation.navigate("TrackingTab");
-      return;
-    }
-
-    if (checkinStage !== 'idle') return;
-
-    hapticFeedback.action();
-    setCheckinStage('processing');
-
-    setTimeout(() => {
-      if (!isMounted.current) return;
-      setCheckinStage('success');
-      successScaleAnim.setValue(0);
-
-      hapticFeedback.success();
-
-      Animated.spring(successScaleAnim, {
-        toValue: 1,
-        friction: 5,
-        tension: 60,
-        useNativeDriver: true,
-      }).start();
-
-      setTimeout(() => {
-        if (!isMounted.current) return;
-        navigation.navigate("TrackingTab");
-        setTimeout(() => {
-          if (isMounted.current) {
-            setCheckinStage('idle');
-            successScaleAnim.setValue(0);
-          }
-        }, 600);
-      }, 700);
-    }, 450);
-  };
+  useEffect(() => {
+    const subscription = DeviceEventEmitter.addListener('payroll-data-changed', checkPayrollAlerts);
+    return () => subscription.remove();
+  }, [checkPayrollAlerts]);
 
   useEffect(() => {
     loadData();
@@ -253,35 +348,57 @@ export default function HomeScreen({ navigation }: any) {
     const unsubscribeFocus = navigation.addListener("focus", () => {
       if (isMounted.current) loadData();
     });
+    // Đồng hồ ca và khung vào ca thay đổi theo phút.
+    const timer = setInterval(() => { if (isMounted.current) loadData(); }, 60000);
     return () => {
       unsubscribeNet();
       unsubscribeFocus();
+      clearInterval(timer);
     };
   }, [loadData, navigation]);
 
-  const isActive = shiftStatus === "ACTIVE" || shiftStatus === "ON_BREAK" || shiftStatus === "OVERTIME";
+  const refresh = () => { setRefreshing(true); loadData(); checkPayrollAlerts(); loadTodos(); loadTeam(); loadFinance(); };
+
+  // Cùng luồng với tab Ca làm: TrackingScreen nhận yêu cầu và chạy handleStartShift (quyền → GPS → API → lưu).
+  const handleStartPress = () => {
+    hapticFeedback.action();
+    navigation.navigate("TrackingTab", { startShift: Date.now() });
+  };
+  // "Check-in ảnh" ở Hôm nay: Ca làm nhận yêu cầu và mở camera (cùng luồng, cùng điều kiện chặn của nút ở Ca làm).
+  const handleCheckinPress = () => {
+    hapticFeedback.action();
+    navigation.navigate("TrackingTab", { openCheckin: Date.now() });
+  };
 
   const openNotice = (kind: 'salary' | 'payroll') => {
     const notice = kind === 'salary' ? salaryNotification : payrollNotification;
     if (!notice) return;
     hapticFeedback.action();
     markNotificationRead(notice.id).catch(() => {});
-    const slipId = notice.data?.slipId || notice.slipId;
     if (kind === 'salary') setSalaryNotification(null); else setPayrollNotification(null);
-    if (slipId) navigation.navigate(kind === 'salary' ? 'SalaryDetail' : 'PayrollDetail', { slipId, notificationId: notice.id });
-    else navigation.navigate(kind === 'salary' ? 'SalaryList' : 'PayrollList');
+    navigation.navigate('SalaryList', noticeTarget(kind, notice));
   };
   const notices = [
-    ...(salaryNotification ? [{ id: salaryNotification.id, title: salaryNotification.title, body: salaryNotification.body, onPress: () => openNotice('salary') }] : []),
-    ...(payrollNotification ? [{ id: payrollNotification.id, title: payrollNotification.title, body: payrollNotification.body, onPress: () => openNotice('payroll') }] : []),
+    ...(salaryNotification ? [{ id: salaryNotification.id, kind: 'Phiếu lương', title: salaryNotification.title, body: salaryNotification.body, onPress: () => openNotice('salary') }] : []),
+    ...(payrollNotification ? [{ id: payrollNotification.id, kind: 'Bảng công', title: payrollNotification.title, body: payrollNotification.body, onPress: () => openNotice('payroll') }] : []),
   ];
-  return <SafeAreaView style={{ flex: 1 }} edges={['top', 'left', 'right']}>
-    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: CUSTOM_TAB_BAR_HEIGHT + 36 }} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); loadData(); }} tintColor={theme.colors.primary} />}>
+  // White behind the status bar (joins the white app bar of Hôm nay, the app's dark status-bar default); the page is the canvas.
+  return <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.surface }} edges={['top', 'left', 'right']}>
+    <ScrollView style={{ flex: 1, backgroundColor: theme.colors.canvas }} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: CUSTOM_TAB_BAR_HEIGHT + 36 }} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={theme.colors.navy} />}>
       <Animated.View style={{ opacity: fadeAnim, transform: [{ translateY: slideAnim }] }}>
-        <HomeDashboard name={profile?.fullName || profile?.username || 'Bạn'} employeeCode={profile?.employeeCode} avatarUrl={profile?.avatarUrl}
+        <HomeDashboard ownerId={profile?.id} name={profile?.fullName || profile?.username || 'Bạn'} avatarUrl={profile?.avatarUrl}
           status={shiftStatus} elapsed={elapsedTime} online={isOnline} pending={queueCount} locationPermission={hasLocationPerm} loading={isLoading && !profile}
-          stage={checkinStage} salaryUnread={hasUnreadSalary} payrollUnread={hasUnreadPayroll} showStaff={profile?.role !== 'EMPLOYEE'} notices={notices}
-          onWork={handleCheckinPress} onNavigate={route => { hapticFeedback.touch(); navigation.navigate(route); }} />
+          canStart={canStartAttendance(now, profile?.role || '')}
+          salaryUnread={hasUnreadSalary} payrollUnread={hasUnreadPayroll} showStaff={profile?.role !== 'EMPLOYEE'}
+          notices={notices} noticeError={noticeError} onRetryNotices={checkPayrollAlerts}
+          todos={todos} todoError={todoError} onRetryTodos={loadTodos}
+          now={now} unreadCount={unreadCount} shiftStart={shiftStart} breakMinutes={breakMinutes} overtimeStart={overtimeStart}
+          shiftless={!!profile?.allowTrackingWithoutShift} pointsToday={pointsToday}
+          salary={salary} timesheet={timesheet} payError={payError}
+          team={team} teamError={teamError} onRetryTeam={loadTeam}
+          finance={finance} financeError={financeError} onRetryFinance={loadFinance}
+          onCheckin={handleCheckinPress} timeline={timeline} route={route} routeCheckins={routeCheckins} weekStarts={weekStarts}
+          onStart={handleStartPress} onRefresh={refresh} onNavigate={route => { hapticFeedback.touch(); navigation.navigate(route); }} />
       </Animated.View>
     </ScrollView>
   </SafeAreaView>;

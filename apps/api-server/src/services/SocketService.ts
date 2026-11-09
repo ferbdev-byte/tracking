@@ -1,12 +1,16 @@
+import { resolveAuthSession } from './AuthSessions';
 import { Server, Socket } from 'socket.io';
 import { prisma } from '../db';
 import { AuthUser } from './AuthorizationService';
 import jwt from 'jsonwebtoken';
 import { isPointInPolygon } from '../utils/geo';
+import { privateLiveEvent, loadLiveSubject, canTrackLiveAt, LiveSubject } from '../utils/liveTrackingPrivacy';
+import { rejectLiveGpsPoint as rejectGpsPoint } from './DeveloperGpsPrivacy';
 
 export class SocketService {
   private io: Server;
   private activeLocationUsers = new Map<string, number>();
+  private presenceSockets = new Map<string, Set<string>>();
   private readonly MAX_TRACKED_USERS = 500;
 
   constructor(io: Server) {
@@ -89,14 +93,31 @@ export class SocketService {
    *  - Admin room of Employee A's organization
    *  - Manager rooms for Employee A's department/team
    */
-  emitToAuthorizedScope(
+  async emitToAuthorizedScope(
     event: string,
     data: any,
     resourceOrgId: string,
     resourceOwnerId?: string,
     resourceDepartmentId?: string | null,
-    resourceTeamId?: string | null
+    resourceTeamId?: string | null,
+    liveSubject?: LiveSubject
   ) {
+    // Location events follow the shared tracking rule for their owner (overtime to 22:00, shiftless flag).
+    if (!liveSubject && ['user_location_update', 'user_locations_batch'].includes(event) && (resourceOwnerId || data?.userId)) {
+      const firstPoint = event === 'user_locations_batch' ? Math.min(...(data?.locations || []).map((p: any) => new Date(p.deviceTime).getTime())) : new Date(data?.deviceTime).getTime();
+      try { liveSubject = await loadLiveSubject(resourceOrgId, resourceOwnerId || data.userId, Number.isFinite(firstPoint) ? firstPoint : Date.now()); } catch { return; }
+    }
+    data = privateLiveEvent(event, data, Date.now(), liveSubject);
+    if (data === null) return;
+    const gpsOwnerId = resourceOwnerId || data?.userId;
+    if (gpsOwnerId && ['user_location_update', 'new_checkin', 'new_activity', 'geofence_violation'].includes(event)) {
+      try {
+        if (await rejectGpsPoint(resourceOrgId, gpsOwnerId, new Date(data.deviceTime || data.timestamp || Date.now()).getTime())) {
+          if (event === 'user_location_update') return;
+          data = { ...data, latitude: null, longitude: null };
+        }
+      } catch { return; }
+    }
     const orgPrefix = `org:${resourceOrgId}`;
 
     let target = this.io.to(`${orgPrefix}:admins`);
@@ -135,7 +156,7 @@ export class SocketService {
 
       const payload = jwt.verify(token, secret, {
         algorithms: ['HS256']
-      }) as { userId: string; iat?: number };
+      }) as { userId: string; iat?: number; exp?: number };
       
       const user = await prisma.user.findUnique({
         where: { id: payload.userId },
@@ -161,6 +182,9 @@ export class SocketService {
         return;
       }
 
+      const authSession = await resolveAuthSession(token, user, payload.exp);
+      if (authSession) await socket.join(`auth-session:${authSession.id}`);
+
       const authUser: AuthUser = {
         id: user.id,
         organizationId: user.organizationId,
@@ -171,13 +195,19 @@ export class SocketService {
         allowTrackingWithoutShift: user.allowTrackingWithoutShift ?? false
       };
 
+      if (socket.disconnected) return;
       (socket as any).authUser = authUser;
 
       const rooms = await this.getAuthorizedRooms(authUser);
       rooms.forEach(room => socket.join(room));
 
-      // Emit ONLINE presence
-      this.emitToAuthorizedScope(
+      const presenceKey = `${authUser.organizationId}:${authUser.id}`;
+      const connections = this.presenceSockets.get(presenceKey) || new Set<string>();
+      const firstConnection = connections.size === 0;
+      connections.add(socket.id);
+      this.presenceSockets.set(presenceKey, connections);
+      // Presence belongs to the user, not to an individual tab or reconnecting socket.
+      if (firstConnection) this.emitToAuthorizedScope(
         'user_presence',
         { userId: authUser.id, isOnline: true, timestamp: new Date() },
         authUser.organizationId,
@@ -187,7 +217,10 @@ export class SocketService {
       );
 
       socket.on('disconnect', () => {
-        // Emit OFFLINE presence
+        const remaining = this.presenceSockets.get(presenceKey);
+        if (!remaining?.delete(socket.id) || remaining.size > 0) return;
+        this.presenceSockets.delete(presenceKey);
+        // Only the last connection going away changes user presence.
         this.emitToAuthorizedScope(
           'user_presence',
           { userId: authUser.id, isOnline: false, timestamp: new Date() },
@@ -197,6 +230,23 @@ export class SocketService {
           authUser.teamId
         );
       });
+
+      // Re-check on each packet and periodically for receive-only clients on another process.
+      let checkingSession = false;
+      const validateSession = async () => {
+        if (checkingSession || socket.disconnected) return;
+        checkingSession = true;
+        try { await resolveAuthSession(token, user, payload.exp); }
+        catch { socket.disconnect(true); }
+        finally { checkingSession = false; }
+      };
+      socket.use(async (_packet, next) => {
+        try { await resolveAuthSession(token, user, payload.exp); next(); }
+        catch { socket.disconnect(true); next(new Error('SESSION_REVOKED')); }
+      });
+      const sessionTimer = setInterval(() => { void validateSession(); }, 15000);
+      sessionTimer.unref();
+      socket.on('disconnect', () => clearInterval(sessionTimer));
 
       // Per-socket rate limiter timestamp to prevent WebSocket flooding / event loop starvation
       let lastLocationUpdateAt = 0;
@@ -228,6 +278,12 @@ export class SocketService {
           }
         }
 
+        try {
+          if (await rejectGpsPoint(authUser.organizationId, authUser.id, new Date(deviceTime).getTime())) return;
+        } catch { return; }
+        let liveSubject: LiveSubject;
+        try { liveSubject = await loadLiveSubject(authUser.organizationId, authUser.id, deviceTime); } catch { return; }
+        if (!canTrackLiveAt(liveSubject, deviceTime) || !canTrackLiveAt(liveSubject, now)) return;
         this.recordLocationActivity(authUser.id);
         this.emitToAuthorizedScope(
           'user_location_update',
@@ -242,7 +298,8 @@ export class SocketService {
           authUser.organizationId,
           authUser.id,
           authUser.departmentId,
-          authUser.teamId
+          authUser.teamId,
+          liveSubject
         );
 
         // [NEW] GEOFENCE VIOLATION CHECK (REAL-TIME)
@@ -297,7 +354,7 @@ export class SocketService {
    */
   disconnectUserSockets(organizationId: string, userId: string): void {
     const userRoom = `org:${organizationId}:user:${userId}`;
-    this.io.to(userRoom).emit('force_logout');
+    this.io.to(userRoom).emit('force_logout', { userId });
     this.io.in(userRoom).disconnectSockets(true);
   }
 }

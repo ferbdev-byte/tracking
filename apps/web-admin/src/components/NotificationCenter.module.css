@@ -1,0 +1,46 @@
+/* Ngăn Trung tâm thông báo (Calm Enterprise): <dialog> modal dính phải 540 px trên desktop, toàn màn hình trên mobile.
+   Token sáng qua class fp-calm đặt trên chính <dialog> (top layer vẫn kế thừa biến từ cây DOM). */
+.drawer {
+  position: fixed;
+  inset: 0 0 0 auto;
+  margin: 0;
+  width: min(540px, 100vw);
+  height: 100dvh;
+  max-width: 100vw;
+  max-height: 100dvh;
+  padding: 0;
+  border: 0;
+  border-left: 1px solid var(--calm-line);
+  background: var(--calm-surface);
+  color: var(--calm-ink);
+  box-shadow: -8px 0 32px rgba(18, 26, 43, 0.16);
+  font-size: 14px;
+  line-height: 20px;
+  overflow: hidden;
+}
+.drawer[open] {
+  display: flex;
+  flex-direction: column;
+  animation: arrive 0.18s ease-out;
+}
+.drawer::backdrop { background: rgba(18, 26, 43, 0.35); }
+@keyframes arrive {
+  from { transform: translateX(20px); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+@media (max-width: 767.98px) {
+  .drawer {
+    inset: 0;
+    width: 100vw;
+    border-left: 0;
+    box-shadow: none;
+  }
+  .drawer[open] { animation: arriveUp 0.18s ease-out; }
+  @keyframes arriveUp {
+    from { transform: translateY(16px); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .drawer[open] { animation: none; }
+}

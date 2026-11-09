@@ -1,0 +1,46 @@
+.card {
+  isolation: isolate;
+  animation: assistant-enter 240ms cubic-bezier(.2, .7, .2, 1) both;
+}
+
+.signalTrack {
+  position: absolute;
+  inset: 0 16px auto;
+  height: 1px;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.signalTrack::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent 20%, rgba(27, 47, 91, .55) 50%, transparent 80%);
+  opacity: 0;
+  animation: assistant-scan 4.5s ease-in-out 2;
+}
+
+.statusDot {
+  animation: assistant-status 3s ease-in-out 2;
+}
+
+@keyframes assistant-enter {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes assistant-scan {
+  0%, 45% { opacity: 0; transform: translateX(-110%); }
+  55% { opacity: .7; }
+  85% { opacity: .7; }
+  100% { opacity: 0; transform: translateX(110%); }
+}
+
+@keyframes assistant-status {
+  0%, 100% { opacity: 1; }
+  50% { opacity: .45; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card, .signalTrack::after, .statusDot { animation: none; }
+}

@@ -1,0 +1,12 @@
+/**
+ * The three parts of the employee's Lương screen in the web's Công & Lương colours (owner 07/11/2026 "design lại công và lương"):
+ * Phiếu lương green like the web's "Lập & gửi lương", Bảng công blue like "Kiểm tra chấm công", Ứng lương in the hub's
+ * "Ứng và công nợ" colour. Pure data: tests/mobile-pay.test.cjs checks every pair still reads 4.5:1.
+ */
+import { HUB_PARTS, tint, type HubTint } from './hub';
+
+export const PAY_TINTS: Record<'salary' | 'payroll' | 'advance', HubTint> = {
+  salary: tint('#0F6E56', '#E1F5EE'),
+  payroll: tint('#185FA5', '#E6F1FB'),
+  advance: HUB_PARTS.advance,
+};

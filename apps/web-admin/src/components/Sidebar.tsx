@@ -7,17 +7,18 @@ import { useState, useEffect, useCallback } from 'react';
 import { getUserInfo, authFetch, canViewHelp } from '../lib/auth';
 import { operationalFetch } from '../lib/operationalCache';
 import { useVisibilityInterval } from '../hooks/useVisibilityInterval';
-import { LayoutDashboard, ClipboardList, Users, Building2, LogOut, Radar, Image as ImageIcon, CalendarDays, BarChart2, BookOpen, History, Activity, ShieldAlert } from 'lucide-react';
+import { LayoutDashboard, ClipboardList, Users, Building2, LogOut, Radar, Image as ImageIcon, CalendarDays, BarChart2, BookOpen, History, Wallet, Activity, ShieldAlert } from 'lucide-react';
 import { BRANDING } from '@/config/branding';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
 const navItems = [
   { name: 'Bảng điều khiển', href: '/', icon: LayoutDashboard },
-  { name: 'Đối soát', href: '/reconciliation', icon: ClipboardList },
-  { name: 'Xin phép', href: '/leaves', icon: CalendarDays, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER'], badgeKey: 'leaves' },
+  { name: 'Kế toán nội bộ', href: '/accounting', icon: Wallet, roles: ['ACCOUNTANT', 'SUPER_ADMIN'] },
+  { name: 'Công & Lương', href: '/timesheets', icon: ClipboardList },
+  { name: 'Đơn nghỉ phép', href: '/leaves', icon: CalendarDays, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER'], badgeKey: 'leaves' },
   { name: 'Báo cáo', href: '/reports', icon: BarChart2, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER'] },
-  { name: 'Tổ chức', href: '/organization', icon: Building2, roles: ['SUPER_ADMIN', 'ADMIN'] },
+  { name: 'Phòng ban & Đội nhóm', href: '/organization', icon: Building2, roles: ['SUPER_ADMIN', 'ADMIN'] },
   { name: 'Tài khoản', href: '/accounts', icon: Users, roles: ['SUPER_ADMIN', 'ADMIN'] },
   { name: 'Nhật ký', href: '/audit-log', icon: History, roles: ['IT', 'SUPER_ADMIN', 'ADMIN'] },
   { name: 'Dev', href: '/dev', icon: Activity, devOnly: true },
@@ -97,11 +98,11 @@ export default function Sidebar() {
 
       {/* Navigation */}
       <nav
-        className="flex-1 flex flex-row md:flex-col justify-around md:justify-start items-center md:items-stretch overflow-x-auto md:overflow-y-auto px-2 md:py-6 md:px-4 md:gap-2"
-        role="navigation"
+        className="flex-1 flex flex-row md:flex-col justify-around md:justify-start items-center md:items-stretch overflow-x-auto md:overflow-y-auto px-2 md:py-6 md:px-4 md:gap-1.5"
+        aria-label="Menu chính"
       >
         {visibleNavItems.map((item) => {
-          const isActive = pathname === item.href;
+          const isActive = item.href === '/' ? pathname === '/' : pathname === item.href || pathname.startsWith(`${item.href}/`);
           const badgeCount = item.badgeKey === 'leaves' ? pendingLeaveCount : 0;
 
           return (
@@ -110,14 +111,11 @@ export default function Sidebar() {
               href={item.href}
               aria-label={item.name}
               aria-current={isActive ? 'page' : undefined}
-              className={`flex items-center justify-between p-3 md:px-3.5 md:py-3 rounded-xl transition-all duration-200 outline-none focus-visible:ring-2 focus-visible:ring-[var(--fp-accent)] ${
-                isActive 
-                  ? 'bg-[var(--fp-accent)] text-white shadow-md' 
-                  : 'text-[var(--fp-text-secondary)] hover:bg-[var(--fp-bg-hover)] hover:text-white'
+              className={`flex items-center justify-between min-h-11 min-w-11 p-3 md:px-3.5 md:py-2.5 rounded-xl transition-colors duration-150 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[var(--fp-accent)] ${
+                isActive
+                  ? 'bg-[var(--fp-accent-subtle)] text-[#ffba91] border border-[var(--fp-accent-border)] shadow-[inset_3px_0_#fa7d41]'
+                  : 'border border-transparent text-[var(--fp-text-secondary)] hover:bg-[var(--fp-bg-hover)] hover:text-white'
               }`}
-              style={{
-                boxShadow: isActive ? '0 4px 14px var(--fp-accent-glow)' : 'none'
-              }}
             >
               <div className="flex items-center gap-3 min-w-0">
                 <item.icon
@@ -126,13 +124,13 @@ export default function Sidebar() {
                   strokeWidth={isActive ? 2.5 : 2}
                   aria-hidden="true"
                 />
-                <span className="min-w-0 font-medium text-[15px] truncate hidden md:block tracking-wide">
+                <span className="min-w-0 font-medium text-sm truncate hidden md:block">
                   {item.name}
                 </span>
               </div>
 
               {badgeCount > 0 && (
-                <span className="hidden md:inline-flex items-center justify-center px-1.5 py-0.5 text-[11px] font-bold rounded-full bg-rose-500 text-white shrink-0 shadow-sm animate-pulse">
+                <span className="hidden md:inline-flex items-center justify-center px-1.5 py-0.5 text-[11px] font-bold tabular-nums rounded-full bg-rose-600 text-white shrink-0 shadow-sm motion-safe:animate-pulse">
                   {badgeCount > 99 ? '99+' : badgeCount}
                 </span>
               )}
@@ -148,16 +146,16 @@ export default function Sidebar() {
       >
         <button
           onClick={() => {
-            import('../lib/auth').then(({ removeToken }) => {
-              removeToken();
+            import('../lib/auth').then(async ({ logoutCurrentSession }) => {
+              await logoutCurrentSession();
               window.location.href = '/login';
             });
           }}
           aria-label="Đăng xuất"
-          className="w-full flex items-center justify-center md:justify-start gap-3 p-3 md:px-3.5 md:py-3 rounded-xl text-[var(--fp-text-muted)] hover:bg-[var(--fp-offline-bg)] hover:text-[var(--fp-offline)] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[var(--fp-offline)]"
+          className="w-full min-h-11 min-w-11 flex items-center justify-center md:justify-start gap-3 p-3 md:px-3.5 md:py-2.5 rounded-xl cursor-pointer text-[var(--fp-text-muted)] hover:bg-[var(--fp-offline-bg)] hover:text-[var(--fp-offline)] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[var(--fp-offline)]"
         >
           <LogOut size={18} strokeWidth={2} className="shrink-0" aria-hidden="true" />
-          <span className="min-w-0 font-medium text-[15px] truncate hidden md:block">
+          <span className="min-w-0 font-medium text-sm truncate hidden md:block">
             Đăng xuất
           </span>
         </button>

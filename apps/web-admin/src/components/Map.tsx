@@ -5,7 +5,7 @@ import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
 import { useEffect, useState, useCallback, memo } from 'react';
 import { getCompanyLocation } from '../config/mapConfig';
-import { Building2, Maximize2, MapPin } from 'lucide-react';
+import { Building2, Maximize2, MapPin, Layers, Satellite, Map as MapIcon } from 'lucide-react';
 import AnimatedEmployeeMarker from './AnimatedEmployeeMarker';
 import GeofenceLayer from './GeofenceLayer';
 
@@ -179,10 +179,10 @@ function LayerSegmentedToggle({
   mode: MapMode;
   onModeChange: (m: MapMode) => void;
 }) {
-  const MODES: { key: MapMode; icon: string; label: string }[] = [
-    { key: 'satellite', icon: '🛰', label: 'Vệ tinh' },
-    { key: 'hybrid',    icon: '🗺', label: 'Hybrid'  },
-    { key: 'streets',   icon: '🚗', label: 'Phố'     },
+  const MODES: { key: MapMode; icon: React.ElementType; label: string }[] = [
+    { key: 'satellite', icon: Satellite, label: 'Vệ tinh' },
+    { key: 'hybrid', icon: Layers, label: 'Hybrid' },
+    { key: 'streets', icon: MapIcon, label: 'Phố' },
   ];
 
   return (
@@ -200,7 +200,7 @@ function LayerSegmentedToggle({
         WebkitUserSelect: 'none',
       }}
     >
-      {MODES.map(({ key, icon, label }, idx) => {
+      {MODES.map(({ key, icon: Icon, label }, idx) => {
         const isActive = mode === key;
         return (
           <button
@@ -212,7 +212,7 @@ function LayerSegmentedToggle({
               alignItems: 'center',
               gap: 5,
               padding: '8px 13px',
-              fontSize: 12,
+              fontSize: 13,
               fontWeight: 700,
               cursor: 'pointer',
               border: 'none',
@@ -234,7 +234,7 @@ function LayerSegmentedToggle({
               if (!isActive) (e.currentTarget as HTMLButtonElement).style.background = 'transparent';
             }}
           >
-            <span style={{ fontSize: 13 }}>{icon}</span>
+            <Icon size={15} aria-hidden="true" />
             <span className="hidden sm:inline">{label}</span>
           </button>
         );
@@ -330,7 +330,7 @@ function MapOverlayControls({
               style={{
                 ...btnBase,
                 padding: '8px 14px',
-                fontSize: 12,
+                fontSize: 13,
                 fontWeight: 700,
                 background: fitHover ? 'rgba(20,40,80,0.90)' : 'rgba(10,18,38,0.78)',
                 borderColor: fitHover ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.10)',
@@ -351,7 +351,7 @@ function MapOverlayControls({
       <div className="flex justify-between items-end gap-4 pb-4 md:pb-0">
         {/* BOTTOM-LEFT: Legend */}
         <div
-          className="pointer-events-auto"
+          className="pointer-events-auto calm-map-legend"
           style={{
             background: 'rgba(8,15,32,0.86)',
             border: '1px solid rgba(255,255,255,0.09)',
@@ -362,24 +362,24 @@ function MapOverlayControls({
             userSelect: 'none', WebkitUserSelect: 'none',
           }}
         >
-          <p style={{ fontSize: 10, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.1em', color: 'rgba(255,255,255,0.38)', margin: 0 }}>
+          <p style={{ fontSize: 13, fontWeight: 800, color: 'rgba(255,255,255,0.38)', margin: 0 }}>
             Trạng thái
           </p>
           {[
-            { color: '#22c55e', label: 'Đang làm (Live)' },
-            { color: '#f59e0b', label: 'Vị trí cũ (Stale)' },
+            { color: '#22c55e', label: 'GPS cập nhật gần đây' },
+            { color: '#f59e0b', label: 'Điểm cũ / chờ cập nhật' },
             { color: '#ef4444', label: 'Văn phòng' },
-            { color: '#94a3b8', label: 'Offline' },
+            { color: '#94a3b8', label: 'Chưa có cập nhật' },
           ].map(({ color, label }) => (
             <div key={label} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <div style={{ width: 8, height: 8, borderRadius: '50%', flexShrink: 0, background: color, boxShadow: `0 0 6px ${color}99` }} />
-              <span style={{ fontSize: 11, fontWeight: 500, color: 'rgba(255,255,255,0.65)' }}>{label}</span>
+              <span style={{ fontSize: 13, fontWeight: 500, color: 'rgba(255,255,255,0.65)' }}>{label}</span>
             </div>
           ))}
           {markerCount > 0 && (
             <div style={{ display: 'flex', alignItems: 'center', gap: 7, borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: 5, marginTop: 2 }}>
               <MapPin size={10} style={{ color: '#60a5fa', flexShrink: 0 }} aria-hidden="true" />
-              <span style={{ fontSize: 11, fontWeight: 700, color: '#93c5fd' }}>{markerCount} nhân viên</span>
+              <span style={{ fontSize: 13, fontWeight: 700, color: '#93c5fd' }}>{markerCount} nhân viên</span>
             </div>
           )}
         </div>
@@ -447,7 +447,7 @@ const Map = memo(function Map({ markers, checkins = [], isInitialLoading, select
         <Popup>
           <div style={{ textAlign: 'center', padding: '12px 28px', fontFamily: 'system-ui, -apple-system, sans-serif' }}>
             <b style={{ color: '#f0f4ff', fontSize: 14, display: 'block', marginBottom: 3 }}>📍 Văn phòng</b>
-            <span style={{ color: 'rgba(240,244,255,0.55)', fontSize: 12 }}>Rạch Giá, An Giang</span>
+            <span style={{ color: 'rgba(240,244,255,0.55)', fontSize: 13 }}>Rạch Giá, An Giang</span>
           </div>
         </Popup>
       </Marker>
@@ -457,9 +457,9 @@ const Map = memo(function Map({ markers, checkins = [], isInitialLoading, select
         <Marker key={`checkin-${chk.id || idx}`} position={[chk.latitude, chk.longitude]} icon={checkinIcon}>
           <Popup>
             <div style={{ textAlign: 'center', padding: '10px 24px', fontFamily: 'system-ui, -apple-system, sans-serif' }}>
-              <b style={{ color: '#93c5fd', display: 'block', marginBottom: 4, fontSize: 12 }}>📍 Check-in</b>
+              <b style={{ color: '#93c5fd', display: 'block', marginBottom: 4, fontSize: 13 }}>📍 Check-in</b>
               <span style={{ fontWeight: 700, color: '#f0f4ff', display: 'block' }}>{chk.userName || chk.userId}</span>
-              <span style={{ color: 'rgba(240,244,255,0.55)', fontSize: 12 }}>
+              <span style={{ color: 'rgba(240,244,255,0.55)', fontSize: 13 }}>
                 {new Date(chk.deviceTime).toLocaleTimeString('vi-VN')}
               </span>
             </div>

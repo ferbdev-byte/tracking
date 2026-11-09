@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Công việc</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#0F766E}a:hover{color:#115E59}
+@keyframes rise{0%{transform:translateY(16px);opacity:0}100%{transform:translateY(0);opacity:1}}
+@keyframes grow{0%{width:0}}
+.rise{animation:rise .5s cubic-bezier(.2,.8,.2,1) both}
+.d1{animation-delay:.08s}.d2{animation-delay:.16s}.d3{animation-delay:.24s}
+.grow{animation:grow 1s cubic-bezier(.2,.8,.2,1) both}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F1FBF7; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; color: #0F2A26; display: flex; flex-direction: column; overflow: hidden">
+  <div style="flex: 1; overflow: hidden; display: flex; flex-direction: column; gap: 16px; padding: 52px 18px 0">
+    <div style="display: flex; align-items: flex-start; gap: 12px">
+      <div style="flex: 1; display: flex; flex-direction: column; gap: 2px">
+        <span style="font-size: 30px; font-weight: 800; letter-spacing: -0.5px">Công việc</span>
+        <span style="font-size: 14px; color: #3F5F59">Việc được giao cho bạn</span>
+      </div>
+      <button aria-label="Làm mới" style="width: 46px; height: 46px; border-radius: 16px; border: 0; background: #FFFFFF; display: flex; align-items: center; justify-content: center; padding: 0; box-shadow: 0 6px 16px rgba(15,118,110,.12)">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0F2A26" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"></path><path d="M21 3v5h-5"></path><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"></path><path d="M8 16H3v5"></path></svg>
+      </button>
+    </div>
+
+    <div class="rise" style="display: flex; gap: 8px; overflow: hidden">
+      <button style="flex-shrink: 0; height: 40px; padding: 0 16px; border-radius: 20px; border: 0; background: #0F766E; color: #FFFFFF; font-family: inherit; font-size: 14px; font-weight: 800">Tất cả · 2</button>
+      <button style="flex-shrink: 0; height: 40px; padding: 0 16px; border-radius: 20px; border: 0; background: #FFFFFF; color: #0F2A26; font-family: inherit; font-size: 14px; font-weight: 700">Chờ xử lý · 1</button>
+      <button style="flex-shrink: 0; height: 40px; padding: 0 16px; border-radius: 20px; border: 0; background: #FFFFFF; color: #0F2A26; font-family: inherit; font-size: 14px; font-weight: 700">Đang làm · 1</button>
+      <button style="flex-shrink: 0; height: 40px; padding: 0 16px; border-radius: 20px; border: 0; background: #FFFFFF; color: #0F2A26; font-family: inherit; font-size: 14px; font-weight: 700">Xong · 0</button>
+    </div>
+
+    <a href="#" class="rise d1" style="text-decoration: none; color: #0F2A26; border-radius: 24px; background: #FFFFFF; padding: 16px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 6px 16px rgba(15,118,110,.08)">
+      <div style="display: flex; align-items: flex-start; gap: 10px">
+        <span style="width: 44px; height: 44px; border-radius: 15px; background: #DDF5EC; display: flex; align-items: center; justify-content: center; flex-shrink: 0"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0F766E" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"></path><circle cx="12" cy="10" r="3"></circle></svg></span>
+        <span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 16px; font-weight: 800">[Tên công việc]</span><span style="font-size: 13px; color: #3F5F59">Thu gom bao bì tại các điểm hẹn</span></span>
+        <span style="padding: 4px 10px; border-radius: 999px; background: #E0F2FE; color: #0369A1; font-size: 12px; font-weight: 800">Đang làm</span>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <div style="height: 8px; border-radius: 4px; background: #EEF5F2; overflow: hidden"><span class="grow" style="display: block; width: 50%; height: 100%; border-radius: 4px; background: #14B8A6"></span></div>
+        <div style="display: flex; justify-content: space-between; font-size: 13px; color: #3F5F59"><span style="font-weight: 700; color: #0F766E">1/2 điểm hẹn</span><span>Giao 09/11/2026</span></div>
+      </div>
+    </a>
+
+    <a href="#" class="rise d2" style="text-decoration: none; color: #0F2A26; border-radius: 24px; background: #FFFFFF; padding: 16px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 6px 16px rgba(15,118,110,.08)">
+      <div style="display: flex; align-items: flex-start; gap: 10px">
+        <span style="width: 44px; height: 44px; border-radius: 15px; background: #FFF0D6; display: flex; align-items: center; justify-content: center; flex-shrink: 0"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#92400E" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"></rect><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path></svg></span>
+        <span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 16px; font-weight: 800">[Tên công việc]</span><span style="font-size: 13px; color: #3F5F59">Chưa bắt đầu</span></span>
+        <span style="padding: 4px 10px; border-radius: 999px; background: #FFF0D6; color: #92400E; font-size: 12px; font-weight: 800">Chờ xử lý</span>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <div style="height: 8px; border-radius: 4px; background: #EEF5F2"></div>
+        <div style="display: flex; justify-content: space-between; font-size: 13px; color: #3F5F59"><span style="font-weight: 700">0/3 điểm hẹn</span><span>Giao 08/11/2026</span></div>
+      </div>
+    </a>
+
+    <div class="rise d3" style="border-radius: 20px; border: 2px dashed #B7E4D4; padding: 16px; display: flex; align-items: center; gap: 12px">
+      <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0F766E" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg>
+      <span style="font-size: 14px; color: #134E4A">Mở một việc để xem các điểm hẹn và chụp ảnh khi hoàn thành.</span>
+    </div>
+  </div>
+
+  <nav aria-label="Thanh điều hướng" style="height: 72px; background: #FFFFFF; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding-bottom: 8px; box-sizing: border-box; box-shadow: 0 -6px 18px rgba(15,118,110,.06)">
+    <a href="#" style="text-decoration: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: #3F5F59; font-size: 12px; font-weight: 600"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#3F5F59" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>Hôm nay<span style="width: 5px; height: 5px"></span></a>
+    <a href="#" style="text-decoration: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: #3F5F59; font-size: 12px; font-weight: 600"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#3F5F59" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>Ca làm<span style="width: 5px; height: 5px"></span></a>
+    <a href="#" style="text-decoration: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: #0F766E; font-size: 12px; font-weight: 800"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0F766E" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"></rect><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path></svg>Công việc<span style="width: 5px; height: 5px; border-radius: 3px; background: #0F766E"></span></a>
+    <a href="#" style="text-decoration: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: #3F5F59; font-size: 12px; font-weight: 600"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#3F5F59" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"></path><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"></path></svg>Lương<span style="width: 5px; height: 5px"></span></a>
+    <a href="#" style="text-decoration: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: #3F5F59; font-size: 12px; font-weight: 600"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#3F5F59" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>Tôi<span style="width: 5px; height: 5px"></span></a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

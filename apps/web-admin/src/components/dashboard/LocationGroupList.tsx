@@ -1,9 +1,11 @@
-import React, { memo, useMemo, useState } from 'react';
-import { MapPin, Clock, Users, ChevronDown, ChevronRight, CheckCircle2, LogOut, Radio } from 'lucide-react';
+import { memo, useMemo, useState } from 'react';
+import { MapPin, Clock, ChevronDown, ChevronRight } from 'lucide-react';
 import { EmployeeDetail } from '../../hooks/useRealtimeTracking';
 import { Geofence, findGeofenceForPoint } from '../../lib/geoUtils';
 import { EmployeeAvatar } from './DashboardUI';
-import EmptyState3D from '../ui/EmptyState3D';
+import { Chip } from '../calm/Chip';
+import { StateBlock } from '../calm/StateBlock';
+import '../calm/dashboard/calm-dashboard.css';
 
 export interface LocationGroupItem {
   emp: EmployeeDetail;
@@ -154,21 +156,12 @@ export const LocationGroupList = memo(function LocationGroupList({
 
   if (isInitialLoading) {
     return (
-      <div className="flex-1 overflow-y-auto min-h-0 space-y-3 p-2">
+      <div className="calm-db-groups" aria-busy="true">
         {[1, 2, 3].map(g => (
-          <div key={g} className="rounded-xl border border-[var(--fp-border)] bg-[var(--fp-bg-card)]/50 overflow-hidden shadow-sm animate-pulse">
-            <div className="px-3.5 py-2.5 bg-[var(--fp-bg-elevated)]/80 flex items-center justify-between">
-              <div className="h-4 w-32 rounded bg-slate-200 dark:bg-slate-700/60" />
-              <div className="h-4 w-12 rounded-full bg-slate-200 dark:bg-slate-700/50" />
-            </div>
-            <div className="p-2 space-y-2">
-              <div className="flex items-center gap-2.5 p-2">
-                <div className="w-8 h-8 rounded-full bg-slate-200 dark:bg-slate-700/60 shrink-0" />
-                <div className="flex-1 space-y-1.5">
-                  <div className="h-3.5 w-24 rounded bg-slate-200 dark:bg-slate-700/60" />
-                  <div className="h-2.5 w-16 rounded bg-slate-200 dark:bg-slate-700/40" />
-                </div>
-              </div>
+          <div key={g} className="calm-card calm-group">
+            <div className="calm-skeleton-row">
+              <span className="calm-alert-sk" style={{ width: '60%', height: 16 }} />
+              <span className="calm-alert-sk" style={{ width: '40%' }} />
             </div>
           </div>
         ))}
@@ -178,11 +171,11 @@ export const LocationGroupList = memo(function LocationGroupList({
 
   if (totalFilteredCount === 0) {
     return (
-      <div className="flex-1 h-full min-h-0 overflow-hidden flex flex-col items-center justify-center">
-        <EmptyState3D
-          icon={<MapPin size={22} />}
+      <div className="calm-db-center">
+        <StateBlock
+          kind="empty"
           title="Không tìm thấy nhân viên"
-          description={
+          message={
             searchQuery || selectedPointFilter !== 'ALL' || selectedStatusFilter !== 'ALL'
               ? 'Không có nhân viên nào phù hợp bộ lọc đang chọn.'
               : employees.length === 0
@@ -195,49 +188,39 @@ export const LocationGroupList = memo(function LocationGroupList({
   }
 
   return (
-    <div className="flex-1 overflow-y-auto min-h-0 space-y-3 p-2">
+    <div className="calm-db-groups">
       {groupedData.map(group => {
         const isCollapsed = !!collapsedGroups[group.pointName];
         const workingCount = group.items.filter(i => i.statusKey === 'WORKING').length;
-        const endedCount = group.items.filter(i => i.statusKey === 'ENDED').length;
 
         return (
-          <div
-            key={group.pointName}
-            className="rounded-xl border border-[var(--fp-border)] bg-[var(--fp-bg-card)]/50 overflow-hidden shadow-sm"
-          >
+          <div key={group.pointName} className="calm-card calm-group">
             {/* Group Header */}
             <button
               type="button"
               onClick={() => toggleGroup(group.pointName)}
-              className="w-full flex items-center justify-between px-3.5 py-2.5 bg-[var(--fp-bg-elevated)]/80 hover:bg-[var(--fp-bg-elevated)] transition-colors text-left"
+              aria-expanded={!isCollapsed}
+              className="calm-group-head"
             >
-              <div className="flex items-center gap-2 min-w-0">
-                <MapPin size={14} className="text-emerald-400 shrink-0" />
-                <span className="text-xs font-bold text-[var(--fp-text-primary)] truncate">
-                  {group.pointName}
-                </span>
-                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-blue-500/10 text-blue-400 border border-blue-500/20">
-                  {group.items.length}
-                </span>
-              </div>
-
-              <div className="flex items-center gap-2 shrink-0">
-                {workingCount > 0 && (
-                  <span className="text-[10px] text-emerald-400 flex items-center gap-1 font-medium">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                    {workingCount}
-                  </span>
-                )}
-                {isCollapsed ? <ChevronRight size={14} className="text-[var(--fp-text-muted)]" /> : <ChevronDown size={14} className="text-[var(--fp-text-muted)]" />}
-              </div>
+              <MapPin size={14} aria-hidden="true" style={{ color: 'var(--calm-navy)', flex: 'none' }} />
+              <span className="calm-group-name">{group.pointName}</span>
+              <span className="calm-small">{group.items.length} thành viên</span>
+              {workingCount > 0 && (
+                <Chip tone="ok" title="Đang làm">
+                  <span className="calm-tile-dot" style={{ background: 'var(--calm-success-text)', display: 'inline-block', marginRight: 4, verticalAlign: '0px' }} aria-hidden="true" />
+                  {workingCount}
+                </Chip>
+              )}
+              {isCollapsed
+                ? <ChevronRight size={14} aria-hidden="true" style={{ color: 'var(--calm-ink-subtle)' }} />
+                : <ChevronDown size={14} aria-hidden="true" style={{ color: 'var(--calm-ink-subtle)' }} />}
             </button>
 
             {/* Employee List inside Group */}
             {!isCollapsed && (
-              <div className="divide-y divide-[var(--fp-border)]/40">
+              <div className="calm-group-body">
                 {group.items.length === 0 ? (
-                  <div className="py-2.5 px-4 text-[11px] text-[var(--fp-text-muted)] italic">
+                  <div className="calm-small" style={{ padding: '8px 10px' }}>
                     Chưa có nhân viên tại điểm này
                   </div>
                 ) : (
@@ -249,10 +232,9 @@ export const LocationGroupList = memo(function LocationGroupList({
                       <button
                         key={item.emp.id}
                         type="button"
+                        aria-pressed={isSelected}
                         onClick={() => setSelectedEmployeeId(item.emp.id)}
-                        className={`w-full flex items-center gap-2.5 px-3 py-2 text-left hover:bg-white/[0.04] transition-colors ${
-                          isSelected ? 'bg-blue-500/10 border-l-2 border-blue-500' : ''
-                        }`}
+                        className="calm-row"
                       >
                         <EmployeeAvatar
                           name={realName}
@@ -262,42 +244,25 @@ export const LocationGroupList = memo(function LocationGroupList({
                           avatarUrl={item.emp.avatarUrl}
                         />
 
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center justify-between gap-1">
-                            <span className="text-xs font-bold text-[var(--fp-text-primary)] truncate">
-                              {realName}
-                            </span>
+                        <span className="calm-row-main">
+                          <span className="calm-row-name">{realName}</span>
+                          <span className="calm-row-sub calm-small">
                             {item.emp.employeeCode && (
-                              <span className="text-[10px] text-[var(--fp-text-muted)] font-mono shrink-0">
-                                {item.emp.employeeCode.toUpperCase()}
-                              </span>
+                              <span className="calm-amt">{item.emp.employeeCode.toUpperCase()} · </span>
                             )}
-                          </div>
+                            <Clock size={10} aria-hidden="true" style={{ display: 'inline', verticalAlign: '-1px', marginRight: 3 }} />
+                            {item.checkinTime
+                              ? new Date(item.checkinTime).toLocaleTimeString('vi-VN', {
+                                  hour: '2-digit',
+                                  minute: '2-digit',
+                                })
+                              : 'Chưa check-in'}
+                          </span>
+                        </span>
 
-                          <div className="flex items-center justify-between gap-1 mt-0.5">
-                            <span className="text-[11px] text-[var(--fp-text-muted)] flex items-center gap-1">
-                              <Clock size={10} className="shrink-0" />
-                              {item.checkinTime
-                                ? new Date(item.checkinTime).toLocaleTimeString('vi-VN', {
-                                    hour: '2-digit',
-                                    minute: '2-digit',
-                                  })
-                                : 'Chưa check-in'}
-                            </span>
-
-                            <span
-                              className={`text-[9px] font-bold px-1.5 py-0.5 rounded border leading-none ${
-                                item.statusKey === 'WORKING'
-                                  ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20'
-                                  : item.statusKey === 'ENDED'
-                                  ? 'text-sky-400 bg-sky-500/10 border-sky-500/20'
-                                  : 'text-slate-400 bg-slate-500/10 border-slate-500/20'
-                              }`}
-                            >
-                              {item.statusLabel}
-                            </span>
-                          </div>
-                        </div>
+                        <Chip tone={item.statusKey === 'WORKING' ? 'ok' : item.statusKey === 'ENDED' ? 'info' : 'mute'}>
+                          {item.statusLabel}
+                        </Chip>
                       </button>
                     );
                   })

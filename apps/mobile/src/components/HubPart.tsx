@@ -1,0 +1,62 @@
+import React, { useEffect, useRef } from 'react';
+import { Animated, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
+import ScreenReveal from './ui/ScreenReveal';
+import { theme, motionSpec } from '../theme';
+import { useReduceMotion } from '../theme/motion';
+import type { HubTint } from '../accounting/hub';
+
+type Icon = React.ComponentType<{ size?: number; color?: string; strokeWidth?: number }>;
+
+/** A count or state on a part's corner: pops in once when it changes (rests under reduced motion). */
+export function PartBadge({ text, tint, soft = false }: { text: string; tint: HubTint; soft?: boolean }) {
+  const reduceMotion = useReduceMotion();
+  const scale = useRef(new Animated.Value(1)).current;
+  useEffect(() => {
+    if (reduceMotion) { scale.setValue(1); return; }
+    scale.setValue(0.8);
+    const pop = Animated.spring(scale, { toValue: 1, ...theme.motion.spring.release, useNativeDriver: true });
+    pop.start(); return () => pop.stop();
+  }, [text, reduceMotion, scale]);
+  return (
+    <Animated.View style={[s.badge, { backgroundColor: soft ? tint.bg : tint.fg, transform: [{ scale }] }]} accessible accessibilityLabel={text}>
+      <Text style={[s.badgeText, { color: soft ? tint.fg : theme.colors.onNavy }]} numberOfLines={1}>{text}</Text>
+    </Animated.View>
+  );
+}
+
+/**
+ * One part of the Kế toán hub (owner 07/11/2026): a tinted card in the part's colour, its icon in a tinted square, its name and
+ * one line saying what it is for, then its own content. Parts rise in a short stagger when the screen opens.
+ */
+export default function HubPart({ tint, icon: Glyph, title, purpose, badge, badgeSoft, order = 0, children, style, testID }: {
+  tint: HubTint; icon: Icon; title: string; purpose: string; badge?: string | null; badgeSoft?: boolean; order?: number;
+  children?: React.ReactNode; style?: StyleProp<ViewStyle>; testID?: string;
+}) {
+  return (
+    <ScreenReveal fill={false} delay={order * motionSpec.revealStagger}>
+      <View style={[s.part, { backgroundColor: tint.tile, borderColor: tint.border }, style]} testID={testID}>
+        <View style={s.head}>
+          <View style={[s.icon, { backgroundColor: tint.bg }]}><Glyph size={24} color={tint.fg} strokeWidth={2} /></View>
+          <View style={s.text}>
+            <Text style={[s.title, { color: tint.fg }]} accessibilityRole="header">{title}</Text>
+            <Text style={s.purpose}>{purpose}</Text>
+          </View>
+          {badge ? <PartBadge text={badge} tint={tint} soft={badgeSoft} /> : null}
+        </View>
+        {children}
+      </View>
+    </ScreenReveal>
+  );
+}
+
+const c = theme.colors;
+const s = StyleSheet.create({
+  part: { gap: theme.spacing.s3, padding: theme.spacing.md, borderRadius: theme.radius.card, borderWidth: 1 },
+  head: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.s3 },
+  icon: { width: 48, height: 48, borderRadius: theme.radius.md, alignItems: 'center', justifyContent: 'center' },
+  text: { flex: 1, minWidth: 0, gap: 2 },
+  title: { ...theme.typography.sectionTitle },
+  purpose: { ...theme.typography.dense, color: c.inkMuted },
+  badge: { alignSelf: 'flex-start', maxWidth: 150, paddingHorizontal: 10, paddingVertical: 4, borderRadius: theme.radius.pill },
+  badgeText: { ...theme.typography.captionBold, fontVariant: ['tabular-nums'] },
+});

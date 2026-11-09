@@ -2,32 +2,36 @@ import assert from 'node:assert';
 import fs from 'node:fs';
 import path from 'node:path';
 
-console.log('=== KIỂM TRA TOÀN DIỆN BOTTOM TAB BAR & KHẮC PHỤC CHẮN CLICK ===\n');
+console.log('=== KIỂM TRA TOÀN DIỆN BOTTOM TAB BAR (CALM) & KHẮC PHỤC CHẮN CLICK ===\n');
 
-const css041Path = path.resolve(__dirname, '../src/components/ui/lucian-041.css');
+const cssTabbarPath = path.resolve(__dirname, '../src/components/calm/calm-tabbar.css');
 const css071Path = path.resolve(__dirname, '../src/components/ui/lucian-071.css');
 const snackbarTsxPath = path.resolve(__dirname, '../src/components/ui/LucianUndoSnackbar.tsx');
 const pageTsxPath = path.resolve(__dirname, '../src/app/page.tsx');
-const tabbarTsxPath = path.resolve(__dirname, '../src/components/navigation/LucianBottomTabBar.tsx');
+const tabbarTsxPath = path.resolve(__dirname, '../src/components/calm/CalmBottomTabBar.tsx');
 
-const css041 = fs.readFileSync(css041Path, 'utf-8');
+const cssTabbar = fs.readFileSync(cssTabbarPath, 'utf-8');
 const css071 = fs.readFileSync(css071Path, 'utf-8');
 const snackbarTsx = fs.readFileSync(snackbarTsxPath, 'utf-8');
 const pageTsx = fs.readFileSync(pageTsxPath, 'utf-8');
 const tabbarTsx = fs.readFileSync(tabbarTsxPath, 'utf-8');
 
-// 1. Kiểm tra z-index và token của Tab Bar
+// 1. Kiểm tra z-index phân tầng của Tab Bar (giữ nguyên 3000 → 3100 → 3200)
 assert(
-  css041.includes('.u041-tabbar-wrapper') && css041.includes('z-index: 3000;'),
-  'FAIL: .u041-tabbar-wrapper phải có z-index: 3000 khớp tiêu chuẩn hệ thống'
+  /\.calm-tabbar-wrapper\s*\{[^}]*z-index: 3000;/.test(cssTabbar),
+  'FAIL: .calm-tabbar-wrapper phải có z-index: 3000 khớp tiêu chuẩn hệ thống'
 );
 assert(
-  css041.includes('.u041-sheet-backdrop') && css041.includes('z-index: 3100;'),
-  'FAIL: .u041-sheet-backdrop phải có z-index: 3100'
+  /\.calm-sheet-backdrop\s*\{[^}]*z-index: 3100;/.test(cssTabbar),
+  'FAIL: .calm-sheet-backdrop phải có z-index: 3100'
 );
 assert(
-  css041.includes('.u041-sheet-content') && css041.includes('z-index: 3200;'),
-  'FAIL: .u041-sheet-content phải có z-index: 3200'
+  /\.calm-sheet\s*\{[^}]*z-index: 3200;/.test(cssTabbar),
+  'FAIL: .calm-sheet phải có z-index: 3200'
+);
+assert(
+  /\.calm-tabbar-wrapper\s*\{[^}]*position: fixed;/.test(cssTabbar) && cssTabbar.includes('env(safe-area-inset-bottom'),
+  'FAIL: Tab bar phải cố định đáy và chừa safe-area'
 );
 console.log('✓ 1. Z-index phân tầng chuẩn: Tabbar (3000) -> Backdrop (3100) -> Sheet (3200);');
 
@@ -55,19 +59,27 @@ assert(
 );
 console.log('✓ 3. Slide Over mobile có animation đóng mượt mà (delay-300) và không che khuất đáy màn hình khi đóng;');
 
-// 4. Kiểm tra cấu trúc Link / Button của các tab trong LucianBottomTabBar
+// 4. Kiểm tra cấu trúc Link / Button của các tab trong CalmBottomTabBar
 assert(
   tabbarTsx.includes('role="tab"'),
   'FAIL: Tabbar item phải có role="tab"'
 );
 assert(
-  tabbarTsx.includes('onClick={() => setIsSheetOpen((prev) => !prev)}'),
+  tabbarTsx.includes('role="tablist"'),
+  'FAIL: Tabbar phải có role="tablist"'
+);
+assert(
+  tabbarTsx.includes('setIsSheetOpen((prev) => !prev)'),
   'FAIL: Nút "Thêm" phải có toggle click handler mở rộng Sheet'
+);
+assert(
+  tabbarTsx.includes('aria-haspopup="dialog"') && tabbarTsx.includes('aria-expanded={isSheetOpen}'),
+  'FAIL: Nút "Thêm" phải khai báo aria-haspopup="dialog" + aria-expanded'
 );
 assert(
   !tabbarTsx.includes('pointer-events: none') && !tabbarTsx.includes('disabled'),
   'FAIL: Tabbar không được chứa cờ vô hiệu hóa sự kiện'
 );
-console.log('✓ 4. LucianBottomTabBar cấu trúc sự kiện click chuẩn xác, không bị chặn;');
+console.log('✓ 4. CalmBottomTabBar cấu trúc sự kiện click chuẩn xác, không bị chặn;');
 
 console.log('\n=== TẤT CẢ CÁC KIỂM TRA PHẦN A ĐỀU THÀNH CÔNG 100% ===');

@@ -2,7 +2,7 @@ module.exports = ({ config }) => ({
   ...config,
   name: "FieldPulse",
   slug: "mobile",
-  version: "1.0.2",
+  version: "1.0.6",
   orientation: "portrait",
   icon: "./assets/icon.png",
   userInterfaceStyle: "light",
@@ -18,9 +18,10 @@ module.exports = ({ config }) => ({
   },
   android: {
     package: "com.tracking.mobile",
-    versionCode: 4,
+    versionCode: 11,
+    googleServicesFile: "./google-services.json",
     adaptiveIcon: {
-      backgroundColor: "#E6F4FE",
+      backgroundColor: "#1B2F5B",
       foregroundImage: "./assets/android-icon-foreground.png",
       backgroundImage: "./assets/android-icon-background.png",
       monochromeImage: "./assets/android-icon-monochrome.png"
@@ -41,6 +42,9 @@ module.exports = ({ config }) => ({
     favicon: "./assets/favicon.png"
   },
   plugins: [
+      '@react-native-google-signin/google-signin',
+    "./plugins/withGpsPrivacyDeadline",
+    ["expo-notifications", { icon: "./assets/notification-icon.png", color: "#1B2F5B", defaultChannel: "default" }],
     [
       "expo-location",
       {
@@ -52,6 +56,7 @@ module.exports = ({ config }) => ({
       }
     ],
     "expo-sqlite",
+    ["expo-local-authentication", { faceIDPermission: "Cho phép dùng Face ID để mở khóa FieldPulse." }],
     [
       "expo-camera",
       {

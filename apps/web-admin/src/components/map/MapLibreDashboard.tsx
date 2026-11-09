@@ -20,7 +20,8 @@ import {
   isValidLongitude,
   LngLatTuple,
 } from '../../lib/geoUtils';
-import { Building2, Maximize2, MapPin, AlertTriangle } from 'lucide-react';
+import { Building2, Maximize2, MapPin, AlertTriangle, Layers, Satellite, Map as MapIcon } from 'lucide-react';
+import OfficeMarker from './OfficeMarker';
 import type { StyleSpecification } from 'maplibre-gl';
 
 function isReducedMotion(): boolean {
@@ -85,7 +86,7 @@ const SATELLITE_STYLE: StyleSpecification = {
       type: 'raster',
       tiles: [SATELLITE_TILE_URL],
       tileSize: 256,
-      maxzoom: 19,
+      maxzoom: 18, // Esri chỉ có ảnh thật tới z18 ở Rạch Giá; z19 trả ô "Map data not yet available"
       attribution:
         'Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community',
     },
@@ -108,7 +109,7 @@ const HYBRID_STYLE: StyleSpecification = {
       type: 'raster',
       tiles: [SATELLITE_TILE_URL],
       tileSize: 256,
-      maxzoom: 19,
+      maxzoom: 18, // Esri chỉ có ảnh thật tới z18 ở Rạch Giá; z19 trả ô "Map data not yet available"
       attribution:
         'Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community',
     },
@@ -116,7 +117,7 @@ const HYBRID_STYLE: StyleSpecification = {
       type: 'raster',
       tiles: [LABELS_TILE_URL],
       tileSize: 256,
-      maxzoom: 19,
+      maxzoom: 18, // Esri chỉ có ảnh thật tới z18 ở Rạch Giá; z19 trả ô "Map data not yet available"
     },
   },
   layers: [
@@ -374,7 +375,7 @@ const AnimatedMapLibreEmployeeMarker = memo(function AnimatedMapLibreEmployeeMar
                 {marker.userName || marker.userId}
               </div>
               {marker.department && (
-                <div className="text-[10px] text-slate-500 dark:text-slate-400">
+                <div className="text-xs text-slate-500 dark:text-slate-400">
                   {marker.department}
                 </div>
               )}
@@ -383,7 +384,7 @@ const AnimatedMapLibreEmployeeMarker = memo(function AnimatedMapLibreEmployeeMar
 
           {/* Status Badge */}
           <div
-            className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider mb-2.5"
+            className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-bold mb-2.5"
             style={{
               background: isLive
                 ? 'rgba(34,197,94,0.15)'
@@ -402,7 +403,7 @@ const AnimatedMapLibreEmployeeMarker = memo(function AnimatedMapLibreEmployeeMar
           </div>
 
           {/* Details */}
-          <div className="border-t border-slate-100 dark:border-slate-800 pt-2 space-y-1 text-[11px] text-slate-600 dark:text-slate-300">
+          <div className="border-t border-slate-100 dark:border-slate-800 pt-2 space-y-1 text-xs text-slate-600 dark:text-slate-300">
             <div className="flex justify-between items-center">
               <span className="text-slate-400">Thời gian:</span>
               <span className="font-semibold text-slate-800 dark:text-slate-200">
@@ -417,7 +418,7 @@ const AnimatedMapLibreEmployeeMarker = memo(function AnimatedMapLibreEmployeeMar
                 </span>
               </div>
             )}
-            <div className="text-center font-mono text-[10px] text-slate-400 mt-1">
+            <div className="text-center font-mono text-xs text-slate-400 mt-1">
               {marker.latitude.toFixed(5)}, {marker.longitude.toFixed(5)}
             </div>
           </div>
@@ -537,15 +538,15 @@ function LayerSegmentedToggle({
   mode: MapMode;
   onModeChange: (m: MapMode) => void;
 }) {
-  const MODES: { key: MapMode; icon: string; label: string }[] = [
-    { key: 'satellite', icon: '🛰', label: 'Vệ tinh' },
-    { key: 'hybrid', icon: '🗺', label: 'Hybrid' },
-    { key: 'streets', icon: '🚗', label: 'Phố' },
+  const MODES: { key: MapMode; icon: React.ElementType; label: string }[] = [
+    { key: 'satellite', icon: Satellite, label: 'Vệ tinh' },
+    { key: 'hybrid', icon: Layers, label: 'Hybrid' },
+    { key: 'streets', icon: MapIcon, label: 'Phố' },
   ];
 
   return (
     <div className="flex bg-[rgba(8,15,32,0.88)] border border-white/15 rounded-xl overflow-hidden backdrop-blur-md shadow-lg select-none">
-      {MODES.map(({ key, icon, label }, idx) => {
+      {MODES.map(({ key, icon: Icon, label }, idx) => {
         const isActive = mode === key;
         return (
           <button
@@ -565,7 +566,7 @@ function LayerSegmentedToggle({
                 : 'bg-transparent text-slate-300 hover:bg-white/10'
             }`}
           >
-            <span className="text-sm">{icon}</span>
+            <Icon size={15} aria-hidden="true" />
             <span className="hidden sm:inline">{label}</span>
           </button>
         );
@@ -673,28 +674,28 @@ function DashboardMapOverlayControls({
       {/* ── BOTTOM SECTION ── */}
       <div className="flex justify-between items-end gap-4 pb-2">
         {/* Bottom-Left: Legend */}
-        <div className="pointer-events-auto bg-[rgba(8,15,32,0.88)] border border-white/10 rounded-xl backdrop-blur-md p-3 flex flex-col gap-1.5 shadow-lg select-none">
-          <p className="text-[10px] font-extrabold uppercase tracking-widest text-slate-400 mb-0.5">
+        <div className="pointer-events-auto bg-[rgba(8,15,32,0.88)] border border-white/10 rounded-xl backdrop-blur-md p-3 flex flex-col gap-1.5 shadow-lg select-none calm-map-legend">
+          <p className="text-xs font-extrabold text-slate-400 mb-0.5">
             Trạng thái
           </p>
           {[
-            { color: '#22c55e', label: 'Đang làm (Live)' },
-            { color: '#f59e0b', label: 'Vị trí cũ (Stale)' },
+            { color: '#22c55e', label: 'GPS cập nhật gần đây' },
+            { color: '#f59e0b', label: 'Điểm cũ / chờ cập nhật' },
             { color: '#ef4444', label: 'Văn phòng' },
-            { color: '#94a3b8', label: 'Offline' },
+            { color: '#94a3b8', label: 'Chưa có cập nhật' },
           ].map(({ color, label }) => (
             <div key={label} className="flex items-center gap-2">
               <div
                 className="w-2 h-2 rounded-full flex-shrink-0"
                 style={{ background: color, boxShadow: `0 0 6px ${color}99` }}
               />
-              <span className="text-[11px] font-medium text-slate-200">{label}</span>
+              <span className="text-xs font-medium text-slate-200">{label}</span>
             </div>
           ))}
           {markerCount > 0 && (
             <div className="flex items-center gap-1.5 border-t border-white/10 pt-1.5 mt-0.5">
               <MapPin size={11} className="text-blue-400 flex-shrink-0" />
-              <span className="text-[11px] font-bold text-blue-300">
+              <span className="text-xs font-bold text-blue-300">
                 {markerCount} nhân viên
               </span>
             </div>
@@ -841,16 +842,12 @@ const MapLibreDashboard = memo(function MapLibreDashboard({
         {/* Company HQ Marker */}
         <MapMarker longitude={companyLngLat[0]} latitude={companyLngLat[1]}>
           <MarkerContent>
-            <div className="relative w-10 h-10 flex items-center justify-center">
-              <div className="w-9 h-9 bg-white dark:bg-slate-900 rounded-full border-[3px] border-red-500 shadow-xl flex items-center justify-center text-red-500">
-                <Building2 className="w-5 h-5" />
-              </div>
-            </div>
+            <OfficeMarker size={46} />
           </MarkerContent>
           <MarkerPopup closeButton>
             <div className="p-2 text-center font-sans text-xs">
               <b className="text-red-600 dark:text-red-400 font-bold block mb-1">📍 Văn phòng</b>
-              <span className="text-slate-500 dark:text-slate-400 text-[11px]">Rạch Giá, An Giang</span>
+              <span className="text-slate-500 dark:text-slate-400 text-xs">Rạch Giá, An Giang</span>
             </div>
           </MarkerPopup>
         </MapMarker>
@@ -875,7 +872,7 @@ const MapLibreDashboard = memo(function MapLibreDashboard({
                 <span className="font-bold text-slate-800 dark:text-slate-100 block">
                   {chk.userName || chk.userId}
                 </span>
-                <span className="text-slate-500 dark:text-slate-400 text-[11px] block mt-0.5">
+                <span className="text-slate-500 dark:text-slate-400 text-xs block mt-0.5">
                   {new Date(chk.deviceTime).toLocaleTimeString('vi-VN')}
                 </span>
               </div>

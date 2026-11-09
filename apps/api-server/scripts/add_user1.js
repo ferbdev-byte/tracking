@@ -1,3 +1,4 @@
+require('./lib/assert-local-write-target')(__filename); // refuses to run against a non-local database
 const { PrismaClient } = require("@prisma/client");
 const bcrypt = require("bcryptjs");
 

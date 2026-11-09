@@ -1,0 +1,298 @@
+/* Calm Enterprise · AppRail — rail điều hướng desktop (240 px / 76 px). Bố cục làm mới 06/11/2026: tìm kiếm dưới logo,
+   mục đang mở có vạch navy bên trái, thẻ tài khoản ở chân. Màu giữ nguyên. */
+
+.calm-rail {
+  --calm-rail-expanded: 240px;
+  --calm-rail-collapsed: 76px;
+  position: relative;
+  height: 100%;
+  flex-shrink: 0;
+  z-index: 3000;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  box-sizing: border-box;
+  padding: 20px 14px 14px;
+  background: var(--fp-bg-panel);
+  border-right: 1px solid var(--fp-border);
+  color: var(--fp-text-primary);
+  transition: width 0.2s ease;
+  overflow: visible;
+}
+
+/* Mobile không có rail: tab bar đảm nhiệm */
+@media (max-width: 767.98px) {
+  .calm-rail {
+    display: none !important;
+  }
+}
+
+.calm-rail.expanded { width: var(--calm-rail-expanded); }
+.calm-rail.collapsed { width: var(--calm-rail-collapsed); }
+
+/* Logo */
+.calm-rail-head { flex-shrink: 0; margin-bottom: 14px; }
+.calm-rail-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
+  padding: 4px 8px;
+  border-radius: var(--calm-radius-sm);
+  color: var(--fp-text-primary);
+  text-decoration: none;
+  font-size: 17px;
+  line-height: 24px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+.calm-rail-brand:hover { background: var(--fp-bg-hover); }
+.calm-rail-mono {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--calm-radius-sm);
+  background: var(--calm-navy);
+  color: var(--calm-on-navy);
+  font-size: 13px;
+  line-height: 32px;
+  font-weight: 600;
+  text-align: center;
+  flex: none;
+}
+.calm-rail-brand-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+/* Danh sách */
+.calm-rail-nav {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.calm-rail-group { display: flex; flex-direction: column; gap: 2px; }
+.calm-rail-group-title {
+  margin: 16px 12px 4px;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  color: var(--fp-text-muted);
+  white-space: nowrap;
+}
+.calm-rail.collapsed .calm-rail-group-title { display: none; }
+.calm-rail.collapsed .calm-rail-group + .calm-rail-group { margin-top: 10px; }
+
+.calm-rail-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 12px;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: var(--calm-radius-sm);
+  background: transparent;
+  color: var(--fp-text-primary);
+  font: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  text-align: left;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--calm-dur-out) var(--calm-ease), color var(--calm-dur-out) var(--calm-ease);
+}
+.calm-rail-item:hover { background: var(--fp-bg-hover); }
+.calm-rail-item[aria-current="page"] {
+  background: var(--calm-navy-tint);
+  color: var(--calm-navy);
+  font-weight: 600;
+}
+/* Vạch navy bên trái mục đang mở */
+.calm-rail-item[aria-current="page"]::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 9px;
+  bottom: 9px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--calm-navy);
+}
+
+/* Tìm kiếm nhanh dưới logo */
+.calm-rail-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 40px;
+  margin: 0 0 6px;
+  padding: 0 10px 0 12px;
+  box-sizing: border-box;
+  border: 1px solid var(--fp-border);
+  border-radius: var(--calm-radius-sm);
+  background: var(--fp-bg-base);
+  color: var(--fp-text-muted);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--calm-dur-out) var(--calm-ease), color var(--calm-dur-out) var(--calm-ease);
+}
+.calm-rail-search:hover { border-color: var(--fp-border-strong); color: var(--fp-text-primary); }
+.calm-rail-search:focus-visible { outline: 2px solid var(--calm-focus); outline-offset: 2px; }
+.calm-rail-search .calm-rail-label { flex: 1; min-width: 0; }
+.calm-rail-kbd {
+  padding: 1px 6px;
+  border: 1px solid var(--fp-border);
+  border-radius: var(--calm-radius-xs);
+  background: var(--fp-bg-panel);
+  color: var(--fp-text-secondary);
+  font: 500 13px/18px var(--calm-font-sans);
+}
+.calm-rail.collapsed .calm-rail-search { justify-content: center; padding: 0; }
+.calm-rail.collapsed .calm-rail-kbd { display: none; }
+.calm-rail-item:focus-visible,
+.calm-rail-toggle:focus-visible,
+.calm-rail-logout:focus-visible,
+.calm-rail-brand:focus-visible {
+  outline: 2px solid var(--calm-focus);
+  outline-offset: 2px;
+}
+
+.calm-rail-icon {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--fp-text-secondary);
+}
+.calm-rail-item[aria-current="page"] .calm-rail-icon { color: var(--calm-navy); }
+.calm-rail-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+/* Thu gọn: chỉ còn icon; nhãn giữ trong DOM (sr-only) để không mất tên truy cập; tooltip qua title */
+.calm-rail.collapsed .calm-rail-item {
+  justify-content: center;
+  padding-inline: 0;
+}
+.calm-rail.collapsed .calm-rail-label,
+.calm-rail.collapsed .calm-rail-brand-title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+.calm-rail.collapsed .calm-rail-brand { justify-content: center; padding-inline: 0; }
+
+/* Badge đơn nghỉ phép chờ duyệt */
+.calm-rail-badge {
+  margin-left: auto;
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--calm-warning-tint);
+  color: var(--calm-warning-text);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.calm-rail.collapsed .calm-rail-badge {
+  position: absolute;
+  top: 2px;
+  right: 6px;
+  margin: 0;
+  padding: 0 5px;
+  font-size: 10px;
+  line-height: 14px;
+}
+
+/* Chất lượng 3D + Thu gọn + footer */
+.calm-rail-gfx { flex-shrink: 0; padding: 4px 0; }
+.calm-rail-toggle-section { flex-shrink: 0; }
+.calm-rail-toggle { color: var(--fp-text-secondary); }
+.calm-rail-toggle-icon { transition: transform 0.2s ease; }
+.calm-rail.collapsed .calm-rail-toggle-icon { transform: rotate(180deg); }
+.calm-rail.expanded .calm-rail-toggle-icon { transform: rotate(0deg); }
+
+.calm-rail-footer {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
+  padding: 12px 4px 0;
+  border-top: 1px solid var(--fp-border);
+}
+.calm-rail-avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--calm-navy-tint);
+  color: var(--calm-navy);
+  font-size: 13px;
+  line-height: 34px;
+  font-weight: 600;
+  text-align: center;
+  flex: none;
+}
+.calm-rail-user { flex: 1 1 60px; min-width: 0; }
+.calm-rail-user-name {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.calm-rail-user-role {
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  color: var(--fp-text-muted);
+}
+.calm-rail-logout {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 36px;
+  min-height: 36px;
+  margin-left: auto;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--calm-radius-sm);
+  background: transparent;
+  color: var(--fp-text-secondary);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.calm-rail-logout:hover { background: var(--calm-danger-tint); color: var(--calm-danger-text); }
+/* Nút đăng xuất chỉ còn biểu tượng; tên truy cập vẫn là aria-label "Đăng xuất" */
+.calm-rail-logout span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.calm-rail.collapsed .calm-rail-footer { justify-content: center; padding-inline: 0; }
+.calm-rail.collapsed .calm-rail-user,
+.calm-rail.collapsed .calm-rail-logout { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .calm-rail,
+  .calm-rail-item,
+  .calm-rail-toggle-icon {
+    transition: none !important;
+  }
+}

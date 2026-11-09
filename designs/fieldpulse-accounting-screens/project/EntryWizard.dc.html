@@ -1,0 +1,525 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Kế toán › Hồ sơ › tạo/sửa</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{--canvas:#F6F7F9;--surface:#FFFFFF;--sunk:#EEF0F4;--line:#E1E5EB;--bc:#8A94A3;--ink:#121A2B;--ink2:#4A5568;--ink3:#5B6779;--navy:#1B2F5B;--navyh:#13234A;--tint:#E8EDF7;--focus:#2F5BD3;--okt:#0F6B45;--okb:#E3F4EC;--wt:#8A4B00;--wb:#FFF1DC;--dt:#A8261F;--db:#FDE9E7}
+body{margin:0;background:var(--canvas);color:var(--ink);font:400 14px/20px Geist,system-ui,sans-serif}
+button,a,input,select,textarea{font:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.amt{font-family:"Geist Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums;font-weight:500}
+.rail{flex:0 0 232px;box-sizing:border-box;padding:16px 12px;display:flex;flex-direction:column;gap:2px;background:var(--surface);border-right:1px solid var(--line);min-height:960px}
+.rail.c{flex-basis:76px}
+.rail .grp{margin:12px 12px 4px;font:600 11px/16px Geist,sans-serif;letter-spacing:.04em;color:var(--ink3);text-transform:uppercase}
+.rail.c .grp{display:none}
+.rail a{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:6px;color:var(--ink);text-decoration:none;min-height:36px;box-sizing:border-box}
+.rail a[aria-current]{background:var(--tint);color:var(--navy);font-weight:600}
+.rail a:hover{background:var(--sunk)}
+.rail .mono{display:none;width:28px;height:28px;border-radius:6px;background:var(--sunk);font:600 11px/28px Geist,sans-serif;text-align:center;flex:none}
+.rail.c .mono{display:block}
+.rail.c .lab,.rail.c .bdg,.rail.c .ft-text{display:none}
+.rail .lab{flex:1;min-width:0}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:12px 32px;background:var(--surface);border-bottom:1px solid var(--line);min-height:64px;box-sizing:border-box}
+.btn{min-height:36px;padding:0 14px;border-radius:6px;border:1px solid var(--bc);background:var(--surface);color:var(--ink);font-weight:500;display:inline-flex;align-items:center;gap:6px;box-sizing:border-box}
+.btn.pri{background:var(--navy);border-color:var(--navy);color:#fff}
+.btn.pri:hover{background:var(--navyh)}
+.btn.dng{color:var(--dt);border-color:var(--dt)}
+.btn.ghost{border-color:transparent;background:transparent}
+.btn.sm{min-height:28px;padding:0 10px;font-size:12px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.seg{display:inline-flex;flex-wrap:wrap;gap:2px;padding:2px;background:var(--sunk);border-radius:8px}
+.seg button{min-height:32px;padding:0 12px;border:0;background:transparent;color:var(--ink2);font-weight:500;border-radius:6px}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--navy);font-weight:600}
+.chip{display:inline-block;padding:2px 8px;border-radius:6px;font:500 12px/16px Geist,sans-serif;white-space:nowrap}
+.chip.ok{background:var(--okb);color:var(--okt)}.chip.warn{background:var(--wb);color:var(--wt)}.chip.dng{background:var(--db);color:var(--dt)}.chip.info{background:var(--tint);color:var(--navy)}.chip.mute{background:var(--sunk);color:var(--ink2)}
+.mk{display:inline-block;padding:1px 6px;border-radius:4px;font:600 10px/14px Geist,sans-serif;letter-spacing:.03em;vertical-align:middle;margin-left:6px;white-space:nowrap}
+.mk.broken{background:var(--db);color:var(--dt)}.mk.new{background:var(--tint);color:var(--navy)}.mk.ask{background:var(--sunk);color:var(--ink2);border:1px dashed var(--bc)}.mk.role{background:var(--wb);color:var(--wt)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px}
+.tabs{display:flex;flex-wrap:wrap;gap:4px;border-bottom:1px solid var(--line)}
+.tabs button{min-height:40px;padding:0 12px;border:0;background:transparent;color:var(--ink2);font-weight:500;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs button[aria-selected="true"]{color:var(--navy);border-bottom-color:var(--navy);font-weight:600}
+th{padding:8px 16px;font:500 12px/16px Geist,sans-serif;color:var(--ink2);text-align:left;background:var(--sunk)}
+td{padding:10px 16px;border-top:1px solid var(--line);vertical-align:middle}
+.rowbtn{all:unset;cursor:pointer;display:block;width:100%;box-sizing:border-box}
+.rowbtn:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.lbl{display:block;font:500 12px/16px Geist,sans-serif;color:var(--ink2);margin-bottom:4px}
+.inp{box-sizing:border-box;width:100%;min-height:36px;padding:0 10px;border:1px solid var(--bc);border-radius:6px;background:var(--surface);color:var(--ink)}
+.menu{position:absolute;right:32px;top:60px;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 32px rgba(18,26,43,.16);min-width:240px;padding:6px;display:flex;flex-direction:column;z-index:5}
+.menu button{all:unset;cursor:pointer;display:block;padding:8px 10px;border-radius:6px;box-sizing:border-box}
+.menu button:hover{background:var(--sunk)}
+.menu button:focus-visible{outline:2px solid var(--focus)}
+.panel{position:absolute;top:0;right:0;bottom:0;width:min(540px,100%);box-sizing:border-box;background:var(--surface);border-left:1px solid var(--line);box-shadow:-8px 0 32px rgba(18,26,43,.16);padding:16px 20px;display:flex;flex-direction:column;gap:12px;overflow:auto;z-index:6}
+.tile{all:unset;cursor:pointer;box-sizing:border-box;flex:1 1 100px;padding:8px 10px;border:1px solid var(--line);border-radius:8px}
+.tile[aria-pressed="true"]{border-color:var(--navy);background:var(--tint)}
+.tile:focus-visible{outline:2px solid var(--focus)}
+.sk{height:12px;border-radius:6px;background:var(--sunk)}
+.sample{font:500 12px/16px Geist,sans-serif;color:var(--wt);background:var(--wb);padding:6px 10px;border-radius:6px}
+.tabs a{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 12px;color:var(--ink2);font-weight:500;text-decoration:none;border-bottom:2px solid transparent;margin-bottom:-1px;box-sizing:border-box}
+.tabs a[aria-current]{color:var(--navy);border-bottom-color:var(--navy);font-weight:600}
+.menu a{display:block;padding:8px 10px;border-radius:6px;color:var(--ink);text-decoration:none}
+.menu a:hover{background:var(--sunk)}
+.inp:disabled{background:var(--sunk);color:var(--ink3)}
+.inp.err{border-color:var(--dt)}
+.errt{color:var(--dt);font:500 12px/16px Geist,sans-serif;margin-top:4px}
+.hint{color:var(--ink3);font:500 12px/16px Geist,sans-serif;margin-top:4px}
+.banner{padding:10px 12px;border-radius:8px;border:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.banner.ok{background:var(--okb);border-color:#BFE3CF;color:var(--okt)}
+.banner.err{background:var(--db);border-color:#F3C0BB;color:var(--dt)}
+.banner.warn{background:var(--wb);border-color:#F2D6B0;color:var(--wt)}
+.steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.steps li{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:6px;color:var(--ink2);min-height:36px;box-sizing:border-box}
+.steps li[aria-current="step"]{background:var(--tint);color:var(--navy);font-weight:600}
+.steps .num{width:24px;height:24px;border-radius:50%;background:var(--sunk);font:600 12px/24px Geist,sans-serif;text-align:center;flex:none}
+.steps li[aria-current="step"] .num{background:var(--navy);color:#fff}
+.steps li.done .num{background:var(--okb);color:var(--okt)}
+.steps button{all:unset;cursor:pointer;display:flex;align-items:center;gap:10px;width:100%}
+.steps button:focus-visible{outline:2px solid var(--focus)}
+.res{all:unset;cursor:pointer;display:flex;flex-wrap:wrap;gap:8px;align-items:center;width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--line);border-radius:8px}
+.res:hover{background:var(--sunk)}
+.res:focus-visible{outline:2px solid var(--focus)}
+.linkbtn{all:unset;cursor:pointer;color:var(--navy);font-weight:500;text-decoration:underline}
+.linkbtn:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.rv{display:grid;grid-template-columns:160px minmax(0,1fr) auto;gap:8px 12px;align-items:baseline}
+.rv .k{font:500 12px/16px Geist,sans-serif;color:var(--ink3)}
+.srk{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+</style>
+</helmet>
+<div style="position:relative;display:flex;flex-wrap:wrap;min-height:960px;align-items:stretch">
+  <nav class="rail {{railCls}}" aria-label="Điều hướng chính">
+    <a href="Dashboard.dc.html" aria-label="FieldPulse, về Bảng điều khiển" style="font-weight:600;font-size:16px;line-height:24px;margin-bottom:8px"><span class="mono" aria-hidden="true">FP</span><span class="lab">FieldPulse</span></a>
+    <sc-for list="{{groups}}" as="g" hint-placeholder-count="5">
+      <sc-if value="{{g.show}}" hint-placeholder-val="{{ true }}">
+        <div class="grp">{{g.name}}</div>
+      </sc-if>
+      <sc-for list="{{g.items}}" as="n" hint-placeholder-count="2">
+        <a href="{{n.href}}" aria-current="{{n.cur}}" aria-label="{{n.label}}">
+          <span class="mono" aria-hidden="true">{{n.mono}}</span>
+          <span class="lab">{{n.label}}</span>
+          <sc-if value="{{n.badge}}" hint-placeholder-val="{{ false }}">
+            <span class="bdg chip warn" aria-label="{{n.badge}} đơn nghỉ phép chờ duyệt">{{n.badge}}</span>
+          </sc-if>
+        </a>
+      </sc-for>
+    </sc-for>
+    <div style="flex:1"></div>
+    <button class="btn ghost" aria-label="Chất lượng đồ họa 3D: Cao" style="justify-content:flex-start"><span class="mono" aria-hidden="true" style="display:block">3D</span><span class="ft-text">3D: Cao</span><span class="ft-text mk ask">?</span></button>
+    <button class="btn ghost" onClick="{{toggleRail}}" aria-expanded="{{railExpanded}}" aria-label="{{railToggleAria}}" style="justify-content:flex-start"><span class="mono" aria-hidden="true" style="display:block">«</span><span class="ft-text">Thu gọn</span></button>
+    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:8px 12px;border-top:1px solid var(--line);margin-top:4px">
+      <span class="mono" aria-hidden="true" style="display:block;background:var(--tint);color:var(--navy)">{{userMono}}</span>
+      <span class="ft-text" style="flex:1;min-width:0"><span style="display:block;font-weight:600">{{userName}}</span><span style="display:block;color:var(--ink3);font:500 12px/16px Geist,sans-serif">{{roleLabel}}</span></span>
+      <button class="btn ghost sm ft-text" aria-label="Đăng xuất (không thu hồi phiên máy chủ)">Đăng xuất<span class="mk ask">?</span></button>
+    </div>
+  </nav>
+
+  <div style="flex:999 1 560px;min-width:0;display:flex;flex-direction:column">
+    <header class="top">
+      <div style="flex:1 1 200px;min-width:0">
+        <div style="font:500 12px/16px Geist,sans-serif;color:var(--ink3)">Không gian làm việc</div>
+        <h1 style="margin:0;font-size:18px;line-height:24px;font-weight:600">Kế toán nội bộ</h1>
+      </div>
+      <button class="btn" aria-label="Tìm kiếm nhanh hoặc gõ lệnh (Ctrl+K)" style="flex:0 1 320px;justify-content:space-between;color:var(--ink3);font-weight:400"><span>Tìm kiếm nhanh...</span><span class="chip mute">Ctrl K</span></button>
+      <span title="Hệ thống Real-time đang hoạt động" style="display:inline-flex;align-items:center;gap:6px;color:var(--okt)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Real-time đang hoạt động"><path d="M3 12h4l3-8 4 16 3-8h4"></path></svg><span class="mk ask">?</span></span>
+      <button class="btn" aria-label="Trung tâm thông báo, 3 chưa đọc" style="position:relative;padding:0 10px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.7 21a2 2 0 0 1-3.4 0"></path></svg><span class="chip dng" style="position:absolute;top:-6px;right:-6px;padding:0 6px">3</span></button>
+      <button class="btn" onClick="{{toggleMenu}}" aria-label="Menu tài khoản" aria-haspopup="menu" aria-expanded="{{menuOpen}}"><span class="mono" aria-hidden="true" style="display:block;background:var(--tint);color:var(--navy)">{{userMono}}</span><span>{{userName}}</span><span style="color:var(--ink3)">{{roleLabel}}</span></button>
+    </header>
+
+    <sc-if value="{{menuOpen}}" hint-placeholder-val="{{ false }}">
+      <div class="menu" role="menu" aria-label="Menu tài khoản">
+        <button role="menuitem">Cài đặt hệ thống<span class="mk ask">?</span></button>
+        <a role="menuitem" href="AccountingSettings.dc.html">Hỗ trợ &amp; Tài liệu · Hướng dẫn Kế toán</a>
+        <button role="menuitem">Thiết bị &amp; phiên đăng nhập</button>
+        <button role="menuitem" style="color:var(--dt)">Đăng xuất</button>
+      </div>
+    </sc-if>
+
+    <nav class="tabs" aria-label="Các mục Kế toán" style="padding:0 32px;background:var(--surface)">
+      <a class="tab" href="Main.dc.html">Tổng quan</a>
+      <a class="tab" href="Worklist.dc.html">Cần xử lý <span class="chip warn">7</span></a>
+      <a class="tab" href="Cashflow.dc.html">Dòng tiền</a>
+      <a class="tab" href="Entries.dc.html" aria-current="page">Hồ sơ</a>
+      <a class="tab" href="Reconcile.dc.html">Đối soát</a>
+      <a class="tab" href="AccountingReports.dc.html">Báo cáo</a>
+      <a class="tab" href="AccountingSettings.dc.html">Thiết lập</a>
+    </nav>
+
+    <main style="padding:24px 32px 48px;display:flex;flex-direction:column;gap:20px">
+      <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center">
+        <span class="sample">DỮ LIỆU MẪU - bản thiết kế, không phải số liệu thật</span>
+        <div class="seg" role="group" aria-label="Xem màn với vai trò (điều khiển của bản mẫu)">
+          <button aria-pressed="{{rSA}}" onClick="{{setSA}}">SUPER_ADMIN</button>
+          <button aria-pressed="{{rAD}}" onClick="{{setAD}}">ADMIN</button>
+          <button aria-pressed="{{rAC}}" onClick="{{setAC}}">ACCOUNTANT</button>
+          <button aria-pressed="{{rIT}}" onClick="{{setIT}}">IT</button>
+          <button aria-pressed="{{rDV}}" onClick="{{setDV}}">IT + developer</button>
+        </div>
+        <div class="seg" role="group" aria-label="Trạng thái (bản mẫu)">
+          <button aria-pressed="{{vNormal}}" onClick="{{setNormal}}">Bình thường</button>
+          <button aria-pressed="{{vEmpty}}" onClick="{{setEmpty}}">Trống</button>
+          <button aria-pressed="{{vError}}" onClick="{{setError}}">Lỗi</button>
+          <button aria-pressed="{{vNoperm}}" onClick="{{setNoperm}}">Không có quyền</button>
+        </div>
+        <div class="seg" role="group" aria-label="Chế độ wizard (điều khiển của bản mẫu)">
+          <button aria-pressed="{{mCreate}}" onClick="{{setCreate}}">Tạo</button>
+          <button aria-pressed="{{mEdit}}" onClick="{{setEdit}}">Sửa</button>
+          <button aria-pressed="{{mPayroll}}" onClick="{{setPayroll}}">Lương (prefill)</button>
+        </div>
+      </div>
+
+      <sc-if value="{{denied}}" hint-placeholder-val="{{ false }}">
+        <section class="card" aria-labelledby="h-deny" style="padding:24px;display:flex;flex-direction:column;gap:8px;max-width:640px">
+          <h1 id="h-deny" style="margin:0;font-size:24px;line-height:32px;font-weight:600">Không có quyền truy cập</h1>
+          <div style="color:var(--ink2)">Vai trò <strong>{{deniedRole}}</strong> không được lập hồ sơ kế toán. Chỉ ACCOUNTANT và SUPER_ADMIN. Liên hệ IT nếu bạn cần quyền.</div>
+          <div><a class="btn" href="Dashboard.dc.html" style="text-decoration:none">Về Bảng điều khiển</a></div>
+        </section>
+      </sc-if>
+
+      <sc-if value="{{allowed}}" hint-placeholder-val="{{ true }}">
+        <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start">
+          <div style="flex:1;min-width:0">
+            <div style="font:500 12px/16px Geist,sans-serif;color:var(--ink3)">Lập &amp; kiểm tra thông tin</div>
+            <h1 style="margin:0;font-size:24px;line-height:32px;font-weight:600">{{title}}</h1>
+            <div style="color:var(--ink2)">{{subtitle}}</div>
+          </div>
+          <sc-if value="{{mEdit}}" hint-placeholder-val="{{ false }}"><a class="btn" href="Entries.dc.html" style="text-decoration:none" aria-label="Quay lại hồ sơ (không mất hồ sơ đã nạp)">← Quay lại hồ sơ</a></sc-if>
+          <a class="btn" href="Entries.dc.html" style="text-decoration:none" aria-label="Đóng hồ sơ (không hỏi bỏ thay đổi; bản nháp mới được tự lưu cục bộ 400 ms)">× Đóng</a>
+        </div>
+
+        <sc-if value="{{vError}}" hint-placeholder-val="{{ false }}">
+          <div role="alert" class="banner err"><span style="flex:1;min-width:0"><strong>Hồ sơ vừa được Trần Thị B (mẫu) cập nhật lúc 09:12 03/11.</strong> Thao tác của bạn chưa được ghi. Tải lại để xem bản mới nhất rồi thực hiện lại nếu vẫn cần. Gợi ý: bấm "Tải lại" ở màn hồ sơ.</span><a class="btn sm" href="Entries.dc.html" style="text-decoration:none">Tải lại</a></div>
+        </sc-if>
+
+        <sc-if value="{{showRestore}}" hint-placeholder-val="{{ true }}">
+          <div role="status" class="banner warn"><span style="flex:1;min-width:0">Có bản đang nhập dở lúc 03/11/2026 08:41: "Mua xi măng đợt 2 (mẫu)".</span><button class="btn sm" onClick="{{restoreYes}}">Tiếp tục bản đó</button><button class="btn sm" onClick="{{restoreNo}}">Bỏ bản đó</button><span class="hint" style="margin:0">Chỉ bản mới, 24 h, theo người dùng, xóa khi đăng xuất</span><span class="mk ask">?</span></div>
+        </sc-if>
+
+        <div class="card" style="display:flex;flex-wrap:wrap;align-items:stretch">
+          <div style="flex:0 0 240px;box-sizing:border-box;padding:16px;border-right:1px solid var(--line)">
+            <ol class="steps" aria-label="Các bước lập hồ sơ">
+              <sc-for list="{{stepList}}" as="s" hint-placeholder-count="4">
+                <li aria-current="{{s.cur}}" class="{{s.cls}}">
+                  <sc-if value="{{s.past}}" hint-placeholder-val="{{ false }}"><button onClick="{{s.go}}" aria-label="Về bước {{s.n}}: {{s.title}}"><span class="num" aria-hidden="true">{{s.n}}</span><span>{{s.title}}</span></button></sc-if>
+                  <sc-if value="{{s.notPast}}" hint-placeholder-val="{{ true }}"><span class="num" aria-hidden="true">{{s.n}}</span><span>{{s.title}}</span></sc-if>
+                </li>
+              </sc-for>
+            </ol>
+            <div class="hint" style="margin-top:12px">Bước đã qua bấm được; bước sau chỉ mở bằng "Tiếp" sau khi kiểm tra.</div>
+            <div class="hint">Tự lưu nháp cục bộ 400 ms (acct-draft:*, 24 h)<span class="mk ask">?</span></div>
+          </div>
+
+          <div style="flex:999 1 480px;min-width:0;box-sizing:border-box;padding:16px 24px;display:flex;flex-direction:column;gap:16px">
+            <div>
+              <h2 style="margin:0;font-size:18px;line-height:24px;font-weight:600" tabindex="-1">Bước {{step}}/4: {{stepTitle}}</h2>
+              <div style="color:var(--ink2)">{{stepHelp}}<sc-if value="{{stepHelpAsk}}" hint-placeholder-val="{{ false }}"><span class="mk ask">?</span></sc-if></div>
+            </div>
+
+            <sc-if value="{{s1}}" hint-placeholder-val="{{ true }}">
+              <div style="display:flex;flex-direction:column;gap:14px">
+                <div>
+                  <label class="lbl" for="w-kind">Đây là nghiệp vụ gì?</label>
+                  <sc-if value="{{kindLocked}}" hint-placeholder-val="{{ false }}"><select class="inp" id="w-kind" disabled="disabled"><option>{{kindLabel}}</option></select><div class="hint">Loại khóa khi sửa hoặc khi lập từ phiếu lương.</div></sc-if>
+                  <sc-if value="{{kindFree}}" hint-placeholder-val="{{ true }}">
+                    <select class="inp" id="w-kind" onChange="{{setKind}}">
+                      <option value="INCOME">Thu tiền</option>
+                      <option value="EXPENSE">Chi tiền</option>
+                      <option value="ADVANCE">Tạm ứng</option>
+                      <option value="RECEIVABLE">Phải thu khách hàng</option>
+                      <option value="PAYABLE">Phải trả nhà cung cấp</option>
+                    </select>
+                    <div class="hint">Đang chọn: {{kindLabel}} · {{kindHelp}} "Thanh toán lương" chỉ có khi lập từ phiếu lương đã phát hành.</div>
+                  </sc-if>
+                </div>
+                <div>
+                  <label class="lbl" for="w-title">Nội dung (ghi ngắn gọn)</label>
+                  <sc-if value="{{mPayroll}}" hint-placeholder-val="{{ false }}"><input class="inp" id="w-title" value="{{v.title}}" disabled="disabled"><div class="hint">Tiêu đề do máy chủ sinh từ phiếu lương.</div></sc-if>
+                  <sc-if value="{{notPayroll}}" hint-placeholder-val="{{ true }}"><input class="inp {{e.titleCls}}" id="w-title" maxlength="200" value="{{v.title}}" placeholder="Ví dụ: Mua xi măng đợt 2"><sc-if value="{{e.title}}" hint-placeholder-val="{{ false }}"><div class="errt">Ghi ngắn gọn khoản này là gì, ví dụ "Mua xi măng đợt 2".</div></sc-if></sc-if>
+                </div>
+                <sc-if value="{{mPayroll}}" hint-placeholder-val="{{ false }}">
+                  <div><span class="lbl">Người nhận lương</span><div>{{v.party}} <span class="chip mute">NV002 · Kỳ lương 10/2026</span></div><div class="hint">Lấy từ phiếu lương nguồn; 1 phiếu = 1 hồ sơ (payrollSlipId duy nhất).</div></div>
+                </sc-if>
+                <sc-if value="{{notPayroll}}" hint-placeholder-val="{{ true }}">
+                  <div>
+                    <label class="lbl" for="w-party">Người / đơn vị liên quan: gõ tên hoặc mã số thuế để tìm</label>
+                    <input class="inp" id="w-party" type="search" maxlength="100" value="{{pq}}" onChange="{{setPq}}" placeholder="Xi măng Hà Tiên">
+                    <div class="hint">Tìm không phân biệt hoa/thường và dấu tiếng Việt. Chọn một dòng bên dưới. (GET /parties?q&amp;limit=8, 200 ms)</div>
+                    <sc-if value="{{vError}}" hint-placeholder-val="{{ false }}"><div class="errt">Chưa tải được danh mục đối tượng. Bạn vẫn có thể gõ tên rồi thêm mới.</div></sc-if>
+                  </div>
+                  <sc-if value="{{showResults}}" hint-placeholder-val="{{ true }}">
+                    <div style="display:flex;flex-direction:column;gap:6px" aria-label="Kết quả tìm đối tượng">
+                      <sc-for list="{{results}}" as="r" hint-placeholder-count="2">
+                        <button class="res" onClick="{{r.pick}}"><span style="font-weight:600;flex:1 1 200px">{{r.name}}</span><span class="chip mute">MST {{r.mst}}</span><span class="hint" style="margin:0">đã dùng {{r.uses}} lần</span></button>
+                      </sc-for>
+                      <sc-for list="{{suggestions}}" as="g" hint-placeholder-count="1">
+                        <button class="res" style="border-style:dashed" onClick="{{g.pick}}"><span style="flex:1 1 200px">Thêm "{{g.name}}" vào danh mục <span class="hint" style="margin:0">(đã gõ tay trên {{g.uses}} hồ sơ cũ)</span></span><span class="chip info">POST /parties</span></button>
+                      </sc-for>
+                      <button class="res" onClick="{{addTyped}}"><span style="flex:1 1 200px;color:var(--navy);font-weight:500">+ Thêm mới "{{pq}}" vào danh mục</span><span class="hint" style="margin:0">chỉ gửi tên; 409 PARTY_EXISTS tự chọn, PARTY_SIMILAR sẽ hỏi</span></button>
+                    </div>
+                  </sc-if>
+                  <sc-if value="{{noResults}}" hint-placeholder-val="{{ false }}">
+                    <div class="hint">Danh mục chưa có kết quả. Gõ tên để thêm đối tượng đầu tiên.</div>
+                  </sc-if>
+                  <sc-if value="{{similar}}" hint-placeholder-val="{{ false }}">
+                    <div role="alert" class="banner warn" style="flex-direction:column;align-items:stretch">
+                      <div>Đã có tên gần giống "Công ty Xi măng Hà Tiên (mẫu)". Đây có phải cùng một đối tượng?</div>
+                      <div style="display:flex;flex-wrap:wrap;gap:8px"><button class="btn sm" onClick="{{useExisting}}">Cùng một đối tượng: dùng "Công ty Xi măng Hà Tiên (mẫu)" (MST 0300123456)</button><button class="btn sm" onClick="{{confirmDistinct}}">Đây là đối tượng khác: thêm mới "{{pq}}"</button></div>
+                    </div>
+                  </sc-if>
+                  <sc-if value="{{noPartyAllowed}}" hint-placeholder-val="{{ true }}">
+                    <label style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" checked="{{noParty}}" onChange="{{toggleNoParty}}" style="margin-top:3px"><span>Khoản này không có đối tượng cụ thể (ví dụ chi phí nội bộ)</span></label>
+                  </sc-if>
+                  <sc-if value="{{hasPartyCard}}" hint-placeholder-val="{{ true }}">
+                    <div class="card" style="padding:10px 12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--canvas)">
+                      <div style="flex:1 1 200px;min-width:0">
+                        <div style="font-weight:600">{{partyName}}</div>
+                        <sc-if value="{{partyPicked}}" hint-placeholder-val="{{ true }}"><div class="hint" style="margin:0">MST 0300123456 · trong danh mục</div></sc-if>
+                        <sc-if value="{{partyTyped}}" hint-placeholder-val="{{ false }}"><div style="color:var(--wt);font:500 12px/16px Geist,sans-serif">Tên nhập tay, chưa có trong danh mục</div></sc-if>
+                      </div>
+                      <sc-if value="{{partyTyped}}" hint-placeholder-val="{{ false }}"><button class="btn sm" onClick="{{addToCatalog}}">Thêm vào danh mục</button></sc-if>
+                      <sc-if value="{{partyPicked}}" hint-placeholder-val="{{ true }}"><button class="btn sm" onClick="{{openPartyDrawer}}">Sửa đối tác</button><span class="mk new" style="margin:0">ĐỀ XUẤT</span></sc-if>
+                      <button class="btn sm" onClick="{{changeParty}}">Đổi</button>
+                    </div>
+                  </sc-if>
+                  <sc-if value="{{e.party}}" hint-placeholder-val="{{ false }}"><div class="errt">{{e.partyMsg}}</div></sc-if>
+                </sc-if>
+              </div>
+            </sc-if>
+
+            <sc-if value="{{s2}}" hint-placeholder-val="{{ false }}">
+              <div style="display:flex;flex-direction:column;gap:14px">
+                <sc-if value="{{mEdit}}" hint-placeholder-val="{{ false }}"><div class="banner warn">Sửa hồ sơ sẽ đưa hồ sơ về bản nháp để duyệt lại.<span class="mk ask">?</span></div></sc-if>
+                <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px">
+                  <div>
+                    <label class="lbl" for="w-amt">Số tiền (VND)</label>
+                    <sc-if value="{{mPayroll}}" hint-placeholder-val="{{ false }}"><input class="inp amt" id="w-amt" value="{{v.amount}}" disabled="disabled"><div class="hint">Số tiền lấy từ phiếu lương, không sửa.</div></sc-if>
+                    <sc-if value="{{notPayroll}}" hint-placeholder-val="{{ true }}"><input class="inp amt {{e.amountCls}}" id="w-amt" inputmode="numeric" value="{{v.amount}}" placeholder="1.500.000"><div class="hint">{{amountCaption}}</div><sc-if value="{{e.amount}}" hint-placeholder-val="{{ false }}"><div class="errt">Nhập số tiền bằng số, lớn hơn 0, tối đa 12 chữ số.</div></sc-if></sc-if>
+                  </div>
+                  <div>
+                    <label class="lbl" for="w-date">Ngày phát sinh</label>
+                    <input class="inp {{e.dateCls}}" id="w-date" type="date" value="{{v.date}}" min="2000-01-01" max="2099-12-31">
+                    <div class="hint">Cho phép ngày tương lai (chỉ ngày tiền thật mới bị chặn).</div>
+                    <sc-if value="{{e.date}}" hint-placeholder-val="{{ false }}"><div class="errt">Chọn ngày phát sinh.</div></sc-if>
+                  </div>
+                  <sc-if value="{{isDebt}}" hint-placeholder-val="{{ false }}">
+                    <div>
+                      <label class="lbl" for="w-due">Hạn thanh toán</label>
+                      <input class="inp {{e.dueCls}}" id="w-due" type="date" value="{{v.due}}">
+                      <div class="hint">Chỉ Phải thu / Phải trả; không trước ngày phát sinh (quy tắc client).</div>
+                      <sc-if value="{{e.due}}" hint-placeholder-val="{{ false }}"><div class="errt">{{e.dueMsg}}</div></sc-if>
+                    </div>
+                  </sc-if>
+                  <div>
+                    <label class="lbl" for="w-cat">Nhóm thu / chi (tùy chọn)</label>
+                    <input class="inp" id="w-cat" list="cats" maxlength="100" value="{{v.category}}">
+                    <datalist id="cats"><option value="Vật tư"></option><option value="Văn phòng"></option><option value="Công tác"></option><option value="Doanh thu"></option><option value="Tiền lương"></option></datalist>
+                    <div class="hint">Gợi ý lấy từ các nhóm công ty đã dùng (30 nhóm dùng nhiều nhất). Để trống sẽ ghi "Khác".</div>
+                  </div>
+                  <div>
+                    <label class="lbl" for="w-wp">Kho / công trình (tùy chọn)</label>
+                    <input class="inp" id="w-wp" maxlength="200" value="{{v.workplace}}">
+                  </div>
+                </div>
+              </div>
+            </sc-if>
+
+            <sc-if value="{{s3}}" hint-placeholder-val="{{ false }}">
+              <div style="display:flex;flex-direction:column;gap:14px">
+                <div>
+                  <label class="lbl" for="w-note">Lý do / điều kiện thanh toán (tùy chọn)</label>
+                  <textarea class="inp" id="w-note" rows="4" maxlength="2000" style="padding:8px 10px">{{v.note}}</textarea>
+                  <div class="hint">Tối đa 2000 ký tự.</div>
+                </div>
+                <div>
+                  <label class="lbl" for="w-miss">Nếu chưa có chứng từ, ghi lý do (tùy chọn)</label>
+                  <textarea class="inp" id="w-miss" rows="3" maxlength="500" style="padding:8px 10px">{{v.missing}}</textarea>
+                  <div class="hint">Có chứng từ thì đính kèm ở màn hình hồ sơ ngay sau khi lưu nháp (tối đa 2 MB). Chứng từ chỉ thêm được sau lần lưu đầu.</div>
+                </div>
+              </div>
+            </sc-if>
+
+            <sc-if value="{{s4}}" hint-placeholder-val="{{ false }}">
+              <div style="display:flex;flex-direction:column;gap:14px">
+                <sc-if value="{{showDup}}" hint-placeholder-val="{{ true }}">
+                  <div role="alert" class="banner warn" style="flex-direction:column;align-items:stretch">
+                    <div><strong>Có thể đã nhập rồi.</strong> Hãy kiểm tra trước khi lưu:</div>
+                    <ul style="margin:0;padding-left:18px"><li>Mua xi măng đợt 1 (mẫu): 15.000.000 ₫, 01/11/2026, do Trần Thị B (mẫu) lập</li></ul>
+                    <div class="hint" style="margin:0">Đây chỉ là cảnh báo. Nếu là khoản khác, bạn vẫn lưu được. (duplicate-check: cùng đối tượng + số tiền, ±3 ngày; bỏ qua với lương)</div>
+                  </div>
+                </sc-if>
+                <div class="rv">
+                  <span class="k">Nghiệp vụ</span><span>{{kindLabel}}</span><button class="linkbtn" onClick="{{go1}}">Sửa</button>
+                  <span class="k">Nội dung</span><span>{{rv.title}}</span><button class="linkbtn" onClick="{{go1}}">Sửa</button>
+                  <span class="k">Đối tượng</span><span>{{rv.party}}</span><button class="linkbtn" onClick="{{go1}}">Sửa</button>
+                  <span class="k">Số tiền</span><span class="amt">{{rv.amount}}</span><button class="linkbtn" onClick="{{go2}}">Sửa</button>
+                  <span class="k">Ngày phát sinh</span><span>{{rv.date}}</span><button class="linkbtn" onClick="{{go2}}">Sửa</button>
+                  <span class="k">Nhóm / kho</span><span>{{rv.catwp}}</span><button class="linkbtn" onClick="{{go2}}">Sửa</button>
+                  <span class="k">Ghi chú</span><span>{{rv.note}}</span><button class="linkbtn" onClick="{{go3}}">Sửa</button>
+                </div>
+                <div style="color:var(--ink2)">Sau khi lưu: hồ sơ ở trạng thái Bản nháp. Bạn đính kèm chứng từ, kiểm tra rồi gửi người khác duyệt. Chưa có khoản tiền nào được ghi nhận.<span class="mk ask">?</span></div>
+              </div>
+            </sc-if>
+
+            <sc-if value="{{showSummary}}" hint-placeholder-val="{{ false }}">
+              <div role="alert" class="banner err">Còn {{errCount}} mục cần hoàn thiện ở bước này (xem chữ đỏ bên trên).</div>
+            </sc-if>
+
+            <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-top:12px;border-top:1px solid var(--line)">
+              <sc-if value="{{s1}}" hint-placeholder-val="{{ true }}"><a class="btn" href="Entries.dc.html" style="text-decoration:none">Hủy, đóng lại</a></sc-if>
+              <sc-if value="{{notS1}}" hint-placeholder-val="{{ false }}"><button class="btn" onClick="{{back}}">← Quay lại (giữ nguyên dữ liệu)</button></sc-if>
+              <span style="flex:1"></span>
+              <span class="hint" style="margin:0">Enter trong ô nhập = cùng hành động với nút phải</span>
+              <sc-if value="{{notS4}}" hint-placeholder-val="{{ true }}"><button class="btn pri" onClick="{{next}}">Tiếp: {{nextTitle}} →</button></sc-if>
+              <sc-if value="{{s4}}" hint-placeholder-val="{{ false }}"><a class="btn pri" href="Entries.dc.html" style="text-decoration:none" aria-label="{{saveAria}}">{{saveLabel}}</a></sc-if>
+            </div>
+          </div>
+        </div>
+
+        <div class="hint" style="margin:0">Lưu nháp: POST /entries (mới, UUID là khóa idempotent) hoặc PUT /entries/:id (sửa, cần version, chỉ người lập) → luôn Bản nháp; sau đó mở drawer hồ sơ ở tab Thông tin.</div>
+      </sc-if>
+    </main>
+  </div>
+
+  <sc-if value="{{partyDrawer}}" hint-placeholder-val="{{ false }}">
+    <aside class="panel" role="dialog" aria-modal="true" aria-labelledby="pd-title">
+      <div style="display:flex;align-items:center;gap:8px">
+        <h2 id="pd-title" style="margin:0;font-size:16px;line-height:24px;font-weight:600;flex:1">Sửa đối tác<span class="mk new">ĐỀ XUẤT</span></h2>
+        <button class="btn sm" onClick="{{closePartyDrawer}}" aria-label="Đóng">×</button>
+      </div>
+      <div style="color:var(--ink2)">Backend đã có PUT /accounting/parties/:id (tên, MST, điện thoại, ghi chú, ngừng dùng) nhưng chưa có màn. Hôm nay chỉ thêm được tên qua wizard.</div>
+      <div><label class="lbl" for="p-name">Tên</label><input class="inp" id="p-name" maxlength="200" value="Công ty Xi măng Hà Tiên (mẫu)"></div>
+      <div><label class="lbl" for="p-tax">Mã số thuế</label><input class="inp" id="p-tax" value="0300123456"><div class="hint">Trùng MST với đối tác khác → 409 PARTY_EXISTS.</div></div>
+      <div><label class="lbl" for="p-phone">Điện thoại</label><input class="inp" id="p-phone" value="0900 000 000"></div>
+      <div><label class="lbl" for="p-note">Ghi chú</label><textarea class="inp" id="p-note" rows="3" style="padding:8px 10px">Nhà cung cấp xi măng chính (mẫu)</textarea></div>
+      <label style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" style="margin-top:3px"><span>Ngừng dùng đối tác này (hồ sơ cũ giữ nguyên; không chọn được cho hồ sơ mới)</span></label>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri" onClick="{{closePartyDrawer}}">Lưu đối tác</button><button class="btn" onClick="{{closePartyDrawer}}">Đóng</button></div>
+    </aside>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"collapsed":{"editor":"boolean","default":false,"section":"Khung"},"$preview":{"width":1360,"height":960}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { role: 'ACCOUNTANT', collapsed: null, menu: false, view: 'normal', mode: 'create', step: 1, showErrors: false, restore: true, kind: 'EXPENSE', noParty: false, party: 'picked', similar: false, partyDrawer: false, pq: 'Xi măng Hà Tiên' };
+  }
+  renderVals() {
+    const S = this.state;
+    const set = (p) => this.setState(p);
+    const role = S.role;
+    const isDev = role === 'IT_DEV';
+    const baseRole = isDev ? 'IT' : role;
+    const can = (roles) => roles === 'all' || roles.indexOf(baseRole) >= 0;
+    const items = [
+      { g: 'Hiện trường', label: 'Bảng điều khiển', href: 'Dashboard.dc.html', mono: 'BĐ', roles: 'all' },
+      { g: 'Hiện trường', label: 'Thư viện ảnh', href: 'Gallery.dc.html', mono: 'TV', roles: 'all' },
+      { g: 'Tài chính', label: 'Kế toán', href: 'Main.dc.html', mono: 'KT', roles: ['ACCOUNTANT', 'SUPER_ADMIN'], cur: 'page' },
+      { g: 'Tài chính', label: 'Công & Lương', href: 'Timesheets.dc.html', mono: 'CL', roles: 'all' },
+      { g: 'Nhân sự', label: 'Đơn nghỉ phép', href: 'Leaves.dc.html', mono: 'NP', roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER'], badge: 3 },
+      { g: 'Nhân sự', label: 'Báo cáo', href: 'Reports.dc.html', mono: 'BC', roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER'] },
+      { g: 'Tổ chức', label: 'Phòng ban & Đội nhóm', href: 'Organization.dc.html', mono: 'PB', roles: ['SUPER_ADMIN', 'ADMIN'] },
+      { g: 'Tổ chức', label: 'Tài khoản', href: 'Accounts.dc.html', mono: 'TK', roles: ['SUPER_ADMIN', 'ADMIN'] },
+      { g: 'Hệ thống', label: 'Nhật ký', href: 'AuditLog.dc.html', mono: 'NK', roles: ['IT', 'SUPER_ADMIN', 'ADMIN'] },
+      { g: 'Hệ thống', label: 'Hướng dẫn', href: 'Help.dc.html', mono: 'HD', roles: ['SUPER_ADMIN', 'IT'] },
+      { g: 'Nhà phát triển', label: 'Dev', href: 'Dev.dc.html', mono: 'DV', roles: ['DEV'] },
+      { g: 'Nhà phát triển', label: 'Hệ thống', href: 'SystemHealth.dc.html', mono: 'HT', roles: ['DEV'] },
+      { g: 'Nhà phát triển', label: 'Phiên đăng nhập', href: 'Sessions.dc.html', mono: 'PH', roles: ['DEV'] }
+    ];
+    const visible = items.filter(i => i.roles[0] === 'DEV' ? isDev : can(i.roles));
+    const groupNames = ['Hiện trường', 'Tài chính', 'Nhân sự', 'Tổ chức', 'Hệ thống', 'Nhà phát triển'];
+    const groups = groupNames.map(name => {
+      const list = visible.filter(i => i.g === name).map(i => ({ label: i.label, href: i.href, mono: i.mono, cur: i.cur || false, badge: i.badge || false }));
+      return { name, show: list.length > 0, items: list };
+    });
+    const collapsed = S.collapsed === null ? !!this.props.collapsed : S.collapsed;
+    const roleLabels = { SUPER_ADMIN: 'SUPER_ADMIN', ADMIN: 'ADMIN', ACCOUNTANT: 'ACCOUNTANT', IT: 'IT', IT_DEV: 'IT · developer' };
+    const allowedRole = role === 'ACCOUNTANT' || role === 'SUPER_ADMIN';
+    const denied = !allowedRole || S.view === 'noperm';
+
+    const mode = S.mode;
+    const empty = S.view === 'empty';
+    const kind = mode === 'payroll' ? 'PAYROLL' : (mode === 'edit' ? 'EXPENSE' : S.kind);
+    const KIND = { INCOME: 'Thu tiền', EXPENSE: 'Chi tiền', ADVANCE: 'Tạm ứng', RECEIVABLE: 'Phải thu khách hàng', PAYABLE: 'Phải trả nhà cung cấp', PAYROLL: 'Thanh toán lương' };
+    const KIND_HELP = { INCOME: 'Tiền vào từ khách hàng hoặc nguồn khác.', EXPENSE: 'Tiền ra cho chi phí vận hành, mua hàng.', ADVANCE: 'Chi ứng trước cho nhân viên, quyết toán sau.', RECEIVABLE: 'Khách hàng còn nợ công ty, có hạn thu.', PAYABLE: 'Công ty còn nợ nhà cung cấp, có hạn trả.', PAYROLL: 'Thanh toán từ phiếu lương đã phát hành.' };
+    const isDebt = kind === 'RECEIVABLE' || kind === 'PAYABLE';
+    const noPartyAllowed = kind === 'INCOME' || kind === 'EXPENSE';
+    const fmt = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    const vals = {
+      create: { title: 'Mua xi măng đợt 2 (mẫu)', party: 'Công ty Xi măng Hà Tiên (mẫu)', amount: '15.000.000', amountRaw: 15000000, date: '2026-11-03', due: '2026-11-30', category: 'Vật tư', workplace: 'Công trình Quận 9 (mẫu)', note: 'Thanh toán sau khi nghiệm thu đợt 2.', missing: '' },
+      edit: { title: 'Mua vật tư văn phòng (mẫu)', party: 'Cửa hàng VPP Minh Anh (mẫu)', amount: '2.500.000', amountRaw: 2500000, date: '2026-11-02', due: '', category: 'Văn phòng', workplace: 'Kho Bình Tân (mẫu)', note: 'Thanh toán khi giao đủ hàng', missing: '' },
+      payroll: { title: 'Thanh toán lương 10/2026 · Trần Thị B (mẫu)', party: 'Trần Thị B (mẫu)', amount: '10.500.000', amountRaw: 10500000, date: '2026-11-01', due: '', category: 'Tiền lương', workplace: '', note: '', missing: '' }
+    };
+    const v = empty ? { title: '', party: '', amount: '', amountRaw: 0, date: '', due: '', category: '', workplace: '', note: '', missing: '' } : vals[mode];
+    const party = empty ? null : (noPartyAllowed && S.noParty ? 'noparty' : (mode === 'payroll' ? 'picked' : S.party));
+    const partyName = party === 'noparty' ? '(Không có đối tượng)' : (party === 'typed' ? S.pq + ' (mẫu)' : v.party);
+    const showErrors = S.showErrors && empty;
+    const e = {
+      title: showErrors && S.step === 1 && !v.title && mode !== 'payroll', titleCls: '',
+      party: showErrors && S.step === 1 && !party && mode !== 'payroll',
+      partyMsg: noPartyAllowed ? 'Chọn đối tượng trong danh mục, thêm mới, hoặc tích "Không có đối tượng".' : 'Loại này cần đối tượng liên quan. Chọn trong danh mục hoặc thêm mới.',
+      amount: showErrors && S.step === 2 && !v.amount, amountCls: '',
+      date: showErrors && S.step === 2 && !v.date, dateCls: '',
+      due: showErrors && S.step === 2 && isDebt && !v.due, dueCls: '', dueMsg: 'Công nợ cần ngày đến hạn.'
+    };
+    e.titleCls = e.title ? 'err' : ''; e.amountCls = e.amount ? 'err' : ''; e.dateCls = e.date ? 'err' : ''; e.dueCls = e.due ? 'err' : '';
+    const errCount = [e.title, e.party, e.amount, e.date, e.due].filter(Boolean).length;
+    const titles = ['Loại và đối tượng', 'Số tiền và ngày', 'Ghi chú và chứng từ', 'Kiểm tra và lưu nháp'];
+    const helps = [
+      ['Bước này trả lời: khoản này là gì và liên quan đến ai. Chọn đúng loại nghiệp vụ và đối tượng trong danh mục.', false],
+      ['Nhập số tiền theo hóa đơn hoặc thỏa thuận. Hệ thống chỉ ghi hồ sơ, chưa ghi nhận tiền thu/chi thật.', false],
+      ['Ghi chú giúp người duyệt hiểu nhanh lý do và điều kiện thanh toán; chứng từ đính kèm sau khi lưu.', true],
+      ['Xem lại toàn bộ trước khi lưu. Lưu xong là bản nháp: chưa duyệt, chưa ghi nhận tiền.', true]
+    ];
+    const step = S.step;
+    const stepList = titles.map((t, i) => { const n = i + 1; return { n, title: t, cur: n === step ? 'step' : false, cls: n < step ? 'done' : '', past: n < step, notPast: n >= step, go: () => set({ step: n }) }; });
+    const next = () => { if (empty && errCount === 0 && !S.showErrors) { set({ showErrors: true }); return; } if (empty && errCount > 0) return; set({ step: Math.min(4, step + 1), showErrors: false }); };
+    const results = [
+      { name: 'Công ty Xi măng Hà Tiên (mẫu)', mst: '0300123456', uses: 12 },
+      { name: 'Công ty Xi măng Hà Tiên 2 (mẫu)', mst: '—', uses: 1 }
+    ].map(r => ({ name: r.name, mst: r.mst, uses: r.uses, pick: () => set({ party: 'picked', noParty: false, similar: false }) }));
+    const suggestions = [{ name: 'Ha Tien Cement (mẫu)', uses: 3 }].map(g => ({ name: g.name, uses: g.uses, pick: () => set({ party: 'picked', noParty: false, similar: false }) }));
+    const showResults = !empty && mode !== 'payroll' && !!S.pq && !party;
+    const noResults = !empty && mode !== 'payroll' && !S.pq && !party;
+    const rv = { title: v.title || '—', party: partyName || '—', amount: v.amount ? v.amount + ' ₫' : 'Chưa hợp lệ', date: (v.date || '—') + (isDebt && v.due ? ' · hạn ' + v.due : ''), catwp: (v.category || 'Khác') + (v.workplace ? ' · ' + v.workplace : ''), note: v.note || '—' };
+    return {
+      railCls: collapsed ? 'c' : '', railExpanded: !collapsed, railToggleAria: collapsed ? 'Mở rộng menu điều hướng' : 'Thu gọn menu điều hướng', toggleRail: () => set({ collapsed: !collapsed }),
+      groups, userMono: 'CV', userName: 'vongoccuong', roleLabel: roleLabels[role],
+      rSA: role === 'SUPER_ADMIN', rAD: role === 'ADMIN', rAC: role === 'ACCOUNTANT', rIT: role === 'IT', rDV: isDev,
+      setSA: () => set({ role: 'SUPER_ADMIN' }), setAD: () => set({ role: 'ADMIN' }), setAC: () => set({ role: 'ACCOUNTANT' }), setIT: () => set({ role: 'IT' }), setDV: () => set({ role: 'IT_DEV' }),
+      menuOpen: S.menu, toggleMenu: () => set({ menu: !S.menu }),
+      vNormal: S.view === 'normal', vEmpty: empty, vError: S.view === 'error', vNoperm: S.view === 'noperm',
+      setNormal: () => set({ view: 'normal', showErrors: false }), setEmpty: () => set({ view: 'empty', step: 1, showErrors: false, party: null, pq: '' }), setError: () => set({ view: 'error' }), setNoperm: () => set({ view: 'noperm' }),
+      mCreate: mode === 'create', mEdit: mode === 'edit', mPayroll: mode === 'payroll', notPayroll: mode !== 'payroll',
+      setCreate: () => set({ mode: 'create', step: 1, party: 'picked', pq: 'Xi măng Hà Tiên' }), setEdit: () => set({ mode: 'edit', step: 1, restore: false, party: 'picked', pq: 'VPP Minh Anh' }), setPayroll: () => set({ mode: 'payroll', step: 1, restore: false }),
+      denied, deniedRole: roleLabels[role], allowed: !denied,
+      title: mode === 'edit' ? 'Sửa bản nháp' : 'Lập hồ sơ nghiệp vụ',
+      subtitle: mode === 'edit' ? 'Mua vật tư văn phòng (mẫu) · phiên bản 2 · chỉ người lập được sửa; loại và phiếu lương khóa' : (mode === 'payroll' ? 'Lập từ phiếu lương NV002 · 10/2026 (prefill: tiêu đề, người nhận, số tiền, nhóm "Tiền lương", payrollSlipId)' : 'Mã hồ sơ UUID mới = khóa idempotent khi lưu · ngày = hôm nay · loại mặc định theo bộ lọc đang chọn ở Hồ sơ'),
+      showRestore: mode === 'create' && S.restore && !empty, restoreYes: () => set({ restore: false }), restoreNo: () => set({ restore: false }),
+      step, stepTitle: titles[step - 1], stepHelp: helps[step - 1][0], stepHelpAsk: helps[step - 1][1], stepList,
+      s1: step === 1, s2: step === 2, s3: step === 3, s4: step === 4, notS1: step !== 1, notS4: step !== 4,
+      nextTitle: titles[Math.min(3, step)], next, back: () => set({ step: Math.max(1, step - 1) }),
+      go1: () => set({ step: 1 }), go2: () => set({ step: 2 }), go3: () => set({ step: 3 }),
+      saveLabel: 'Lưu bản nháp', saveAria: mode === 'edit' ? 'Lưu bản nháp (PUT /entries/:id với version), về hồ sơ ở tab Thông tin' : 'Lưu bản nháp (POST /entries), mở hồ sơ ở tab Thông tin',
+      kindLabel: KIND[kind], kindHelp: KIND_HELP[kind], kindLocked: mode !== 'create', kindFree: mode === 'create',
+      setKind: (ev) => { const k = ev && ev.target ? ev.target.value : 'EXPENSE'; set({ kind: k, noParty: (k === 'INCOME' || k === 'EXPENSE') ? S.noParty : false }); },
+      v, e, isDebt, noPartyAllowed, noParty: S.noParty, toggleNoParty: () => set({ noParty: !S.noParty, party: S.noParty ? null : S.party }),
+      pq: S.pq, setPq: (ev) => set({ pq: ev && ev.target ? ev.target.value : '' }),
+      showResults, noResults, results, suggestions, similar: S.similar && !party,
+      addTyped: () => set({ similar: true }), useExisting: () => set({ party: 'picked', similar: false }), confirmDistinct: () => set({ party: 'typed', similar: false }),
+      hasPartyCard: !!party, partyName, partyPicked: party === 'picked', partyTyped: party === 'typed',
+      addToCatalog: () => set({ party: 'picked' }), changeParty: () => set({ party: null, noParty: false, similar: false }),
+      openPartyDrawer: () => set({ partyDrawer: true }), closePartyDrawer: () => set({ partyDrawer: false }), partyDrawer: S.partyDrawer,
+      amountCaption: v.amount ? 'Số tiền: ' + v.amount + ' ₫ · chỉ số, tối đa 12 chữ số' : 'Chỉ cần gõ số, dấu chấm tự thêm.',
+      showDup: mode === 'create' && !empty, rv,
+      showSummary: showErrors && errCount > 0, errCount
+    };
+  }
+}
+</script>
+</body>
+</html>

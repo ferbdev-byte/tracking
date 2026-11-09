@@ -1,0 +1,590 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Kế toán › Thiết lập</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{--canvas:#F6F7F9;--surface:#FFFFFF;--sunk:#EEF0F4;--line:#E1E5EB;--bc:#8A94A3;--ink:#121A2B;--ink2:#4A5568;--ink3:#5B6779;--navy:#1B2F5B;--navyh:#13234A;--tint:#E8EDF7;--focus:#2F5BD3;--okt:#0F6B45;--okb:#E3F4EC;--wt:#8A4B00;--wb:#FFF1DC;--dt:#A8261F;--db:#FDE9E7}
+body{margin:0;background:var(--canvas);color:var(--ink);font:400 14px/20px Geist,system-ui,sans-serif}
+button,a,input,select,textarea{font:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.amt{font-family:"Geist Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums;font-weight:500}
+.rail{flex:0 0 232px;box-sizing:border-box;padding:16px 12px;display:flex;flex-direction:column;gap:2px;background:var(--surface);border-right:1px solid var(--line);min-height:960px}
+.rail.c{flex-basis:76px}
+.rail .grp{margin:12px 12px 4px;font:600 11px/16px Geist,sans-serif;letter-spacing:.04em;color:var(--ink3);text-transform:uppercase}
+.rail.c .grp{display:none}
+.rail a{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:6px;color:var(--ink);text-decoration:none;min-height:36px;box-sizing:border-box}
+.rail a[aria-current]{background:var(--tint);color:var(--navy);font-weight:600}
+.rail a:hover{background:var(--sunk)}
+.rail .mono{display:none;width:28px;height:28px;border-radius:6px;background:var(--sunk);font:600 11px/28px Geist,sans-serif;text-align:center;flex:none}
+.rail.c .mono{display:block}
+.rail.c .lab,.rail.c .bdg,.rail.c .ft-text{display:none}
+.rail .lab{flex:1;min-width:0}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:12px 32px;background:var(--surface);border-bottom:1px solid var(--line);min-height:64px;box-sizing:border-box}
+.btn{min-height:36px;padding:0 14px;border-radius:6px;border:1px solid var(--bc);background:var(--surface);color:var(--ink);font-weight:500;display:inline-flex;align-items:center;gap:6px;box-sizing:border-box}
+.btn.pri{background:var(--navy);border-color:var(--navy);color:#fff}
+.btn.pri:hover{background:var(--navyh)}
+.btn.dng{color:var(--dt);border-color:var(--dt)}
+.btn.ghost{border-color:transparent;background:transparent}
+.btn.sm{min-height:28px;padding:0 10px;font-size:12px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.seg{display:inline-flex;flex-wrap:wrap;gap:2px;padding:2px;background:var(--sunk);border-radius:8px}
+.seg button{min-height:32px;padding:0 12px;border:0;background:transparent;color:var(--ink2);font-weight:500;border-radius:6px}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--navy);font-weight:600}
+.chip{display:inline-block;padding:2px 8px;border-radius:6px;font:500 12px/16px Geist,sans-serif;white-space:nowrap}
+.chip.ok{background:var(--okb);color:var(--okt)}.chip.warn{background:var(--wb);color:var(--wt)}.chip.dng{background:var(--db);color:var(--dt)}.chip.info{background:var(--tint);color:var(--navy)}.chip.mute{background:var(--sunk);color:var(--ink2)}
+.mk{display:inline-block;padding:1px 6px;border-radius:4px;font:600 10px/14px Geist,sans-serif;letter-spacing:.03em;vertical-align:middle;margin-left:6px;white-space:nowrap}
+.mk.broken{background:var(--db);color:var(--dt)}.mk.new{background:var(--tint);color:var(--navy)}.mk.ask{background:var(--sunk);color:var(--ink2);border:1px dashed var(--bc)}.mk.role{background:var(--wb);color:var(--wt)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px}
+.tabs{display:flex;flex-wrap:wrap;gap:4px;border-bottom:1px solid var(--line)}
+.tabs button{min-height:40px;padding:0 12px;border:0;background:transparent;color:var(--ink2);font-weight:500;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs button[aria-selected="true"]{color:var(--navy);border-bottom-color:var(--navy);font-weight:600}
+th{padding:8px 16px;font:500 12px/16px Geist,sans-serif;color:var(--ink2);text-align:left;background:var(--sunk)}
+td{padding:10px 16px;border-top:1px solid var(--line);vertical-align:middle}
+.rowbtn{all:unset;cursor:pointer;display:block;width:100%;box-sizing:border-box}
+.rowbtn:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.lbl{display:block;font:500 12px/16px Geist,sans-serif;color:var(--ink2);margin-bottom:4px}
+.inp{box-sizing:border-box;width:100%;min-height:36px;padding:0 10px;border:1px solid var(--bc);border-radius:6px;background:var(--surface);color:var(--ink)}
+.menu{position:absolute;right:32px;top:60px;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 32px rgba(18,26,43,.16);min-width:240px;padding:6px;display:flex;flex-direction:column;z-index:5}
+.menu button{all:unset;cursor:pointer;display:block;padding:8px 10px;border-radius:6px;box-sizing:border-box}
+.menu button:hover{background:var(--sunk)}
+.menu button:focus-visible{outline:2px solid var(--focus)}
+.panel{position:absolute;top:0;right:0;bottom:0;width:min(540px,100%);box-sizing:border-box;background:var(--surface);border-left:1px solid var(--line);box-shadow:-8px 0 32px rgba(18,26,43,.16);padding:16px 20px;display:flex;flex-direction:column;gap:12px;overflow:auto;z-index:6}
+.tile{all:unset;cursor:pointer;box-sizing:border-box;flex:1 1 100px;padding:8px 10px;border:1px solid var(--line);border-radius:8px}
+.tile[aria-pressed="true"]{border-color:var(--navy);background:var(--tint)}
+.tile:focus-visible{outline:2px solid var(--focus)}
+.sk{height:12px;border-radius:6px;background:var(--sunk)}
+.sample{font:500 12px/16px Geist,sans-serif;color:var(--wt);background:var(--wb);padding:6px 10px;border-radius:6px}
+.tabs a{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 12px;color:var(--ink2);font-weight:500;text-decoration:none;border-bottom:2px solid transparent;margin-bottom:-1px;box-sizing:border-box}
+.tabs a[aria-current]{color:var(--navy);border-bottom-color:var(--navy);font-weight:600}
+.menu a{display:block;padding:8px 10px;border-radius:6px;color:var(--ink);text-decoration:none}
+.menu a:hover{background:var(--sunk)}
+.inp:disabled{background:var(--sunk);color:var(--ink3)}
+.inp.err{border-color:var(--dt)}
+.errt{color:var(--dt);font:500 12px/16px Geist,sans-serif;margin-top:4px}
+.hint{color:var(--ink3);font:500 12px/16px Geist,sans-serif}
+.banner{padding:10px 12px;border-radius:8px;border:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.banner.ok{background:var(--okb);border-color:#BFE3CF;color:var(--okt)}
+.banner.err{background:var(--db);border-color:#F3C0BB;color:var(--dt)}
+.banner.warn{background:var(--wb);border-color:#F2D6B0;color:var(--wt)}
+.sec{padding:16px;display:flex;flex-direction:column;gap:12px}
+.sec h2{margin:0;font-size:16px;line-height:24px;font-weight:600}
+.dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px}
+.dl > div{padding:8px 10px;border:1px solid var(--line);border-radius:8px;min-width:0}
+.dl .k{display:block;font:500 12px/16px Geist,sans-serif;color:var(--ink3);margin-bottom:2px}
+.acc{padding:12px 16px;border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column;gap:8px}
+.acc.off{opacity:.65}
+.cfg{display:inline-flex;align-items:center;gap:6px;padding:4px 8px;border:1px solid var(--line);border-radius:6px;font:500 12px/16px Geist,sans-serif}
+.toc{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:6px;margin:0;padding:0;list-style:none}
+.toc a{display:block;padding:8px 10px;border:1px solid var(--line);border-radius:8px;color:var(--ink);text-decoration:none}
+.toc a:hover{background:var(--sunk)}
+.fig{border:1px dashed var(--bc);border-radius:8px;padding:24px;text-align:center;color:var(--ink3);background:var(--canvas)}
+.srk{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.dialog{position:absolute;left:50%;top:120px;transform:translateX(-50%);width:min(560px,96%);box-sizing:border-box;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 16px 48px rgba(18,26,43,.24);padding:20px;display:flex;flex-direction:column;gap:12px;z-index:7}
+</style>
+</helmet>
+<div style="position:relative;display:flex;flex-wrap:wrap;min-height:960px;align-items:stretch">
+  <nav class="rail {{railCls}}" aria-label="Điều hướng chính">
+    <a href="Dashboard.dc.html" aria-label="FieldPulse, về Bảng điều khiển" style="font-weight:600;font-size:16px;line-height:24px;margin-bottom:8px"><span class="mono" aria-hidden="true">FP</span><span class="lab">FieldPulse</span></a>
+    <sc-for list="{{groups}}" as="g" hint-placeholder-count="5">
+      <sc-if value="{{g.show}}" hint-placeholder-val="{{ true }}">
+        <div class="grp">{{g.name}}</div>
+      </sc-if>
+      <sc-for list="{{g.items}}" as="n" hint-placeholder-count="2">
+        <a href="{{n.href}}" aria-current="{{n.cur}}" aria-label="{{n.label}}">
+          <span class="mono" aria-hidden="true">{{n.mono}}</span>
+          <span class="lab">{{n.label}}</span>
+          <sc-if value="{{n.badge}}" hint-placeholder-val="{{ false }}">
+            <span class="bdg chip warn" aria-label="{{n.badge}} đơn nghỉ phép chờ duyệt">{{n.badge}}</span>
+          </sc-if>
+        </a>
+      </sc-for>
+    </sc-for>
+    <div style="flex:1"></div>
+    <button class="btn ghost" aria-label="Chất lượng đồ họa 3D: Cao" style="justify-content:flex-start"><span class="mono" aria-hidden="true" style="display:block">3D</span><span class="ft-text">3D: Cao</span><span class="ft-text mk ask">?</span></button>
+    <button class="btn ghost" onClick="{{toggleRail}}" aria-expanded="{{railExpanded}}" aria-label="{{railToggleAria}}" style="justify-content:flex-start"><span class="mono" aria-hidden="true" style="display:block">«</span><span class="ft-text">Thu gọn</span></button>
+    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:8px 12px;border-top:1px solid var(--line);margin-top:4px">
+      <span class="mono" aria-hidden="true" style="display:block;background:var(--tint);color:var(--navy)">{{userMono}}</span>
+      <span class="ft-text" style="flex:1;min-width:0"><span style="display:block;font-weight:600">{{userName}}</span><span style="display:block;color:var(--ink3);font:500 12px/16px Geist,sans-serif">{{roleLabel}}</span></span>
+      <button class="btn ghost sm ft-text" aria-label="Đăng xuất (không thu hồi phiên máy chủ)">Đăng xuất<span class="mk ask">?</span></button>
+    </div>
+  </nav>
+
+  <div style="flex:999 1 560px;min-width:0;display:flex;flex-direction:column">
+    <header class="top">
+      <div style="flex:1 1 200px;min-width:0">
+        <div style="font:500 12px/16px Geist,sans-serif;color:var(--ink3)">Không gian làm việc</div>
+        <h1 style="margin:0;font-size:18px;line-height:24px;font-weight:600">Kế toán nội bộ</h1>
+      </div>
+      <button class="btn" aria-label="Tìm kiếm nhanh hoặc gõ lệnh (Ctrl+K)" style="flex:0 1 320px;justify-content:space-between;color:var(--ink3);font-weight:400"><span>Tìm kiếm nhanh...</span><span class="chip mute">Ctrl K</span></button>
+      <span title="Hệ thống Real-time đang hoạt động" style="display:inline-flex;align-items:center;gap:6px;color:var(--okt)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Real-time đang hoạt động"><path d="M3 12h4l3-8 4 16 3-8h4"></path></svg><span class="mk ask">?</span></span>
+      <button class="btn" aria-label="Trung tâm thông báo, 3 chưa đọc" style="position:relative;padding:0 10px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.7 21a2 2 0 0 1-3.4 0"></path></svg><span class="chip dng" style="position:absolute;top:-6px;right:-6px;padding:0 6px">3</span></button>
+      <button class="btn" onClick="{{toggleMenu}}" aria-label="Menu tài khoản" aria-haspopup="menu" aria-expanded="{{menuOpen}}"><span class="mono" aria-hidden="true" style="display:block;background:var(--tint);color:var(--navy)">{{userMono}}</span><span>{{userName}}</span><span style="color:var(--ink3)">{{roleLabel}}</span></button>
+    </header>
+
+    <sc-if value="{{menuOpen}}" hint-placeholder-val="{{ false }}">
+      <div class="menu" role="menu" aria-label="Menu tài khoản">
+        <button role="menuitem">Cài đặt hệ thống<span class="mk ask">?</span></button>
+        <button role="menuitem" onClick="{{goGuide}}">Hỗ trợ &amp; Tài liệu · Hướng dẫn Kế toán</button>
+        <button role="menuitem">Thiết bị &amp; phiên đăng nhập</button>
+        <button role="menuitem" style="color:var(--dt)">Đăng xuất</button>
+      </div>
+    </sc-if>
+
+    <nav class="tabs" aria-label="Các mục Kế toán" style="padding:0 32px;background:var(--surface)">
+      <a class="tab" href="Main.dc.html">Tổng quan</a>
+      <a class="tab" href="Worklist.dc.html">Cần xử lý <span class="chip warn">7</span></a>
+      <a class="tab" href="Cashflow.dc.html">Dòng tiền</a>
+      <a class="tab" href="Entries.dc.html">Hồ sơ</a>
+      <a class="tab" href="Reconcile.dc.html">Đối soát</a>
+      <a class="tab" href="AccountingReports.dc.html">Báo cáo</a>
+      <a class="tab" href="AccountingSettings.dc.html" aria-current="page">Thiết lập</a>
+    </nav>
+
+    <main style="padding:24px 32px 48px;display:flex;flex-direction:column;gap:20px">
+      <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center">
+        <span class="sample">DỮ LIỆU MẪU - bản thiết kế, không phải số liệu thật</span>
+        <div class="seg" role="group" aria-label="Xem màn với vai trò (điều khiển của bản mẫu)">
+          <button aria-pressed="{{rSA}}" onClick="{{setSA}}">SUPER_ADMIN</button>
+          <button aria-pressed="{{rAD}}" onClick="{{setAD}}">ADMIN</button>
+          <button aria-pressed="{{rAC}}" onClick="{{setAC}}">ACCOUNTANT</button>
+          <button aria-pressed="{{rIT}}" onClick="{{setIT}}">IT</button>
+          <button aria-pressed="{{rDV}}" onClick="{{setDV}}">IT + developer</button>
+        </div>
+        <div class="seg" role="group" aria-label="Trạng thái (bản mẫu)">
+          <button aria-pressed="{{vNormal}}" onClick="{{setNormal}}">Bình thường</button>
+          <button aria-pressed="{{vLoading}}" onClick="{{setLoading}}">Đang tải</button>
+          <button aria-pressed="{{vEmpty}}" onClick="{{setEmpty}}">Trống</button>
+          <button aria-pressed="{{vError}}" onClick="{{setError}}">Lỗi</button>
+          <button aria-pressed="{{vNoperm}}" onClick="{{setNoperm}}">Không có quyền</button>
+        </div>
+      </div>
+
+      <div>
+        <h1 style="margin:0;font-size:24px;line-height:32px;font-weight:600">Thiết lập</h1>
+        <div style="color:var(--ink2)">Tài khoản &amp; quỹ tiền (/accounting/accounts), kết nối ngân hàng tự động và hướng dẫn (/accounting/guide).</div>
+      </div>
+
+      <div class="tabs" role="tablist" aria-label="Mục thiết lập">
+        <button role="tab" aria-selected="{{tAcc}}" onClick="{{goAcc}}">Tài khoản &amp; quỹ</button>
+        <button role="tab" aria-selected="{{tBank}}" onClick="{{goBank}}">Kết nối ngân hàng</button>
+        <button role="tab" aria-selected="{{tGuide}}" onClick="{{goGuide}}">Hướng dẫn</button>
+      </div>
+
+      <sc-if value="{{deniedHere}}" hint-placeholder-val="{{ false }}">
+        <section class="card" aria-labelledby="h-deny" style="padding:24px;display:flex;flex-direction:column;gap:8px;max-width:640px">
+          <h2 id="h-deny" style="margin:0;font-size:20px;line-height:28px;font-weight:600">Không có quyền truy cập</h2>
+          <div style="color:var(--ink2)">Vai trò <strong>{{deniedRole}}</strong> không được xem Tài khoản &amp; quỹ hay Kết nối ngân hàng. Chỉ ACCOUNTANT và SUPER_ADMIN. Liên hệ IT nếu bạn cần quyền.</div>
+          <div><a class="btn" href="Dashboard.dc.html" style="text-decoration:none">Về Bảng điều khiển</a></div>
+        </section>
+      </sc-if>
+
+      <sc-if value="{{notice}}" hint-placeholder-val="{{ false }}"><div role="status" class="banner ok"><span style="flex:1">{{noticeText}}</span><span class="hint">Không tự ẩn</span></div></sc-if>
+      <sc-if value="{{vError}}" hint-placeholder-val="{{ false }}"><div role="alert" class="banner err"><span style="flex:1"><strong>{{errText}}</strong> {{errHint}}</span><button class="btn sm" onClick="{{setNormal}}">Thử lại</button></div></sc-if>
+
+      <sc-if value="{{showAcc}}" hint-placeholder-val="{{ true }}">
+        <section class="card sec" aria-labelledby="h-acc" style="position:relative">
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start">
+            <div style="flex:1 1 320px;min-width:0"><h2 id="h-acc">Tài khoản &amp; quỹ tiền</h2><div style="color:var(--ink2)">Nơi giữ tiền có thật: tài khoản ngân hàng hoặc quỹ tiền mặt. <a href="Main.dc.html">Không gian Kế toán</a></div></div>
+            <label style="display:inline-flex;align-items:center;gap:6px;min-height:36px"><input type="checkbox" checked="{{showInactive}}" onChange="{{toggleInactive}}">Hiện cả tài khoản đã ngừng dùng</label>
+            <button class="btn pri" onClick="{{openNew}}">+ Thêm tài khoản</button>
+          </div>
+          <div class="card" style="padding:12px 16px;background:var(--canvas)">
+            <div style="font-weight:600;margin-bottom:4px">Đọc trước khi thêm</div>
+            <ul style="margin:0;padding-left:18px;color:var(--ink2)">
+              <li>Mỗi dòng là một tài khoản ngân hàng hoặc quỹ tiền mặt có thật.</li>
+              <li>"Kinh doanh", "mua hàng", "lương", "vận hành" là mục đích chi, không phải tài khoản.</li>
+              <li>Hệ thống không tự tạo tài khoản, không tự đặt số dư và không đoán chủ tài khoản.</li>
+              <li>Chỉ nhập 4 số cuối; không bao giờ nhập mật khẩu Internet Banking hay OTP. Thêm tài khoản không làm đổi bất kỳ con số nào.</li>
+            </ul>
+          </div>
+          <sc-if value="{{vLoading}}" hint-placeholder-val="{{ false }}"><div role="status" style="display:flex;flex-direction:column;gap:10px"><span class="srk">Đang tải danh mục…</span><div class="sk" style="width:50%"></div><div class="sk" style="width:80%"></div><div class="sk" style="width:65%"></div></div></sc-if>
+          <sc-if value="{{accEmpty}}" hint-placeholder-val="{{ false }}"><div style="padding:16px;text-align:center"><div style="font-weight:600">Chưa có tài khoản nào.</div><div style="color:var(--ink2)">Hãy thêm các tài khoản và quỹ tiền thực tế công ty đang dùng. Nếu chưa biết số dư đầu kỳ, cứ để trống; bạn có thể bổ sung sau.</div></div></sc-if>
+          <sc-if value="{{accList}}" hint-placeholder-val="{{ true }}">
+            <sc-for list="{{accounts}}" as="a" hint-placeholder-count="3">
+              <div class="acc {{a.cls}}">
+                <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+                  <div style="flex:1 1 240px;min-width:0"><div style="font-weight:600">{{a.name}}{{a.offLabel}}</div><div class="hint">{{a.sub}}</div></div>
+                  <button class="btn sm" onClick="{{a.edit}}">Sửa</button>
+                  <sc-if value="{{a.active}}" hint-placeholder-val="{{ true }}"><button class="btn sm" onClick="{{a.toggle}}">Ngừng dùng</button></sc-if>
+                  <sc-if value="{{a.inactive}}" hint-placeholder-val="{{ false }}"><button class="btn sm" onClick="{{a.toggle}}">Bật lại</button></sc-if>
+                </div>
+                <div class="dl">
+                  <div><span class="k">Chủ tài khoản</span>{{a.holder}}</div>
+                  <div><span class="k">Cách tính vào sổ công ty</span>{{a.treatment}}</div>
+                  <div><span class="k">Số dư đầu kỳ</span>{{a.opening}}</div>
+                  <div><span class="k">Mã trên sao kê</span>{{a.key}}</div>
+                </div>
+                <sc-if value="{{a.hasMissing}}" hint-placeholder-val="{{ true }}"><div class="banner warn" style="padding:6px 10px"><span>Còn thiếu: {{a.missing}}</span><span class="mk ask" style="margin:0">?</span></div></sc-if>
+              </div>
+            </sc-for>
+            <div class="hint">PUT {version, isActive} · thiếu version → 400 VERSION_REQUIRED · cũ → 409 STALE_VERSION. Tối đa 200 dòng, tài khoản đang dùng xếp trước.</div>
+          </sc-if>
+        </section>
+      </sc-if>
+
+      <sc-if value="{{showBank}}" hint-placeholder-val="{{ false }}">
+        <section class="card sec" aria-labelledby="h-bank">
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start">
+            <div style="flex:1 1 320px;min-width:0"><h2 id="h-bank">Kết nối ngân hàng tự động</h2><div style="color:var(--ink2)">Nhận biến động tài khoản gần thời gian thực. Chỉ chủ tài khoản mới cấp được quyền, tại nhà cung cấp hoặc ngân hàng.</div></div>
+            <sc-if value="{{isSA}}" hint-placeholder-val="{{ true }}"><button class="btn pri" onClick="{{openConnNew}}" aria-label="Thêm kết nối (khóa khi không còn tài khoản ngân hàng trống)">+ Thêm kết nối</button><span class="mk role" style="margin:0">THEO QUYỀN · SUPER_ADMIN</span></sc-if>
+            <sc-if value="{{notSA}}" hint-placeholder-val="{{ false }}"><span class="hint">Chỉ SUPER_ADMIN thêm, kích hoạt, tạm dừng, đổi phạm vi hay ngắt kết nối. Bạn xem trạng thái và được "Đồng bộ ngay".</span><span class="mk role" style="margin:0">THEO QUYỀN · SUPER_ADMIN</span></sc-if>
+          </div>
+          <div class="card" style="padding:12px 16px;background:var(--canvas)">
+            <ul style="margin:0;padding-left:18px;color:var(--ink2)">
+              <li>Tracking không lưu mật khẩu Internet Banking hay OTP và không chuyển tiền.</li>
+              <li>Không kích hoạt được nếu chủ tài khoản chưa cấp quyền. Bạn phải ghi lại bằng chứng chủ tài khoản đã tự cấp.</li>
+              <li>Thử nghiệm và thật được tách hoàn toàn; dữ liệu thử không tính vào số liệu.</li>
+              <li>Dữ liệu đồng bộ: Tiền vào, tiền ra, mã tham chiếu, thời gian giao dịch, và số dư sau giao dịch nếu ngân hàng báo.</li>
+            </ul>
+            <div class="banner warn" style="margin-top:8px;padding:6px 10px">Kết nối thật đang tắt trên máy chủ. Hiện chỉ tạo được kết nối thử nghiệm. (BANK_LIVE_ENABLED ≠ true)</div>
+          </div>
+
+          <sc-if value="{{secretBanner}}" hint-placeholder-val="{{ true }}">
+            <div role="alert" class="banner warn" style="flex-direction:column;align-items:stretch">
+              <div style="font-weight:600">Dán vào cấu hình webhook của nhà cung cấp (khóa chỉ hiện một lần)<span class="mk role">THEO QUYỀN · SUPER_ADMIN</span></div>
+              <div>URL: <code>https://api.fieldpulse.example/api/v1/bank-webhooks/4f2c…(mẫu)</code></div>
+              <div>Khóa bí mật: <span class="cfg">hiện một lần ngay sau kích hoạt · bản mẫu không in giá trị</span></div>
+              <div style="color:var(--dt)">Cảnh báo: URL không phải HTTPS công khai — nhà cung cấp sẽ không gọi được.</div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" aria-label="Sao chép URL và khóa">Sao chép</button><span class="mk new" style="margin:0">ĐỀ XUẤT</span><button class="btn sm" onClick="{{closeSecret}}">Tôi đã sao chép, đóng</button></div>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{vLoading}}" hint-placeholder-val="{{ false }}"><div role="status" style="display:flex;flex-direction:column;gap:10px"><span class="srk">Đang tải kết nối…</span><div class="sk" style="width:50%"></div><div class="sk" style="width:80%"></div></div></sc-if>
+          <sc-if value="{{connEmpty}}" hint-placeholder-val="{{ false }}"><div style="color:var(--ink2);padding:8px 0">Chưa có kết nối nào. Giao dịch hiện chỉ đến từ sao kê nhập tay.</div></sc-if>
+          <sc-if value="{{connList}}" hint-placeholder-val="{{ true }}">
+            <sc-for list="{{conns}}" as="c" hint-placeholder-count="3">
+              <div class="acc">
+                <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+                  <div style="flex:1 1 240px;min-width:0"><div style="font-weight:600">{{c.account}}</div><div class="hint">{{c.env}} · {{c.mode}}</div></div>
+                  <span class="chip {{c.tone}}">{{c.label}}</span>
+                </div>
+                <div class="dl">
+                  <div><span class="k">Cập nhật gần nhất</span>{{c.lastSync}}</div>
+                  <div><span class="k">Trạng thái đồng bộ</span>{{c.syncState}}</div>
+                  <div><span class="k">Xác minh</span>{{c.verify}}</div>
+                  <div><span class="k">Phạm vi chia sẻ</span>{{c.scope}}</div>
+                </div>
+                <div style="display:flex;flex-wrap:wrap;gap:6px"><span class="cfg">Mã API: <span class="chip {{c.tokenTone}}">{{c.token}}</span></span><span class="cfg">Khóa webhook (HMAC): <span class="chip {{c.secretTone}}">{{c.secret}}</span></span><span class="cfg">Chu kỳ: {{c.interval}}</span><span class="hint">Chỉ cờ có/không (hasApiToken, hasSecret); giá trị mã hóa AES-256-GCM không bao giờ trả về.</span></div>
+                <sc-if value="{{c.hasErr}}" hint-placeholder-val="{{ false }}"><div style="color:var(--dt)">Lỗi gần nhất: {{c.lastErr}}</div></sc-if>
+                <sc-if value="{{c.hasAlerts}}" hint-placeholder-val="{{ true }}"><div style="display:flex;flex-wrap:wrap;gap:4px"><sc-for list="{{c.alerts}}" as="al" hint-placeholder-count="2"><span class="chip {{al.tone}}">{{al.code}} · {{al.text}}</span></sc-for></div></sc-if>
+                <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+                  <sc-if value="{{c.canSync}}" hint-placeholder-val="{{ true }}"><button class="btn sm" aria-label="Đồng bộ ngay (một lần đọc bù; cả ACCOUNTANT và SUPER_ADMIN)">Đồng bộ ngay</button></sc-if>
+                  <sc-if value="{{saActions}}" hint-placeholder-val="{{ true }}">
+                    <sc-if value="{{c.pending}}" hint-placeholder-val="{{ false }}"><button class="btn sm pri" onClick="{{c.activate}}">Ghi nhận chủ tài khoản đã cấp quyền</button></sc-if>
+                    <sc-if value="{{c.active}}" hint-placeholder-val="{{ true }}"><button class="btn sm" onClick="{{c.pause}}">Tạm dừng</button></sc-if>
+                    <sc-if value="{{c.paused}}" hint-placeholder-val="{{ false }}"><button class="btn sm" onClick="{{c.resume}}" aria-label="Bật lại (không bù kỳ tạm dừng)">Bật lại</button></sc-if>
+                    <sc-if value="{{c.notPending}}" hint-placeholder-val="{{ true }}"><button class="btn sm" onClick="{{c.scope2}}">{{c.scopeBtn}}</button></sc-if>
+                    <sc-if value="{{c.webhook}}" hint-placeholder-val="{{ false }}"><button class="btn sm">Xử lý hàng đợi ngay</button><span class="mk new" style="margin:0">ĐỀ XUẤT</span></sc-if>
+                    <sc-if value="{{c.notRevoked}}" hint-placeholder-val="{{ true }}"><button class="btn sm dng" onClick="{{c.revoke}}">Ngắt kết nối</button></sc-if>
+                    <span class="mk role" style="margin:0">THEO QUYỀN · SUPER_ADMIN</span>
+                  </sc-if>
+                  <button class="btn sm ghost" onClick="{{c.toggleHist}}" aria-expanded="{{c.histOpen}}">Lịch sử đồng bộ</button><span class="mk new" style="margin:0">ĐỀ XUẤT</span>
+                </div>
+                <sc-if value="{{c.histOpen}}" hint-placeholder-val="{{ false }}">
+                  <div style="overflow-x:auto;border:1px solid var(--line);border-radius:8px">
+                    <table style="width:100%;border-collapse:collapse;min-width:520px">
+                      <thead><tr><th scope="col">Lúc</th><th scope="col">Kiểu</th><th scope="col">Kết quả</th><th scope="col">Đọc được</th><th scope="col">Mới</th></tr></thead>
+                      <tbody><sc-for list="{{c.hist}}" as="h" hint-placeholder-count="3"><tr><td>{{h.at}}</td><td>{{h.kind}}</td><td><span class="chip {{h.tone}}">{{h.result}}</span></td><td>{{h.found}}</td><td>{{h.backfilled}}</td></tr></sc-for></tbody>
+                    </table>
+                  </div>
+                </sc-if>
+              </div>
+            </sc-for>
+            <div class="hint">Lịch polling: tick 10 s, 30–60 s/kết nối, lease 3 phút, backoff · worker inbox mỗi phút + verifyAllPending + bù lịch sử hàng giờ · TEST/REAL không trộn · "Đồng bộ trực tiếp" chỉ khi verified + granted + ACTIVE + không lỗi + LIVE.</div>
+          </sc-if>
+        </section>
+      </sc-if>
+
+      <sc-if value="{{showGuide}}" hint-placeholder-val="{{ false }}">
+        <sc-if value="{{deniedRole}}" hint-placeholder-val="{{ false }}"><div class="banner err"><span class="mk broken" style="margin:0">ĐANG HỎNG</span><span style="flex:1">/accounting/guide không có cổng quyền client: vai trò {{deniedRoleName}} vẫn mở được trang và ảnh public. Giữ công khai tới khi trả lời C-22.</span></div></sc-if>
+        <section class="card sec" aria-labelledby="h-guide">
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><a href="Main.dc.html">← Quay lại Không gian Kế toán</a><span style="flex:1"></span><span class="chip mute">Ảnh chụp 31/10/2026</span></div>
+          <h2 id="h-guide" style="font-size:20px;line-height:28px">Hướng dẫn Kế toán bằng hình ảnh</h2>
+          <div style="color:var(--ink2)">Làm theo từng bước. Hướng dẫn chỉ mở khi bạn bấm xem; không tự bật khi đổi mục.</div>
+          <div style="color:var(--ink2)">Ảnh chụp giao diện ngày 31/10/2026. Ảnh dữ liệu mẫu có ghi rõ; số liệu trên ảnh không phải căn cứ chi tiền.</div>
+          <div class="banner warn"><span class="mk ask" style="margin:0">?</span><span style="flex:1">Nội dung viết trước M1/M2 (mẫu 5 cột, 100 dòng/2 MB, "Nhập đúng tài khoản ACB", "người khác duyệt", tên tab cũ). Phải viết lại + chụp lại theo mô hình ghi nhận trực tiếp và bộ nhập mới (C-02). Ảnh PNG public không xác thực (C-22).</span></div>
+          <nav id="muc-luc" aria-label="Mục lục hướng dẫn kế toán">
+            <ol class="toc">
+              <sc-for list="{{chapters}}" as="ch" hint-placeholder-count="10"><li><a href="{{ch.anchor}}">{{ch.n}}. {{ch.title}}</a></li></sc-for>
+            </ol>
+          </nav>
+        </section>
+        <sc-for list="{{chapters}}" as="ch" hint-placeholder-count="10">
+          <section class="card sec" id="{{ch.id}}" aria-labelledby="{{ch.hid}}">
+            <h2 id="{{ch.hid}}">{{ch.n}}. {{ch.title}}</h2>
+            <ol style="margin:0;padding-left:20px;color:var(--ink2);display:flex;flex-direction:column;gap:4px"><sc-for list="{{ch.steps}}" as="s" hint-placeholder-count="3"><li>{{s.text}}</li></sc-for></ol>
+            <div class="banner warn" style="padding:6px 10px"><strong>Kết quả &amp; lưu ý:</strong> {{ch.note}}</div>
+            <figure style="margin:0;display:flex;flex-direction:column;gap:6px">
+              <div class="fig">{{ch.img}} · bấm mở ảnh gốc trong tab mới · ảnh cần chụp lại<span class="mk ask">?</span></div>
+              <figcaption class="hint">{{ch.caption}}</figcaption>
+            </figure>
+            <div><a href="#muc-luc">↑ Về mục lục</a></div>
+          </section>
+        </sc-for>
+        <section class="card sec" aria-labelledby="h-gp">
+          <h2 id="h-gp">Hướng dẫn trong ngữ cảnh (GuidePanel) và gợi ý sửa lỗi (errorCatalog)</h2>
+          <div class="dl">
+            <div><span class="k">finance-home → Tổng quan</span>Tự mở một lần/người (khóa fp_guide_v1:&lt;user&gt;:&lt;topic&gt;), huy hiệu "Mới" khi topic đổi version.</div>
+            <div><span class="k">entry-list → Hồ sơ</span>Không tự mở; 3 bước + 1 lưu ý; chữ "Bấm Xem" lệch nút "Mở hồ sơ →"<span class="mk ask">?</span></div>
+            <div><span class="k">entry-detail → drawer Hồ sơ</span>Không tự mở; 3 bước, 2 lưu ý; chỉ ACC+SA (topic roles).</div>
+          </div>
+          <div class="hint">Panel: tiêu đề, giới thiệu, bước đánh số, ghi chú vai trò, "Cần nhớ", chân "Hướng dẫn chỉ tự mở một lần. Bạn có thể mở lại bất cứ lúc nào bằng nút “Hướng dẫn”.", nút đóng "Đóng hướng dẫn". Lưu localStorage theo máy<span class="mk ask">?</span></div>
+          <div style="overflow-x:auto;border:1px solid var(--line);border-radius:8px">
+            <table style="width:100%;border-collapse:collapse;min-width:640px">
+              <thead><tr><th scope="col">Lỗi máy chủ khớp mẫu</th><th scope="col">Gợi ý sửa tự thêm</th></tr></thead>
+              <tbody><sc-for list="{{errors}}" as="er" hint-placeholder-count="5"><tr><td>{{er.m}}</td><td style="color:var(--ink2)">{{er.fix}}</td></tr></sc-for></tbody>
+            </table>
+          </div>
+          <div class="hint">errorWithFix dùng ở Hồ sơ, Tài khoản &amp; quỹ, Kết nối, Cần xử lý, Dòng tiền, Báo cáo; chưa dùng ở Đối soát và bộ nhập sao kê (mở rộng sang KT-DS).</div>
+        </section>
+      </sc-if>
+    </main>
+  </div>
+
+  <sc-if value="{{accDrawer}}" hint-placeholder-val="{{ false }}">
+    <aside class="panel" role="dialog" aria-modal="true" aria-labelledby="ad-title">
+      <div style="display:flex;align-items:center;gap:8px"><h2 id="ad-title" style="margin:0;font-size:16px;line-height:24px;font-weight:600;flex:1">{{accTitle}}</h2><button class="btn sm" onClick="{{closeAcc}}" aria-label="Đóng">×</button></div>
+      <sc-if value="{{dupAlert}}" hint-placeholder-val="{{ false }}">
+        <div role="alert" class="banner warn" style="flex-direction:column;align-items:stretch"><div>Đã có tài khoản cùng ngân hàng và 4 số cuối: "ACB kế toán (mẫu)". 4 số cuối trùng chưa chắc là cùng một tài khoản.</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" onClick="{{dupBack}}">Quay lại sửa</button><button class="btn sm pri" onClick="{{dupConfirm}}">Đây là tài khoản khác: vẫn thêm</button></div></div>
+      </sc-if>
+      <div><label class="lbl" for="a-name">Tên gọi dễ nhớ</label><input class="inp {{af.nameCls}}" id="a-name" maxlength="100" value="{{af.name}}" placeholder="ACB doanh nghiệp"><sc-if value="{{af.nameErr}}" hint-placeholder-val="{{ false }}"><div class="errt">Đặt một tên dễ nhớ, ví dụ "ACB doanh nghiệp".</div></sc-if><div class="hint">Trùng tên (chuẩn hóa) → 409 ACCOUNT_EXISTS.</div></div>
+      <div><label class="lbl" for="a-type">Loại</label><select class="inp" id="a-type" onChange="{{setAccType}}"><option value="BANK">Tài khoản ngân hàng</option><option value="CASH">Quỹ tiền mặt</option></select></div>
+      <sc-if value="{{af.isBank}}" hint-placeholder-val="{{ true }}">
+        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
+          <div><label class="lbl" for="a-bank">Ngân hàng (tùy chọn)</label><input class="inp" id="a-bank" maxlength="60" value="{{af.bank}}"></div>
+          <div><label class="lbl" for="a-last4">4 số cuối tài khoản (tùy chọn)</label><input class="inp" id="a-last4" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" value="{{af.last4}}"><div class="hint">Chỉ 4 số cuối, không nhập số tài khoản đầy đủ.</div></div>
+        </div>
+      </sc-if>
+      <sc-if value="{{af.isCash}}" hint-placeholder-val="{{ false }}"><div class="hint">Quỹ tiền mặt không có ngân hàng hay số tài khoản.</div></sc-if>
+      <div><label class="lbl" for="a-key">Mã tài khoản trên sao kê (tùy chọn)<span class="mk ask">?</span></label><input class="inp" id="a-key" maxlength="80" value="{{af.key}}"><div class="hint">Hint hôm nay hứa tự chọn tài khoản khi nhập sao kê — bộ nhập không dùng (C-09). Trùng → 409 "Mã trên sao kê này đã gắn với một tài khoản khác."</div></div>
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
+        <div><label class="lbl" for="a-holder">Chủ tài khoản (theo khai báo)</label><select class="inp" id="a-holder"><option>Chưa xác định</option><option>Công ty (theo khai báo)</option><option>Cá nhân (theo khai báo)</option></select><div class="hint">Chỉ để mô tả. Hệ thống không dùng mục này để cấp hay chặn quyền.</div></div>
+        <div><label class="lbl" for="a-hnote">Ghi chú chủ tài khoản (tùy chọn)</label><input class="inp" id="a-hnote" maxlength="300" value="{{af.holderNote}}"></div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
+        <div><label class="lbl" for="a-open">Số dư đầu kỳ (VND, tùy chọn)</label><input class="inp amt" id="a-open" inputmode="numeric" pattern="-?[0-9]{1,12}" value="{{af.opening}}"><div class="hint">Để trống nếu chưa biết. Hệ thống không tự đặt số dư. Số nguyên, có thể âm.</div></div>
+        <div><label class="lbl" for="a-odate">Ngày bắt đầu theo dõi số dư</label><input class="inp" id="a-odate" type="date" value="{{af.openingDate}}"><div class="hint">Đi cùng số dư: cả hai hoặc không gì cả.</div></div>
+      </div>
+      <div>
+        <label class="lbl" for="a-treat">Cách tính vào sổ công ty<sc-if value="{{notSA}}" hint-placeholder-val="{{ false }}"><span class="mk role">THEO QUYỀN · SUPER_ADMIN</span></sc-if></label>
+        <sc-if value="{{isSA}}" hint-placeholder-val="{{ true }}"><select class="inp" id="a-treat"><option>Chưa quyết định</option><option>Tính vào sổ công ty</option><option>Nguồn cấp tiền (không phải thu/chi công ty)</option><option>Ngoài sổ công ty</option></select><div class="hint">Quyết định này mở toàn bộ pipeline ghi sổ từ ngân hàng: chỉ tài khoản "Tính vào sổ công ty" mới tạo được hồ sơ từ dòng sao kê và vào số liệu tiền cấp.</div></sc-if>
+        <sc-if value="{{notSA}}" hint-placeholder-val="{{ false }}"><select class="inp" id="a-treat" disabled="disabled"><option>Chưa quyết định</option></select><div class="hint">Chỉ SUPER_ADMIN quyết định mục này. Mặc định: chưa quyết định. (đổi bởi vai trò khác → 403)</div></sc-if>
+      </div>
+      <sc-if value="{{af.errCount}}" hint-placeholder-val="{{ false }}"><div role="alert" class="banner err">Còn {{af.errCount}} mục cần sửa (chữ đỏ ở trên).</div></sc-if>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;padding-top:8px;border-top:1px solid var(--line)"><button class="btn" onClick="{{closeAcc}}">Hủy</button><span style="flex:1"></span><button class="btn pri" onClick="{{saveAcc}}">Lưu tài khoản</button></div>
+      <div class="hint">Form chỉ đóng sau khi máy chủ trả lời ("Đang lưu…"). Thông báo: "Đã thêm tài khoản vào danh mục. Chưa có giao dịch nào bị ảnh hưởng." / "Đã lưu thay đổi tài khoản."</div>
+    </aside>
+  </sc-if>
+
+  <sc-if value="{{connNew}}" hint-placeholder-val="{{ false }}">
+    <aside class="panel" role="dialog" aria-modal="true" aria-label="Thêm kết nối ngân hàng">
+      <div style="display:flex;align-items:center;gap:8px"><h2 style="margin:0;font-size:16px;line-height:24px;font-weight:600;flex:1">Thêm kết nối<span class="mk role">THEO QUYỀN · SUPER_ADMIN</span></h2><button class="btn sm" onClick="{{closeConn}}" aria-label="Đóng">×</button></div>
+      <div><label class="lbl" for="c-acc">Tài khoản (đã khai báo ở danh mục)</label><select class="inp" id="c-acc"><option>Vietcombank dự án (mẫu) · …5678</option><option>ACB cá nhân cho mượn (mẫu) · …9012</option></select><div class="hint">Chỉ tài khoản BANK đang dùng, chưa có kết nối còn hiệu lực. Lỗi: "Chọn tài khoản trong danh mục."</div></div>
+      <div><label class="lbl" for="c-prov">Nhà cung cấp</label><select class="inp" id="c-prov"><option>SePay</option><option>Mô phỏng nội bộ (chỉ để thử)</option></select><div class="hint">"Mô phỏng nội bộ" (SANDBOX) chỉ SUPER_ADMIN thấy; dữ liệu TEST không tính vào số liệu.</div></div>
+      <div><label class="lbl" for="c-mode">Cách nhận giao dịch</label><select class="inp" id="c-mode" onChange="{{setIngest}}"><option value="polling">Đồng bộ định kỳ (khuyên dùng, không cần webhook)</option><option value="webhook">Webhook (dự phòng) — đang tắt trên máy chủ</option></select><div class="hint">Webhook khóa khi BANK_WEBHOOKS_ENABLED ≠ true (endpoint 404).</div></div>
+      <div><label class="lbl" for="c-env">Môi trường</label><select class="inp" id="c-env"><option>Test mode của SePay (thử nghiệm)</option><option>Kết nối thật — đang tắt trên máy chủ</option></select><div class="hint">"Kết nối thật" khóa khi BANK_LIVE_ENABLED ≠ true.</div></div>
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
+        <div><label class="lbl" for="c-last4">4 số cuối tài khoản</label><input class="inp" id="c-last4" inputmode="numeric" maxlength="4" value="5678"><div class="hint">Phải trùng 4 số cuối trong danh mục. Lỗi: "Nhập đúng 4 chữ số cuối của tài khoản."</div></div>
+        <div><label class="lbl" for="c-ref">Mã tài khoản của SePay (UUID, tùy chọn)</label><input class="inp" id="c-ref" placeholder="Chỉ cần khi nhiều tài khoản cùng 4 số cuối"></div>
+      </div>
+      <div><label class="lbl" for="c-scope">Phạm vi chia sẻ</label><select class="inp" id="c-scope"><option>Giữ kín (khuyên dùng cho tài khoản cá nhân)</option><option>Chia sẻ toàn bộ</option></select></div>
+      <div class="hint">Kiểu xác thực: luôn HMAC; APIKEY chỉ qua API, không chọn được ở đây<span class="mk ask">?</span> · Một kết nối còn hiệu lực mỗi tài khoản (409 "Tài khoản này đã có một kết nối đang dùng. Thu hồi kết nối cũ trước.").</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;padding-top:8px;border-top:1px solid var(--line)"><button class="btn" onClick="{{closeConn}}">Hủy</button><span style="flex:1"></span><button class="btn pri" onClick="{{createConn}}">Tạo (chưa kết nối)</button></div>
+      <div class="hint">Sau tạo: trạng thái PENDING_OWNER_GRANT, "Đã tạo kết nối ở trạng thái chờ chủ tài khoản cấp quyền. Chưa nhận dữ liệu nào."</div>
+    </aside>
+  </sc-if>
+
+  <sc-if value="{{connActivate}}" hint-placeholder-val="{{ false }}">
+    <aside class="panel" role="dialog" aria-modal="true" aria-label="Kích hoạt kết nối">
+      <div style="display:flex;align-items:center;gap:8px"><h2 style="margin:0;font-size:16px;line-height:24px;font-weight:600;flex:1">Ghi nhận chủ tài khoản đã cấp quyền: Vietcombank dự án (mẫu)<span class="mk role">THEO QUYỀN · SUPER_ADMIN</span></h2><button class="btn sm" onClick="{{closeConn}}" aria-label="Đóng">×</button></div>
+      <sc-if value="{{vError}}" hint-placeholder-val="{{ false }}"><div role="alert" class="banner err" style="flex-direction:column;align-items:stretch"><div><strong>Kích hoạt bị từ chối (mẫu các mã):</strong></div><ul style="margin:0;padding-left:18px"><li>403 LIVE_DISABLED — kết nối thật đang tắt trên máy chủ</li><li>503 SECRETS_UNAVAILABLE — thiếu BANK_SECRETS_KEY</li><li>400 API_TOKEN_REQUIRED — đồng bộ định kỳ / LIVE cần mã API</li><li>422 ACCOUNT_NOT_VERIFIED — 4 số cuối không khớp tài khoản ở nhà cung cấp</li></ul></div></sc-if>
+      <label style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" style="margin-top:3px"><span>Chính chủ tài khoản đã tự cấp quyền kết nối.</span></label>
+      <div><label class="lbl" for="k-ev">Bằng chứng cấp quyền (ai, ngày nào, qua kênh nào)</label><textarea class="inp" id="k-ev" rows="2" maxlength="500" style="padding:8px 10px" placeholder="Anh A (chủ TK) tự bật API SePay ngày 03/11, xác nhận qua Zalo (mẫu)"></textarea><div class="hint">Tối thiểu 10 ký tự.</div></div>
+      <div><label class="lbl" for="k-token">Mã API của nhà cung cấp</label><input class="inp" id="k-token" type="password" autocomplete="off" placeholder="Bắt buộc với đồng bộ định kỳ và kết nối thật"><div class="banner warn" style="margin-top:6px;padding:6px 10px">Mã API của SePay có toàn quyền với tài khoản SePay của bạn (SePay chưa hỗ trợ giới hạn quyền). Coi mã này như mật khẩu; hệ thống mã hóa AES-256-GCM gắn với kết nối và không bao giờ hiển thị lại.</div><div class="hint">Không nhập mật khẩu Internet Banking hay OTP ở đây.</div></div>
+      <sc-if value="{{isWebhook}}" hint-placeholder-val="{{ false }}"><div><label class="lbl" for="k-secret">Khóa bí mật webhook (để trống để hệ thống tự tạo)</label><input class="inp" id="k-secret" type="password" autocomplete="off"><div class="hint">Nếu nhập: ≥ 16 ký tự. Hiện một lần sau kích hoạt (AC-257).</div></div></sc-if>
+      <sc-if value="{{isPolling}}" hint-placeholder-val="{{ true }}"><div class="hint">Đồng bộ định kỳ không dùng webhook: không có khóa bí mật, không cần địa chỉ công khai.</div></sc-if>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;padding-top:8px;border-top:1px solid var(--line)"><button class="btn" onClick="{{closeConn}}">Hủy</button><span style="flex:1"></span><button class="btn pri" onClick="{{activateConn}}">Kích hoạt</button></div>
+      <div class="hint">"Đang kiểm tra…" khi gọi verifyAccount. Thành công: "Đã kích hoạt. Tracking sẽ tự cập nhật giao dịch mỗi khoảng 60 giây; không cần cấu hình webhook." / webhook: "Đã kích hoạt. Hoàn tất cấu hình webhook ở nhà cung cấp để bắt đầu nhận giao dịch." Số tài khoản đầy đủ chỉ lưu dạng HMAC băm.</div>
+    </aside>
+  </sc-if>
+
+  <sc-if value="{{dlgScope}}" hint-placeholder-val="{{ false }}">
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="ds-title">
+      <h2 id="ds-title" style="margin:0;font-size:16px;line-height:24px;font-weight:600">Đổi phạm vi chia sẻ: {{dlgAccount}}<span class="mk role">THEO QUYỀN · SUPER_ADMIN</span></h2>
+      <sc-if value="{{scopeToHeld}}" hint-placeholder-val="{{ true }}"><div style="color:var(--ink2)">Giao dịch mới sẽ được giữ kín. Giao dịch đã chia sẻ trước đó không bị thu hồi.</div></sc-if>
+      <sc-if value="{{scopeToAll}}" hint-placeholder-val="{{ false }}">
+        <div style="color:var(--ink2)">Giao dịch mới của tài khoản sẽ hiện cho bộ phận kế toán. Giao dịch cũ đang giữ kín vẫn giữ kín.</div>
+        <div><label class="lbl" for="s-ev">Bằng chứng chủ tài khoản đồng ý (≥ 10 ký tự)</label><textarea class="inp" id="s-ev" rows="2" style="padding:8px 10px"></textarea></div>
+        <label style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" style="margin-top:3px"><span>Chia sẻ cả giao dịch đang giữ kín (releaseExisting)</span><span class="mk new">ĐỀ XUẤT</span></label>
+      </sc-if>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri" onClick="{{confirmScope}}">Xác nhận</button><button class="btn" onClick="{{closeDlg}}">Đóng</button></div>
+      <div class="hint">Audit BANK_CONNECTION_SHARE_SCOPE · thông báo "Đã đổi phạm vi chia sẻ."</div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{dlgRevoke}}" hint-placeholder-val="{{ false }}">
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dr-title">
+      <h2 id="dr-title" style="margin:0;font-size:16px;line-height:24px;font-weight:600">Ngắt kết nối: {{dlgAccount}}<span class="mk role">THEO QUYỀN · SUPER_ADMIN</span></h2>
+      <div class="banner err">Ngắt kết nối sẽ xóa khóa bí mật và mã API đã lưu, ngừng nhận giao dịch. Không hoàn tác được (REVOKED là trạng thái cuối). Nhớ thu hồi quyền ở nhà cung cấp.</div>
+      <div><label class="lbl" for="r-reason">Lý do</label><input class="inp" id="r-reason" maxlength="300" value="{{revokeReason}}" onChange="{{setRevokeReason}}"></div>
+      <label style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" checked="{{revokeTick}}" onChange="{{toggleRevokeTick}}" style="margin-top:3px"><span>Tôi hiểu việc này xóa khóa bí mật và ngừng nhận giao dịch.</span></label>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <sc-if value="{{canRevoke}}" hint-placeholder-val="{{ false }}"><button class="btn dng" onClick="{{confirmRevoke}}">Ngắt kết nối</button></sc-if>
+        <sc-if value="{{cannotRevoke}}" hint-placeholder-val="{{ true }}"><button class="btn dng" disabled="disabled">Ngắt kết nối</button></sc-if>
+        <button class="btn" onClick="{{closeDlg}}">Đóng</button>
+      </div>
+      <div class="hint">Bật khi có lý do + tick · thông báo "Đã ngắt kết nối và xóa khóa bí mật. Nhớ thu hồi quyền ở nhà cung cấp."</div>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"collapsed":{"editor":"boolean","default":false,"section":"Khung"},"$preview":{"width":1360,"height":960}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { role: 'SUPER_ADMIN', collapsed: null, menu: false, view: 'normal', tab: 'accounts', showInactive: false, accDrawer: null, accType: 'BANK', dup: false, notice: '', conn: null, ingest: 'polling', dlg: null, dlgConn: null, secret: true, revokeReason: '', revokeTick: false, hist: {} };
+  }
+  renderVals() {
+    const S = this.state;
+    const set = (p) => this.setState(p);
+    const fmt = (n) => String(Math.abs(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ' ₫';
+    const role = S.role;
+    const isDev = role === 'IT_DEV';
+    const baseRole = isDev ? 'IT' : role;
+    const can = (roles) => roles === 'all' || roles.indexOf(baseRole) >= 0;
+    const items = [
+      { g: 'Hiện trường', label: 'Bảng điều khiển', href: 'Dashboard.dc.html', mono: 'BĐ', roles: 'all' },
+      { g: 'Hiện trường', label: 'Thư viện ảnh', href: 'Gallery.dc.html', mono: 'TV', roles: 'all' },
+      { g: 'Tài chính', label: 'Kế toán', href: 'Main.dc.html', mono: 'KT', roles: ['ACCOUNTANT', 'SUPER_ADMIN'], cur: 'page' },
+      { g: 'Tài chính', label: 'Công & Lương', href: 'Timesheets.dc.html', mono: 'CL', roles: 'all' },
+      { g: 'Nhân sự', label: 'Đơn nghỉ phép', href: 'Leaves.dc.html', mono: 'NP', roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER'], badge: 3 },
+      { g: 'Nhân sự', label: 'Báo cáo', href: 'Reports.dc.html', mono: 'BC', roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER'] },
+      { g: 'Tổ chức', label: 'Phòng ban & Đội nhóm', href: 'Organization.dc.html', mono: 'PB', roles: ['SUPER_ADMIN', 'ADMIN'] },
+      { g: 'Tổ chức', label: 'Tài khoản', href: 'Accounts.dc.html', mono: 'TK', roles: ['SUPER_ADMIN', 'ADMIN'] },
+      { g: 'Hệ thống', label: 'Nhật ký', href: 'AuditLog.dc.html', mono: 'NK', roles: ['IT', 'SUPER_ADMIN', 'ADMIN'] },
+      { g: 'Hệ thống', label: 'Hướng dẫn', href: 'Help.dc.html', mono: 'HD', roles: ['SUPER_ADMIN', 'IT'] },
+      { g: 'Nhà phát triển', label: 'Dev', href: 'Dev.dc.html', mono: 'DV', roles: ['DEV'] },
+      { g: 'Nhà phát triển', label: 'Hệ thống', href: 'SystemHealth.dc.html', mono: 'HT', roles: ['DEV'] },
+      { g: 'Nhà phát triển', label: 'Phiên đăng nhập', href: 'Sessions.dc.html', mono: 'PH', roles: ['DEV'] }
+    ];
+    const visible = items.filter(i => i.roles[0] === 'DEV' ? isDev : can(i.roles));
+    const groupNames = ['Hiện trường', 'Tài chính', 'Nhân sự', 'Tổ chức', 'Hệ thống', 'Nhà phát triển'];
+    const groups = groupNames.map(name => {
+      const list = visible.filter(i => i.g === name).map(i => ({ label: i.label, href: i.href, mono: i.mono, cur: i.cur || false, badge: i.badge || false }));
+      return { name, show: list.length > 0, items: list };
+    });
+    const collapsed = S.collapsed === null ? !!this.props.collapsed : S.collapsed;
+    const roleLabels = { SUPER_ADMIN: 'SUPER_ADMIN', ADMIN: 'ADMIN', ACCOUNTANT: 'ACCOUNTANT', IT: 'IT', IT_DEV: 'IT · developer' };
+    const isSA = role === 'SUPER_ADMIN';
+    const allowedRole = isSA || role === 'ACCOUNTANT';
+    const deniedRole = !allowedRole || S.view === 'noperm';
+    const view = S.view;
+    const tab = S.tab;
+    const deniedHere = deniedRole && tab !== 'guide';
+    const showAcc = tab === 'accounts' && !deniedHere;
+    const showBank = tab === 'bank' && !deniedHere;
+    const showGuide = tab === 'guide';
+    const TREAT = { UNDECIDED: 'Chưa quyết định', COMPANY: 'Tính vào sổ công ty', FUNDING: 'Nguồn cấp tiền (không phải thu/chi công ty)', EXTERNAL: 'Ngoài sổ công ty' };
+    const HOLD = { UNKNOWN: 'Chưa xác định', COMPANY: 'Công ty (theo khai báo)', PERSONAL: 'Cá nhân (theo khai báo)' };
+    const accRaw = [
+      { id: 'a1', name: 'ACB kế toán (mẫu)', type: 'BANK', bank: 'ACB', last4: '1234', holder: 'COMPANY', holderNote: 'TK công ty', treatment: 'COMPANY', opening: 5000000, openingDate: '01/10/2026', key: 'ACB-1234', active: true },
+      { id: 'a2', name: 'Vietcombank dự án (mẫu)', type: 'BANK', bank: 'Vietcombank', last4: '5678', holder: 'UNKNOWN', holderNote: '', treatment: 'UNDECIDED', opening: null, openingDate: '', key: '', active: true },
+      { id: 'a3', name: 'Quỹ tiền mặt văn phòng (mẫu)', type: 'CASH', bank: '', last4: '', holder: 'COMPANY', holderNote: 'Thủ quỹ giữ', treatment: 'COMPANY', opening: null, openingDate: '', key: '', active: true },
+      { id: 'a4', name: 'ACB cá nhân cho mượn (mẫu)', type: 'BANK', bank: 'ACB', last4: '9012', holder: 'PERSONAL', holderNote: 'Co-founder cho mượn', treatment: 'FUNDING', opening: 0, openingDate: '01/11/2026', key: '', active: true },
+      { id: 'a5', name: 'Vietcombank cũ (mẫu)', type: 'BANK', bank: 'Vietcombank', last4: '0001', holder: 'COMPANY', holderNote: '', treatment: 'EXTERNAL', opening: 0, openingDate: '01/01/2025', key: 'VCB-0001', active: false }
+    ];
+    const accounts = accRaw.filter(a => S.showInactive || a.active).map(a => {
+      const missing = [];
+      if (a.opening === null) missing.push('Chưa đặt số dư đầu kỳ');
+      if (a.holder === 'UNKNOWN') missing.push('Chưa khai báo chủ tài khoản');
+      if (a.treatment === 'UNDECIDED') missing.push('Chưa quyết định cách tính vào sổ công ty');
+      if (a.type === 'BANK' && !a.key) missing.push('Chưa có mã tài khoản trên sao kê');
+      return { name: a.name, offLabel: a.active ? '' : ' (đã ngừng dùng)', cls: a.active ? '' : 'off', sub: a.type === 'CASH' ? 'Quỹ tiền mặt' : (a.bank || 'Ngân hàng chưa ghi') + ' · …' + a.last4, holder: HOLD[a.holder] + (a.holderNote ? ' · ' + a.holderNote : ''), treatment: TREAT[a.treatment], opening: a.opening === null ? 'Chưa đặt' : fmt(a.opening) + ' · từ ' + a.openingDate, key: a.key || '—', active: a.active, inactive: !a.active, hasMissing: missing.length > 0, missing: missing.join(' · '), edit: () => set({ accDrawer: a.id, accType: a.type, dup: false }), toggle: () => set({ notice: a.active ? 'Đã ngừng dùng tài khoản. Lịch sử vẫn được giữ.' : 'Đã bật lại tài khoản.' }) };
+    });
+    const editing = accRaw.find(a => a.id === S.accDrawer) || null;
+    const accType = editing ? editing.type : S.accType;
+    const af = editing ? { name: editing.name, nameCls: '', nameErr: false, bank: editing.bank, last4: editing.last4, key: editing.key, holderNote: editing.holderNote, opening: editing.opening === null ? '' : String(editing.opening), openingDate: editing.openingDate ? editing.openingDate.split('/').reverse().join('-') : '', isBank: accType === 'BANK', isCash: accType === 'CASH', errCount: 0 }
+      : { name: view === 'empty' ? '' : 'Vietcombank lương (mẫu)', nameCls: view === 'empty' ? 'err' : '', nameErr: view === 'empty', bank: 'Vietcombank', last4: '3456', key: '', holderNote: '', opening: '', openingDate: '', isBank: accType === 'BANK', isCash: accType === 'CASH', errCount: view === 'empty' ? 1 : 0 };
+    const LABELS = { ACTIVE_LIVE: ['Đồng bộ trực tiếp', 'ok'], ACTIVE_TEST: ['Thử nghiệm: không phải dữ liệu ngân hàng thật', 'info'], PENDING: ['Chưa kết nối: chờ chủ tài khoản cấp quyền', 'warn'], PAUSED: ['Đang tạm dừng', 'mute'], REVOKED: ['Đã thu hồi', 'mute'], ERROR: ['Kết nối gặp sự cố: dữ liệu có thể thiếu', 'dng'], UNVERIFIED: ['Chưa xác minh với ngân hàng: giao dịch nhận được chưa được coi là thật', 'warn'] };
+    const connRaw = [
+      { id: 'c1', account: 'ACB kế toán (mẫu)', env: 'SEPAY · Kết nối thật', status: 'ACTIVE', lbl: 'ACTIVE_LIVE', ingest: 'polling', interval: '60 s', lastSync: '09:42 hôm nay (thành công)', syncState: 'Đồng bộ định kỳ · 60 s', verify: 'Đã xác minh với nhà cung cấp', scope: 'Chia sẻ toàn bộ', token: true, secret: false, alerts: [], lastErr: '' },
+      { id: 'c2', account: 'Vietcombank dự án (mẫu)', env: 'SEPAY · Thử nghiệm (không phải dữ liệu thật)', status: 'PENDING', lbl: 'PENDING', ingest: 'polling', interval: '—', lastSync: 'Chưa có', syncState: 'Chưa có mã API để đồng bộ bù', verify: 'Chưa xác minh', scope: 'Giữ kín', token: false, secret: false, alerts: [{ code: 'NOT_GRANTED', text: 'chủ tài khoản chưa cấp quyền', tone: 'warn' }], lastErr: '' },
+      { id: 'c3', account: 'ACB cá nhân cho mượn (mẫu)', env: 'SEPAY · Thử nghiệm (không phải dữ liệu thật)', status: 'PAUSED', lbl: 'PAUSED', ingest: 'polling', interval: '60 s', lastSync: '17:10 hôm qua', syncState: 'Tạm dừng · bật lại không bù kỳ tạm dừng', verify: 'Đã xác minh', scope: 'Giữ kín (giao dịch riêng tư không hiện cho kế toán)', token: true, secret: false, alerts: [{ code: 'PAUSED', text: 'đang tạm dừng', tone: 'mute' }, { code: 'TEST_EXCLUDED', text: 'dữ liệu thử không tính', tone: 'mute' }], lastErr: '' },
+      { id: 'c4', account: 'Mô phỏng nội bộ (mẫu)', env: 'SANDBOX · Thử nghiệm', status: 'ACTIVE', lbl: 'ERROR', ingest: 'webhook', interval: 'webhook + bù hàng giờ', lastSync: '08:05 hôm nay (thất bại)', syncState: 'Webhook · hàng đợi inbox', verify: 'Không xác minh được > 24 h', scope: 'Chia sẻ toàn bộ', token: true, secret: true, alerts: [{ code: 'INBOX_FAILED', text: 'xử lý hàng đợi thất bại', tone: 'dng' }, { code: 'POLL_STALE', text: 'quá 5 phút chưa đọc', tone: 'dng' }, { code: 'UNVERIFIABLE', text: 'không xác minh được', tone: 'warn' }], lastErr: 'Đồng bộ bù không thành công: provider timeout (mẫu)' }
+    ];
+    const conns = (view === 'empty' ? [] : connRaw).map(c => {
+      const L = LABELS[c.lbl];
+      const hist = [{ at: '09:42 03/11', kind: c.ingest === 'webhook' ? 'Bù lịch sử' : 'Đọc định kỳ', result: c.lbl === 'ERROR' ? 'Thất bại' : 'Thành công', tone: c.lbl === 'ERROR' ? 'dng' : 'ok', found: 12, backfilled: 2 }, { at: '09:41 03/11', kind: 'Đọc định kỳ', result: 'Thành công', tone: 'ok', found: 12, backfilled: 0 }, { at: '08:05 03/11', kind: 'Đồng bộ ngay (vongoccuong)', result: 'Thành công', tone: 'ok', found: 9, backfilled: 1 }];
+      return { account: c.account, env: c.env, mode: c.ingest === 'webhook' ? 'Nhận qua webhook (dự phòng)' : 'Đồng bộ định kỳ, không cần webhook', label: L[0], tone: L[1], lastSync: c.lastSync, syncState: c.syncState, verify: c.verify, scope: c.scope, token: c.token ? 'đã cấu hình' : 'chưa', tokenTone: c.token ? 'ok' : 'warn', secret: c.ingest === 'webhook' ? (c.secret ? 'đã cấu hình' : 'chưa') : 'không dùng', secretTone: c.ingest === 'webhook' ? (c.secret ? 'ok' : 'warn') : 'mute', interval: c.interval, hasErr: !!c.lastErr, lastErr: c.lastErr, hasAlerts: c.alerts.length > 0, alerts: c.alerts, canSync: c.status === 'ACTIVE' && c.ingest === 'polling', pending: c.status === 'PENDING', active: c.status === 'ACTIVE', paused: c.status === 'PAUSED', notPending: c.status !== 'PENDING', notRevoked: c.status !== 'REVOKED', webhook: c.ingest === 'webhook', scopeBtn: c.scope.indexOf('Giữ kín') === 0 ? 'Mở chia sẻ toàn bộ' : 'Chuyển sang giữ kín', activate: () => set({ conn: 'activate', dlgConn: c.id }), pause: () => set({ notice: 'Đã tạm dừng. Giao dịch mới sẽ không được nhận.' }), resume: () => set({ notice: 'Đã bật lại kết nối.' }), scope2: () => set({ dlg: 'scope', dlgConn: c.id }), revoke: () => set({ dlg: 'revoke', dlgConn: c.id, revokeReason: '', revokeTick: false }), histOpen: !!S.hist[c.id], toggleHist: () => set({ hist: Object.assign({}, S.hist, { [c.id]: !S.hist[c.id] }) }), hist };
+    });
+    const dlgC = connRaw.find(c => c.id === S.dlgConn) || connRaw[0];
+    const chapters = [
+      { id: 'tong-quan', title: 'Bắt đầu và hiểu các số liệu', steps: ['Mở Kế toán › Tổng quan, đọc "Cần xử lý hôm nay".', 'Chọn Kỳ tra cứu để xem số ghi sổ trong tháng.', 'Số liệu là số ghi sổ sau điều chỉnh, không phải số dư ngân hàng.'], note: 'Hệ thống không chuyển tiền. "Đã duyệt" chưa phải "đã chi".', img: '/accounting-guide/v1/01-tong-quan.png', caption: 'Ảnh màn hình thật, chưa phát sinh dữ liệu tài chính trong lúc chụp.' },
+      { id: 'thu-chi', title: 'Lập hồ sơ thu hoặc chi', steps: ['Ở Hồ sơ, chọn loại Thu hoặc Chi rồi bấm "Lập hồ sơ".', 'Chọn đối tượng trong danh mục hoặc thêm mới.', 'Kiểm tra rồi Ghi nhận (không cần người khác duyệt).'], note: 'Hồ sơ thường được ghi nhận trực tiếp theo mô hình M2 (chữ cũ "người khác duyệt" cần sửa).', img: '/accounting-guide/v1/02-thu-chi.png', caption: 'Ảnh dữ liệu mẫu.' },
+      { id: 'bieu-mau', title: 'Điền biểu mẫu và chứng từ', steps: ['Wizard 4 bước: loại và đối tượng, số tiền và ngày, ghi chú, kiểm tra.', 'Sau khi lưu nháp, đính kèm chứng từ ở tab Chứng từ (≤ 5 tệp, 2 MB).', 'Nếu chưa có chứng từ, ghi lý do thiếu.'], note: 'Nháp tự lưu cục bộ 24 h trên máy này.', img: '/accounting-guide/v1/03-lap-ho-so.png', caption: 'Ảnh dữ liệu mẫu.' },
+      { id: 'thanh-toan', title: 'Ghi nhận thanh toán từng lần', steps: ['Mở hồ sơ đã duyệt, tab Thao tác tiếp theo.', 'Bấm "Ghi nhận đã thu / chi tiền", nhập số tiền thực tế, ngày, phương thức, mã giao dịch.', 'Tick 2 ô xác nhận rồi Xác nhận.'], note: 'Có thể ghi nhiều lần, không vượt số còn lại; mã giao dịch không trùng.', img: '/accounting-guide/v1/09-thanh-toan-mau.png', caption: 'Ảnh dữ liệu mẫu.' },
+      { id: 'tam-ung', title: 'Tạm ứng, quyết toán và hoàn tiền', steps: ['Lập hồ sơ Tạm ứng, ghi nhận đã chi ứng.', 'Khi có chứng từ, bấm "Quyết toán / hoàn ứng" và chọn loại xử lý.', 'Theo dõi "Ứng còn phải quyết toán".'], note: 'Quyết toán chi phí không tạo dòng tiền; nhận hoàn tiền tạo một dòng tiền vào.', img: '/accounting-guide/v1/04-tam-ung.png', caption: 'Ảnh màn hình thật.' },
+      { id: 'cong-no', title: 'Theo dõi khoản phải thu và phải trả', steps: ['Lập hồ sơ Công nợ với hạn thanh toán.', 'Dùng chip "Nợ quá hạn" để lọc.', 'Ghi nhận từng lần thu / chi.'], note: 'Công nợ bắt buộc có hạn thanh toán.', img: '/accounting-guide/v1/05-cong-no.png', caption: 'Ảnh màn hình thật.' },
+      { id: 'luong', title: 'Thanh toán lương từ phiếu đã phát hành', steps: ['Phát phiếu ở Công & Lương.', 'Ở Hồ sơ › Lương, bấm "Lập hồ sơ thanh toán" trên phiếu.', 'Gửi người khác duyệt, chuyển tiền bên ngoài, ghi nhận tại đây.'], note: 'Lương luôn cần người duyệt riêng, kể cả SUPER_ADMIN không tự duyệt.', img: '/accounting-guide/v1/06-luong.png', caption: 'Ảnh màn hình thật.' },
+      { id: 'sao-ke', title: 'Nhập sao kê để đối soát', steps: ['Khai báo tài khoản ở Thiết lập › Tài khoản & quỹ.', 'Ở Đối soát, bấm "Nhập sao kê", chọn tài khoản và tệp .xlsx/.csv ≤ 5 MB.', 'Kiểm tra cột đã nhận, xem trước rồi xác nhận nhập.'], note: 'Chữ cũ "mẫu 5 cột, 100 dòng/2 MB, tài khoản ACB" đã lỗi thời.', img: '/accounting-guide/v1/07-ngan-hang.png', caption: 'Ảnh màn hình thật.' },
+      { id: 'doi-soat', title: 'Ghép giao dịch, tìm lịch sử và xuất Excel', steps: ['Ở Đối soát, chọn dòng chưa khớp rồi bấm "Khớp".', 'Chọn hồ sơ gợi ý hoặc tìm hồ sơ khác, ghi căn cứ, tick xác nhận.', 'Xuất Excel ở Báo cáo theo bộ lọc.'], note: 'Khớp không tạo dòng tiền và hôm nay không gỡ được.', img: '/accounting-guide/v1/07-ngan-hang.png', caption: 'Ảnh màn hình thật.' },
+      { id: 'kiem-tra', title: 'Kiểm tra cuối kỳ và xử lý sai sót', steps: ['Đối chiếu số còn lại trên từng hồ sơ đã duyệt.', 'Nếu sai, "Đề nghị điều chỉnh" trên dòng tiền; người khác duyệt.', 'Xem Lịch sử để biết ai làm gì.'], note: 'Sửa sai không xóa: bút toán đảo DC-<id>, bản gốc giữ nguyên.', img: '/accounting-guide/v1/01-tong-quan.png', caption: 'Ảnh màn hình thật.' }
+    ].map((c, i) => ({ n: i + 1, id: c.id, hid: 'h-' + c.id, anchor: '#' + c.id, title: c.title, steps: c.steps.map(t => ({ text: t })), note: c.note, img: c.img, caption: c.caption }));
+    const errors = [
+      { m: 'Phiên bản cũ (STALE_VERSION)', fix: 'Bấm "Tải lại" để xem bản mới nhất rồi thực hiện lại nếu vẫn cần.' },
+      { m: 'Thiếu chứng từ / thiếu lý do', fix: 'Bổ sung chứng từ hoặc ghi lý do chưa có trước khi ghi nhận.' },
+      { m: 'Tự duyệt / chỉ người lập', fix: 'Người lập không được tự duyệt; nhờ tài khoản khác duyệt.' },
+      { m: 'Mã giao dịch trùng', fix: 'Tải lại danh sách và kiểm tra. Không ghi thêm lần nữa.' },
+      { m: 'Chưa xác nhận xử lý', fix: 'Tải lại hồ sơ để biết thao tác đã được ghi chưa, rồi mới thử lại.' },
+      { m: 'Đổi phiên / Unauthorized', fix: 'Đăng nhập lại để tiếp tục.' },
+      { m: 'Tháng / số tiền không hợp lệ', fix: 'Chọn tháng hợp lệ · số tiền VND nguyên dương ≤ 12 chữ số.' },
+      { m: 'Không có quyền (403)', fix: 'Liên hệ SUPER_ADMIN nếu bạn cần quyền.' }
+    ];
+    const errByTab = { accounts: ['Tên này đã được dùng. Tài khoản "ACB kế toán (mẫu)" đã có trong danh mục (409 ACCOUNT_EXISTS).', 'Gợi ý: đổi tên hoặc mở tài khoản đã có để sửa.'], bank: ['Đang có một lần đồng bộ chạy. Thử lại sau vài giây. (409)', 'Gợi ý: chờ lease 3 phút hết rồi bấm "Đồng bộ ngay".'], guide: ['Không tải được ảnh /accounting-guide/v1/02-thu-chi.png (404).', 'Ảnh tĩnh public; kiểm tra thư mục public/accounting-guide/v1.'] };
+    return {
+      railCls: collapsed ? 'c' : '', railExpanded: !collapsed, railToggleAria: collapsed ? 'Mở rộng menu điều hướng' : 'Thu gọn menu điều hướng', toggleRail: () => set({ collapsed: !collapsed }),
+      groups, userMono: 'CV', userName: 'vongoccuong', roleLabel: roleLabels[role],
+      rSA: isSA, rAD: role === 'ADMIN', rAC: role === 'ACCOUNTANT', rIT: role === 'IT', rDV: isDev,
+      setSA: () => set({ role: 'SUPER_ADMIN' }), setAD: () => set({ role: 'ADMIN' }), setAC: () => set({ role: 'ACCOUNTANT' }), setIT: () => set({ role: 'IT' }), setDV: () => set({ role: 'IT_DEV' }),
+      menuOpen: S.menu, toggleMenu: () => set({ menu: !S.menu }),
+      vNormal: view === 'normal', vLoading: view === 'loading', vEmpty: view === 'empty', vError: view === 'error', vNoperm: view === 'noperm',
+      setNormal: () => set({ view: 'normal', notice: '' }), setLoading: () => set({ view: 'loading' }), setEmpty: () => set({ view: 'empty' }), setError: () => set({ view: 'error' }), setNoperm: () => set({ view: 'noperm' }),
+      tAcc: tab === 'accounts', tBank: tab === 'bank', tGuide: tab === 'guide',
+      goAcc: () => set({ tab: 'accounts', menu: false, notice: '' }), goBank: () => set({ tab: 'bank', menu: false, notice: '' }), goGuide: () => set({ tab: 'guide', menu: false, notice: '' }),
+      deniedHere, deniedRole, deniedRoleName: roleLabels[role], isSA, notSA: !isSA,
+      notice: !!S.notice && view === 'normal', noticeText: S.notice,
+      errText: errByTab[tab][0], errHint: errByTab[tab][1],
+      showAcc, showBank, showGuide,
+      showInactive: S.showInactive, toggleInactive: () => set({ showInactive: !S.showInactive }),
+      accEmpty: view === 'empty', accList: view === 'normal' || view === 'error', accounts,
+      openNew: () => set({ accDrawer: 'new', accType: 'BANK', dup: false }), accDrawer: !!S.accDrawer, closeAcc: () => set({ accDrawer: null, dup: false }),
+      accTitle: editing ? 'Sửa: ' + editing.name : 'Thêm tài khoản / quỹ', af, setAccType: (ev) => set({ accType: ev && ev.target ? ev.target.value : 'BANK' }),
+      dupAlert: S.dup, dupBack: () => set({ dup: false }), dupConfirm: () => set({ dup: false, accDrawer: null, notice: 'Đã thêm tài khoản vào danh mục. Chưa có giao dịch nào bị ảnh hưởng.' }),
+      saveAcc: () => { if (editing) set({ accDrawer: null, notice: 'Đã lưu thay đổi tài khoản.' }); else if (!S.dup) set({ dup: true }); },
+      secretBanner: showBank && S.secret && isSA && view === 'normal', closeSecret: () => set({ secret: false }),
+      connEmpty: view === 'empty', connList: view === 'normal' || view === 'error', conns, saActions: isSA,
+      openConnNew: () => set({ conn: 'new', ingest: 'polling' }), connNew: S.conn === 'new', connActivate: S.conn === 'activate', closeConn: () => set({ conn: null }),
+      setIngest: (ev) => set({ ingest: ev && ev.target ? ev.target.value : 'polling' }), isWebhook: S.ingest === 'webhook', isPolling: S.ingest !== 'webhook',
+      createConn: () => set({ conn: null, notice: 'Đã tạo kết nối ở trạng thái chờ chủ tài khoản cấp quyền. Chưa nhận dữ liệu nào.' }),
+      activateConn: () => set({ conn: null, secret: S.ingest === 'webhook', notice: S.ingest === 'webhook' ? 'Đã kích hoạt. Hoàn tất cấu hình webhook ở nhà cung cấp để bắt đầu nhận giao dịch.' : 'Đã kích hoạt. Tracking sẽ tự cập nhật giao dịch mỗi khoảng 60 giây; không cần cấu hình webhook.' }),
+      dlgScope: S.dlg === 'scope', dlgRevoke: S.dlg === 'revoke', dlgAccount: dlgC.account, closeDlg: () => set({ dlg: null }),
+      scopeToHeld: dlgC.scope.indexOf('Giữ kín') !== 0, scopeToAll: dlgC.scope.indexOf('Giữ kín') === 0,
+      confirmScope: () => set({ dlg: null, notice: 'Đã đổi phạm vi chia sẻ.' }),
+      revokeReason: S.revokeReason, setRevokeReason: (ev) => set({ revokeReason: ev && ev.target ? ev.target.value : '' }), revokeTick: S.revokeTick, toggleRevokeTick: () => set({ revokeTick: !S.revokeTick }),
+      canRevoke: !!S.revokeReason && S.revokeTick, cannotRevoke: !(!!S.revokeReason && S.revokeTick),
+      confirmRevoke: () => set({ dlg: null, notice: 'Đã ngắt kết nối và xóa khóa bí mật. Nhớ thu hồi quyền ở nhà cung cấp.' }),
+      chapters, errors
+    };
+  }
+}
+</script>
+</body>
+</html>

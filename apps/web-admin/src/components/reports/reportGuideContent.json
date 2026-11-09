@@ -1,0 +1,144 @@
+[
+  {
+    "id": "summary",
+    "title": "Báo cáo · Tổng quan hoạt động",
+    "steps": [
+      {
+        "title": "Báo cáo dùng để làm gì?",
+        "image": "/guides/reports/01-tong-quan.png",
+        "alt": "Ảnh hướng dẫn Báo cáo: Báo cáo dùng để làm gì?. Số liệu và tên nhân viên là minh họa.",
+        "width": 1280,
+        "height": 800,
+        "actions": [
+          "Vào Báo cáo → Tổng quan hoạt động để xem số liệu tổng hợp từ ca làm và nghỉ phép trong phạm vi bạn được cấp quyền.",
+          "Đọc các thẻ Tổng giờ làm việc, Tỷ lệ đúng giờ, Tổng giờ tăng ca (OT), Nghỉ phép & Vắng mặt. Giờ và tăng ca là số liệu hệ thống, không phải số tiền lương.",
+          "Dùng kết quả để nhận biết mục cần xác minh và đối chiếu. Muốn nhập Excel đã duyệt, chỉnh mức lương hoặc gửi phiếu thì vào Công & Lương."
+        ],
+        "check": "Báo cáo giúp tra cứu và giám sát hoạt động; không tự chốt công, kết luận vi phạm hoặc phát hành phiếu lương."
+      },
+      {
+        "title": "Chọn kỳ báo cáo",
+        "image": "/guides/reports/02-chon-ky.png",
+        "alt": "Ảnh hướng dẫn Báo cáo: Chọn kỳ báo cáo. Số liệu và tên nhân viên là minh họa.",
+        "width": 1280,
+        "height": 800,
+        "actions": [
+          "Bấm Tuần này, Tuần trước, Tháng này hoặc Tháng trước để dùng kỳ nhanh. Tuần này tính từ thứ Hai đến ngày hiện tại theo giờ Việt Nam.",
+          "Với khoảng riêng, bấm Tùy chọn rồi ô ngày: chọn ngày bắt đầu, chọn ngày kết thúc và bấm Áp dụng trong lịch.",
+          "Kiểm tra dòng Kỳ đang xem trước khi đọc số liệu. Khoảng chọn tối đa 62 ngày; ngày cuối không vượt quá hôm nay. Dùng nút làm mới khi cần lấy dữ liệu mới."
+        ],
+        "check": "Mọi thẻ, bảng chi tiết và file Excel dùng kỳ đang chọn. Kỳ cũ trong ảnh chỉ là minh họa; hãy chọn đúng kỳ thật của bạn."
+      },
+      {
+        "title": "Xem theo nhân viên, đội hoặc phòng",
+        "image": "/guides/reports/03-phan-nhom.png",
+        "alt": "Ảnh hướng dẫn Báo cáo: Xem theo nhân viên, đội hoặc phòng. Số liệu và tên nhân viên là minh họa.",
+        "width": 1280,
+        "height": 800,
+        "actions": [
+          "Ở Xem theo, bấm Nhân viên để xem từng người; bấm Đội nhóm hoặc Phòng ban để tổng hợp theo đơn vị.",
+          "Kiểm tra tiêu đề Chi tiết theo … và tên nhóm trước khi so sánh số liệu. Dòng nhóm có thể gồm nhiều thành viên, không phải một nhân viên.",
+          "Chuyển lại Nhân viên khi cần tìm tên hoặc mã NV cụ thể. Phạm vi dữ liệu vẫn theo quyền truy cập của tài khoản."
+        ],
+        "check": "Đổi cách phân nhóm không thay đổi công hoặc hồ sơ nhân viên; file Excel cũng dùng cách phân nhóm đang chọn."
+      },
+      {
+        "title": "Lọc các trường hợp cần kiểm tra",
+        "image": "/guides/reports/04-loc-doi-soat.png",
+        "alt": "Ảnh hướng dẫn Báo cáo: Lọc các trường hợp cần kiểm tra. Số liệu và tên nhân viên là minh họa.",
+        "width": 1280,
+        "height": 800,
+        "actions": [
+          "Bấm Xem mục cần đối soát hoặc các thẻ Kiểm tra kết thúc ca, Vắng chưa có phép ghi nhận, Có lượt vào ca trễ để thu hẹp danh sách.",
+          "Trong Chi tiết, tìm tên/mã NV/phòng ban và chọn Sắp xếp. Bấm Xem đủ chỉ số tại một dòng để đọc chi tiết; dùng Xóa bộ lọc để hiện lại danh sách.",
+          "Đối chiếu thông tin tại Công & Lương khi cần. Một người có thể có nhiều loại cảnh báo; không cộng các thẻ cảnh báo để suy ra số người khác nhau."
+        ],
+        "check": "Cảnh báo là dấu hiệu cần xác minh, chưa phải kết luận nghỉ không phép hay vi phạm. Bộ lọc chỉ thay đổi bảng chi tiết, không thay đổi tổng quan hoặc nội dung Excel xuất toàn kỳ."
+      },
+      {
+        "title": "Xem xu hướng theo từng ngày",
+        "image": "/guides/reports/05-xu-huong.png",
+        "alt": "Ảnh hướng dẫn Báo cáo: Xem xu hướng theo từng ngày. Số liệu và tên nhân viên là minh họa.",
+        "width": 1280,
+        "height": 800,
+        "actions": [
+          "Cuộn xuống dưới bảng chi tiết và bấm Xem xu hướng theo ngày. Biểu đồ chỉ tải khi bạn mở phần này.",
+          "So sánh các cột Giờ làm việc và Tăng ca theo ngày trong kỳ. Đưa chuột lên cột để xem giá trị chi tiết nếu cần.",
+          "Bấm lại tiêu đề để thu gọn. Đổi kỳ ở phía trên nếu cần xem một tuần hoặc tháng khác."
+        ],
+        "check": "Biểu đồ là xu hướng số liệu hệ thống, không tự chứng minh chất lượng công việc và không quyết định tiền thưởng."
+      },
+      {
+        "title": "Xuất Excel đúng phạm vi",
+        "image": "/guides/reports/06-xuat-excel.png",
+        "alt": "Ảnh hướng dẫn Báo cáo: Xuất Excel đúng phạm vi. Số liệu và tên nhân viên là minh họa.",
+        "width": 1280,
+        "height": 800,
+        "actions": [
+          "Kiểm tra Kỳ đang xem và Xem theo trước khi bấm Xuất Excel toàn kỳ. Nút chỉ dùng được khi dữ liệu của kỳ đã tải hợp lệ.",
+          "Chờ trình duyệt tải file .xlsx. Mở file và kiểm tra kỳ, cách phân nhóm và các dòng số liệu; đây là file để tra cứu/đối chiếu.",
+          "Tìm kiếm và bộ lọc Cần đối soát không giới hạn các dòng xuất: file lấy toàn bộ kỳ theo cách phân nhóm đã chọn, không chỉ dòng đang thấy trên màn hình."
+        ],
+        "check": "File báo cáo xuất từ app không mặc nhiên là Excel chấm công đã được công ty duyệt để trả lương. Chỉ chia sẻ file cho đúng người được phép xem."
+      },
+      {
+        "title": "Khi nào chuyển sang Công & Lương?",
+        "image": "/guides/reports/07-sang-cong-luong.png",
+        "alt": "Ảnh hướng dẫn Báo cáo: Khi nào chuyển sang Công & Lương?. Số liệu và tên nhân viên là minh họa.",
+        "width": 1280,
+        "height": 800,
+        "actions": [
+          "Sau khi tìm được ngày hoặc nhân viên cần xác minh, bấm liên kết Công & Lương tháng … nếu tài khoản có quyền xem.",
+          "Liên kết mở tab Kiểm tra chấm công của tháng chứa ngày bắt đầu kỳ báo cáo. Nếu kỳ đi qua hai tháng, chọn lại từng tháng cần đối chiếu.",
+          "Muốn trả lương, mở tab Lập & gửi lương tại Công & Lương: nhập file đã duyệt, kiểm tra tiền, tích đúng người rồi phát phiếu. Chuyển tiền do kế toán thực hiện thủ công."
+        ],
+        "check": "Báo cáo = tra cứu tổng hợp. Công & Lương = kiểm tra công và quy trình lập/gửi phiếu. Bấm liên kết không sửa hoặc phát hành dữ liệu."
+      }
+    ]
+  },
+  {
+    "id": "daily",
+    "title": "Báo cáo · Nội dung công việc",
+    "steps": [
+      {
+        "title": "Tìm báo cáo công việc nhân viên gửi",
+        "image": "/guides/reports/08-bao-cao-cong-viec.png",
+        "alt": "Ảnh hướng dẫn Báo cáo: Tìm báo cáo công việc nhân viên gửi. Số liệu và tên nhân viên là minh họa.",
+        "width": 1280,
+        "height": 800,
+        "actions": [
+          "Chọn tab Báo cáo công việc. Mỗi thẻ thể hiện người gửi, mã NV, ngày báo cáo, nội dung và thời gian cập nhật.",
+          "Chọn ngày bằng ô lịch hoặc nút Hôm nay. Chọn Tất cả ngày nếu muốn tìm rộng hơn; gõ tên, mã NV hoặc một từ trong nội dung để tìm.",
+          "Đọc dòng Đang hiển thị … báo cáo để biết số thẻ khớp bộ lọc. Tab này đọc nội dung người dùng gửi, không tính tổng giờ làm như Tổng quan hoạt động."
+        ],
+        "check": "Ngày trên thẻ là ngày báo cáo; thời gian Cập nhật cho biết lần thay đổi nội dung. Không có báo cáo không tự đồng nghĩa nhân viên vắng mặt."
+      },
+      {
+        "title": "Đọc toàn bộ nội dung và thu gọn",
+        "image": "/guides/reports/09-doc-day-du.png",
+        "alt": "Ảnh hướng dẫn Báo cáo: Đọc toàn bộ nội dung và thu gọn. Số liệu và tên nhân viên là minh họa.",
+        "width": 1280,
+        "height": 800,
+        "actions": [
+          "Xác nhận tên, mã NV và ngày trên thẻ trước khi đọc, đặc biệt khi nhiều người có tên gần giống nhau.",
+          "Với nội dung dài, bấm Đọc báo cáo đầy đủ để mở hết nội dung. Xem phần công việc, vướng mắc và kế hoạch do nhân viên viết.",
+          "Đọc xong bấm Thu gọn báo cáo. Trang này không có thao tác duyệt công hay cộng tiền lương từ nội dung báo cáo."
+        ],
+        "check": "Nội dung công việc là thông tin nhân viên khai báo để quản lý tra cứu, không tự chứng minh ngày công đã được duyệt."
+      },
+      {
+        "title": "Không thấy dữ liệu hoặc báo lỗi thì sao?",
+        "image": "/guides/reports/10-khong-co-ket-qua.png",
+        "alt": "Ảnh hướng dẫn Báo cáo: Không thấy dữ liệu hoặc báo lỗi thì sao?. Số liệu và tên nhân viên là minh họa.",
+        "width": 1280,
+        "height": 800,
+        "actions": [
+          "Nếu không tìm thấy báo cáo phù hợp, bấm Xem tất cả báo cáo hoặc Xóa bộ lọc để bỏ ngày/từ khóa. Kiểm tra lại đúng người và đúng phạm vi quyền.",
+          "Nếu vẫn trống, có thể chưa có báo cáo được gửi trong phạm vi bạn được xem. Không tạo kết luận nghỉ làm chỉ từ màn hình trống.",
+          "Ở Tổng quan hoạt động, nếu báo Không thể tải báo cáo thì dùng Thử lại hoặc nút làm mới. Nếu còn lỗi, ghi lại kỳ, cách phân nhóm và ảnh thông báo để IT kiểm tra; không dùng số cũ để chốt công."
+        ],
+        "check": "Không có kết quả do bộ lọc khác với lỗi tải dữ liệu. Hướng dẫn này không tạo, sửa hay gửi báo cáo thay cho nhân viên."
+      }
+    ]
+  }
+]

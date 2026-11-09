@@ -1,0 +1,92 @@
+[
+  {
+    "id": "dashboard",
+    "title": "Bảng điều khiển · Theo dõi hiện trường",
+    "steps": [
+      {
+        "title": "Màn hình này cho biết gì?",
+        "image": "/guides/dashboard/01-tong-quan.png",
+        "alt": "Bảng điều khiển: bốn thẻ số Vào ca, Trực tuyến, Trễ tín hiệu, Ngoại tuyến; danh sách nhân viên bên trái; bản đồ bên phải.",
+        "width": 1280,
+        "height": 800,
+        "actions": [
+          "Bấm Bảng điều khiển ở menu bên trái. Trang mở ra với bốn thẻ số ở trên (khung 1): Vào ca, Trực tuyến, Trễ tín hiệu, Ngoại tuyến.",
+          "Bấm một thẻ để chỉ xem nhóm đó trong danh sách bên dưới. Bấm lại thẻ đang chọn để xem tất cả.",
+          "Danh sách nhân viên nằm bên trái (khung 2), bản đồ trực tiếp bên phải (khung 3). Số liệu tự cập nhật; giờ cập nhật gần nhất ghi ở đầu danh sách.",
+          "Muốn đọc lại hướng dẫn này, bấm nút Xem hướng dẫn bằng hình ảnh ở góc trên (khung 4)."
+        ],
+        "check": "Bạn thấy đúng số người đang trong ca. Trễ tín hiệu nghĩa là điện thoại chưa gửi vị trí mới trong vài phút, chưa chắc là nghỉ làm."
+      },
+      {
+        "title": "Tìm và lọc nhân viên",
+        "image": "/guides/dashboard/02-tim-loc.png",
+        "alt": "Khung danh sách: các tab Danh sách, Theo điểm, Hoạt động; ô tìm kiếm; hai ô lọc theo điểm và theo trạng thái; nút làm mới.",
+        "width": 1280,
+        "height": 800,
+        "actions": [
+          "Chọn cách xem ở hàng tab (khung 1): Danh sách (từng người), Theo điểm (gom theo nơi làm việc) hoặc Hoạt động (các sự kiện mới nhất).",
+          "Gõ tên, mã NV hoặc ID vào ô tìm kiếm (khung 2). Danh sách lọc ngay khi bạn gõ.",
+          "Chọn Lọc theo điểm (khung 3) để xem người ở một công trình/văn phòng; chọn Lọc theo trạng thái (khung 4) để xem người đang trong ca, đã kết thúc ca, mất kết nối hoặc cần chú ý.",
+          "Bấm nút làm mới (khung 5) nếu muốn lấy dữ liệu mới ngay, không cần chờ tự cập nhật."
+        ],
+        "check": "Danh sách chỉ còn đúng người bạn cần. Nếu trống, xóa từ khóa hoặc chọn lại Tất cả điểm / Tất cả trạng thái."
+      },
+      {
+        "title": "Xem vị trí trên bản đồ",
+        "image": "/guides/dashboard/03-ban-do.png",
+        "alt": "Bản đồ trực tiếp với các nút Vệ tinh, Hybrid, Phố, Về Công ty, Fit tất cả, nút phóng to thu nhỏ và chú thích trạng thái.",
+        "width": 664,
+        "height": 307,
+        "actions": [
+          "Mỗi vòng tròn có chữ viết tắt là một nhân viên. Màu chấm theo chú thích Trạng thái: xanh là GPS mới, cam là điểm cũ, đỏ là văn phòng, xám là chưa có cập nhật.",
+          "Bấm Vệ tinh, Hybrid hoặc Phố (khung 1) để đổi kiểu bản đồ cho dễ nhìn.",
+          "Bấm Về Công ty (khung 2) để đưa bản đồ về văn phòng; bấm Fit tất cả để thấy mọi người cùng lúc. Dùng nút + và − hoặc lăn chuột để phóng to, thu nhỏ.",
+          "Bấm vào vòng tròn của một người để xem tên và lần cập nhật cuối."
+        ],
+        "check": "Bản đồ chỉ hiện vị trí trong giờ làm việc. Ngoài khung giờ GPS, bản đồ báo tạm dừng định vị để bảo vệ quyền riêng tư."
+      },
+      {
+        "title": "Xem chi tiết một nhân viên",
+        "image": "/guides/dashboard/04-chi-tiet-nhan-vien.png",
+        "alt": "Ngăn chi tiết bên phải: trạng thái tín hiệu, phòng ban, nhóm, ca làm việc hôm nay, vị trí check-in, vị trí lần cuối, nhật ký hoạt động và nút Xem lộ trình.",
+        "width": 1280,
+        "height": 800,
+        "actions": [
+          "Bấm tên nhân viên trong danh sách (khung 1). Ngăn chi tiết mở ra bên phải.",
+          "Đọc Ca làm việc hôm nay (khung 2): giờ check-in, check-out và lần điện thoại báo hoạt động gần nhất (Heartbeat). Bên dưới là vị trí check-in và vị trí lần cuối kèm sai số.",
+          "Trong Nhật ký hoạt động, bấm Xem ảnh (khung 3) để mở ảnh check-in của lượt đó.",
+          "Bấm Xem lộ trình / Chi tiết (khung 4) để mở trang lộ trình cả ngày. Bấm dấu X hoặc phím Esc để đóng ngăn."
+        ],
+        "check": "Bạn thấy đúng người (tên và mã NV ở đầu ngăn). Thông tin chỉ để xem; ngăn này không sửa được giờ công."
+      },
+      {
+        "title": "Xem lộ trình trong ngày",
+        "image": "/guides/dashboard/06-lo-trinh.png",
+        "alt": "Trang Lộ trình trong ngày: chọn nhân viên, Hôm nay/Hôm qua, chọn ngày, giờ bắt đầu ca, nhật ký hành trình và bản đồ có nút Xem lại.",
+        "width": 1280,
+        "height": 800,
+        "actions": [
+          "Ở ô Nhân viên (khung 1), chọn người khác nếu cần mà không phải quay lại Bảng điều khiển.",
+          "Bấm Hôm nay hoặc Hôm qua (khung 2), hoặc chọn một ngày trong ô ngày (khung 3).",
+          "Bấm Xem lại (khung 4) để phát lại đường đi trên bản đồ; chọn Tốc độ xem nếu muốn nhanh hơn. Bấm Xem toàn bộ để thấy cả tuyến.",
+          "Đọc Nhật ký hành trình (khung 5): bắt đầu ca, các lần check-in, các khoảng không có dữ liệu. Bấm một mốc để bản đồ nhảy tới vị trí đó."
+        ],
+        "check": "Khoảng từ 5 phút không có điểm GPS được tách riêng và ghi Không có dữ liệu; hệ thống không đoán đường đi trong khoảng đó."
+      },
+      {
+        "title": "Trợ lý AI: việc cần chú ý hôm nay",
+        "image": "/guides/dashboard/05-tro-ly.png",
+        "alt": "Khung Trợ lý AI với số cảnh báo, câu tóm tắt hôm nay và từng dòng cảnh báo có nút Lộ trình, Chi tiết, Xem hết.",
+        "width": 1280,
+        "height": 800,
+        "actions": [
+          "Kéo xuống dưới bản đồ để thấy Trợ lý AI (khung 1). Dòng đầu tóm tắt: bao nhiêu người đang làm, bao nhiêu người trễ, bao nhiêu việc cần chú ý.",
+          "Mỗi dòng là một cảnh báo, ví dụ mất tín hiệu quá 15 phút hoặc chưa vào ca sau 08:15. Nhãn Cao / Vừa cho biết mức ưu tiên.",
+          "Bấm Lộ trình (khung 2) để xem đường đi hôm nay của người đó; bấm Chi tiết (khung 3) để mở ngăn chi tiết.",
+          "Bấm Xem hết (khung 4) để mở toàn bộ danh sách cảnh báo. Với đơn nghỉ đang chờ, dòng cảnh báo có nút Mở đơn."
+        ],
+        "check": "Cảnh báo là gợi ý cần kiểm tra, chưa phải kết luận vi phạm. Hãy gọi hoặc nhắn nhân viên trước khi kết luận."
+      }
+    ]
+  }
+]

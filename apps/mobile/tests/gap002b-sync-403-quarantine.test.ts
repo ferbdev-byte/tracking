@@ -85,6 +85,8 @@ Module.prototype.require = function(id: string) {
   if (id === '@react-native-community/netinfo') return { __esModule: true, default: { fetch: async () => ({ isConnected: true, isInternetReachable: true }), addEventListener: () => { return () => {}; } } };
   if (id === 'react-native') return { Platform: { OS: 'ios', select: (o: any) => o.ios ?? o.default }, AppState: { currentState: 'active', addEventListener: () => ({ remove() {} }) }, NativeModules: {}, Alert: { alert: () => {} }, AppStateStatus: {} };
   if (id === 'expo-constants') return { __esModule: true, default: { executionEnvironment: 'bare' }, ExecutionEnvironment: { StoreClient: 'storeClient', Bare: 'bare', Standalone: 'standalone' } };
+  if (id === 'expo-secure-store') return { isAvailableAsync: async () => true, getItemAsync: async () => 'mock-jwt-token', setItemAsync: async () => {}, deleteItemAsync: async () => {} };
+  if (id === 'expo-notifications') return new Proxy({}, { get: () => async () => undefined });
   if (id === 'axios') return {
     interceptors: { request: { use() { return 0; } }, response: { use(onOk: any, onErr: any) { (global as any).__axiosErrHandler = onErr; return 0; } } },
     post: async (url: string, data: any) => {

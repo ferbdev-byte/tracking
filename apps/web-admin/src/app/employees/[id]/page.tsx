@@ -1,35 +1,64 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { useParams, useSearchParams } from 'next/navigation';
+import { useState, useEffect, useMemo, useRef } from 'react';
+import { useParams, useSearchParams, useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import Image from 'next/image';
-import { authFetch, getToken } from '../../../lib/auth';
-import { ChevronLeft, ChevronRight, Calendar as CalendarIcon, Map as MapIcon, Edit, Upload, X, Phone, Mail, Briefcase, Building, Camera } from 'lucide-react';
+import { authFetch, getToken, getUserInfo } from '../../../lib/auth';
+import { ChevronLeft, ChevronRight, Calendar as CalendarIcon, Map as MapIcon, Edit, Upload, Phone, Mail, Briefcase, Building, Camera, Copy } from 'lucide-react';
 import { io, Socket } from 'socket.io-client';
+import styles from './RouteWorkspace.module.css';
+import { normalizeRoute, splitRoute, routeTimeLabel } from '../../../lib/routeTimeline';
 import { LocationDataTable } from '../../../components/LocationDataTable';
+import { StateBlock } from '../../../components/calm/StateBlock';
+import { CalmDialog } from '../../../components/calm/dashboard/CalmDialog';
+import '../../../components/calm/dashboard/calm-dashboard.css';
 const CheckinPhotoModal = dynamic(() => import('../../../components/CheckinPhotoModal'), { ssr: false });
 
+function MapLoading({ text }: { text: string }) {
+  return (
+    <div className="calm-map-loading">
+      <div className="calm-map-loading-ring animate-fp-spin-slow" aria-hidden="true" />
+      <span className="calm-map-loading-text">{text}</span>
+    </div>
+  );
+}
+
 // Dynamically import maps to avoid SSR issues
-const HistoryMap = dynamic(() => import('../../../components/HistoryMap'), { 
-  ssr: false, 
-  loading: () => <div className="w-full h-full bg-slate-100 animate-pulse flex items-center justify-center text-slate-400">Loading Map...</div> 
+const HistoryMap = dynamic(() => import('../../../components/HistoryMap'), {
+  ssr: false,
+  loading: () => <MapLoading text="Loading Map..." />
 });
 
-const MapLibreRoute = dynamic(() => import('../../../components/map/MapLibreRoute'), { 
-  ssr: false, 
-  loading: () => <div className="w-full h-full bg-slate-100 dark:bg-slate-900 animate-pulse flex items-center justify-center text-slate-400">Loading MapLibre...</div> 
+const MapLibreRoute = dynamic(() => import('../../../components/map/MapLibreRoute'), {
+  ssr: false,
+  loading: () => <MapLoading text="Loading MapLibre..." />
 });
 
 import { calculateGpsDistance } from '../../../lib/distance';
 import { getDepartments, getTeams, Department, Team } from '../../../lib/organizationApi';
+import { ASSIGNABLE_ROLE_OPTIONS, assignableRoleValue, roleHint } from '../../../components/calm/org/accountsLogic';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 import { getTodayDateStringGMT7, addDaysToDateString } from '../../../lib/dateUtils';
 
+/** Giá trị sentinel cho 403 từ /history (DB-C11): hiện StateBlock "Không có quyền" thay thẻ lỗi chung. */
+const FORBIDDEN_HISTORY = '__FORBIDDEN_HISTORY__';
+
 export default function EmployeeDetailPage() {
+  const [canAssignRole, setCanAssignRole] = useState(false);
+  const [viewerRole, setViewerRole] = useState<string | null>(null);
+  useEffect(() => {
+    const info = getUserInfo();
+    setCanAssignRole(info?.role === 'SUPER_ADMIN');
+    setViewerRole(info?.role ?? null);
+  }, []);
   const params = useParams();
+  const router = useRouter();
+  const historyRequest = useRef(0);
+  const [showGpsDetails, setShowGpsDetails] = useState(false);
+  const [employeeOptions, setEmployeeOptions] = useState<any[]>([]);
   const searchParams = useSearchParams();
   const employeeId = params.id as string;
   const initialDate = searchParams.get('date') || getTodayDateStringGMT7();
@@ -38,7 +67,7 @@ export default function EmployeeDetailPage() {
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [focusedPoint, setFocusedPoint] = useState<{lat: number, lng: number} | null>(null);
+  const [focusedPoint, setFocusedPoint] = useState<{lat: number, lng: number, time?: number} | null>(null);
   const [fitRouteRequest, setFitRouteRequest] = useState(0);
 
   // Map engine feature flag: URL param > localStorage > NEXT_PUBLIC_MAP_ENGINE > default leaflet
@@ -87,18 +116,17 @@ export default function EmployeeDetailPage() {
   const [routeLoading, setRouteLoading] = useState(true);
   const [routeError, setRouteError] = useState<string | null>(null);
   const [routeMeta, setRouteMeta] = useState<{ total: number; returned: number; truncated: boolean } | null>(null);
-  
+
   // Need employee details for the header (name, status)
   const [employeeInfo, setEmployeeInfo] = useState<any>(null);
   const [departments, setDepartments] = useState<Department[]>([]);
   const [teams, setTeams] = useState<Team[]>([]);
-  const [roles, setRoles] = useState<any[]>([]);
   const [selectedCheckinId, setSelectedCheckinId] = useState<string | null>(null);
-  
+
   // Profile Edit State
   const [isEditing, setIsEditing] = useState(false);
   const [editForm, setEditForm] = useState({
-    fullName: '', employeeCode: '', phone: '', email: '', position: '', departmentId: '', teamId: '', roleId: ''
+    fullName: '', employeeCode: '', phone: '', email: '', position: '', departmentId: '', teamId: '', role: ''
   });
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -114,7 +142,7 @@ export default function EmployeeDetailPage() {
         position: employeeInfo.position || '',
         departmentId: employeeInfo.departmentId || '',
         teamId: employeeInfo.teamId || '',
-        roleId: employeeInfo.roleId || '',
+        role: assignableRoleValue(employeeInfo.role),
       });
     }
     setAvatarFile(null);
@@ -139,21 +167,21 @@ export default function EmployeeDetailPage() {
           position: editForm.position,
           departmentId: editForm.departmentId || null,
           teamId: editForm.teamId || null,
-          roleId: editForm.roleId || null,
+          ...(canAssignRole && editForm.role && editForm.role !== assignableRoleValue(employeeInfo?.role) ? { role: editForm.role } : {}),
         })
       });
       if (!res.ok) {
         const errJson = await res.json();
         throw new Error(errJson.error || 'Không thể cập nhật hồ sơ');
       }
-      
+
       let updatedUser = await res.json();
 
       // 2. Upload Avatar if selected
       if (avatarFile) {
         const formData = new FormData();
         formData.append('avatar', avatarFile);
-        
+
         // Wait, standard fetch with FormData doesn't use Content-Type header so browser sets multipart boundary
         const token = localStorage.getItem('adminToken');
         const avRes = await fetch(`${API_URL}/api/v1/admin/accounts/${employeeId}/avatar`, {
@@ -167,7 +195,7 @@ export default function EmployeeDetailPage() {
         const avData = await avRes.json();
         updatedUser.avatarUrl = avData.avatarUrl;
       }
-      
+
       setEmployeeInfo({ ...employeeInfo, ...updatedUser, name: updatedUser.fullName || updatedUser.username });
       setIsEditing(false);
     } catch (err: any) {
@@ -178,6 +206,8 @@ export default function EmployeeDetailPage() {
   };
 
   const fetchHistory = async (targetDate: string) => {
+    const request = ++historyRequest.current;
+    setFocusedPoint(null); setData(null); setRoutePoints([]); setRouteMeta(null);
     setLoading(true);
     setRouteLoading(true);
     setError(null);
@@ -188,16 +218,20 @@ export default function EmployeeDetailPage() {
         authFetch(`${API_URL}/api/v1/admin/employees/${employeeId}/route?date=${targetDate}`)
       ]);
 
+      if (request !== historyRequest.current) return;
       if (!historyRes.ok) {
         if (historyRes.status === 404) throw new Error("Không tìm thấy nhân viên");
+        if (historyRes.status === 403) throw new Error(FORBIDDEN_HISTORY);
         throw new Error("Không thể tải lịch sử di chuyển");
       }
       const historyData = await historyRes.json();
+      if (request !== historyRequest.current) return;
       setData(historyData);
 
       // Handle Route Replay Data
       if (routeRes.ok) {
         const routeData = await routeRes.json();
+        if (request !== historyRequest.current) return;
         setRoutePoints(routeData.points || []);
         setRouteMeta({
           total: routeData.total || 0,
@@ -206,37 +240,35 @@ export default function EmployeeDetailPage() {
         });
       } else {
         const errJson = await routeRes.json().catch(() => ({}));
+        if (request !== historyRequest.current) return;
         setRouteError(errJson.error || 'Không thể tải lộ trình replay');
         setRoutePoints([]);
       }
-      
+
       // Auto fit bounds on initial load
-      setTimeout(() => setFitRouteRequest(prev => prev + 1), 500);
-      
-      if (!employeeInfo) {
-        const [accRes, depts, allTeams, rolesRes] = await Promise.all([
+      setFitRouteRequest(prev => prev + 1);
+
+      if (!employeeInfo || employeeInfo.id !== employeeId) {
+        const [accRes, depts, allTeams] = await Promise.all([
           authFetch(`${API_URL}/api/v1/admin/accounts`),
           getDepartments().catch(() => []),
           getTeams().catch(() => []),
-          authFetch(`${API_URL}/api/v1/admin/roles`).catch(() => ({ ok: false, json: () => [] }))
         ]);
+        if (request !== historyRequest.current) return;
         if (accRes.ok) {
           const accounts = await accRes.json();
+          if (request !== historyRequest.current) return;
+          setEmployeeOptions(accounts);
           const me = accounts.find((e: any) => e.id === employeeId);
           if (me) setEmployeeInfo(me);
         }
         setDepartments(depts);
         setTeams(allTeams);
-        if (rolesRes.ok) {
-          const r = await rolesRes.json();
-          if (Array.isArray(r)) setRoles(r);
-        }
       }
     } catch (err: any) {
-      setError(err.message);
+      if (request === historyRequest.current) setError(err.message);
     } finally {
-      setLoading(false);
-      setRouteLoading(false);
+      if (request === historyRequest.current) { setLoading(false); setRouteLoading(false); }
     }
   };
 
@@ -244,55 +276,36 @@ export default function EmployeeDetailPage() {
     if (employeeId) {
       fetchHistory(date);
     }
+    return () => { historyRequest.current++; };
   }, [employeeId, date]);
 
-  // Real-time updates for Employee Detail
+  // Real-time updates for Employee Detail (socket thứ hai — DB-268 giữ nguyên)
   useEffect(() => {
     const token = getToken();
-    const newSocket = io(API_URL, {
+    const newSocket: Socket = io(API_URL, {
       auth: token ? { token } : undefined,
       reconnectionDelay: 1000,
       reconnectionDelayMax: 5000,
     });
 
     newSocket.on('user_locations_batch', (batch: any) => {
-      if (batch.userId === employeeId) {
-        // Chỉ append nếu đang xem ngày hôm nay (hoặc ngày của batch khớp với date đang xem)
-        // Để đơn giản, ta cứ thêm vào nếu nó thuộc về ngày hiện tại. Thực tế, backend đang trả về real-time.
-        setData((prev: any) => {
-          if (!prev) return prev;
-          // Filter out duplicates just in case
-          const existingIds = new Set(prev.locations.map((l: any) => new Date(l.deviceTime).getTime()));
-          const newLocations = batch.locations.filter((l: any) => !existingIds.has(new Date(l.deviceTime).getTime()));
-          
-          if (newLocations.length === 0) return prev;
-
-          // Also update routePoints if viewing today
-          if (date === getTodayDateStringGMT7()) {
-            const newPoints: [number, number, number, number | null, number | null][] = newLocations
-              .filter((l: any) => l.latitude != null && l.longitude != null && !isNaN(l.latitude) && !isNaN(l.longitude))
-              .map((l: any) => [
-                Number(l.latitude),
-                Number(l.longitude),
-                new Date(l.deviceTime).getTime(),
-                l.speed != null ? Number(l.speed) : null,
-                l.accuracy != null ? Number(l.accuracy) : null
-              ]);
-            if (newPoints.length > 0) {
-              setRoutePoints(curr => [...curr, ...newPoints]);
-            }
-          }
-
-          return {
-            ...prev,
-            locations: [...prev.locations, ...newLocations].sort((a, b) => new Date(a.deviceTime).getTime() - new Date(b.deviceTime).getTime())
-          };
-        });
-      }
+      if (batch.userId !== employeeId || !Array.isArray(batch.locations)) return;
+      const incoming = batch.locations.filter((point: any) => {
+        const at = Date.parse(point.deviceTime);
+        return Number.isFinite(at) && new Date(at + 25200000).toISOString().slice(0, 10) === date;
+      });
+      if (!incoming.length) return;
+      setData((previous: any) => {
+        if (!previous) return previous;
+        const ids = new Set(previous.locations.map((point: any) => Date.parse(point.deviceTime)));
+        return { ...previous, locations: [...previous.locations, ...incoming.filter((point: any) => !ids.has(Date.parse(point.deviceTime)))].sort((a, b) => Date.parse(a.deviceTime) - Date.parse(b.deviceTime)) };
+      });
+      setRoutePoints(previous => normalizeRoute([...previous, ...incoming.map((point: any) => [Number(point.latitude), Number(point.longitude), Date.parse(point.deviceTime), point.speed ?? null, point.accuracy ?? null]) ]));
     });
 
     newSocket.on('new_checkin', (checkin: any) => {
-      if (checkin.userId === employeeId) {
+      const at = Date.parse(checkin.deviceTime);
+      if (checkin.userId === employeeId && Number.isFinite(at) && new Date(at + 25200000).toISOString().slice(0, 10) === date) {
         setData((prev: any) => {
           if (!prev) return prev;
           return {
@@ -314,65 +327,70 @@ export default function EmployeeDetailPage() {
   const locations = data?.locations || [];
 
   const shiftStart = attendances.length > 0 ? new Date(attendances[0].startTime).toLocaleTimeString('vi-VN', {hour: '2-digit', minute:'2-digit'}) : '—';
-  const shiftEnd = attendances.length > 0 && attendances[attendances.length - 1].endTime 
-    ? new Date(attendances[attendances.length - 1].endTime).toLocaleTimeString('vi-VN', {hour: '2-digit', minute:'2-digit'}) 
+  const shiftEnd = attendances.length > 0 && attendances[attendances.length - 1].endTime
+    ? new Date(attendances[attendances.length - 1].endTime).toLocaleTimeString('vi-VN', {hour: '2-digit', minute:'2-digit'})
     : (attendances.length > 0 ? 'Đang làm' : '—');
-  
+
   const validLocations = locations.filter((l: any) => l.latitude != null && l.longitude != null);
   const latestLocation = validLocations.length > 0 ? validLocations[validLocations.length - 1] : null;
-  const lastGps = latestLocation
-    ? new Date(latestLocation.deviceTime).toLocaleTimeString('vi-VN', {hour: '2-digit', minute:'2-digit'}) 
-    : '—';
-    
-  const totalDistance = calculateGpsDistance(validLocations);
+
+  const journeyPoints = useMemo(() => normalizeRoute(routePoints.length ? routePoints : (data?.locations || []).map((point: any) => [point.latitude, point.longitude, Date.parse(point.deviceTime), point.speed ?? null, point.accuracy ?? null])), [routePoints, data]);
+  const journeySegments = useMemo(() => splitRoute(journeyPoints), [journeyPoints]);
+  const totalDistance = journeySegments.reduce((sum, segment) => sum + calculateGpsDistance(segment.map(point => ({ latitude: point[0], longitude: point[1] }))), 0);
   const formattedDistance = totalDistance < 1 ? `${(totalDistance * 1000).toFixed(0)} m` : `${totalDistance.toFixed(2)} km`;
 
   // Activity Timeline Construction
   const timelineEvents: any[] = [];
   attendances.forEach((a: any) => {
-    timelineEvents.push({ type: 'start', time: new Date(a.startTime), label: 'Bắt đầu ca', id: `start-${a.id}` });
+    timelineEvents.push({ type: 'start', time: new Date(a.startTime), label: 'Bắt đầu ca', data: { latitude: a.startLatitude, longitude: a.startLongitude }, id: `start-${a.id}` });
     if (a.endTime) {
-      timelineEvents.push({ type: 'end', time: new Date(a.endTime), label: 'Kết thúc ca', id: `end-${a.id}` });
+      timelineEvents.push({ type: 'end', time: new Date(a.endTime), label: 'Kết thúc ca', data: { latitude: a.endLatitude, longitude: a.endLongitude }, id: `end-${a.id}` });
     }
   });
   checkins.forEach((c: any) => {
     timelineEvents.push({ type: 'checkin', time: new Date(c.deviceTime), label: 'Check-in', data: c, id: `chk-${c.id}` });
   });
 
-  // Sort timeline chronologically
-  timelineEvents.sort((a, b) => b.time.getTime() - a.time.getTime()); // Sort descending (newest first) for better UX in a timeline
+  journeySegments.slice(1).forEach((segment, index) => {
+    const previous = journeySegments[index];
+    const from = previous[previous.length - 1][2], to = segment[0][2];
+    timelineEvents.push({ type: 'gap', time: new Date(from), label: `Không có dữ liệu ${routeTimeLabel(from)} – ${routeTimeLabel(to)}`, id: `gap-${from}` });
+  });
+  const canFocusEvent = (event: any) => Number.isFinite(event.data?.latitude) && Number.isFinite(event.data?.longitude) && !(event.data.latitude === 0 && event.data.longitude === 0);
 
-  const handleDateChange = (daysOffset: number) => {
-    setDate(addDaysToDateString(date, daysOffset));
-  };
+  // Sort timeline chronologically (cũ nhất trước — DB-313; chú thích cũ "newest first" là sai, DB-H16)
+  timelineEvents.sort((a, b) => a.time.getTime() - b.time.getTime());
 
-  const getStatusColor = (status: string) => {
-    if (status === 'WORKING') return 'bg-green-500 text-green-700 bg-green-50 border-green-200/50';
-    if (status === 'IDLE') return 'bg-yellow-500 text-yellow-700 bg-yellow-50 border-yellow-200/50';
-    return 'bg-slate-400 text-slate-600 bg-slate-100 border-slate-200/60';
+  const selectDate = (next: string) => {
+    if (!next || next > getTodayDateStringGMT7()) return;
+    setDate(next);
+    router.replace(`/employees/${encodeURIComponent(employeeId)}?date=${next}&map=${mapEngine}`, { scroll: false });
   };
+  const handleDateChange = (daysOffset: number) => selectDate(addDaysToDateString(date, daysOffset));
 
-  const getStatusDot = (status: string) => {
-    if (status === 'WORKING') return 'bg-green-500';
-    if (status === 'IDLE') return 'bg-yellow-500';
-    return 'bg-slate-400';
-  };
-
-  const getStatusLabel = (status?: string) => {
-    if (status === 'WORKING') return 'Đang làm việc';
-    if (status === 'IDLE') return 'Mất tín hiệu';
-    if (status === 'OFFLINE') return 'Chưa bắt đầu / Đã kết thúc';
-    return 'Chưa rõ';
-  };
+  const today = getTodayDateStringGMT7();
+  const yesterday = addDaysToDateString(today, -1);
+  const displayName = employeeInfo?.name || (employeeId.substring(0, 8) + '...');
+  const initials = (employeeInfo?.name ? employeeInfo.name.substring(0, 2) : employeeId.substring(0, 2)).toUpperCase();
+  const avatarSrc = employeeInfo?.avatarUrl
+    ? (employeeInfo.avatarUrl.startsWith('http') ? employeeInfo.avatarUrl : `${API_URL}${employeeInfo.avatarUrl}`)
+    : null;
+  const orgLine = (() => {
+    const d = departments.find(dept => dept.id === employeeInfo?.departmentId);
+    const t = teams.find(team => team.id === employeeInfo?.teamId);
+    const deptName = d?.name || employeeInfo?.department;
+    if (!deptName && !t?.name) return null;
+    return `${deptName || ''}${t?.name ? ` • ${t.name}` : ''}`;
+  })();
 
   return (
-    <div className="h-full w-full relative bg-slate-100">
-      {/* Background Edge-to-Edge Map */}
-      <div className="absolute inset-0 z-0">
+    <div className={styles.workspace}>
+      {/* Bản đồ (Leaflet / MapLibre giữ nguyên bên trong) */}
+      <div className={styles.map}>
         {mapEngine === 'maplibre' ? (
-          <MapLibreRoute 
-            locations={locations || []} 
-            checkins={checkins || []} 
+          <MapLibreRoute
+            locations={locations || []}
+            checkins={checkins || []}
             focusedPoint={focusedPoint}
             onFitRouteRequest={fitRouteRequest}
             routePoints={routePoints}
@@ -380,12 +398,13 @@ export default function EmployeeDetailPage() {
             routeError={routeError}
             routeMeta={routeMeta}
             selectedDate={date}
+            routeKey={`${employeeId}:${date}`}
             onSwitchToLeaflet={() => handleSwitchMapEngine('leaflet')}
           />
         ) : (
-          <HistoryMap 
-            locations={locations || []} 
-            checkins={checkins || []} 
+          <HistoryMap
+            locations={locations || []}
+            checkins={checkins || []}
             focusedPoint={focusedPoint}
             onFitRouteRequest={fitRouteRequest}
             routePoints={routePoints}
@@ -393,509 +412,477 @@ export default function EmployeeDetailPage() {
             routeError={routeError}
             routeMeta={routeMeta}
             selectedDate={date}
+            routeKey={`${employeeId}:${date}`}
           />
         )}
-        
-        {/* Empty Map State Overlay */}
+
+        {/* DB-318 · lớp phủ bản đồ rỗng */}
         {validLocations.length === 0 && checkins.length === 0 && routePoints.length === 0 && !loading && !routeLoading && !error && !routeError && (
-          <div className="absolute inset-0 z-10 bg-white/40 dark:bg-black/40 backdrop-blur-sm flex items-center justify-center pointer-events-none">
-            <div className="bg-white dark:bg-slate-900 p-8 rounded-3xl shadow-xl border border-slate-200/60 dark:border-slate-800 text-center max-w-sm pointer-events-auto">
-              <div className="w-20 h-20 bg-slate-50 dark:bg-slate-800 rounded-full flex items-center justify-center mx-auto mb-6">
-                <MapIcon className="w-10 h-10 text-slate-300 dark:text-slate-600" />
-              </div>
-              <h3 className="text-xl font-black text-slate-800 dark:text-slate-100 mb-2 tracking-tight">Không có dữ liệu GPS</h3>
-              <p className="text-sm text-slate-500 dark:text-slate-400 font-medium">Chưa có bản ghi lộ trình hoặc check-in nào trong ngày này.</p>
+          <div className="calm-emp-empty-overlay">
+            <div className="calm-card">
+              <MapIcon size={28} aria-hidden="true" style={{ color: 'var(--calm-ink-subtle)', marginBottom: 8 }} />
+              <h3 style={{ margin: 0, fontSize: 16, lineHeight: '24px', fontWeight: 600 }}>Không có dữ liệu GPS</h3>
+              <p style={{ margin: '4px 0 0', color: 'var(--calm-ink-muted)' }}>Chưa có bản ghi lộ trình hoặc check-in nào trong ngày này.</p>
             </div>
           </div>
         )}
       </div>
 
-      {/* Floating Panel (Details & Timeline) */}
-      <div className="absolute left-0 right-0 bottom-0 h-[45vh] md:h-auto md:top-4 md:left-4 md:right-auto md:bottom-4 md:w-[400px] bg-white dark:bg-slate-900 shadow-[0_-10px_40px_rgba(0,0,0,0.1)] md:shadow-2xl rounded-t-3xl md:rounded-3xl border-t md:border border-slate-200/60 dark:border-slate-800 flex flex-col z-20 overflow-hidden transition-all duration-300">
-        {/* Mobile Handle */}
-        <div className="w-full flex justify-center py-2 md:hidden shrink-0 bg-white border-b border-slate-100">
-          <div className="w-12 h-1.5 bg-slate-200 rounded-full"></div>
-        </div>
-        
-        {/* Header */}
-        <div className="p-4 md:p-6 border-b border-slate-100 bg-white z-20 flex-shrink-0">
-          <div className="flex items-center gap-3 mb-4 md:mb-5 justify-between">
-            <div className="flex items-center gap-3">
-              <Link 
-                href="/accounts" 
-                className="w-10 h-10 rounded-xl bg-slate-50 flex items-center justify-center text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition-colors"
-              >
-                <ChevronLeft size={24} strokeWidth={2.5} />
-              </Link>
-              {employeeInfo?.avatarUrl ? (
-                <div className="relative w-12 h-12 rounded-full overflow-hidden border-2 border-slate-200">
-                  <Image src={employeeInfo.avatarUrl.startsWith('http') ? employeeInfo.avatarUrl : `${API_URL}${employeeInfo.avatarUrl}`} alt="Avatar" fill className="object-cover" sizes="48px" />
-                </div>
-              ) : (
-                <div className="w-12 h-12 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center font-bold text-lg uppercase">
-                  {employeeInfo?.name ? employeeInfo.name.substring(0, 2) : (employeeId.substring(0, 2))}
-                </div>
-              )}
-              <div>
-                <h1 className="text-lg md:text-xl font-black text-slate-800 tracking-tight leading-tight">
-                  {employeeInfo?.name || (employeeId.substring(0, 8) + '...')}
-                </h1>
-                <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mt-0.5">
-                  {employeeInfo?.employeeCode ? `#${employeeInfo.employeeCode.toUpperCase()} • ` : ''}{employeeInfo?.username || employeeId}
-                </p>
+      {/* Panel trái (đầu trang, chọn ngày, nhật ký) */}
+      <aside className={styles.panel} aria-label="Nhật ký hành trình">
+        {/* Mobile Handle (trang trí) */}
+        <div className="calm-drw-sheet-handle md:hidden" aria-hidden="true" />
+
+        {/* DB-304…309 · đầu trang + thanh chọn ngày */}
+        <div className="calm-emp-head">
+          <div className="calm-emp-ident">
+            <Link href="/" aria-label="Về bảng điều khiển" title="Về bảng điều khiển" className="calm-icon-btn">
+              <ChevronLeft size={20} aria-hidden="true" />
+            </Link>
+            <span className="calm-av calm-av--xl is-on" aria-hidden="true">
+              {avatarSrc ? (
+                <Image src={avatarSrc} alt="" fill className="calm-av-img" sizes="48px" />
+              ) : initials}
+            </span>
+            <div className="calm-emp-ident-text">
+              <div className="calm-small">Lộ trình trong ngày</div>
+              <h1 className="calm-emp-h1">{displayName}</h1>
+              <div className="calm-small" style={{ color: 'var(--calm-ink-muted)' }}>
+                {employeeInfo?.employeeCode ? <><span className="calm-amt">#{employeeInfo.employeeCode.toUpperCase()}</span> • </> : ''}{employeeInfo?.username || employeeId}
               </div>
             </div>
-            <button 
+            <button
+              type="button"
               onClick={openEditModal}
-              className="p-2.5 rounded-xl bg-slate-50 text-slate-500 hover:text-blue-600 hover:bg-blue-50 transition-all shadow-sm"
+              className="calm-icon-btn"
               title="Chỉnh sửa hồ sơ"
+              aria-label="Chỉnh sửa hồ sơ"
             >
-              <Edit size={18} strokeWidth={2.5} />
+              <Edit size={18} aria-hidden="true" />
             </button>
           </div>
-          
-          <div className="flex flex-col gap-4">
-            <div className="flex items-center justify-between gap-2">
-              <span className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border ${getStatusColor(employeeInfo?.status)}`}>
-                <span className={`w-2 h-2 rounded-full ${getStatusDot(employeeInfo?.status)}`}></span>
-                {getStatusLabel(employeeInfo?.status)}
-              </span>
 
-              {/* Map Engine Toggle (Only visible in dev mode or when explicit ?map= param is present) */}
-              {(Boolean(searchParams.get('map')) || process.env.NODE_ENV !== 'production') && (
-                <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl text-[11px] font-bold">
-                  <button
-                    type="button"
-                    onClick={() => handleSwitchMapEngine('leaflet')}
-                    className={`px-2 py-1 rounded-lg transition-all ${
-                      mapEngine === 'leaflet'
-                        ? 'bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-xs'
-                        : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
-                    }`}
-                    title="Bản đồ Leaflet tiêu chuẩn"
-                  >
-                    Leaflet
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleSwitchMapEngine('maplibre')}
-                    className={`px-2 py-1 rounded-lg transition-all ${
-                      mapEngine === 'maplibre'
-                        ? 'bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-xs'
-                        : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
-                    }`}
-                    title="Bản đồ MapLibre GL (Thử nghiệm)"
-                  >
-                    MapLibre
-                  </button>
-                </div>
-              )}
+          {/* DB-306 · select nhân viên (chỉ khi /admin/accounts trả > 1) */}
+          {employeeOptions.length > 1 && (
+            <div>
+              <label className="calm-label" htmlFor="calm-emp-select">Nhân viên</label>
+              <select
+                id="calm-emp-select"
+                aria-label="Chọn nhân viên xem lộ trình"
+                value={employeeId}
+                onChange={event => router.push(`/employees/${encodeURIComponent(event.target.value)}?date=${date}&map=${mapEngine}`)}
+                className="calm-input"
+              >
+                {employeeOptions.map(person => <option key={person.id} value={person.id}>{person.fullName || person.name || person.username}</option>)}
+              </select>
             </div>
-            
-            <div className="flex items-center bg-slate-50 border border-slate-100 rounded-xl p-1.5">
-              <button 
-                onClick={() => handleDateChange(-1)} 
-                className="px-2 py-1.5 text-slate-400 hover:text-slate-700 hover:bg-white hover:shadow-sm rounded-lg transition-all flex items-center"
+          )}
+
+          {/* DB-307 · Hôm nay / Hôm qua */}
+          <div className="calm-seg" role="group" aria-label="Ngày nhanh" style={{ display: 'flex' }}>
+            {([['Hôm nay', today], ['Hôm qua', yesterday]] as const).map(([label, value]) => (
+              <button type="button" key={label} aria-pressed={date === value} onClick={() => selectDate(value)} style={{ flex: 1 }}>{label}</button>
+            ))}
+          </div>
+
+          {/* DB-308 · bộ chuyển engine (luôn hiện) */}
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+            <span className="calm-small">Hành trình đã ghi nhận</span>
+            <div className="calm-seg" role="group" aria-label="Chọn engine bản đồ">
+              <button
+                type="button"
+                onClick={() => handleSwitchMapEngine('leaflet')}
+                aria-pressed={mapEngine === 'leaflet'}
+                title="Bản đồ Leaflet tiêu chuẩn"
               >
-                <ChevronLeft size={18} strokeWidth={2.5} />
+                Leaflet
               </button>
-              <div className="flex flex-1 items-center justify-center px-2">
-                <CalendarIcon size={14} className="text-slate-400 mr-2" />
-                <input 
-                  type="date" 
-                  value={date} 
-                  onChange={(e) => setDate(e.target.value)}
-                  className="bg-transparent border-none text-sm font-bold text-slate-700 outline-none cursor-pointer text-center"
-                />
-              </div>
-              <button 
-                onClick={() => handleDateChange(1)} 
-                className="px-2 py-1.5 text-slate-400 hover:text-slate-700 hover:bg-white hover:shadow-sm rounded-lg transition-all flex items-center"
+              <button
+                type="button"
+                onClick={() => handleSwitchMapEngine('maplibre')}
+                aria-pressed={mapEngine === 'maplibre'}
+                title="Bản đồ MapLibre GL (Thử nghiệm)"
               >
-                <ChevronRight size={18} strokeWidth={2.5} />
+                MapLibre
               </button>
             </div>
+          </div>
+
+          {/* DB-309 · bộ chọn ngày */}
+          <div className="calm-emp-datebar">
+            <button
+              type="button"
+              aria-label="Ngày trước" onClick={() => handleDateChange(-1)}
+              className="calm-icon-btn calm-icon-btn--ghost"
+            >
+              <ChevronLeft size={18} aria-hidden="true" />
+            </button>
+            <CalendarIcon size={14} aria-hidden="true" style={{ color: 'var(--calm-ink-subtle)', flex: 'none' }} />
+            <label className="calm-sr-only" htmlFor="calm-emp-date">Ngày xem lộ trình</label>
+            <input
+              id="calm-emp-date"
+              type="date" aria-label="Chọn ngày xem lộ trình" max={today}
+              value={date}
+              onChange={(e) => selectDate(e.target.value)}
+              className="calm-input"
+            />
+            <button
+              type="button"
+              aria-label="Ngày sau" disabled={date >= today} onClick={() => handleDateChange(1)}
+              className="calm-icon-btn calm-icon-btn--ghost"
+            >
+              <ChevronRight size={18} aria-hidden="true" />
+            </button>
           </div>
         </div>
 
         {/* Scrollable Content */}
-        <div className="flex-1 overflow-y-auto p-4 md:p-6 bg-[#F8FAFC]">
-          
+        <div className={styles.content}>
+          <p className="calm-small" style={{ margin: 0 }}>Bấm một mốc để xem vị trí. Khoảng từ 5 phút không có điểm GPS được tách đoạn, không suy diễn đường đi.</p>
+
           {loading ? (
-            <div className="animate-pulse space-y-6">
-              <div className="grid grid-cols-2 gap-3">
-                {[1, 2, 3, 4].map(i => <div key={i} className="h-24 bg-white rounded-2xl border border-slate-100"></div>)}
+            <section aria-busy="true" aria-label="Đang tải" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <div className="calm-grid-2">
+                {[1, 2, 3, 4].map(i => (
+                  <div key={i} className="calm-card" style={{ padding: 10 }}>
+                    <span className="calm-alert-sk" style={{ display: 'block', width: '50%' }} />
+                    <span className="calm-alert-sk" style={{ display: 'block', width: '30%', marginTop: 8 }} />
+                  </div>
+                ))}
               </div>
-              <div className="h-40 bg-white rounded-2xl border border-slate-100"></div>
-            </div>
+              <div className="calm-card" style={{ height: 160, background: 'var(--calm-surface-sunken)' }} />
+            </section>
+          ) : error === FORBIDDEN_HISTORY ? (
+            <StateBlock
+              kind="forbidden"
+              title="Không có quyền xem lịch sử di chuyển"
+              role={viewerRole}
+              message={`Vai trò ${viewerRole ?? 'hiện tại'} không có quyền xem lịch sử di chuyển của nhân viên này (máy chủ trả 403).`}
+            />
           ) : error ? (
-            <div className="bg-white border border-red-100 rounded-2xl p-6 flex flex-col items-center justify-center text-center shadow-sm">
-              <p className="font-bold text-slate-800 mb-2">Lỗi tải dữ liệu</p>
-              <p className="text-sm text-slate-500 mb-4">{error}</p>
-              <button onClick={() => fetchHistory(date)} className="px-4 py-2 bg-slate-800 text-white rounded-xl hover:bg-slate-900 font-semibold text-sm transition-all shadow-sm">Thử lại</button>
-            </div>
+            <StateBlock kind="error" message={error} onAction={() => fetchHistory(date)} />
           ) : (
             <>
-              {/* Profile Details (Brief) */}
-              <div className="grid grid-cols-2 gap-y-3 gap-x-2 bg-white p-4 rounded-2xl shadow-sm border border-slate-200/60 mb-5">
-                <div className="flex items-center gap-2">
-                  <Phone size={14} className="text-slate-400" />
-                  <span className="text-sm font-medium text-slate-700">{employeeInfo?.phone || '—'}</span>
+              {/* DB-311 · Hồ sơ nhân viên (thu gọn mặc định) */}
+              <details className="calm-card calm-details">
+                <summary>Hồ sơ nhân viên</summary>
+                <div className="calm-details-body" style={{ gap: 0 }}>
+                  <div className="calm-kv"><span><Phone size={12} aria-hidden="true" style={{ display: 'inline', verticalAlign: '-1px', marginRight: 4 }} />Điện thoại</span><span className="calm-amt">{employeeInfo?.phone || '—'}</span></div>
+                  <div className="calm-kv"><span><Mail size={12} aria-hidden="true" style={{ display: 'inline', verticalAlign: '-1px', marginRight: 4 }} />Email</span><span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }} title={employeeInfo?.email}>{employeeInfo?.email || '—'}</span></div>
+                  <div className="calm-kv"><span><Briefcase size={12} aria-hidden="true" style={{ display: 'inline', verticalAlign: '-1px', marginRight: 4 }} />Chức vụ</span><span>{employeeInfo?.position || '—'}</span></div>
+                  <div className="calm-kv"><span><Building size={12} aria-hidden="true" style={{ display: 'inline', verticalAlign: '-1px', marginRight: 4 }} />Phòng • Nhóm</span><span>{orgLine || '—'}</span></div>
                 </div>
-                <div className="flex items-center gap-2">
-                  <Mail size={14} className="text-slate-400" />
-                  <span className="text-sm font-medium text-slate-700 block truncate" title={employeeInfo?.email}>{employeeInfo?.email || '—'}</span>
+              </details>
+
+              {/* DB-312 · Summary Cards */}
+              <div className="calm-grid-2">
+                <div className="calm-card" style={{ padding: '8px 10px' }}>
+                  <div className="calm-small">Bắt đầu ca</div>
+                  <div className="calm-amt" style={{ fontSize: 16, lineHeight: '24px' }}>{shiftStart}</div>
                 </div>
-                {employeeInfo?.position && (
-                  <div className="flex items-center gap-2">
-                    <Briefcase size={14} className="text-slate-400" />
-                    <span className="text-sm font-medium text-slate-700">{employeeInfo.position}</span>
-                  </div>
-                )}
-                {(() => {
-                  const d = departments.find(dept => dept.id === employeeInfo?.departmentId);
-                  const t = teams.find(team => team.id === employeeInfo?.teamId);
-                  const deptName = d?.name || employeeInfo?.department;
-                  if (!deptName && !t?.name) return null;
-                  return (
-                    <div className="flex items-center gap-2">
-                      <Building size={14} className="text-slate-400 flex-shrink-0" />
-                      <div className="text-sm font-medium text-slate-700 truncate">
-                        <span>
-                          {deptName}
-                          {t?.name ? ` • ${t.name}` : ''}
-                        </span>
-                      </div>
-                    </div>
-                  );
-                })()}
+                <div className="calm-card" style={{ padding: '8px 10px' }}>
+                  <div className="calm-small">Kết thúc ca</div>
+                  <div className="calm-amt" style={{ fontSize: 16, lineHeight: '24px' }}>{shiftEnd}</div>
+                </div>
+                <div className="calm-card" style={{ padding: '8px 10px' }}>
+                  <div className="calm-small">Quãng đường ước tính</div>
+                  <div className="calm-amt" style={{ fontSize: 16, lineHeight: '24px', color: 'var(--calm-navy)' }}>{formattedDistance}</div>
+                </div>
+                <div className="calm-card" style={{ padding: '8px 10px' }}>
+                  <div className="calm-small">Lần check-in</div>
+                  <div className="calm-amt" style={{ fontSize: 16, lineHeight: '24px' }}>{checkins.length}</div>
+                </div>
               </div>
 
-              {/* Summary Cards */}
-              <div className="grid grid-cols-2 gap-3 mb-8">
-                <div className="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/60 flex flex-col justify-between">
-                  <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-2">Bắt đầu ca</p>
-                  <p className="text-xl font-black text-slate-800">{shiftStart}</p>
-                </div>
-                <div className="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/60 flex flex-col justify-between">
-                  <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-2">Kết thúc ca</p>
-                  <p className="text-xl font-black text-slate-800">{shiftEnd}</p>
-                </div>
-                <div className="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/60 flex flex-col justify-between">
-                  <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-2">Quãng đường GPS</p>
-                  <p className="text-xl font-black text-blue-600">{formattedDistance}</p>
-                </div>
-                <div className="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/60 flex flex-col justify-between">
-                  <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-2">GPS cuối cùng</p>
-                  <p className="text-xl font-black text-slate-800">{lastGps}</p>
-                </div>
-              </div>
-              
-              {/* Detailed GPS Coordinate View */}
-              {latestLocation && (
-                <div className="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/60 mb-8 relative group">
-                  <div className="flex justify-between items-center mb-4">
-                    <h3 className="text-[11px] font-black text-slate-500 uppercase tracking-wider flex items-center gap-2">
-                      <MapIcon size={14} /> VỊ TRÍ HIỆN TẠI (GPS GỐC)
-                    </h3>
-                    <button 
-                      onClick={() => {
-                        navigator.clipboard.writeText(`${latestLocation.latitude.toFixed(8)}, ${latestLocation.longitude.toFixed(8)}`);
-                        alert('Đã copy tọa độ!');
-                      }}
-                      className="text-[10px] bg-slate-100 hover:bg-slate-200 text-slate-600 px-3 py-1.5 rounded-lg font-bold transition-colors flex items-center gap-1.5 border border-slate-200"
-                    >
-                      <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-                      COPY TỌA ĐỘ
-                    </button>
-                  </div>
-                  <div className="grid grid-cols-2 gap-3 text-sm">
-                    <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100">
-                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Latitude</span>
-                      <span className="font-bold text-slate-800 font-mono tracking-tight">{latestLocation.latitude.toFixed(8)}</span>
-                    </div>
-                    <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100">
-                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Longitude</span>
-                      <span className="font-bold text-slate-800 font-mono tracking-tight">{latestLocation.longitude.toFixed(8)}</span>
-                    </div>
-                    <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100">
-                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Accuracy</span>
-                      <span className="font-bold text-slate-700">{latestLocation.accuracy ? `± ${latestLocation.accuracy.toFixed(1)} m` : '—'}</span>
-                    </div>
-                    <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100">
-                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Device Time</span>
-                      <span className="font-bold text-slate-700">{new Date(latestLocation.deviceTime).toLocaleTimeString('vi-VN')}</span>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* No Activity States */}
-              {attendances.length === 0 && checkins.length === 0 && validLocations.length === 0 ? (
-                <div className="text-center py-12 bg-white rounded-2xl border border-dashed border-slate-300">
-                  <p className="text-slate-500 font-semibold">Chưa có hoạt động nào</p>
-                </div>
-              ) : (
-                /* Activity Timeline */
-                <div className="bg-white rounded-2xl shadow-sm border border-slate-200/60 p-6">
-                  <h3 className="text-sm font-black text-slate-800 tracking-tight mb-6 flex items-center justify-between">
-                    NHẬT KÝ HOẠT ĐỘNG
-                  </h3>
-                  
-                  <div className="relative pl-6 border-l-2 border-slate-100 space-y-8">
-                    {timelineEvents.map((evt) => (
-                      <div key={evt.id} className="relative">
-                        {/* Timeline Node */}
-                        <div className={`absolute -left-[31px] w-3.5 h-3.5 rounded-full ring-[4px] ring-white
-                          ${evt.type === 'start' ? 'bg-green-500' : 
-                            evt.type === 'end' ? 'bg-slate-400' : 
-                            'bg-blue-500 cursor-pointer shadow-md'}`}
-                        ></div>
-                        
-                        {/* Content */}
-                        <div 
-                          className={`-mt-1.5 ${evt.type === 'checkin' ? 'cursor-pointer group' : ''}`}
-                          onClick={() => {
-                            if (evt.type === 'checkin' && evt.data.latitude) {
-                              setFocusedPoint({ lat: evt.data.latitude, lng: evt.data.longitude });
-                            }
-                          }}
-                        >
-                          <p className={`text-[15px] font-black ${evt.type === 'checkin' ? 'text-blue-600 group-hover:text-blue-700' : 'text-slate-800'}`}>
-                            {evt.time.toLocaleTimeString('vi-VN')}
-                          </p>
-                          <p className="text-sm font-medium text-slate-500 mt-0.5">{evt.label}</p>
-                          
-                          {evt.type === 'checkin' && evt.data.accuracy && (
-                            <p className="text-xs font-medium text-slate-400 mt-2 flex items-center gap-1.5">
-                              <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="2"/></svg>
-                              Độ chính xác: {evt.data.accuracy.toFixed(1)}m
-                            </p>
-                          )}
+              {/* DB-313 · NHẬT KÝ HÀNH TRÌNH */}
+              <div className="calm-card" style={{ padding: 4 }}>
+                <div className="calm-sec" style={{ padding: '8px 10px' }}>Nhật ký hành trình</div>
+                {attendances.length === 0 && checkins.length === 0 && validLocations.length === 0 ? (
+                  <div style={{ padding: '12px 10px', color: 'var(--calm-ink-muted)' }}>Chưa có hoạt động nào</div>
+                ) : (
+                  <div className="calm-emp-tl-list">
+                    {timelineEvents.map((evt) => {
+                      const timeText = evt.time.toLocaleTimeString('vi-VN');
+                      if (evt.type === 'gap') {
+                        return <div key={evt.id} className="calm-tl-gap calm-small">{evt.label}</div>;
+                      }
+                      const focusable = canFocusEvent(evt);
+                      const isFocused = focusable && focusedPoint?.time === evt.time.getTime();
+                      return (
+                        <div key={evt.id}>
+                          <div
+                            className={`calm-tl${focusable ? '' : ' is-static'}`}
+                            role={focusable ? 'button' : undefined} tabIndex={focusable ? 0 : undefined}
+                            aria-pressed={focusable ? isFocused : undefined}
+                            aria-label={focusable ? `${evt.label} lúc ${timeText}, bay tới điểm và chọn giờ phát lại` : undefined}
+                            onKeyDown={event => { if (event.target !== event.currentTarget) return; if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); event.currentTarget.click(); } }}
+                            onClick={() => {
+                              if (canFocusEvent(evt)) {
+                                setFocusedPoint({ lat: evt.data.latitude, lng: evt.data.longitude, time: evt.time.getTime() });
+                              }
+                            }}
+                          >
+                            <span
+                              className="calm-tl-dot"
+                              aria-hidden="true"
+                              style={{ background: evt.type === 'start' ? 'var(--calm-success-text)' : evt.type === 'end' ? 'var(--calm-border-control)' : 'var(--calm-navy)' }}
+                            />
+                            <span className="calm-tl-main">
+                              <span style={{ display: 'block', fontWeight: 600, color: evt.type === 'checkin' ? 'var(--calm-navy)' : undefined }}>{evt.label}</span>
+                              {evt.type === 'checkin' && evt.data.accuracy && (
+                                <span className="calm-small" style={{ display: 'block' }}>Độ chính xác: {evt.data.accuracy.toFixed(1)}m</span>
+                              )}
+                            </span>
+                            <span className="calm-amt calm-small">{timeText}</span>
+                          </div>
                           {evt.type === 'checkin' && evt.data.imageUrl && (
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setSelectedCheckinId(evt.data.id);
-                              }}
-                              className="mt-2 inline-flex items-center gap-1.5 bg-blue-50 text-blue-600 hover:bg-blue-100 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors"
-                            >
-                              <Camera size={14} strokeWidth={2.5} />
-                              Xem ảnh
-                            </button>
+                            <div style={{ padding: '0 10px 8px 30px' }}>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setSelectedCheckinId(evt.data.id);
+                                }}
+                                className="calm-btn calm-btn--sm"
+                                aria-label={`Xem ảnh check-in lúc ${timeText}`}
+                              >
+                                <Camera size={14} aria-hidden="true" />
+                                Xem ảnh
+                              </button>
+                            </div>
                           )}
                         </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
-                </div>
-              )}
-              
-              {/* Paginated Location History Table */}
-              <div className="h-[400px] mt-8 mb-8">
-                <LocationDataTable employeeId={employeeId} dateStr={date} />
+                )}
               </div>
+
+              {/* DB-314…316 · Chi tiết GPS và bảng dữ liệu (mount khi mở lần đầu) */}
+              <details onToggle={event => setShowGpsDetails(event.currentTarget.open)} className="calm-card calm-details">
+                <summary>Chi tiết GPS và bảng dữ liệu</summary>
+                {showGpsDetails && (
+                  <div className="calm-details-body">
+                    {/* DB-315 · GPS ghi nhận cuối */}
+                    {latestLocation && (
+                      <div className="calm-card calm-card--sunk" style={{ padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: 8 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                          <span className="calm-sec" style={{ flex: 1 }}><MapIcon size={12} aria-hidden="true" style={{ display: 'inline', verticalAlign: '-1px', marginRight: 4 }} />GPS ghi nhận cuối trong ngày</span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              navigator.clipboard.writeText(`${latestLocation.latitude.toFixed(8)}, ${latestLocation.longitude.toFixed(8)}`);
+                              alert('Đã copy tọa độ!');
+                            }}
+                            className="calm-btn calm-btn--sm"
+                            aria-label="Copy tọa độ vào clipboard"
+                          >
+                            <Copy size={12} aria-hidden="true" />
+                            COPY TỌA ĐỘ
+                          </button>
+                        </div>
+                        <div className="calm-emp-gps-grid">
+                          <div className="calm-emp-gps-cell"><span className="calm-small">Latitude</span><span className="calm-amt">{latestLocation.latitude.toFixed(8)}</span></div>
+                          <div className="calm-emp-gps-cell"><span className="calm-small">Longitude</span><span className="calm-amt">{latestLocation.longitude.toFixed(8)}</span></div>
+                          <div className="calm-emp-gps-cell"><span className="calm-small">Accuracy</span><span>{latestLocation.accuracy ? `± ${latestLocation.accuracy.toFixed(1)} m` : '—'}</span></div>
+                          <div className="calm-emp-gps-cell"><span className="calm-small">Device Time</span><span className="calm-amt">{new Date(latestLocation.deviceTime).toLocaleTimeString('vi-VN')}</span></div>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* DB-316/360 · bảng tọa độ phân trang */}
+                    <div className="calm-emp-table-box">
+                      <LocationDataTable employeeId={employeeId} dateStr={date} />
+                    </div>
+                  </div>
+                )}
+              </details>
             </>
           )}
         </div>
-      </div>
+      </aside>
 
-      {/* Map Controls */}
-      <div className="absolute top-4 right-4 z-[1000] flex flex-col gap-2">
-        {validLocations.length > 0 && (
-          <button 
-            onClick={() => setFitRouteRequest(prev => prev + 1)}
-            className="bg-white px-5 py-3 rounded-2xl shadow-lg border border-slate-200/60 text-sm font-bold text-slate-700 hover:bg-slate-50 hover:text-blue-600 transition-all flex items-center gap-2"
-          >
-            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/></svg>
-            XEM TOÀN BỘ LỘ TRÌNH
-          </button>
-        )}
-      </div>
-
-      {/* Edit Profile Modal */}
-      {isEditing && (
-        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center z-[2000] p-4">
-          <div className="bg-white rounded-3xl shadow-2xl w-full max-w-lg overflow-hidden border border-slate-200/60 flex flex-col max-h-[90vh]">
-            <div className="p-6 border-b border-slate-100 flex justify-between items-center bg-white sticky top-0 z-10">
-              <h3 className="text-xl font-black text-slate-800 tracking-tight">Hồ Sơ Nhân Sự</h3>
-              <button onClick={() => setIsEditing(false)} className="text-slate-400 hover:text-slate-600 bg-slate-50 p-2 rounded-xl">
-                <X size={20} strokeWidth={2.5} />
-              </button>
+      {/* DB-340…343 · Modal "Hồ Sơ Nhân Sự" (bấm nền không đóng; không hỏi khi chưa lưu — giữ như hôm nay) */}
+      <CalmDialog
+        open={isEditing}
+        onClose={() => setIsEditing(false)}
+        title="Hồ Sơ Nhân Sự"
+        closeLabel="Đóng hồ sơ nhân sự"
+        closeOnBackdrop={false}
+        closeOnEscape={false}
+        width={560}
+        footer={
+          <>
+            <span style={{ flex: 1 }} />
+            <button type="button" className="calm-btn" onClick={() => setIsEditing(false)}>Hủy</button>
+            <button
+              type="submit"
+              form="calm-emp-profile-form"
+              disabled={uploading}
+              className="calm-btn calm-btn--primary"
+            >
+              {uploading ? 'Đang lưu...' : 'Lưu Thay Đổi'}
+            </button>
+          </>
+        }
+      >
+        <form id="calm-emp-profile-form" onSubmit={handleUpdateProfile} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          {/* DB-341 · Avatar Section */}
+          <div className="calm-card calm-emp-avatar-box">
+            <div className="calm-emp-avatar-preview">
+              {avatarFile ? (
+                <Image src={URL.createObjectURL(avatarFile)} alt="Preview" fill className="object-cover" />
+              ) : avatarSrc ? (
+                <Image src={avatarSrc} alt="Avatar" fill className="object-cover" sizes="96px" />
+              ) : (
+                <Upload size={32} aria-hidden="true" />
+              )}
             </div>
-            
-            <div className="p-6 overflow-y-auto bg-slate-50">
-              <form onSubmit={handleUpdateProfile} className="space-y-5">
-                
-                {/* Avatar Section */}
-                <div className="bg-white p-5 rounded-2xl border border-slate-200/60 flex flex-col items-center justify-center">
-                  {avatarFile ? (
-                    <div className="relative w-24 h-24 rounded-full overflow-hidden mb-4 border-4 border-blue-50 shadow-sm">
-                      <Image src={URL.createObjectURL(avatarFile)} alt="Preview" fill className="object-cover" />
-                    </div>
-                  ) : employeeInfo?.avatarUrl ? (
-                    <div className="relative w-24 h-24 rounded-full overflow-hidden mb-4 border-4 border-slate-50 shadow-sm">
-                      <Image src={employeeInfo.avatarUrl.startsWith('http') ? employeeInfo.avatarUrl : `${API_URL}${employeeInfo.avatarUrl}`} alt="Avatar" fill className="object-cover" sizes="96px" />
-                    </div>
-                  ) : (
-                    <div className="w-24 h-24 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mb-4 border-4 border-white shadow-sm">
-                      <Upload size={32} />
-                    </div>
-                  )}
-                  
-                  <label className="cursor-pointer bg-blue-50 hover:bg-blue-100 text-blue-600 px-4 py-2 rounded-xl text-sm font-bold transition-colors flex items-center gap-2">
-                    <Upload size={16} strokeWidth={2.5} />
-                    Chọn ảnh đại diện
-                    <input 
-                      type="file" 
-                      accept="image/*" 
-                      className="hidden" 
-                      onChange={e => setAvatarFile(e.target.files?.[0] || null)}
-                    />
-                  </label>
-                </div>
 
-                <div className="bg-white p-5 rounded-2xl border border-slate-200/60 space-y-4">
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-xs font-bold text-slate-500 mb-1.5 uppercase tracking-wider">Họ và Tên</label>
-                      <input 
-                        type="text" 
-                        value={editForm.fullName}
-                        onChange={e => setEditForm({...editForm, fullName: e.target.value})}
-                        className="w-full bg-slate-50 border-none rounded-xl px-4 py-2.5 text-sm font-medium text-slate-800 focus:ring-2 focus:ring-blue-500/20 outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-bold text-slate-500 mb-1.5 uppercase tracking-wider">Mã NV</label>
-                      <input 
-                        type="text" 
-                        value={editForm.employeeCode}
-                        onChange={e => setEditForm({...editForm, employeeCode: e.target.value})}
-                        className="w-full bg-slate-50 border-none rounded-xl px-4 py-2.5 text-sm font-medium text-slate-800 focus:ring-2 focus:ring-blue-500/20 outline-none"
-                      />
-                    </div>
-                  </div>
-                  
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-xs font-bold text-slate-500 mb-1.5 uppercase tracking-wider">Số điện thoại</label>
-                      <input 
-                        type="text" 
-                        value={editForm.phone}
-                        onChange={e => setEditForm({...editForm, phone: e.target.value})}
-                        className="w-full bg-slate-50 border-none rounded-xl px-4 py-2.5 text-sm font-medium text-slate-800 focus:ring-2 focus:ring-blue-500/20 outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-bold text-slate-500 mb-1.5 uppercase tracking-wider">Email</label>
-                      <input 
-                        type="email" 
-                        value={editForm.email}
-                        onChange={e => setEditForm({...editForm, email: e.target.value})}
-                        className="w-full bg-slate-50 border-none rounded-xl px-4 py-2.5 text-sm font-medium text-slate-800 focus:ring-2 focus:ring-blue-500/20 outline-none"
-                      />
-                    </div>
-                  </div>
-                  
-                  <div>
-                    <label className="block text-xs font-bold text-slate-500 mb-1.5 uppercase tracking-wider">Chức vụ</label>
-                    <input 
-                      type="text" 
-                      value={editForm.position}
-                      onChange={e => setEditForm({...editForm, position: e.target.value})}
-                      className="w-full bg-slate-50 border-none rounded-xl px-4 py-2.5 text-sm font-medium text-slate-800 focus:ring-2 focus:ring-blue-500/20 outline-none"
-                    />
-                  </div>
-                  
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-xs font-bold text-slate-500 mb-1.5 uppercase tracking-wider">Phòng ban</label>
-                      <select
-                        value={editForm.departmentId}
-                        onChange={e => {
-                          const nextDeptId = e.target.value;
-                          const validTeam = teams.find(t => t.id === editForm.teamId && t.departmentId === nextDeptId);
-                          setEditForm({
-                            ...editForm,
-                            departmentId: nextDeptId,
-                            teamId: validTeam ? editForm.teamId : ''
-                          });
-                        }}
-                        className="w-full bg-slate-50 border-none rounded-xl px-4 py-2.5 text-sm font-medium text-slate-800 focus:ring-2 focus:ring-blue-500/20 outline-none"
-                      >
-                        <option value="">-- Chưa gán phòng ban --</option>
-                        {departments.map(d => (
-                          <option key={d.id} value={d.id}>{d.name}</option>
-                        ))}
-                      </select>
-                    </div>
-                    <div>
-                      <label className="block text-xs font-bold text-slate-500 mb-1.5 uppercase tracking-wider">Đội ngũ (Team)</label>
-                      <select
-                        value={editForm.teamId}
-                        onChange={e => setEditForm({...editForm, teamId: e.target.value})}
-                        disabled={!editForm.departmentId}
-                        className="w-full bg-slate-50 disabled:bg-slate-100 disabled:text-slate-400 border-none rounded-xl px-4 py-2.5 text-sm font-medium text-slate-800 focus:ring-2 focus:ring-blue-500/20 outline-none transition-colors"
-                      >
-                        <option value="">
-                          {!editForm.departmentId ? '-- Chọn phòng ban trước --' : '-- Không gán Team --'}
-                        </option>
-                        {teams
-                          .filter(t => t.departmentId === editForm.departmentId)
-                          .map(t => (
-                            <option key={t.id} value={t.id}>{t.name}</option>
-                          ))}
-                      </select>
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-xs font-bold text-slate-500 mb-1.5 uppercase tracking-wider">Phân quyền</label>
-                      <select
-                        value={editForm.roleId}
-                        onChange={e => setEditForm({...editForm, roleId: e.target.value})}
-                        className="w-full bg-slate-50 border-none rounded-xl px-4 py-2.5 text-sm font-medium text-slate-800 focus:ring-2 focus:ring-blue-500/20 outline-none"
-                      >
-                        <option value="">-- Mặc định --</option>
-                        {roles.map(r => (
-                          <option key={r.id} value={r.id}>{r.name} {r.isSystem ? '(Hệ thống)' : ''}</option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-                </div>
-
-                {editError && (
-                  <div className="p-3 bg-red-50 text-red-600 rounded-xl text-sm font-medium">
-                    {editError}
-                  </div>
-                )}
-                
-                <div className="pt-2">
-                  <button 
-                    type="submit" 
-                    disabled={uploading}
-                    className="w-full bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 text-white py-3.5 rounded-xl font-bold transition-all shadow-md flex items-center justify-center gap-2"
-                  >
-                    {uploading ? (
-                      <span className="animate-pulse">Đang lưu...</span>
-                    ) : (
-                      <>Lưu Thay Đổi</>
-                    )}
-                  </button>
-                </div>
-              </form>
-            </div>
+            <label className="calm-btn calm-btn--sm" htmlFor="calm-emp-avatar-input" style={{ cursor: 'pointer' }}>
+              <Upload size={14} aria-hidden="true" />
+              Chọn ảnh đại diện
+            </label>
+            <input
+              id="calm-emp-avatar-input"
+              type="file"
+              accept="image/*"
+              className="calm-sr-only"
+              onChange={e => setAvatarFile(e.target.files?.[0] || null)}
+            />
           </div>
-        </div>
-      )}
-      
-      <CheckinPhotoModal 
-        checkinId={selectedCheckinId} 
-        open={!!selectedCheckinId} 
-        onClose={() => setSelectedCheckinId(null)} 
+
+          {/* DB-342 · các trường */}
+          <div className="calm-grid-2" style={{ gap: 10 }}>
+            <div>
+              <label className="calm-label" htmlFor="calm-pf-name">Họ và Tên</label>
+              <input
+                id="calm-pf-name"
+                type="text"
+                value={editForm.fullName}
+                onChange={e => setEditForm({...editForm, fullName: e.target.value})}
+                className="calm-input"
+              />
+            </div>
+            <div>
+              <label className="calm-label" htmlFor="calm-pf-code">Mã NV</label>
+              <input
+                id="calm-pf-code"
+                type="text"
+                value={editForm.employeeCode}
+                onChange={e => setEditForm({...editForm, employeeCode: e.target.value})}
+                className="calm-input"
+              />
+            </div>
+            <div>
+              <label className="calm-label" htmlFor="calm-pf-phone">Số điện thoại</label>
+              <input
+                id="calm-pf-phone"
+                type="text"
+                value={editForm.phone}
+                onChange={e => setEditForm({...editForm, phone: e.target.value})}
+                className="calm-input"
+              />
+            </div>
+            <div>
+              <label className="calm-label" htmlFor="calm-pf-email">Email</label>
+              <input
+                id="calm-pf-email"
+                type="email"
+                value={editForm.email}
+                onChange={e => setEditForm({...editForm, email: e.target.value})}
+                className="calm-input"
+              />
+            </div>
+            <div style={{ gridColumn: '1 / -1' }}>
+              <label className="calm-label" htmlFor="calm-pf-position">Chức vụ</label>
+              <input
+                id="calm-pf-position"
+                type="text"
+                value={editForm.position}
+                onChange={e => setEditForm({...editForm, position: e.target.value})}
+                className="calm-input"
+              />
+            </div>
+            <div>
+              <label className="calm-label" htmlFor="calm-pf-dept">Phòng ban</label>
+              <select
+                id="calm-pf-dept"
+                value={editForm.departmentId}
+                onChange={e => {
+                  const nextDeptId = e.target.value;
+                  const validTeam = teams.find(t => t.id === editForm.teamId && t.departmentId === nextDeptId);
+                  setEditForm({
+                    ...editForm,
+                    departmentId: nextDeptId,
+                    teamId: validTeam ? editForm.teamId : ''
+                  });
+                }}
+                className="calm-input"
+              >
+                <option value="">-- Chưa gán phòng ban --</option>
+                {departments.map(d => (
+                  <option key={d.id} value={d.id}>{d.name}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="calm-label" htmlFor="calm-pf-team">Đội ngũ (Team)</label>
+              <select
+                id="calm-pf-team"
+                value={editForm.teamId}
+                onChange={e => setEditForm({...editForm, teamId: e.target.value})}
+                disabled={!editForm.departmentId}
+                className="calm-input"
+              >
+                <option value="">
+                  {!editForm.departmentId ? '-- Chọn phòng ban trước --' : '-- Không gán Team --'}
+                </option>
+                {teams
+                  .filter(t => t.departmentId === editForm.departmentId)
+                  .map(t => (
+                    <option key={t.id} value={t.id}>{t.name}</option>
+                  ))}
+              </select>
+            </div>
+
+            {canAssignRole && !['IT', 'SUPER_ADMIN'].includes(employeeInfo?.role) && (
+              <div style={{ gridColumn: '1 / -1' }}>
+                <label className="calm-label" htmlFor="calm-pf-role">Phân quyền</label>
+                <select
+                  id="calm-pf-role"
+                  value={editForm.role}
+                  onChange={e => setEditForm({...editForm, role: e.target.value})}
+                  className="calm-input"
+                  aria-describedby="calm-pf-role-hint"
+                >
+                  <option value="" disabled>-- Chọn vai trò --</option>
+                  {ASSIGNABLE_ROLE_OPTIONS.map(o => (
+                    <option key={o.value} value={o.value}>{o.label}</option>
+                  ))}
+                </select>
+                <p id="calm-pf-role-hint" className="calm-caption" style={{ marginTop: 4 }}>
+                  {editForm.role ? roleHint(editForm.role) : ''}
+                  {editForm.role && editForm.role !== assignableRoleValue(employeeInfo?.role)
+                    ? ' Khi lưu, người này bị đăng xuất khỏi mọi thiết bị và đăng nhập lại để dùng vai trò mới.'
+                    : ''}
+                </p>
+              </div>
+            )}
+          </div>
+
+          {editError && (
+            <div className="calm-error-box" role="alert">
+              {editError}
+            </div>
+          )}
+        </form>
+      </CalmDialog>
+
+      <CheckinPhotoModal
+        checkinId={selectedCheckinId}
+        open={!!selectedCheckinId}
+        onClose={() => setSelectedCheckinId(null)}
       />
     </div>
   );

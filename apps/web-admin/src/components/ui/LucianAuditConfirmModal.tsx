@@ -121,7 +121,6 @@ export function LucianAuditConfirmModal({
               checked={confirmedCheck}
               onChange={(e) => setConfirmedCheck(e.target.checked)}
               disabled={isSubmitting}
-              className="w-4 h-4 rounded text-rose-500 focus:ring-0"
             />
             <span>Tôi đã kiểm tra kỹ thông tin và chịu trách nhiệm về thao tác này</span>
           </label>

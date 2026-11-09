@@ -1,0 +1,145 @@
+[
+  {
+    "id": "structure",
+    "title": "Tổ chức · Phòng ban & Đội nhóm",
+    "steps": [
+      {
+        "title": "Hiểu cấu trúc trước khi thiết lập",
+        "image": "/guides/organization/01-tong-quan.png",
+        "alt": "Hiểu cấu trúc trước khi thiết lập — giao diện và dữ liệu minh họa",
+        "width": 1280,
+        "height": 800,
+        "actions": [
+          "Bấm Phòng ban & Đội nhóm ở menu bên trái. Các số đầu trang cho biết số phòng ban, đội ngũ và phân công hiện có.",
+          "Cấu trúc gồm tổ chức → phòng ban → đội ngũ. Nhân viên được gắn vào phòng và có thể thuộc một đội.",
+          "Nếu chưa có dữ liệu, bắt đầu bằng Thêm Phòng Ban. Không cần tạo tài khoản mới chỉ để xem hướng dẫn."
+        ],
+        "check": "Trang trống là chưa có cơ cấu, không phải mất danh sách tài khoản."
+      },
+      {
+        "title": "Tạo phòng ban",
+        "image": "/guides/organization/02-tao-phong.png",
+        "alt": "Tạo phòng ban — giao diện và dữ liệu minh họa",
+        "width": 1280,
+        "height": 800,
+        "actions": [
+          "Ở tab Cấu trúc, bấm Thêm Phòng Ban (khi chưa có phòng nào, nút là Tạo Phòng Ban Đầu Tiên).",
+          "Nhập tên dễ nhận biết, ví dụ Phòng Vận hành; kiểm tra để tránh tạo trùng.",
+          "Bấm Tạo Mới để lưu. Bấm Hủy hoặc dấu X nếu chưa muốn tạo."
+        ],
+        "check": "Phòng vừa tạo xuất hiện trong Cấu trúc và số phòng ban tăng lên."
+      },
+      {
+        "title": "Tạo đội trực thuộc phòng",
+        "image": "/guides/organization/04-tao-doi.png",
+        "alt": "Tạo đội trực thuộc phòng — giao diện và dữ liệu minh họa",
+        "width": 1280,
+        "height": 800,
+        "actions": [
+          "Tìm đúng phòng ban rồi bấm Thêm Team trong phòng đó.",
+          "Kiểm tra phòng cha trong hộp Thêm Đội Ngũ Mới và nhập tên đội.",
+          "Bấm Tạo Đội Ngũ; mở lại phòng để kiểm tra đội vừa tạo."
+        ],
+        "check": "Đội nằm dưới đúng phòng ban; tên đội không tự gán nhân viên hoặc người phụ trách."
+      },
+      {
+        "title": "Tìm và kiểm tra nhân sự",
+        "image": "/guides/organization/05-nhan-su.png",
+        "alt": "Tìm và kiểm tra nhân sự — giao diện và dữ liệu minh họa",
+        "width": 1280,
+        "height": 1180,
+        "actions": [
+          "Dùng ô tìm kiếm để tìm phòng ban, đội nhóm hoặc nhân sự.",
+          "Bấm vào phòng để mở cấu trúc; bấm Xem … nhân sự trong phòng để đọc danh sách.",
+          "Kiểm tra tên nhân viên, đội và số lượng trước khi phân công người phụ trách. Xóa từ khóa để xem lại toàn bộ."
+        ],
+        "check": "Nhân sự hiển thị theo thông tin phòng/đội đã được gắn; đây không phải thao tác cấp role."
+      },
+      {
+        "title": "Chọn phòng và đội khi tạo tài khoản",
+        "image": "/guides/accounts/02-them-nhan-vien.png",
+        "alt": "Chọn phòng và đội khi tạo tài khoản — giao diện và dữ liệu minh họa",
+        "width": 1280,
+        "height": 800,
+        "actions": [
+          "Mở Tài khoản → Thêm Nhân Viên. Chỉ người có quyền tạo tài khoản mới thao tác được.",
+          "Điền thông tin cần thiết, chọn Phòng ban trước rồi chọn Đội ngũ thuộc phòng đó. Kiểm tra trước khi tạo.",
+          "Cấp role là thao tác riêng: chỉ SUPER_ADMIN được cấp hoặc đổi role. Gán người phụ trách không tự đổi role.",
+          "Ảnh chỉ minh họa lựa chọn phòng/đội, chưa tạo tài khoản. Với tài khoản đã tồn tại, SUPER_ADMIN mở Tài khoản → cột Phòng ban & Đội nhóm → Đổi phòng/đội. Chọn phòng trước rồi chọn đội và lưu; không tạo trùng tài khoản."
+        ],
+        "check": "Sau khi tạo thành công, kiểm tra nhân viên trong đúng phòng/đội. Không sử dụng dữ liệu giả trên ảnh cho người thật."
+      },
+      {
+        "title": "Sửa tên và xóa cơ cấu có kiểm tra",
+        "image": "/guides/organization/03-cau-truc.png",
+        "alt": "Sửa tên và xóa cơ cấu có kiểm tra — giao diện và dữ liệu minh họa",
+        "width": 1280,
+        "height": 800,
+        "actions": [
+          "Sửa tên ở khối Tổ chức gốc để đổi tên tổ chức; dùng biểu tượng sửa trên phòng hoặc đội để chỉnh tên tương ứng.",
+          "Đọc kỹ tên đối tượng trước khi lưu hoặc xác nhận xóa. Bấm Hủy nếu chọn nhầm.",
+          "Phòng còn đội, nhân sự hoặc phân công có thể bị chặn xóa. Xử lý đúng liên kết trước; không xóa tài khoản nhân viên để vượt qua cảnh báo."
+        ],
+        "check": "Tên mới hiển thị đúng. Hướng dẫn không thực hiện xóa cơ cấu hay thay đổi dữ liệu thật."
+      }
+    ]
+  },
+  {
+    "id": "managers",
+    "title": "Tổ chức · Người phụ trách & Phạm vi",
+    "steps": [
+      {
+        "title": "Gán người phụ trách cả phòng",
+        "image": "/guides/organization/06-phu-trach-phong.png",
+        "alt": "Gán người phụ trách cả phòng — giao diện và dữ liệu minh họa",
+        "width": 1280,
+        "height": 800,
+        "actions": [
+          "Mở tab Người phụ trách → Gán người phụ trách.",
+          "Chọn đúng tài khoản, chọn loại phạm vi Phòng ban rồi chọn phòng cần quản lý.",
+          "Kiểm tra lại người và phòng, sau đó bấm Xác Nhận. Bấm Hủy nếu chưa chắc chắn."
+        ],
+        "check": "Phân công áp dụng cho phòng đã chọn. Quyền thao tác còn phụ thuộc role và kiểm tra của server; phân công không nâng role."
+      },
+      {
+        "title": "Chỉ gán một đội cụ thể",
+        "image": "/guides/organization/07-phu-trach-doi.png",
+        "alt": "Chỉ gán một đội cụ thể — giao diện và dữ liệu minh họa",
+        "width": 1280,
+        "height": 800,
+        "actions": [
+          "Bấm Gán người phụ trách và chọn tài khoản phù hợp.",
+          "Chọn loại phạm vi Đội ngũ rồi chọn đúng đội trong phòng tương ứng.",
+          "Kiểm tra trước khi Xác Nhận: chọn đội khi chỉ muốn phụ trách đội, không chọn cả phòng."
+        ],
+        "check": "Dòng phân công hiển thị phạm vi đội đã chọn, tránh vô tình mở rộng sang cả phòng."
+      },
+      {
+        "title": "Kiểm tra người và phạm vi sau khi gán",
+        "image": "/guides/organization/08-kiem-tra-phan-cong.png",
+        "alt": "Kiểm tra người và phạm vi sau khi gán — giao diện và dữ liệu minh họa",
+        "width": 1280,
+        "height": 800,
+        "actions": [
+          "Đọc danh sách trong Người phụ trách & Phạm vi.",
+          "Đối chiếu từng tài khoản với loại phạm vi và tên phòng hoặc đội.",
+          "Nếu sai, thu hồi dòng phân công sai rồi gán lại đúng phạm vi. Muốn đổi role phải đến Tài khoản và do SUPER_ADMIN thực hiện."
+        ],
+        "check": "Người phụ trách, phòng/đội và phạm vi đều đúng. Không coi việc xuất hiện ở đây là đã được cấp ADMIN hay MANAGER."
+      },
+      {
+        "title": "Thu hồi một phân công",
+        "image": "/guides/organization/09-thu-hoi.png",
+        "alt": "Thu hồi một phân công — giao diện và dữ liệu minh họa",
+        "width": 1280,
+        "height": 800,
+        "actions": [
+          "Tại đúng dòng cần bỏ, bấm Hủy phân công.",
+          "Đọc hộp Xác Nhận Thu Hồi và kiểm tra người/phạm vi trước khi quyết định.",
+          "Bấm Hủy Bỏ để giữ nguyên; chỉ bấm Xác Nhận khi thực sự muốn thu hồi. Sau đó kiểm tra danh sách."
+        ],
+        "check": "Thu hồi bỏ phân công phạm vi đó, không xóa tài khoản. Ảnh minh họa đã hủy hộp xác nhận, không thu hồi dữ liệu thật."
+      }
+    ]
+  }
+]

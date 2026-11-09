@@ -1,0 +1,238 @@
+[
+  {
+    "page": "01-ke-toan-hom-nay",
+    "as": "accountant",
+    "url": "/accounting",
+    "menu": [
+      "Hôm nay6",
+      "Sổ thu chi",
+      "Lương",
+      "Thiết lập → /accounting/guide"
+    ],
+    "heading": [
+      "Kế toán nội bộ",
+      "Chào Lê Kế Toán, hôm nay cần làm gì?"
+    ],
+    "errors": []
+  },
+  {
+    "page": "02-ke-toan-hom-nay-cot-phai",
+    "as": "accountant",
+    "url": "/accounting",
+    "menu": [
+      "Hôm nay6",
+      "Sổ thu chi",
+      "Lương",
+      "Thiết lập → /accounting/guide"
+    ],
+    "heading": [
+      "Kế toán nội bộ",
+      "Chào Lê Kế Toán, hôm nay cần làm gì?"
+    ],
+    "errors": []
+  },
+  {
+    "page": "02b-ke-toan-so-theo-so",
+    "as": "accountant",
+    "url": "/accounting",
+    "menu": [
+      "Hôm nay6",
+      "Sổ thu chi",
+      "Lương",
+      "Thiết lập → /accounting/guide"
+    ],
+    "heading": [
+      "Kế toán nội bộ",
+      "Chào Lê Kế Toán, hôm nay cần làm gì?"
+    ],
+    "errors": []
+  },
+  {
+    "page": "03-ke-toan-mo-ngan-hang",
+    "as": "accountant",
+    "url": "/accounting/worklist",
+    "menu": [
+      "Hôm nay6 → /accounting",
+      "Sổ thu chi → /accounting",
+      "Lương → /accounting",
+      "Thiết lập → /accounting/guide"
+    ],
+    "heading": [
+      "Kế toán nội bộ",
+      "Mục này chỉ SUPER_ADMIN xem"
+    ],
+    "errors": []
+  },
+  {
+    "page": "04-ke-toan-mo-bao-cao",
+    "as": "accountant",
+    "url": "/accounting/cofounder",
+    "menu": [
+      "Hôm nay6 → /accounting",
+      "Sổ thu chi → /accounting",
+      "Lương → /accounting",
+      "Thiết lập → /accounting/guide"
+    ],
+    "heading": [
+      "Kế toán nội bộ",
+      "Mục này chỉ SUPER_ADMIN xem"
+    ],
+    "errors": []
+  },
+  {
+    "page": "05-ke-toan-mo-thiet-lap",
+    "as": "accountant",
+    "url": "/accounting/accounts",
+    "menu": [
+      "Hôm nay6 → /accounting",
+      "Sổ thu chi → /accounting",
+      "Lương → /accounting",
+      "Thiết lập → /accounting/guide"
+    ],
+    "heading": [
+      "Kế toán nội bộ",
+      "Mục này chỉ SUPER_ADMIN xem"
+    ],
+    "errors": []
+  },
+  {
+    "page": "06-ke-toan-huong-dan",
+    "as": "accountant",
+    "url": "/accounting/guide",
+    "menu": [
+      "Hôm nay6 → /accounting",
+      "Sổ thu chi → /accounting",
+      "Lương → /accounting",
+      "Thiết lập → /accounting/guide"
+    ],
+    "heading": [
+      "Kế toán nội bộ",
+      "Hướng dẫn Kế toán"
+    ],
+    "errors": []
+  },
+  {
+    "page": "07-ke-toan-chung-tu-du-lieu",
+    "as": "accountant",
+    "url": "/accounting/data",
+    "menu": [
+      "Hôm nay6 → /accounting",
+      "Sổ thu chi → /accounting",
+      "Lương → /accounting",
+      "Thiết lập → /accounting/guide"
+    ],
+    "heading": [
+      "Kế toán nội bộ",
+      "Chứng từ & dữ liệu"
+    ],
+    "errors": []
+  },
+  {
+    "page": "11-chu-hom-nay",
+    "as": "superadmin",
+    "url": "/accounting",
+    "menu": [
+      "Hôm nay13",
+      "Sổ thu chi",
+      "Ngân hàng → /accounting/worklist",
+      "Lương",
+      "Báo cáo → /accounting/cofounder",
+      "Thiết lập → /accounting/accounts"
+    ],
+    "heading": [
+      "Kế toán nội bộ",
+      "Chào Nguyễn Quản Trị, hôm nay cần làm gì?"
+    ],
+    "errors": []
+  },
+  {
+    "page": "11b-chu-tien-cong-ty",
+    "as": "superadmin",
+    "url": "/accounting",
+    "menu": [
+      "Hôm nay13",
+      "Sổ thu chi",
+      "Ngân hàng → /accounting/worklist",
+      "Lương",
+      "Báo cáo → /accounting/cofounder",
+      "Thiết lập → /accounting/accounts"
+    ],
+    "heading": [
+      "Kế toán nội bộ",
+      "Chào Nguyễn Quản Trị, hôm nay cần làm gì?"
+    ],
+    "errors": []
+  },
+  {
+    "page": "12-chu-ngan-hang-can-xu-ly",
+    "as": "superadmin",
+    "url": "/accounting/worklist",
+    "menu": [
+      "Hôm nay13 → /accounting",
+      "Sổ thu chi → /accounting",
+      "Ngân hàng → /accounting/worklist",
+      "Lương → /accounting",
+      "Báo cáo → /accounting/cofounder",
+      "Thiết lập → /accounting/accounts"
+    ],
+    "heading": [
+      "Kế toán nội bộ",
+      "Cần xử lý"
+    ],
+    "errors": []
+  },
+  {
+    "page": "13-chu-nhap-sao-ke-doi-soat",
+    "as": "superadmin",
+    "url": "/accounting/bank",
+    "menu": [
+      "Hôm nay13 → /accounting",
+      "Sổ thu chi → /accounting",
+      "Ngân hàng → /accounting/worklist",
+      "Lương → /accounting",
+      "Báo cáo → /accounting/cofounder",
+      "Thiết lập → /accounting/accounts"
+    ],
+    "heading": [
+      "Kế toán nội bộ",
+      "Đối soát"
+    ],
+    "errors": []
+  },
+  {
+    "page": "14-chu-bao-cao",
+    "as": "superadmin",
+    "url": "/accounting/cofounder",
+    "menu": [
+      "Hôm nay13 → /accounting",
+      "Sổ thu chi → /accounting",
+      "Ngân hàng → /accounting/worklist",
+      "Lương → /accounting",
+      "Báo cáo → /accounting/cofounder",
+      "Thiết lập → /accounting/accounts"
+    ],
+    "heading": [
+      "Kế toán nội bộ",
+      "Báo cáo: tiền đã cấp, đã chi và đang quản lý"
+    ],
+    "errors": []
+  },
+  {
+    "page": "15-chu-thiet-lap",
+    "as": "superadmin",
+    "url": "/accounting/accounts",
+    "menu": [
+      "Hôm nay13 → /accounting",
+      "Sổ thu chi → /accounting",
+      "Ngân hàng → /accounting/worklist",
+      "Lương → /accounting",
+      "Báo cáo → /accounting/cofounder",
+      "Thiết lập → /accounting/accounts"
+    ],
+    "heading": [
+      "Kế toán nội bộ",
+      "Tài khoản & quỹ tiền"
+    ],
+    "errors": []
+  }
+]

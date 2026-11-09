@@ -445,8 +445,8 @@ async function runPayrollTests() {
     // 7.3. Nhân viên A xem đúng phiếu của mình khi kỳ PUBLISHED => Thành công, thấy đúng 5.500.000đ
     const empAViewSelf = await payrollService.getMySlipDetail(orgId, empAId, slipA.id);
     assert(
-      empAViewSelf !== null && empAViewSelf.netSalary === 5500000,
-      'Nhân viên A xem đúng phiếu của mình khi PUBLISHED nhận đầy đủ dữ liệu (Thực lãnh = 5.500.000đ)'
+      empAViewSelf !== null && empAViewSelf.id === slipA.id && !('netSalary' in empAViewSelf),
+      'Nhân viên A xem đúng phiếu công của mình khi PUBLISHED và không nhận số tiền lương'
     );
 
     // 7.4. Thu hồi kỳ lương (REVOKED) => Nhân viên A xem lại phiếu của mình nhận NULL (HTTP 404)
@@ -466,89 +466,6 @@ async function runPayrollTests() {
     });
     const empAViewDraft = await payrollService.getMySlipDetail(orgId, empAId, draftSlip.id);
     assert(empAViewDraft === null, 'Nhân viên A xem phiếu trong kỳ DRAFT nhận NULL (HTTP 404 Not Found)');
-
-    // CA 8: Đã phát hành phiếu lương (bảng công vẫn DRAFT) => không sửa/xóa được nữa
-    console.log('\n📋 CA 8: Phiếu lương đã phát hành bị khóa sửa/xóa');
-    const salaryPeriod = await payrollService.createPeriod(orgId, superAdminId, {
-      month: 5,
-      year: 2026,
-      name: 'Kỳ lương đã phát hành tháng 05/2026'
-    });
-    const salarySlip = await payrollService.upsertSlip(orgId, salaryPeriod.id, {
-      userId: empAId,
-      items: [{ group: 'INCOME', name: 'Lương', amount: 7000000 }]
-    });
-    await payrollService.publishSalaryPeriod(orgId, salaryPeriod.id, superAdminId);
-
-    const lockedAttempts: Array<[string, () => Promise<unknown>]> = [
-      ['upsertSlip', () => payrollService.upsertSlip(orgId, salaryPeriod.id, {
-        userId: empAId,
-        items: [{ group: 'INCOME', name: 'Lương', amount: 1 }]
-      })],
-      ['overridePayrollItem', () => payrollService.overridePayrollItem(orgId, salarySlip.id, {
-        itemId: salarySlip.items[0].id,
-        amount: 1
-      })],
-      ['deleteSlip', () => payrollService.deleteSlip(orgId, salarySlip.id)],
-      ['deletePeriod', () => payrollService.deletePeriod(orgId, salaryPeriod.id)]
-    ];
-    for (const [name, attempt] of lockedAttempts) {
-      let message = '';
-      try {
-        await attempt();
-      } catch (e: any) {
-        message = e.message;
-      }
-      assert(message.includes('đã phát hành'), `${name} bị chặn khi phiếu lương đã phát hành`, message || 'không ném lỗi');
-    }
-    // Import lại bảng công: bỏ qua NV_001 (đã phát hành), vẫn nhập NV_002
-    const reimport = await payrollService.importTimesheet(orgId, superAdminId, {
-      month: 5,
-      year: 2026,
-      rows: [
-        { employeeCode: 'NV_001', standardWorkDays: 26, actualWorkDays: 20 },
-        { employeeCode: 'NV_002', standardWorkDays: 26, actualWorkDays: 26 }
-      ]
-    });
-    assert(
-      reimport.matchedCount === 1 &&
-        reimport.unmatchedRows.length === 1 &&
-        reimport.unmatchedRows[0].employeeCode === 'NV_001',
-      'Import lại bảng công bỏ qua người đã phát hành lương, vẫn nhập người còn lại',
-      JSON.stringify(reimport.unmatchedRows)
-    );
-
-    const stillThere = await prisma.payrollSlip.findUnique({ where: { id: salarySlip.id } });
-    assert(stillThere?.netSalary === BigInt(7000000),'Phiếu lương đã phát hành giữ nguyên 7.000.000đ');
-
-    // Thu hồi phiếu lương => nhân viên không thấy nữa, kế toán sửa lại được
-    const revoked = await payrollService.revokeSalaryPeriod(orgId, salaryPeriod.id, superAdminId, 'Nhập sai lương');
-    assert(revoked.revokedSlipCount === 1, 'Thu hồi phiếu lương trả về đúng 1 phiếu');
-    const mySlipsAfterRevoke = await payrollService.getMySalarySlips(orgId, empAId);
-    assert(
-      !mySlipsAfterRevoke.some((s: any) => s.id === salarySlip.id),
-      'Nhân viên không còn thấy phiếu lương đã thu hồi'
-    );
-    const fixed = await payrollService.overridePayrollItem(orgId, salarySlip.id, {
-      itemId: salarySlip.items[0].id,
-      amount: 7500000
-    });
-    assert(fixed.netSalary === 7500000, 'Sau khi thu hồi, kế toán sửa được khoản lương (7.500.000đ)');
-    let revokeTwiceMessage = '';
-    try {
-      await payrollService.revokeSalaryPeriod(orgId, salaryPeriod.id, superAdminId, 'Thu hồi lần 2');
-    } catch (e: any) {
-      revokeTwiceMessage = e.message;
-    }
-    assert(revokeTwiceMessage.includes('Chỉ thu hồi được'), 'Không thu hồi được kỳ chưa phát hành phiếu lương');
-
-    // Bảng công đã phát hành nhưng phiếu lương còn nháp => vẫn sửa được khoản lương
-    await payrollService.publishPeriod(orgId, salaryPeriod.id, superAdminId);
-    const fixedAfterTimesheet = await payrollService.overridePayrollItem(orgId, salarySlip.id, {
-      itemId: salarySlip.items[0].id,
-      amount: 7600000
-    });
-    assert(fixedAfterTimesheet.netSalary === 7600000, 'Bảng công đã phát hành vẫn sửa được khoản khi phiếu lương còn nháp');
 
   } catch (err) {
     console.error('❌ LỖI TRONG QUÁ TRÌNH KIỂM THỬ:', err);

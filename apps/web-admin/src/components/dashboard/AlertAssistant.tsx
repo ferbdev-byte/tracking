@@ -2,18 +2,15 @@
 
 import React, { useState, useEffect, useMemo, useCallback, memo } from 'react';
 import { useRouter } from 'next/navigation';
-import { 
-  AlertTriangle, 
-  AlertCircle, 
-  Clock, 
-  MapPinOff, 
-  FileText, 
-  Calendar, 
-  TrendingUp, 
-  ChevronRight, 
-  CheckCircle2, 
-  Maximize2, 
-  X,
+import {
+  AlertTriangle,
+  AlertCircle,
+  Clock,
+  MapPinOff,
+  FileText,
+  Calendar,
+  TrendingUp,
+  CheckCircle2,
   Radio,
   Navigation,
   ExternalLink
@@ -25,6 +22,10 @@ import { operationalFetch } from '../../lib/operationalCache';
 import { useVisibilityInterval } from '../../hooks/useVisibilityInterval';
 import { getTodayDateStringGMT7 } from '../../lib/dateUtils';
 import { isAdminRole, getUnifiedEmployeeStatus } from '../../lib/trackingStatusUtils';
+import { Chip, type ChipTone } from '../calm/Chip';
+import { CalmDialog } from '../calm/dashboard/CalmDialog';
+import styles from './AlertAssistant.module.css';
+import '../calm/dashboard/calm-dashboard.css';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
@@ -385,331 +386,206 @@ export const AlertAssistant = memo(function AlertAssistant({
     }
   }, [handleOpenLeaves, handleViewDetail]);
 
-  // Badge màu sắc theo mức độ
-  const renderSeverityBadge = (sev: AlertSeverity) => {
-    switch (sev) {
-      case 'HIGH':
-        return (
-          <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-red-500/15 text-red-400 border border-red-500/25 shrink-0">
-            Cao
-          </span>
-        );
-      case 'MEDIUM':
-        return (
-          <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/15 text-amber-400 border border-amber-500/25 shrink-0">
-            Vừa
-          </span>
-        );
-      case 'LOW':
-        return (
-          <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-blue-500/15 text-blue-400 border border-blue-500/25 shrink-0">
-            Tin
-          </span>
-        );
+  // Chip mức độ: Cao / Vừa / Tin (DB-078)
+  const SEVERITY_CHIP: Record<AlertSeverity, { label: string; tone: ChipTone }> = {
+    HIGH: { label: 'Cao', tone: 'danger' },
+    MEDIUM: { label: 'Vừa', tone: 'warn' },
+    LOW: { label: 'Tin', tone: 'info' },
+  };
+  const renderSeverityBadge = (sev: AlertSeverity) => (
+    <Chip tone={SEVERITY_CHIP[sev].tone}>{SEVERITY_CHIP[sev].label}</Chip>
+  );
+
+  // Icon theo loại cảnh báo (mặc định AlertCircle), màu theo mức độ
+  const renderAlertIcon = (type: AssistantAlert['type'], severity: AlertSeverity) => {
+    const cls = `calm-alert-icon ${severity === 'HIGH' ? 'is-high' : severity === 'MEDIUM' ? 'is-medium' : 'is-low'}`;
+    switch (type) {
+      case 'LOST_HEARTBEAT':
+        return <Radio size={20} className={cls} aria-hidden="true" />;
+      case 'GEOFENCE_VIOLATION':
+        return <MapPinOff size={20} className={cls} aria-hidden="true" />;
+      case 'FORGOT_END_SHIFT':
+        return <Clock size={20} className={cls} aria-hidden="true" />;
+      case 'LATE_OR_ABSENT':
+        return <AlertTriangle size={20} className={cls} aria-hidden="true" />;
+      case 'PENDING_LEAVE':
+        return <Calendar size={20} className={cls} aria-hidden="true" />;
+      case 'MISSING_DAILY_REPORT':
+        return <FileText size={20} className={cls} aria-hidden="true" />;
+      case 'OVERTIME':
+        return <TrendingUp size={20} className={cls} aria-hidden="true" />;
+      default:
+        return <AlertCircle size={20} className={cls} aria-hidden="true" />;
     }
   };
 
-  // Icon theo loại cảnh báo
-  const renderAlertIcon = (type: AssistantAlert['type']) => {
-    switch (type) {
-      case 'LOST_HEARTBEAT':
-        return <Radio size={13} className="text-red-400 shrink-0 mt-0.5" />;
-      case 'GEOFENCE_VIOLATION':
-        return <MapPinOff size={13} className="text-red-400 shrink-0 mt-0.5" />;
-      case 'FORGOT_END_SHIFT':
-        return <Clock size={13} className="text-red-400 shrink-0 mt-0.5" />;
-      case 'LATE_OR_ABSENT':
-        return <AlertTriangle size={13} className="text-amber-400 shrink-0 mt-0.5" />;
-      case 'PENDING_LEAVE':
-        return <Calendar size={13} className="text-amber-400 shrink-0 mt-0.5" />;
-      case 'MISSING_DAILY_REPORT':
-        return <FileText size={13} className="text-amber-400 shrink-0 mt-0.5" />;
-      case 'OVERTIME':
-        return <TrendingUp size={13} className="text-blue-400 shrink-0 mt-0.5" />;
-      default:
-        return <AlertCircle size={13} className="text-amber-400 shrink-0 mt-0.5" />;
+  // Nút hành động của một dòng cảnh báo: "Mở đơn" (đơn nghỉ) hoặc "Lộ trình" + "Chi tiết" (nhân viên)
+  const renderActions = (alt: AssistantAlert, closeAfter: boolean) => {
+    const after = () => { if (closeAfter) setIsModalOpen(false); };
+    if (alt.type === 'PENDING_LEAVE') {
+      return (
+        <button
+          type="button"
+          className="calm-btn calm-btn--sm"
+          onClick={(e) => { handleOpenLeaves(e); after(); }}
+          title="Mở trang đơn xin phép"
+        >
+          {closeAfter && <Calendar size={12} aria-hidden="true" />}
+          Mở đơn
+        </button>
+      );
     }
+    if (!alt.userId) return null;
+    return (
+      <>
+        <button
+          type="button"
+          className="calm-btn calm-btn--sm"
+          onClick={(e) => { handleViewRoute(alt.userId!, e); after(); }}
+          title="Xem lộ trình hôm nay"
+        >
+          {closeAfter && <Navigation size={12} aria-hidden="true" />}
+          Lộ trình
+        </button>
+        <button
+          type="button"
+          className="calm-btn calm-btn--sm"
+          onClick={(e) => { handleViewDetail(alt.userId!, e); after(); }}
+          title="Xem chi tiết nhân viên"
+        >
+          {closeAfter && <ExternalLink size={12} aria-hidden="true" />}
+          Chi tiết
+        </button>
+      </>
+    );
   };
+
+  const renderAlertRow = (alt: AssistantAlert, closeAfter: boolean) => (
+    <div
+      key={alt.id}
+      className="calm-alert-row"
+      onClick={() => {
+        handleAlertClick(alt);
+        if (closeAfter) setIsModalOpen(false);
+      }}
+    >
+      {renderAlertIcon(alt.type, alt.severity)}
+      <div className="calm-alert-body">
+        <button
+          type="button"
+          className="calm-link-btn"
+          onClick={(e) => { e.stopPropagation(); handleAlertClick(alt); if (closeAfter) setIsModalOpen(false); }}
+        >
+          {alt.userName}
+          {alt.userCode ? <span className="calm-small calm-amt"> {closeAfter ? `#${alt.userCode}` : `(${alt.userCode})`}</span> : null}
+          {closeAfter && alt.department ? <> <Chip tone="mute">{alt.department}</Chip></> : null}
+        </button>
+        <div className="calm-alert-reason">{alt.reason}</div>
+      </div>
+      <div className="calm-alert-actions">
+        {renderSeverityBadge(alt.severity)}
+        {renderActions(alt, closeAfter)}
+      </div>
+    </div>
+  );
 
   return (
     <>
-      {/* Box ngoài giao diện chính (Trợ lý AI Dashboard) */}
-      <div className={`rounded-2xl bg-gradient-to-br from-[var(--fp-bg-hover)] to-[var(--fp-bg-panel)] border border-[var(--fp-accent-border)] shadow-[var(--fp-shadow-sm)] p-3 flex flex-col justify-between animate-fp-fade-up relative overflow-hidden group ${className}`}>
-        
-        {/* Conic Glow Border Beam when alerts exist */}
+      {/* DB-ALERT · card "Trợ lý AI" */}
+      <section
+        className={`${styles.card} calm-card calm-alert-card ${className}`}
+        aria-labelledby="calm-alert-title"
+      >
+        {/* Keep the accent inside a one-pixel track, clear of text and controls. */}
         {alerts.length > 0 && (
-          <div
-            aria-hidden="true"
-            className="absolute -inset-[2px] rounded-2xl overflow-hidden pointer-events-none z-0"
-          >
-            <div
-              className="w-[200%] h-[200%] absolute -top-1/2 -left-1/2 animate-fp-conic"
-              style={{
-                background:
-                  'conic-gradient(from 0deg, transparent 0deg, rgba(250,93,25,0.7) 35deg, transparent 80deg)',
-              }}
-            />
-          </div>
+          <div key={alerts.length} aria-hidden="true" className={styles.signalTrack} />
         )}
 
-        {/* Header với dòng tóm tắt */}
-        <div className="relative z-10">
-          <div className="flex items-center justify-between gap-2 mb-1.5">
-            <h3 className="text-[var(--fp-accent)] font-bold text-xs flex items-center gap-1.5 shrink-0">
-              <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-orange-400 opacity-75" />
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-orange-500" />
-              </span>
-              ✨ Trợ lý AI
-              {!loading && alerts.length > 0 && (
-                <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-[var(--fp-accent)]/20 text-[var(--fp-accent)] border border-[var(--fp-accent)]/30">
-                  {alerts.length}
-                </span>
-              )}
-            </h3>
-
-            {loading ? (
-              <span className="text-[10px] text-[var(--fp-text-muted)] animate-pulse">
-                Đang quét...
-              </span>
-            ) : alerts.length > 0 ? (
-              <button
-                type="button"
-                onClick={() => setIsModalOpen(true)}
-                className="text-[10px] font-medium text-[var(--fp-text-muted)] hover:text-[var(--fp-text-primary)] flex items-center gap-0.5 px-1.5 py-0.5 rounded hover:bg-[var(--fp-bg-elevated)] transition-colors"
-                title="Mở rộng danh sách cảnh báo"
-              >
-                <span>Xem hết</span>
-                <ChevronRight size={12} />
-              </button>
-            ) : null}
-          </div>
-
-          {/* Dòng tóm tắt đầu khối */}
+        <div className="calm-alert-head">
+          <span
+            aria-hidden="true"
+            className={`${styles.statusDot} calm-alert-dot`}
+            style={{ background: alerts.length > 0 ? 'var(--calm-warning-text)' : 'var(--calm-success-text)' }}
+          />
+          <h2 id="calm-alert-title" className="calm-alert-title">Trợ lý AI</h2>
+          {!loading && alerts.length > 0 && (
+            <Chip tone="warn" aria-label={`${alerts.length} cảnh báo`}>{alerts.length}</Chip>
+          )}
+          <span style={{ flex: 1 }} />
           {loading ? (
-            <div className="h-4 w-44 rounded bg-slate-200 dark:bg-slate-700/60 animate-pulse my-0.5" />
-          ) : (
-            <p className={`text-xs font-semibold leading-relaxed tracking-tight ${
-              stats.attention > 0 ? 'text-amber-400' : 'text-emerald-400'
-            }`}>
+            <span className="calm-small">Đang quét...</span>
+          ) : alerts.length > 0 ? (
+            <button
+              type="button"
+              className="calm-btn calm-btn--sm"
+              onClick={() => setIsModalOpen(true)}
+              title="Mở rộng danh sách cảnh báo"
+            >
+              Xem hết
+            </button>
+          ) : null}
+        </div>
+
+        {loading ? (
+          <div aria-busy="true" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <span className="calm-alert-sk" style={{ width: '80%' }} />
+            <span className="calm-alert-sk" style={{ width: '60%' }} />
+          </div>
+        ) : (
+          <>
+            {/* Dòng tóm tắt đầu khối */}
+            <p className={`calm-alert-summary ${stats.attention > 0 ? 'is-attention' : 'is-ok'}`} style={{ margin: 0 }}>
               {summaryText}
             </p>
-          )}
-        </div>
 
-        {/* Danh sách 2 cảnh báo ưu tiên hàng đầu hiển thị gọn gàng */}
-        <div className="mt-2 flex flex-col gap-1.5">
-          {loading ? (
-            <>
-              <div className="h-8 rounded-lg bg-slate-200/70 dark:bg-slate-700/50 animate-pulse border border-[var(--fp-border)]/50" />
-              <div className="h-8 rounded-lg bg-slate-200/70 dark:bg-slate-700/50 animate-pulse border border-[var(--fp-border)]/50" />
-            </>
-          ) : alerts.length === 0 ? (
-            <div className="flex items-center gap-2 py-1 text-[11px] text-[var(--fp-text-muted)]">
-              <CheckCircle2 size={14} className="text-emerald-400 shrink-0" />
-              <span>
-                {employees.length === 0
-                  ? 'Chưa có dữ liệu nhân viên hôm nay.'
-                  : 'Hệ thống bình thường, chưa có cảnh báo phát sinh.'}
-              </span>
-            </div>
-          ) : (
-            alerts.slice(0, 2).map((alt) => (
-              <div
-                key={alt.id}
-                onClick={() => handleAlertClick(alt)}
-                className="flex items-center justify-between gap-2 p-1.5 rounded-lg bg-[var(--fp-bg-panel)]/80 hover:bg-[var(--fp-bg-elevated)] border border-[var(--fp-border)]/80 cursor-pointer transition-all hover:scale-[1.01]"
-              >
-                <div className="flex items-start gap-1.5 min-w-0">
-                  {renderAlertIcon(alt.type)}
-                  <div className="min-w-0">
-                    <p className="text-[11px] font-bold text-[var(--fp-text-primary)] truncate">
-                      {alt.userName} {alt.userCode ? `(${alt.userCode})` : ''}
-                    </p>
-                    <p className="text-[10px] text-[var(--fp-text-secondary)] truncate">
-                      {alt.reason}
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-1 shrink-0">
-                  {renderSeverityBadge(alt.severity)}
-                  {alt.type === 'PENDING_LEAVE' ? (
-                    <button
-                      type="button"
-                      onClick={(e) => handleOpenLeaves(e)}
-                      className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-500/15 hover:bg-amber-500/25 text-amber-400 border border-amber-500/30 transition-colors"
-                      title="Mở trang đơn xin phép"
-                    >
-                      Mở đơn
-                    </button>
-                  ) : alt.userId ? (
-                    <div className="flex items-center gap-0.5">
-                      <button
-                        type="button"
-                        onClick={(e) => handleViewRoute(alt.userId!, e)}
-                        className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-blue-500/15 hover:bg-blue-500/25 text-blue-400 border border-blue-500/30 transition-colors"
-                        title="Xem lộ trình hôm nay"
-                      >
-                        Lộ trình
-                      </button>
-                      <button
-                        type="button"
-                        onClick={(e) => handleViewDetail(alt.userId!, e)}
-                        className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-[var(--fp-bg-elevated)] hover:bg-[var(--fp-bg-hover)] text-[var(--fp-text-primary)] border border-[var(--fp-border)] transition-colors"
-                        title="Xem chi tiết nhân viên"
-                      >
-                        Chi tiết
-                      </button>
-                    </div>
-                  ) : null}
-                </div>
+            {/* Danh sách 2 cảnh báo ưu tiên hàng đầu */}
+            {alerts.length === 0 ? (
+              <div className="calm-card calm-card--sunk" style={{ padding: 14, display: 'flex', gap: 8, alignItems: 'center', color: 'var(--calm-ink-muted)' }}>
+                <CheckCircle2 size={16} aria-hidden="true" style={{ color: 'var(--calm-success-text)', flex: 'none' }} />
+                <span>
+                  {employees.length === 0
+                    ? 'Chưa có dữ liệu nhân viên hôm nay.'
+                    : 'Hệ thống bình thường, chưa có cảnh báo phát sinh.'}
+                </span>
               </div>
-            ))
-          )}
-        </div>
-      </div>
-
-      {/* MODAL MỞ RỘNG TOÀN BỘ DANH SÁCH CẢNH BÁO */}
-      {isModalOpen && (
-        <div 
-          className="fixed inset-0 z-[6000] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fp-fade-in"
-          onClick={() => setIsModalOpen(false)}
-        >
-          <div 
-            className="w-full max-w-lg bg-[var(--fp-bg-panel)] border border-[var(--fp-border)] rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[85vh] animate-fp-scale-in"
-            onClick={e => e.stopPropagation()}
-          >
-            {/* Modal Header */}
-            <div className="px-5 py-4 border-b border-[var(--fp-border)] flex items-center justify-between bg-[var(--fp-bg-panel)]">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-xl bg-[var(--fp-accent)]/15 text-[var(--fp-accent)] flex items-center justify-center border border-[var(--fp-accent)]/20">
-                  <AlertCircle size={18} />
-                </div>
-                <div>
-                  <h3 className="text-sm font-bold text-[var(--fp-text-primary)] flex items-center gap-2">
-                    Bảng cảnh báo thông minh
-                    <span className="px-2 py-0.5 rounded-full text-[10px] bg-[var(--fp-accent)]/20 text-[var(--fp-accent)] font-bold">
-                      {alerts.length} cảnh báo
-                    </span>
-                  </h3>
-                  <p className="text-[11px] text-[var(--fp-text-secondary)]">{summaryText}</p>
-                </div>
+            ) : (
+              <div className="calm-alert-list">
+                {alerts.slice(0, 2).map((alt) => renderAlertRow(alt, false))}
               </div>
-              <button
-                type="button"
-                onClick={() => setIsModalOpen(false)}
-                className="p-1.5 text-[var(--fp-text-muted)] hover:text-[var(--fp-text-primary)] rounded-lg hover:bg-[var(--fp-bg-elevated)] transition-colors"
-              >
-                <X size={18} />
-              </button>
-            </div>
+            )}
+          </>
+        )}
+      </section>
 
-            {/* Modal List Body */}
-            <div className="p-4 overflow-y-auto flex-1 flex flex-col gap-2">
-              {alerts.length === 0 ? (
-                <div className="text-center py-8 text-xs text-[var(--fp-text-muted)]">
-                  Không có cảnh báo nào trong hôm nay.
-                </div>
-              ) : (
-                alerts.map((alt) => (
-                  <div
-                    key={alt.id}
-                    onClick={() => {
-                      handleAlertClick(alt);
-                      setIsModalOpen(false);
-                    }}
-                    className="p-3 rounded-xl bg-[var(--fp-bg-elevated)]/80 hover:bg-[var(--fp-bg-elevated)] border border-[var(--fp-border)] flex items-center justify-between gap-3 cursor-pointer transition-all hover:border-[var(--fp-accent)]/50 group"
-                  >
-                    <div className="flex items-start gap-2.5 min-w-0">
-                      <div className="mt-0.5 p-1 rounded-md bg-[var(--fp-bg-card)]">
-                        {renderAlertIcon(alt.type)}
-                      </div>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <p className="text-xs font-bold text-[var(--fp-text-primary)] truncate">
-                            {alt.userName}
-                          </p>
-                          {alt.userCode && (
-                            <span className="text-[10px] text-[var(--fp-text-muted)]">
-                              #{alt.userCode}
-                            </span>
-                          )}
-                          {alt.department && (
-                            <span className="text-[10px] px-1.5 py-0.2 rounded bg-[var(--fp-bg-panel)] text-[var(--fp-text-muted)] border border-[var(--fp-border)]">
-                              {alt.department}
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-[11px] text-[var(--fp-text-secondary)] mt-0.5">
-                          {alt.reason}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-2 shrink-0">
-                      {renderSeverityBadge(alt.severity)}
-                      {alt.type === 'PENDING_LEAVE' ? (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            handleOpenLeaves(e);
-                            setIsModalOpen(false);
-                          }}
-                          className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-amber-500/15 hover:bg-amber-500/25 text-amber-400 border border-amber-500/30 transition-colors flex items-center gap-1"
-                          title="Mở trang đơn xin phép"
-                        >
-                          <Calendar size={12} />
-                          <span>Mở đơn</span>
-                        </button>
-                      ) : alt.userId ? (
-                        <div className="flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              handleViewRoute(alt.userId!, e);
-                              setIsModalOpen(false);
-                            }}
-                            className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-blue-500/15 hover:bg-blue-500/25 text-blue-400 border border-blue-500/30 transition-colors flex items-center gap-1"
-                            title="Xem lộ trình hôm nay"
-                          >
-                            <Navigation size={12} />
-                            <span>Lộ trình</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              handleViewDetail(alt.userId!, e);
-                              setIsModalOpen(false);
-                            }}
-                            className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-[var(--fp-bg-panel)] hover:bg-[var(--fp-bg-hover)] text-[var(--fp-text-primary)] border border-[var(--fp-border)] transition-colors flex items-center gap-1"
-                            title="Xem chi tiết nhân viên"
-                          >
-                            <ExternalLink size={12} />
-                            <span>Chi tiết</span>
-                          </button>
-                        </div>
-                      ) : null}
-                      <ChevronRight size={14} className="text-[var(--fp-text-muted)] group-hover:text-[var(--fp-text-primary)] group-hover:translate-x-0.5 transition-all" />
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
-
-            {/* Modal Footer */}
-            <div className="px-5 py-3 border-t border-[var(--fp-border)] bg-[var(--fp-bg-panel)] flex items-center justify-between text-[11px] text-[var(--fp-text-muted)]">
-              <span>Tự làm mới mỗi 30 giây</span>
-              <button
-                type="button"
-                onClick={() => setIsModalOpen(false)}
-                className="px-3 py-1.5 rounded-lg font-semibold bg-[var(--fp-bg-elevated)] hover:bg-[var(--fp-bg-hover)] text-[var(--fp-text-primary)] transition-colors"
-              >
-                Đóng
-              </button>
-            </div>
+      {/* Modal "Bảng cảnh báo thông minh" */}
+      <CalmDialog
+        open={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        title="Bảng cảnh báo thông minh"
+        titleExtra={<Chip tone="warn">{alerts.length} cảnh báo</Chip>}
+        closeLabel="Đóng bảng cảnh báo"
+        width={720}
+        footer={
+          <>
+            <span className="calm-small">Tự làm mới mỗi 30 giây</span>
+            <span style={{ flex: 1 }} />
+            <button type="button" className="calm-btn" onClick={() => setIsModalOpen(false)}>Đóng</button>
+          </>
+        }
+      >
+        <p className={`calm-alert-summary ${stats.attention > 0 ? 'is-attention' : 'is-ok'}`} style={{ margin: 0 }}>
+          {summaryText}
+        </p>
+        {alerts.length === 0 ? (
+          <div className="calm-card calm-card--sunk" style={{ padding: 14, color: 'var(--calm-ink-muted)' }}>
+            Không có cảnh báo nào trong hôm nay.
           </div>
-        </div>
-      )}
+        ) : (
+          <div className="calm-alert-list">
+            {alerts.map((alt) => renderAlertRow(alt, true))}
+          </div>
+        )}
+      </CalmDialog>
     </>
   );
 });

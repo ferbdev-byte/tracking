@@ -24,31 +24,31 @@ export default function FieldStatusBadge({
       case 'success':
         return {
           bg: theme.colors.successLight,
-          border: 'rgba(22, 163, 74, 0.25)',
+          border: theme.colors.successLight,
           text: theme.colors.success,
         };
       case 'warning':
         return {
           bg: theme.colors.warningLight,
-          border: 'rgba(217, 119, 6, 0.25)',
+          border: theme.colors.warningLight,
           text: theme.colors.warning,
         };
       case 'danger':
         return {
           bg: theme.colors.dangerLight,
-          border: 'rgba(220, 38, 38, 0.25)',
+          border: theme.colors.dangerLight,
           text: theme.colors.danger,
         };
       case 'info':
         return {
           bg: theme.colors.infoLight,
-          border: 'rgba(37, 99, 235, 0.25)',
+          border: theme.colors.infoLight,
           text: theme.colors.info,
         };
       default:
         return {
           bg: theme.colors.surfaceElevated,
-          border: theme.colors.borderStrong,
+          border: theme.colors.surfaceSunken,
           text: theme.colors.textSecondary,
         };
     }
@@ -74,9 +74,9 @@ const styles = StyleSheet.create({
   badge: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: theme.radius.full,
+    paddingHorizontal: theme.spacing.sm,
+    paddingVertical: 2,
+    borderRadius: theme.radius.sm,
     borderWidth: 1,
     alignSelf: 'flex-start',
   },
@@ -84,8 +84,6 @@ const styles = StyleSheet.create({
     marginRight: 5,
   },
   label: {
-    fontSize: 12,
-    fontWeight: '700',
-    letterSpacing: 0.3,
+    ...theme.typography.caption,
   },
 });

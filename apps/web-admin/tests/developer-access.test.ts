@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
-import { applyDeveloperAccess, getDeveloperAccess, getDeveloperGeneration, resetDeveloperAccess } from '../src/lib/developerAccessState';
+import { applyDeveloperAccess, getDeveloperAccess, getDeveloperChecked, getDeveloperGeneration, resetDeveloperAccess } from '../src/lib/developerAccessState';
 resetDeveloperAccess(); const generation = getDeveloperGeneration();
-applyDeveloperAccess(true, generation); assert.equal(getDeveloperAccess(), true);
+assert.equal(getDeveloperChecked(), false, 'not answered yet');
+applyDeveloperAccess(true, generation); assert.equal(getDeveloperAccess(), true); assert.equal(getDeveloperChecked(), true);
 resetDeveloperAccess(); applyDeveloperAccess(true, generation); assert.equal(getDeveloperAccess(), false);
 applyDeveloperAccess(undefined, getDeveloperGeneration()); assert.equal(getDeveloperAccess(), false);
 applyDeveloperAccess('true', getDeveloperGeneration()); assert.equal(getDeveloperAccess(), false);

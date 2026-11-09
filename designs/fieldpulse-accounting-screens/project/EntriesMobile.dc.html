@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Kế toán › Hồ sơ - mobile</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{--canvas:#F6F7F9;--surface:#FFFFFF;--sunk:#EEF0F4;--line:#E1E5EB;--bc:#8A94A3;--ink:#121A2B;--ink2:#4A5568;--ink3:#5B6779;--navy:#1B2F5B;--navyh:#13234A;--tint:#E8EDF7;--focus:#2F5BD3;--okt:#0F6B45;--okb:#E3F4EC;--wt:#8A4B00;--wb:#FFF1DC;--dt:#A8261F;--db:#FDE9E7}
+body{margin:0;background:var(--canvas);color:var(--ink);font:400 14px/20px Geist,system-ui,sans-serif}
+button,a,input,select,textarea{font:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.amt{font-family:"Geist Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums;font-weight:500}
+.btn{min-height:44px;padding:0 16px;border-radius:6px;border:1px solid var(--bc);background:var(--surface);color:var(--ink);font-weight:500;display:inline-flex;align-items:center;justify-content:center;gap:6px;box-sizing:border-box;text-decoration:none}
+.btn.pri{background:var(--navy);border-color:var(--navy);color:#fff}
+.btn.dng{color:var(--dt);border-color:var(--dt)}
+.btn.sm{min-height:36px;padding:0 12px;font-size:13px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.seg{display:flex;gap:2px;padding:2px;background:var(--sunk);border-radius:8px}
+.seg button{min-height:44px;padding:0 12px;border:0;background:transparent;color:var(--ink2);font-weight:500;border-radius:6px;flex:1}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--navy);font-weight:600}
+.chip{display:inline-block;padding:2px 8px;border-radius:6px;font:500 12px/16px Geist,sans-serif;white-space:nowrap}
+.chip.ok{background:var(--okb);color:var(--okt)}.chip.warn{background:var(--wb);color:var(--wt)}.chip.dng{background:var(--db);color:var(--dt)}.chip.info{background:var(--tint);color:var(--navy)}.chip.mute{background:var(--sunk);color:var(--ink2)}
+.mk{display:inline-block;padding:1px 6px;border-radius:4px;font:600 10px/14px Geist,sans-serif;letter-spacing:.03em;vertical-align:middle;margin-left:6px;white-space:nowrap}
+.mk.broken{background:var(--db);color:var(--dt)}.mk.new{background:var(--tint);color:var(--navy)}.mk.ask{background:var(--sunk);color:var(--ink2);border:1px dashed var(--bc)}.mk.role{background:var(--wb);color:var(--wt)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px}
+.sample{font:500 12px/16px Geist,sans-serif;color:var(--wt);background:var(--wb);padding:8px 12px;border-radius:6px}
+.tab{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:56px;color:var(--ink2);text-decoration:none;font:500 12px/16px Geist,sans-serif;gap:2px}
+.tab[aria-current]{color:var(--navy);font-weight:600}
+.subnav{display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid var(--line);padding:0 16px;background:var(--surface)}
+.subnav a{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 12px;color:var(--ink2);font-weight:500;text-decoration:none;border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap}
+.subnav a[aria-current]{color:var(--navy);border-bottom-color:var(--navy);font-weight:600}
+.hscroll{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+.hscroll button{flex:none;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:22px;background:var(--surface);color:var(--ink2);font-weight:500;white-space:nowrap}
+.hscroll button[aria-pressed="true"]{border-color:var(--navy);background:var(--tint);color:var(--navy);font-weight:600}
+.lbl{display:block;font:500 12px/16px Geist,sans-serif;color:var(--ink2);margin-bottom:4px}
+.inp{box-sizing:border-box;width:100%;min-height:44px;padding:0 12px;border:1px solid var(--bc);border-radius:6px;background:var(--surface);color:var(--ink)}
+.rowbtn{all:unset;cursor:pointer;display:block;width:100%;box-sizing:border-box}
+.rowbtn:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.sheet{position:sticky;bottom:56px;background:var(--surface);border:1px solid var(--line);border-radius:16px 16px 0 0;box-shadow:0 -8px 32px rgba(18,26,43,.16);padding:12px 16px 16px;display:flex;flex-direction:column;gap:12px;max-height:600px;overflow:auto;z-index:6;margin:0 -16px}
+.grab{width:40px;height:4px;border-radius:2px;background:var(--bc);margin:0 auto}
+.sk{height:12px;border-radius:6px;background:var(--sunk)}
+.banner{padding:10px 12px;border-radius:8px;border:1px solid var(--line)}
+.banner.ok{background:var(--okb);border-color:#BFE3CF;color:var(--okt)}
+.banner.err{background:var(--db);border-color:#F3C0BB;color:var(--dt)}
+.banner.warn{background:var(--wb);border-color:#F2D6B0;color:var(--wt)}
+.tilebox{flex:1 1 120px;min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--canvas);box-sizing:border-box}
+.tilebox .k,.dl .k{display:block;font:500 12px/16px Geist,sans-serif;color:var(--ink3);margin-bottom:2px}
+.dl{display:flex;flex-direction:column;gap:8px}
+.dl > div{padding:8px 10px;border:1px solid var(--line);border-radius:8px}
+.mcard{padding:10px 12px;border:1px solid var(--line);border-radius:8px;display:flex;flex-direction:column;gap:4px}
+.linkbtn{all:unset;cursor:pointer;color:var(--navy);font-weight:500;text-decoration:underline;min-height:44px;display:inline-flex;align-items:center}
+.linkbtn:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.srk{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.menu{position:absolute;right:16px;bottom:64px;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 32px rgba(18,26,43,.16);min-width:220px;padding:6px;display:flex;flex-direction:column;z-index:7}
+.menu button{all:unset;cursor:pointer;display:block;padding:12px 10px;border-radius:6px;box-sizing:border-box;min-height:44px}
+.menu button:hover{background:var(--sunk)}
+.menu a{display:block;padding:12px 10px;border-radius:6px;color:var(--ink);text-decoration:none;min-height:44px;box-sizing:border-box}
+</style>
+</helmet>
+<div style="width:100%;min-height:844px;box-sizing:border-box;display:flex;flex-direction:column;background:var(--canvas);position:relative">
+  <header style="padding:16px 16px 8px;display:flex;flex-direction:column;gap:12px">
+    <span class="sample">DỮ LIỆU MẪU - bản thiết kế</span>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+      <div style="min-width:0"><div style="font:500 12px/16px Geist,sans-serif;color:var(--ink3)">Kế toán nội bộ</div><h1 style="margin:0;font-size:24px;line-height:32px;font-weight:600">Hồ sơ</h1></div>
+      <sc-if value="{{showCreate}}" hint-placeholder-val="{{ true }}"><a class="btn pri" href="EntryWizard.dc.html" aria-label="{{createAria}}">Lập hồ sơ</a></sc-if>
+    </div>
+    <div class="seg" role="group" aria-label="Xem với vai trò (bản mẫu)">
+      <button aria-pressed="{{rAC}}" onClick="{{setAC}}">ACCOUNTANT</button>
+      <button aria-pressed="{{rSA}}" onClick="{{setSA}}">SUPER_ADMIN</button>
+      <button aria-pressed="{{rOther}}" onClick="{{setOther}}">Khác</button>
+    </div>
+    <div class="seg" role="group" aria-label="Trạng thái (bản mẫu)">
+      <button aria-pressed="{{vNormal}}" onClick="{{setNormal}}">Bình thường</button>
+      <button aria-pressed="{{vLoading}}" onClick="{{setLoading}}">Tải</button>
+      <button aria-pressed="{{vEmpty}}" onClick="{{setEmpty}}">Trống</button>
+      <button aria-pressed="{{vError}}" onClick="{{setError}}">Lỗi</button>
+      <button aria-pressed="{{vNoperm}}" onClick="{{setNoperm}}">Quyền</button>
+    </div>
+  </header>
+
+  <nav class="subnav" aria-label="Các mục Kế toán">
+    <a href="OverviewMobile.dc.html">Tổng quan</a>
+    <a href="WorklistMobile.dc.html">Cần xử lý <span class="chip warn">7</span></a>
+    <a href="CashflowMobile.dc.html">Dòng tiền</a>
+    <a href="EntriesMobile.dc.html" aria-current="page">Hồ sơ</a>
+    <a href="ReconcileMobile.dc.html">Đối soát</a>
+    <a href="AccountingReports.dc.html">Báo cáo</a>
+    <a href="AccountingSettings.dc.html">Thiết lập</a>
+  </nav>
+
+  <main style="flex:1;padding:12px 16px 16px;display:flex;flex-direction:column;gap:12px">
+    <sc-if value="{{denied}}" hint-placeholder-val="{{ false }}">
+      <section class="card" style="padding:16px;display:flex;flex-direction:column;gap:8px">
+        <h2 style="margin:0;font-size:18px;line-height:24px;font-weight:600">Không có quyền truy cập</h2>
+        <div style="color:var(--ink2)">Vai trò ADMIN / IT không được vào Không gian Kế toán. Chỉ ACCOUNTANT và SUPER_ADMIN. Liên hệ IT nếu bạn cần quyền.</div>
+        <a class="btn" href="DashboardMobile.dc.html">Về Bảng điều khiển</a>
+      </section>
+    </sc-if>
+
+    <sc-if value="{{allowed}}" hint-placeholder-val="{{ true }}">
+      <div class="hscroll" role="group" aria-label="Lọc theo loại hồ sơ (?tab=)">
+        <button aria-pressed="{{tAll}}" onClick="{{setTAll}}">Tất cả</button>
+        <button aria-pressed="{{tIncome}}" onClick="{{setTIncome}}">Thu</button>
+        <button aria-pressed="{{tExpense}}" onClick="{{setTExpense}}">Chi</button>
+        <button aria-pressed="{{tAdvance}}" onClick="{{setTAdvance}}">Tạm ứng</button>
+        <button aria-pressed="{{tDebt}}" onClick="{{setTDebt}}">Công nợ</button>
+        <button aria-pressed="{{tPayroll}}" onClick="{{setTPayroll}}">Lương</button>
+      </div>
+      <div style="display:flex;gap:8px;align-items:flex-end">
+        <div style="flex:1;min-width:0"><label class="lbl" for="q">Tìm hồ sơ kế toán</label><input class="inp" id="q" type="search" placeholder="Tìm người, nội dung, công trình…" maxlength="100"></div>
+        <button class="btn" onClick="{{toggleFilt}}" aria-expanded="{{filtOpen}}" aria-controls="filt">Bộ lọc<span class="chip info">{{filtCount}}</span></button>
+      </div>
+      <sc-if value="{{filtOpen}}" hint-placeholder-val="{{ true }}">
+        <div id="filt" class="card" style="padding:12px;display:flex;flex-direction:column;gap:10px">
+          <div><label class="lbl" for="period">Kỳ tra cứu</label><input class="inp" id="period" type="month" value="2026-11" min="2000-01" max="2099-12"></div>
+          <div>
+            <span class="lbl">Trạng thái</span>
+            <div class="hscroll" role="group" aria-label="Lọc theo trạng thái">
+              <sc-for list="{{chips}}" as="c" hint-placeholder-count="7">
+                <button aria-pressed="{{c.on}}" onClick="{{c.pick}}">{{c.label}}</button>
+              </sc-for>
+            </div>
+          </div>
+          <div style="color:var(--ink3);font:500 12px/16px Geist,sans-serif">{{scopeCaption}}</div>
+          <div style="display:flex;gap:8px"><button class="btn sm" onClick="{{setNormal}}">Tải lại</button><a class="btn sm" href="AccountingSettings.dc.html">Hướng dẫn bằng hình ảnh</a></div>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{hasNotice}}" hint-placeholder-val="{{ true }}"><div role="status" class="banner ok">{{notice}}<span class="mk ask">?</span></div></sc-if>
+      <sc-if value="{{vError}}" hint-placeholder-val="{{ false }}"><div role="alert" class="banner err"><strong>Không tải được hồ sơ.</strong> Máy chủ: "Chưa xử lý được. Tải lại để kiểm tra." (503). <button class="linkbtn" onClick="{{setNormal}}">Thử lại</button></div></sc-if>
+
+      <sc-if value="{{tPayroll}}" hint-placeholder-val="{{ false }}">
+        <section class="card" style="padding:12px;display:flex;flex-direction:column;gap:8px">
+          <div style="font-weight:600">Phiếu lương đã phát hành · 11/2026</div>
+          <div style="color:var(--ink2)">Lập hồ sơ → gửi người khác duyệt → chuyển tiền bên ngoài → ghi nhận tại đây.</div>
+          <sc-for list="{{slips}}" as="s" hint-placeholder-count="3">
+            <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)">
+              <div style="flex:1 1 140px;min-width:0"><div style="font-weight:600">{{s.name}}</div><div style="color:var(--ink3);font:500 12px/16px Geist,sans-serif">{{s.code}} · {{s.period}} · <span class="amt">{{s.amount}}</span></div></div>
+              <sc-if value="{{s.hasEntry}}" hint-placeholder-val="{{ true }}"><button class="btn sm" onClick="{{s.open}}">Mở hồ sơ</button></sc-if>
+              <sc-if value="{{s.noEntry}}" hint-placeholder-val="{{ false }}"><a class="btn sm pri" href="EntryWizard.dc.html">Lập hồ sơ thanh toán</a></sc-if>
+            </div>
+          </sc-for>
+          <a class="btn sm" href="TimesheetsMobile.dc.html">Nhập Excel / phát phiếu →</a>
+          <div style="color:var(--ink3);font:500 12px/16px Geist,sans-serif">Tối đa 500 phiếu/kỳ.<span class="mk ask">?</span></div>
+        </section>
+      </sc-if>
+
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">
+        <h2 style="margin:0;font-size:16px;line-height:24px;font-weight:600">{{listTitle}}</h2>
+        <span style="color:var(--ink3);font:500 12px/16px Geist,sans-serif">Trang 1 · 50/trang</span>
+      </div>
+
+      <sc-if value="{{vLoading}}" hint-placeholder-val="{{ false }}">
+        <div role="status" class="card" style="padding:12px;display:flex;flex-direction:column;gap:10px"><span class="srk">Đang tải hồ sơ…</span><div class="sk" style="width:60%"></div><div class="sk" style="width:90%"></div><div class="sk" style="width:40%"></div></div>
+        <div role="status" class="card" style="padding:12px;display:flex;flex-direction:column;gap:10px"><div class="sk" style="width:70%"></div><div class="sk" style="width:80%"></div><div class="sk" style="width:50%"></div></div>
+      </sc-if>
+
+      <sc-if value="{{showList}}" hint-placeholder-val="{{ true }}">
+        <sc-for list="{{rows}}" as="r" hint-placeholder-count="5">
+          <div class="card" style="padding:12px;border-color:{{r.bc}}">
+            <button class="rowbtn" onClick="{{r.pick}}" aria-label="Mở hồ sơ: {{r.title}}">
+              <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start">
+                <div style="min-width:0;flex:1"><div style="font-weight:600">{{r.title}}</div><div style="color:var(--ink2)">{{r.party}}</div><div style="color:var(--ink3);font:500 12px/16px Geist,sans-serif">{{r.meta}}</div></div>
+                <div style="text-align:right;flex:none"><div class="amt">{{r.amount}}</div><div style="color:var(--ink3);font:500 12px/16px Geist,sans-serif">Còn {{r.left}}</div></div>
+              </div>
+              <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:8px"><span class="chip {{r.st1}}">{{r.s1}}</span><span class="chip {{r.st2}}">{{r.s2}}</span><span class="chip {{r.st3}}">{{r.s3}}</span><span class="chip {{r.st4}}">{{r.s4}}</span></div>
+            </button>
+          </div>
+        </sc-for>
+        <div style="display:flex;gap:8px"><button class="btn" style="flex:1" disabled="disabled">Trước</button><button class="btn" style="flex:1">Sau</button></div>
+      </sc-if>
+
+      <sc-if value="{{showEmpty}}" hint-placeholder-val="{{ false }}">
+        <div class="card" style="padding:24px 16px;text-align:center;display:flex;flex-direction:column;gap:8px;align-items:center">
+          <div style="font-weight:600">Chưa có hồ sơ phù hợp</div>
+          <div style="color:var(--ink2)">Chọn nghiệp vụ để lập hồ sơ hoặc đổi kỳ / trạng thái để tra cứu.</div>
+          <sc-if value="{{showCreate}}" hint-placeholder-val="{{ true }}"><a class="btn sm" href="EntryWizard.dc.html">Lập hồ sơ</a></sc-if>
+        </div>
+      </sc-if>
+
+      <div style="color:var(--ink3);font:500 12px/16px Geist,sans-serif">Người lập không tự duyệt hồ sơ của mình; mọi thao tác đều được ghi lịch sử. Chuyển tiền vẫn thực hiện thủ công ngoài hệ thống.<span class="mk ask">?</span></div>
+    </sc-if>
+  </main>
+
+  <sc-if value="{{sheetOpen}}" hint-placeholder-val="{{ true }}">
+    <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="sh-title">
+      <div class="grab" aria-hidden="true"></div>
+      <div style="display:flex;align-items:flex-start;gap:8px">
+        <sc-if value="{{inAction}}" hint-placeholder-val="{{ false }}"><button class="btn sm" onClick="{{backToDetail}}" aria-label="Quay lại hồ sơ">←</button></sc-if>
+        <div style="flex:1;min-width:0"><div style="font:500 12px/16px Geist,sans-serif;color:var(--ink3)">{{dr.eyebrow}}</div><h2 id="sh-title" style="margin:0;font-size:16px;line-height:24px;font-weight:600">{{dr.title}}</h2></div>
+        <button class="btn sm" onClick="{{closeSheet}}" aria-label="Đóng hồ sơ">×</button>
+      </div>
+
+      <sc-if value="{{inDetail}}" hint-placeholder-val="{{ true }}">
+        <div style="display:flex;flex-wrap:wrap;gap:6px"><span class="chip {{dr.stTone}}">Hồ sơ: {{dr.stLabel}}</span><span class="chip {{dr.payTone}}">Thanh toán: {{dr.payLabel}}</span><span class="chip {{dr.bookTone}}">Ghi sổ: {{dr.bookLabel}}</span><span class="chip {{dr.recTone}}">Đối chiếu hồ sơ: {{dr.recLabel}}</span></div>
+        <div style="display:flex;gap:6px"><div class="tilebox"><span class="k">Giá trị</span><span class="amt">{{dr.amount}}</span></div><div class="tilebox"><span class="k">Đã thu / chi</span><span class="amt">{{dr.paid}}</span></div><div class="tilebox"><span class="k">{{dr.leftLabel}}</span><span class="amt">{{dr.left}}</span></div></div>
+        <div class="banner" style="background:var(--tint);border-color:var(--tint);color:var(--navy)"><strong>Bước tiếp theo ({{dr.nextWho}}):</strong> {{dr.next}}</div>
+        <div style="color:var(--ink3);font:500 12px/16px Geist,sans-serif">Người lập: {{dr.creator}} · Phiên bản {{dr.version}}</div>
+        <div class="hscroll" role="tablist" aria-label="Các phần của hồ sơ">
+          <button role="tab" aria-pressed="{{tabInfo}}" aria-selected="{{tabInfo}}" onClick="{{goInfo}}">Thông tin</button>
+          <button role="tab" aria-pressed="{{tabDocs}}" aria-selected="{{tabDocs}}" onClick="{{goDocs}}">Chứng từ ({{dr.docCount}})</button>
+          <button role="tab" aria-pressed="{{tabMoney}}" aria-selected="{{tabMoney}}" onClick="{{goMoney}}">Tiền</button>
+          <button role="tab" aria-pressed="{{tabAdj}}" aria-selected="{{tabAdj}}" onClick="{{goAdj}}">Điều chỉnh ({{dr.adjCount}})</button>
+          <button role="tab" aria-pressed="{{tabHist}}" aria-selected="{{tabHist}}" onClick="{{goHist}}">Lịch sử</button>
+          <button role="tab" aria-pressed="{{tabNext}}" aria-selected="{{tabNext}}" onClick="{{goNext}}">Thao tác</button>
+        </div>
+
+        <sc-if value="{{tabInfo}}" hint-placeholder-val="{{ true }}">
+          <div role="tabpanel" style="display:flex;flex-direction:column;gap:8px">
+            <sc-if value="{{dr.rejected}}" hint-placeholder-val="{{ false }}"><div role="alert" class="banner err">Hồ sơ đã được trả lại. Xem lý do tại Lịch sử, sửa bản nháp rồi gửi duyệt lại.</div></sc-if>
+            <div class="dl">
+              <div><span class="k">Nội dung</span>{{dr.title}}</div>
+              <div><span class="k">Đối tượng</span>{{dr.party}} <button class="linkbtn" style="min-height:24px;margin-left:6px">Sửa đối tác</button><span class="mk new">ĐỀ XUẤT</span></div>
+              <div><span class="k">Nhóm · Kho / công trình</span>{{dr.category}} · {{dr.workplace}}</div>
+              <div><span class="k">Ngày lập · Hạn thanh toán</span>{{dr.date}} · {{dr.due}}</div>
+              <div><span class="k">Ghi chú</span>{{dr.note}}</div>
+              <div><span class="k">Chứng từ còn thiếu</span>{{dr.missing}}</div>
+              <div><span class="k">Người duyệt<span class="mk new">ĐỀ XUẤT</span></span>{{dr.approver}}</div>
+            </div>
+            <div style="font-weight:600">Kiểm tra trước khi gửi / duyệt</div>
+            <sc-for list="{{checks}}" as="c" hint-placeholder-count="4"><div style="display:flex;gap:8px;align-items:flex-start"><span class="chip {{c.tone}}">{{c.mark}}</span><span style="color:var(--ink2)">{{c.text}}<sc-if value="{{c.ask}}" hint-placeholder-val="{{ false }}"><span class="mk ask">?</span></sc-if></span></div></sc-for>
+          </div>
+        </sc-if>
+        <sc-if value="{{tabDocs}}" hint-placeholder-val="{{ false }}">
+          <div role="tabpanel" style="display:flex;flex-direction:column;gap:8px">
+            <div style="color:var(--ink2)">Tối đa 5 tệp JPG/PNG/PDF, mỗi tệp 2 MB. Thêm tệp cũng được ghi lịch sử.</div>
+            <sc-for list="{{docs}}" as="d" hint-placeholder-count="1"><div style="display:flex;gap:8px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:8px"><span style="flex:1;min-width:0">{{d.name}} <span style="color:var(--ink3);font:500 12px/16px Geist,sans-serif">· {{d.size}}</span></span><button class="btn sm" aria-label="Tải chứng từ {{d.name}}">Tải ↓</button></div></sc-for>
+            <sc-if value="{{dr.noDocs}}" hint-placeholder-val="{{ false }}"><div style="color:var(--ink2)">Chưa có chứng từ. Bổ sung tệp hoặc ghi lý do thiếu trong thông tin hồ sơ.</div></sc-if>
+            <sc-if value="{{dr.canAddDoc}}" hint-placeholder-val="{{ true }}"><div><label class="lbl" for="docfile">Thêm chứng từ<span class="mk ask">?</span></label><input class="inp" id="docfile" type="file" accept="image/jpeg,image/png,application/pdf" style="padding:10px 12px"></div></sc-if>
+          </div>
+        </sc-if>
+        <sc-if value="{{tabMoney}}" hint-placeholder-val="{{ false }}">
+          <div role="tabpanel" style="display:flex;flex-direction:column;gap:8px">
+            <div style="color:var(--ink2)">Từng lần thu / chi tiền. Mỗi dòng là một lần đã thực hiện.</div>
+            <sc-if value="{{dr.isAdvance}}" hint-placeholder-val="{{ false }}"><div style="display:flex;gap:6px"><div class="tilebox"><span class="k">Đã chi ứng</span><span class="amt">{{dr.advPaid}}</span></div><div class="tilebox"><span class="k">Đã quyết toán</span><span class="amt">{{dr.advExpensed}}</span></div><div class="tilebox"><span class="k">Đã nhận hoàn</span><span class="amt">{{dr.advReturned}}</span></div></div></sc-if>
+            <sc-for list="{{movs}}" as="m" hint-placeholder-count="1"><div class="mcard"><div style="display:flex;justify-content:space-between;gap:8px"><strong>{{m.title}}</strong><span class="amt">{{m.amount}}</span></div><div style="color:var(--ink3);font:500 12px/16px Geist,sans-serif">{{m.date}} · {{m.method}} · {{m.ref}} · {{m.actor}}</div><button class="linkbtn" onClick="{{m.adj}}">Báo sai sót / đề nghị điều chỉnh →</button></div></sc-for>
+            <sc-if value="{{dr.noMov}}" hint-placeholder-val="{{ false }}"><div style="color:var(--ink2)">Chưa ghi nhận dòng tiền nào.</div></sc-if>
+            <sc-for list="{{sets}}" as="s" hint-placeholder-count="1"><div class="mcard"><div style="display:flex;justify-content:space-between;gap:8px"><strong>{{s.title}}</strong><span class="amt">{{s.amount}}</span></div><div style="color:var(--ink3);font:500 12px/16px Geist,sans-serif">{{s.date}} · {{s.note}} · <span class="chip ok">{{s.status}}</span></div><button class="linkbtn" onClick="{{s.adj}}">Đề nghị điều chỉnh →</button></div></sc-for>
+            <div style="color:var(--ink3);font:500 12px/16px Geist,sans-serif">Tối đa 200 dòng gần nhất mỗi nhóm; tổng tiền tính từ toàn bộ dòng hợp lệ.</div>
+          </div>
+        </sc-if>
+        <sc-if value="{{tabAdj}}" hint-placeholder-val="{{ false }}">
+          <div role="tabpanel" style="display:flex;flex-direction:column;gap:8px">
+            <sc-for list="{{adjs}}" as="a" hint-placeholder-count="1"><div class="mcard"><span class="chip {{a.tone}}">{{a.status}}</span><div>{{a.reason}}</div><div style="color:var(--ink3);font:500 12px/16px Geist,sans-serif">Người đề nghị: {{a.requester}} · {{a.target}}</div><sc-if value="{{a.mine}}" hint-placeholder-val="{{ false }}"><div style="color:var(--wt)">Bạn là người đề nghị, cần tài khoản khác duyệt.</div></sc-if><sc-if value="{{a.canDecide}}" hint-placeholder-val="{{ true }}"><div style="display:flex;gap:8px"><button class="btn sm pri" onClick="{{a.ok}}">Kiểm tra &amp; duyệt</button><button class="btn sm" onClick="{{a.no}}">Từ chối</button></div></sc-if></div></sc-for>
+            <sc-if value="{{dr.noAdj}}" hint-placeholder-val="{{ false }}"><div style="color:var(--ink2)">Chưa có yêu cầu. Nếu phát hiện sai, chọn "Đề nghị điều chỉnh" ở dòng tiền hoặc khoản quyết toán.</div></sc-if>
+          </div>
+        </sc-if>
+        <sc-if value="{{tabHist}}" hint-placeholder-val="{{ false }}">
+          <div role="tabpanel" style="display:flex;flex-direction:column;gap:8px">
+            <sc-for list="{{hist}}" as="h" hint-placeholder-count="2"><div style="padding:6px 10px;border-left:3px solid var(--line)"><div><strong>{{h.label}}</strong> <span class="chip mute">{{h.code}}</span></div><div style="color:var(--ink3);font:500 12px/16px Geist,sans-serif">{{h.time}} · {{h.actor}}</div><sc-for list="{{h.fields}}" as="f" hint-placeholder-count="1"><div style="color:var(--ink2)">{{f.k}}: {{f.v}}</div></sc-for></div></sc-for>
+            <sc-if value="{{dr.hasMore}}" hint-placeholder-val="{{ false }}"><button class="btn sm">Tải lịch sử cũ hơn</button></sc-if>
+          </div>
+        </sc-if>
+        <sc-if value="{{tabNext}}" hint-placeholder-val="{{ false }}">
+          <div role="tabpanel" style="display:flex;flex-direction:column;gap:8px">
+            <sc-if value="{{dr.waitText}}" hint-placeholder-val="{{ false }}"><div class="banner warn">{{dr.waitMsg}}<sc-if value="{{dr.waitAsk}}" hint-placeholder-val="{{ false }}"><span class="mk ask">?</span></sc-if></div></sc-if>
+            <sc-if value="{{dr.editable}}" hint-placeholder-val="{{ true }}"><a class="btn" href="EntryWizard.dc.html">Sửa thông tin nháp</a></sc-if>
+            <sc-for list="{{acts}}" as="a" hint-placeholder-count="2"><div style="display:flex;align-items:center;gap:6px"><button class="btn {{a.cls}}" style="flex:1" onClick="{{a.pick}}">{{a.label}}</button><sc-if value="{{a.broken}}" hint-placeholder-val="{{ false }}"><span class="mk broken">ĐANG HỎNG</span></sc-if><sc-if value="{{a.ask}}" hint-placeholder-val="{{ false }}"><span class="mk ask">?</span></sc-if></div></sc-for>
+            <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" onClick="{{goDocs}}">Kiểm tra chứng từ</button><button class="btn sm" onClick="{{goHist}}">Xem lịch sử</button><button class="btn sm" onClick="{{setNormal}}">Tải lại hồ sơ</button></div>
+            <div style="color:var(--ink3);font:500 12px/16px Geist,sans-serif">Mỗi thao tác kiểm tra lại quyền, tổ chức, trạng thái và phiên bản trên server.</div>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{hasPrimary}}" hint-placeholder-val="{{ true }}">
+          <div style="display:flex;gap:8px;align-items:center;padding-top:8px;border-top:1px solid var(--line)"><button class="btn pri" style="flex:1" onClick="{{primary.pick}}">{{primary.label}}</button><sc-if value="{{primary.broken}}" hint-placeholder-val="{{ false }}"><span class="mk broken">ĐANG HỎNG</span></sc-if><button class="btn" onClick="{{goNext}}" aria-label="Thao tác khác">Thêm</button></div>
+        </sc-if>
+      </sc-if>
+
+      <sc-if value="{{inAction}}" hint-placeholder-val="{{ false }}">
+        <div class="banner warn">{{form.help}}<sc-if value="{{form.broken}}" hint-placeholder-val="{{ false }}"><div style="margin-top:6px"><span class="mk broken" style="margin:0">ĐANG HỎNG</span> Ràng buộc AccountingEntry_check chặn ghi nhận trực tiếp trên DB dựng từ migration (tài liệu 30).</div></sc-if></div>
+        <div style="display:flex;gap:6px"><div class="tilebox"><span class="k">Đối tượng</span>{{dr.party}}</div><div class="tilebox"><span class="k">{{dr.leftLabel}}</span><span class="amt">{{dr.left}}</span></div></div>
+        <sc-if value="{{form.showKind}}" hint-placeholder-val="{{ false }}"><div><label class="lbl" for="f-kind">Loại xử lý</label><select class="inp" id="f-kind"><option>Quyết toán chi phí đã sử dụng</option><option>Đã nhận hoàn tiền</option></select></div></sc-if>
+        <sc-if value="{{form.showAmount}}" hint-placeholder-val="{{ true }}"><div><label class="lbl" for="f-amt">Số tiền thực tế (VND)</label><input class="inp amt" id="f-amt" inputmode="numeric" pattern="[1-9][0-9]{0,11}" value="{{form.amount}}"><div style="color:var(--ink3);font:500 12px/16px Geist,sans-serif;margin-top:4px">Số tiền sẽ ghi nhận: {{form.amountText}}</div></div></sc-if>
+        <sc-if value="{{form.showDate}}" hint-placeholder-val="{{ true }}"><div><label class="lbl" for="f-date">Ngày ghi nhận / điều chỉnh</label><input class="inp" id="f-date" type="date" value="2026-11-03" max="2026-11-03"></div></sc-if>
+        <sc-if value="{{form.showMethod}}" hint-placeholder-val="{{ true }}"><div><label class="lbl" for="f-method">Phương thức</label><select class="inp" id="f-method"><option>Chuyển khoản thủ công</option><option>Tiền mặt</option></select></div><div><label class="lbl" for="f-ref">Mã giao dịch / số phiếu (không trùng)</label><input class="inp" id="f-ref" maxlength="100" placeholder="MAU-CK-0012"></div></sc-if>
+        <sc-if value="{{form.showMissing}}" hint-placeholder-val="{{ false }}"><div><label class="lbl" for="f-miss">Lý do chưa có chứng từ (nếu có)</label><textarea class="inp" id="f-miss" rows="2" maxlength="500" style="padding:8px 12px"></textarea></div></sc-if>
+        <sc-if value="{{form.showBalance}}" hint-placeholder-val="{{ false }}"><div><label class="lbl" for="f-bal">Số còn lại đã đối chiếu (VND)</label><input class="inp amt" id="f-bal" inputmode="numeric" value="{{form.balance}}"></div></sc-if>
+        <div><label class="lbl" for="f-note">{{form.noteLabel}}</label><textarea class="inp" id="f-note" rows="3" maxlength="1000" style="padding:8px 12px"></textarea><sc-if value="{{form.noteReq}}" hint-placeholder-val="{{ true }}"><div style="color:var(--ink3);font:500 12px/16px Geist,sans-serif;margin-top:4px">Bắt buộc với loại thao tác này.</div></sc-if></div>
+        <fieldset style="border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:0;display:flex;flex-direction:column;gap:10px">
+          <legend style="font-weight:600;padding:0 4px">Xác nhận kiểm tra</legend>
+          <label style="display:flex;gap:10px;align-items:flex-start;min-height:44px"><input type="checkbox" checked="{{tick1}}" onChange="{{toggleTick1}}" style="margin-top:3px;width:20px;height:20px"><span>Tôi đã kiểm tra đúng đối tượng, hồ sơ nguồn và nội dung chứng từ / lý do thiếu.</span></label>
+          <label style="display:flex;gap:10px;align-items:flex-start;min-height:44px"><input type="checkbox" checked="{{tick2}}" onChange="{{toggleTick2}}" style="margin-top:3px;width:20px;height:20px"><span>Tôi đã kiểm tra số tiền, trạng thái và nội dung thao tác; ghi tiền chỉ khi giao dịch thực tế đã diễn ra.</span></label>
+        </fieldset>
+        <div style="display:flex;gap:8px"><button class="btn" onClick="{{backToDetail}}">Quay lại kiểm tra</button><sc-if value="{{canConfirm}}" hint-placeholder-val="{{ false }}"><button class="btn pri" style="flex:1" onClick="{{confirmAct}}">Xác nhận · {{form.title}}</button></sc-if><sc-if value="{{cannotConfirm}}" hint-placeholder-val="{{ true }}"><button class="btn pri" style="flex:1" disabled="disabled">Xác nhận · {{form.title}}</button></sc-if></div>
+      </sc-if>
+    </section>
+  </sc-if>
+
+  <nav aria-label="Điều hướng chính" style="position:sticky;bottom:0;display:flex;background:var(--surface);border-top:1px solid var(--line);z-index:5">
+    <a class="tab" href="DashboardMobile.dc.html">Bảng điều khiển</a>
+    <a class="tab" href="OverviewMobile.dc.html" aria-current="page">Kế toán<span class="mk ask" style="margin:0">?</span></a>
+    <a class="tab" href="TimesheetsMobile.dc.html">Công &amp; Lương</a>
+    <a class="tab" href="Gallery.dc.html">Thư viện ảnh</a>
+    <sc-if value="{{rSA}}" hint-placeholder-val="{{ false }}"><a class="tab" href="ShellMobile.dc.html">Thêm</a></sc-if>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { role: 'ACCOUNTANT', view: 'normal', type: 'all', filter: 'ALL', filtOpen: false, notice: 'Đã lưu bản nháp "Mua vật tư văn phòng (mẫu)". Đính kèm chứng từ rồi gửi người khác duyệt.', sel: 'e1', dtab: 'INFO', act: null, tick1: false, tick2: false };
+  }
+  renderVals() {
+    const S = this.state;
+    const set = (p) => this.setState(p);
+    const ME = 'vongoccuong';
+    const fmt = (n) => String(Math.abs(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ' ₫';
+    const KIND = { INCOME: 'Thu tiền', EXPENSE: 'Chi tiền', ADVANCE: 'Tạm ứng', RECEIVABLE: 'Phải thu khách hàng', PAYABLE: 'Phải trả nhà cung cấp', PAYROLL: 'Thanh toán lương' };
+    const STATUS = { DRAFT: ['Bản nháp', 'warn'], SUBMITTED: ['Chờ duyệt', 'warn'], APPROVED: ['Đã duyệt', 'ok'], REJECTED: ['Bị trả lại', 'dng'], CANCELLED: ['Đã hủy', 'mute'] };
+    const isIn = (k) => k === 'INCOME' || k === 'RECEIVABLE';
+    const role = S.role;
+    const allowedRole = role === 'ACCOUNTANT' || role === 'SUPER_ADMIN';
+    const denied = !allowedRole || S.view === 'noperm';
+    const allowed = !denied;
+    const view = S.view;
+    const E = (o) => Object.assign({ paid: 0, returned: 0, expensed: 0, version: 1, reconciledVersion: null, pendingAdj: 0, documents: [], movements: [], settlements: [], adjustments: [], history: [], category: 'Khác', workplace: 'Chưa gắn', note: '—', missing: 'Không khai báo thiếu', due: '—', month: '11', overdue: false, hasMore: false, approver: '—' }, o);
+    const data = [
+      E({ id: 'e1', kind: 'EXPENSE', title: 'Mua vật tư văn phòng (mẫu)', party: 'Cửa hàng VPP Minh Anh (mẫu)', date: '02/11/2026', amount: 2500000, status: 'DRAFT', createdBy: ME, creator: 'vongoccuong', version: 2, category: 'Văn phòng', workplace: 'Kho Bình Tân (mẫu)', note: 'Thanh toán khi giao đủ hàng', documents: [{ name: 'hoa-don-vpp.pdf', size: '412 KB' }], history: [{ code: 'DOCUMENT_ADD', label: 'Thêm chứng từ', time: '10:45 02/11', actor: 'vongoccuong', fields: [{ k: 'Chứng từ', v: 'hoa-don-vpp.pdf' }] }, { code: 'EDIT', label: 'Sửa bản nháp', time: '10:40 02/11', actor: 'vongoccuong', fields: [{ k: 'Số tiền', v: '2.300.000 ₫ → 2.500.000 ₫' }] }, { code: 'CREATE', label: 'Lập hồ sơ', time: '09:12 02/11', actor: 'vongoccuong', fields: [] }] }),
+      E({ id: 'e2', kind: 'PAYROLL', title: 'Thanh toán lương 10/2026 · Nguyễn Văn A (mẫu)', party: 'Nguyễn Văn A (mẫu)', date: '01/11/2026', amount: 12000000, status: 'SUBMITTED', createdBy: 'ketoan2', creator: 'Trần Thị B (mẫu)', version: 2, category: 'Tiền lương', history: [{ code: 'SUBMIT', label: 'Gửi duyệt', time: '08:30 03/11', actor: 'Trần Thị B (mẫu)', fields: [] }] }),
+      E({ id: 'e4', kind: 'ADVANCE', title: 'Tạm ứng công tác Cần Thơ (mẫu)', party: 'Phạm D (mẫu)', date: '25/10/2026', amount: 3000000, paid: 3000000, expensed: 1200000, status: 'APPROVED', createdBy: ME, creator: 'vongoccuong', version: 4, approver: 'vongoccuong (ghi nhận trực tiếp)', category: 'Công tác', month: '10', movements: [{ dir: 'OUT', amount: 3000000, date: '25/10/2026', method: 'Chuyển khoản', ref: 'MAU-CK-0007', actor: 'vongoccuong' }], settlements: [{ kind: 'EXPENSE', amount: 1200000, date: '28/10/2026', note: 'Vé xe + ăn uống (mẫu)' }], history: [{ code: 'SETTLEMENT', label: 'Quyết toán', time: '16:00 28/10', actor: 'vongoccuong', fields: [{ k: 'Số tiền', v: '1.200.000 ₫' }] }, { code: 'PAYMENT', label: 'Ghi nhận tiền', time: '14:10 25/10', actor: 'vongoccuong', fields: [{ k: 'Mã giao dịch / số phiếu', v: 'MAU-CK-0007' }] }], hasMore: true }),
+      E({ id: 'e5', kind: 'INCOME', title: 'Thu tiền khách hàng Hòa Phát (mẫu)', party: 'Công ty TNHH Hòa Phát (mẫu)', date: '02/11/2026', amount: 5600000, paid: 2000000, status: 'APPROVED', createdBy: 'ketoan2', creator: 'Trần Thị B (mẫu)', version: 3, approver: 'Trần Thị B (mẫu)', category: 'Doanh thu', pendingAdj: 1, movements: [{ dir: 'IN', amount: 2000000, date: '02/11/2026', method: 'Chuyển khoản', ref: 'MAU-CK-0011', actor: 'Trần Thị B (mẫu)' }], adjustments: [{ status: 'SUBMITTED', target: 'Dòng tiền MAU-CK-0011', reason: 'Ghi nhầm số tiền: khách chuyển 2.200.000 ₫.', requestedBy: 'ketoan2', requester: 'Trần Thị B (mẫu)' }], history: [{ code: 'ADJUSTMENT_REQUEST', label: 'Đề nghị điều chỉnh', time: '09:40 03/11', actor: 'Trần Thị B (mẫu)', fields: [] }, { code: 'PAYMENT', label: 'Ghi nhận tiền', time: '15:20 02/11', actor: 'Trần Thị B (mẫu)', fields: [] }] }),
+      E({ id: 'e6', kind: 'PAYABLE', title: 'Phải trả nhà cung cấp xi măng (mẫu)', party: 'Công ty Xi măng Hà Tiên (mẫu)', date: '10/10/2026', amount: 18000000, status: 'APPROVED', createdBy: ME, creator: 'vongoccuong', version: 2, approver: 'vongoccuong (ghi nhận trực tiếp)', due: '28/10/2026', overdue: true, category: 'Vật tư', month: '10', documents: [{ name: 'hop-dong-xi-mang.pdf', size: '1,1 MB' }], history: [{ code: 'POST_DIRECT', label: 'Ghi nhận hồ sơ', time: '09:30 10/10', actor: 'vongoccuong', fields: [] }] }),
+      E({ id: 'e8', kind: 'RECEIVABLE', title: 'Phải thu khách hàng Thành Đạt (mẫu)', party: 'Công ty CP Thành Đạt (mẫu)', date: '03/11/2026', amount: 9000000, status: 'REJECTED', createdBy: ME, creator: 'vongoccuong', version: 3, due: '20/11/2026', history: [{ code: 'REJECT', label: 'Trả lại bổ sung', time: '10:10 03/11', actor: 'Trần Thị B (mẫu)', fields: [{ k: 'Lý do', v: 'Thiếu hợp đồng đính kèm' }] }] }),
+      E({ id: 'e9', kind: 'PAYROLL', title: 'Thanh toán lương 10/2026 · Hoàng E (mẫu)', party: 'Hoàng E (mẫu)', date: '01/11/2026', amount: 9500000, status: 'DRAFT', createdBy: ME, creator: 'vongoccuong', category: 'Tiền lương', history: [{ code: 'CREATE', label: 'Lập hồ sơ', time: '09:20 03/11', actor: 'vongoccuong', fields: [] }] }),
+      E({ id: 'e7', kind: 'EXPENSE', title: 'Chi phí sửa xe (mẫu)', party: 'Garage Thành Công (mẫu)', date: '01/11/2026', amount: 780000, status: 'CANCELLED', createdBy: ME, creator: 'vongoccuong', version: 2, history: [{ code: 'CANCEL', label: 'Hủy bản nháp', time: '17:00 01/11', actor: 'vongoccuong', fields: [{ k: 'Lý do', v: 'Nhập trùng' }] }] })
+    ];
+    const derive = (e) => { const remaining = e.amount - e.paid; const advBal = e.paid - e.returned - e.expensed; return { remaining, advBal, balance: e.kind === 'ADVANCE' ? advBal : remaining, reconciled: e.reconciledVersion === e.version, isMaker: e.createdBy === ME }; };
+    const fourStatus = (e) => {
+      const d = derive(e); const thu = isIn(e.kind);
+      let pay; if (e.status !== 'APPROVED') pay = ['Chưa đến bước thanh toán', 'mute']; else if (d.remaining <= 0) pay = [thu ? 'Đã thu đủ' : 'Đã chi đủ', 'ok']; else if (e.paid > 0) pay = [thu ? 'Đã thu một phần' : 'Đã chi một phần', 'warn']; else pay = [thu ? 'Chưa thu' : 'Chưa chi', 'warn'];
+      const book = e.pendingAdj > 0 ? ['Chờ duyệt điều chỉnh', 'warn'] : (e.paid > 0 ? ['Đã ghi nhận tiền', 'ok'] : ['Chưa có bản ghi tiền', 'mute']);
+      const rec = d.reconciled ? ['Đã đối chiếu phiên bản này', 'ok'] : (e.status === 'APPROVED' ? ['Chưa đối chiếu', 'warn'] : ['Chưa áp dụng', 'mute']);
+      return { st: STATUS[e.status], pay, book, rec };
+    };
+    const type = S.type;
+    const typeNames = { all: 'Tất cả', income: 'Thu', expense: 'Chi', advance: 'Tạm ứng', debt: 'Công nợ', payroll: 'Lương' };
+    const typeMatch = (e) => type === 'all' || (type === 'income' && e.kind === 'INCOME') || (type === 'expense' && e.kind === 'EXPENSE') || (type === 'advance' && e.kind === 'ADVANCE') || (type === 'debt' && (e.kind === 'RECEIVABLE' || e.kind === 'PAYABLE')) || (type === 'payroll' && e.kind === 'PAYROLL');
+    const filterMatch = (e, f) => { const d = derive(e); if (f === 'ALL') return e.month === '11'; if (f === 'DRAFT') return e.status === 'DRAFT' || e.status === 'REJECTED'; if (f === 'REVIEW') return e.status === 'SUBMITTED' || e.pendingAdj > 0; if (f === 'PAYMENT') return e.status === 'APPROVED' && e.amount > e.paid; if (f === 'SETTLEMENT') return e.status === 'APPROVED' && e.kind === 'ADVANCE' && d.advBal > 0; if (f === 'OVERDUE') return e.status === 'APPROVED' && e.overdue && e.amount > e.paid; if (f === 'RECONCILE') return e.status === 'APPROVED' && !d.reconciled; return true; };
+    const inType = data.filter(typeMatch);
+    const shown = inType.filter(e => filterMatch(e, S.filter));
+    const cnt = (f) => inType.filter(e => filterMatch(e, f)).length;
+    const nReview = inType.filter(e => e.status === 'SUBMITTED').length + inType.reduce((a, e) => a + e.pendingAdj, 0);
+    const chipDefs = [{ f: 'ALL', label: 'Trong tháng' }, { f: 'DRAFT', label: 'Nháp / bổ sung' }, { f: 'REVIEW', label: 'Chờ duyệt (' + nReview + ')' }, { f: 'PAYMENT', label: 'Chờ thu / chi (' + cnt('PAYMENT') + ')' }, { f: 'SETTLEMENT', label: 'Ứng chưa quyết toán', only: ['all', 'advance'] }, { f: 'OVERDUE', label: 'Nợ quá hạn (' + cnt('OVERDUE') + ')', only: ['all', 'debt'] }, { f: 'RECONCILE', label: 'Chưa đối chiếu' }];
+    const chips = chipDefs.filter(c => !c.only || c.only.indexOf(type) >= 0).map(c => ({ label: c.label, on: S.filter === c.f, pick: () => set({ filter: c.f }) }));
+    const setType = (t) => set({ type: t, notice: '', sel: null, act: null, filter: (t === 'all' || t === 'advance' || t === 'debt') ? S.filter : ((S.filter === 'SETTLEMENT' || S.filter === 'OVERDUE') ? 'ALL' : S.filter) });
+    const rows = (view === 'normal') ? shown : [];
+    const rowsOut = rows.map(e => { const d = derive(e); const fs = fourStatus(e); return { title: e.title, party: e.party, meta: KIND[e.kind] + ' · ' + e.date + ' · ' + e.documents.length + ' chứng từ', amount: fmt(e.amount), left: fmt(d.balance), s1: fs.st[0], st1: fs.st[1], s2: fs.pay[0], st2: fs.pay[1], s3: fs.book[0], st3: fs.book[1], s4: fs.rec[0], st4: fs.rec[1], bc: e.id === S.sel ? 'var(--navy)' : 'var(--line)', pick: () => set({ sel: e.id, dtab: 'INFO', act: null, tick1: false, tick2: false }) }; });
+    const slips = [{ name: 'Nguyễn Văn A (mẫu)', code: 'NV001', period: '10/2026', amount: fmt(12000000), entryId: 'e2' }, { name: 'Trần Thị B (mẫu)', code: 'NV002', period: '10/2026', amount: fmt(10500000), entryId: null }, { name: 'Hoàng E (mẫu)', code: 'NV005', period: '10/2026', amount: fmt(9500000), entryId: 'e9' }].map(s => ({ name: s.name, code: s.code, period: s.period, amount: s.amount, hasEntry: !!s.entryId, noEntry: !s.entryId, open: () => set({ sel: s.entryId, dtab: 'INFO', act: null }) }));
+    const sel = (view === 'normal') ? data.find(e => e.id === S.sel) : null;
+    const sheetOpen = allowed && !!sel;
+    let dr = {}, checks = [], docs = [], movs = [], sets = [], adjs = [], hist = [], acts = [], primary = null, form = {};
+    const openAct = (key) => set({ act: key, tick1: false, tick2: false });
+    if (sel) {
+      const e = sel; const d = derive(e); const fs = fourStatus(e); const thu = isIn(e.kind); const isPayroll = e.kind === 'PAYROLL'; const dr0 = e.status === 'DRAFT' || e.status === 'REJECTED';
+      let next = '', who = 'người khác làm';
+      if (e.status === 'CANCELLED') { next = d.isMaker ? 'Hồ sơ đã hủy. Bạn có thể khôi phục thành bản nháp nếu cần.' : 'Hồ sơ đã hủy.'; who = 'việc của bạn'; }
+      else if (dr0 && d.isMaker) { who = 'việc của bạn'; next = isPayroll ? 'Kiểm tra lại thông tin rồi gửi duyệt. Lương luôn cần người khác duyệt.' : 'Kiểm tra lại thông tin rồi bấm Ghi nhận. Không cần người khác duyệt.'; }
+      else if (dr0) next = 'Đang chờ người lập hoàn thiện và gửi duyệt.';
+      else if (e.status === 'SUBMITTED' && d.isMaker) next = 'Đang chờ người khác duyệt hoặc trả lại. Bạn không tự duyệt được hồ sơ của mình.';
+      else if (e.status === 'SUBMITTED') { who = 'việc của bạn'; next = 'Xem thông tin và chứng từ, rồi Duyệt hoặc Trả lại (trả lại cần ghi lý do).'; }
+      else if (e.pendingAdj > 0) { who = 'việc của bạn'; next = 'Có yêu cầu điều chỉnh đang chờ duyệt. Xem tab Điều chỉnh.'; }
+      else if (e.kind === 'ADVANCE' && d.advBal > 0) { who = 'việc của bạn'; next = 'Quyết toán chi phí hoặc ghi nhận phần hoàn lại cho số còn phải giải trình.'; }
+      else if (d.remaining > 0) { who = 'việc của bạn'; next = 'Ghi nhận khoản đã ' + (thu ? 'thu' : 'chi') + ' khi tiền đã ' + (thu ? 'thu' : 'chi') + ' ngoài hệ thống. Hệ thống không chuyển tiền.'; }
+      else if (!d.reconciled) { who = 'việc của bạn'; next = 'Đối chiếu hồ sơ: xác nhận số còn lại khớp với số hệ thống tính.'; }
+      else { next = 'Hồ sơ đã hoàn tất. Không còn việc tiếp theo.'; who = 'không ai'; }
+      const payBtn = thu ? 'Ghi nhận đã thu tiền' : 'Ghi nhận đã chi tiền';
+      const canPay = e.status === 'APPROVED' && d.remaining > 0; const canSettle = e.status === 'APPROVED' && e.kind === 'ADVANCE' && d.advBal > 0;
+      let waitMsg = '', waitAsk = false;
+      if (dr0 && !d.isMaker) { waitMsg = 'Người lập cần hoàn thiện và gửi duyệt trước. Bạn chỉ được duyệt sau khi hồ sơ được gửi.'; waitAsk = true; }
+      if (e.status === 'SUBMITTED' && d.isMaker) waitMsg = 'Đang chờ tài khoản khác duyệt. Bạn không được tự duyệt hồ sơ này' + (role === 'SUPER_ADMIN' ? ', kể cả SUPER_ADMIN.' : '.');
+      if (e.status === 'CANCELLED') waitMsg = 'Hồ sơ đã hủy; giữ để tra cứu, không ghi thêm tiền.';
+      if (dr0 && d.isMaker) { if (isPayroll) acts.push({ key: 'SUBMIT', label: 'Kiểm tra & gửi duyệt', cls: 'pri' }); else acts.push({ key: 'POST', label: 'Ghi nhận', cls: 'pri', broken: true }); acts.push({ key: 'CANCEL', label: 'Hủy bản nháp', cls: 'dng' }); }
+      if (e.status === 'SUBMITTED' && !d.isMaker) { acts.push({ key: 'APPROVE', label: 'Kiểm tra & duyệt', cls: 'pri' }); acts.push({ key: 'REJECT', label: 'Trả lại bổ sung', cls: '' }); }
+      if (canPay) acts.push({ key: 'PAYMENT', label: payBtn, cls: 'pri', ask: true });
+      if (canSettle) acts.push({ key: 'SETTLE', label: 'Quyết toán / hoàn ứng', cls: canPay ? '' : 'pri' });
+      if (e.status === 'APPROVED') acts.push({ key: 'RECONCILE', label: 'Đối chiếu số còn lại', cls: '', ask: true });
+      if (isPayroll && d.isMaker && e.status !== 'CANCELLED' && e.paid === 0) acts.push({ key: 'REFRESH', label: 'Đọc lại phiếu lương nguồn', cls: '' });
+      if (e.status === 'CANCELLED' && d.isMaker) acts.push({ key: 'RESTORE', label: 'Khôi phục bản nháp', cls: 'pri' });
+      acts = acts.map(a => ({ label: a.label, cls: a.cls, broken: !!a.broken, ask: !!a.ask, pick: () => openAct(a.key) }));
+      primary = acts.find(a => a.cls === 'pri') || null;
+      checks = [{ text: 'Đúng người / đơn vị, nội dung và số tiền.', ok: true }, { text: 'Có chứng từ hoặc lý do chưa có; người duyệt vẫn phải kiểm tra nội dung.', ok: e.documents.length > 0 || e.missing !== 'Không khai báo thiếu' || (e.kind !== 'EXPENSE' && e.kind !== 'PAYABLE') }, { text: 'Công nợ có hạn thanh toán.', ok: (e.kind !== 'RECEIVABLE' && e.kind !== 'PAYABLE') || e.due !== '—' }, { text: 'Có người khác duyệt trước khi ghi tiền.', ok: e.status === 'APPROVED', ask: true }].map(c => ({ text: c.text, mark: c.ok ? 'Đạt' : 'Chưa', tone: c.ok ? 'ok' : 'warn', ask: !!c.ask }));
+      docs = e.documents.map(x => ({ name: x.name, size: x.size }));
+      movs = e.movements.map(m => ({ title: m.dir === 'IN' ? 'Đã thu' : 'Đã chi', amount: (m.dir === 'IN' ? '+' : '−') + fmt(m.amount), date: m.date, method: m.method, ref: m.ref, actor: m.actor, adj: () => openAct('ADJ_MOV') }));
+      sets = e.settlements.map(s => ({ title: 'Quyết toán chi phí', amount: fmt(s.amount), date: s.date, note: s.note, status: 'Đã ghi nhận', adj: () => openAct('ADJ_SET') }));
+      adjs = e.adjustments.map(a => ({ status: 'Chờ người khác duyệt', tone: 'warn', target: a.target, reason: a.reason, requester: a.requester, mine: a.requestedBy === ME, canDecide: a.requestedBy !== ME, ok: () => openAct('DEC_OK'), no: () => openAct('DEC_NO') }));
+      hist = e.history.map(h => ({ code: h.code, label: h.label, time: h.time, actor: h.actor, fields: h.fields }));
+      dr = { eyebrow: S.act ? 'Kiểm tra trước khi xác nhận' : KIND[e.kind] + ' · ' + e.id.toUpperCase() + ' (mẫu)', title: e.title, stLabel: fs.st[0], stTone: fs.st[1], payLabel: fs.pay[0], payTone: fs.pay[1], bookLabel: fs.book[0], bookTone: fs.book[1], recLabel: fs.rec[0], recTone: fs.rec[1], amount: fmt(e.amount), paid: fmt(e.paid), left: fmt(d.balance), leftLabel: e.kind === 'ADVANCE' ? 'Ứng còn phải quyết toán' : 'Còn phải thu / chi', next, nextWho: who, creator: e.creator, version: e.version, party: e.party, category: e.category, workplace: e.workplace, date: e.date, due: e.due, note: e.note, missing: e.missing, approver: e.approver, rejected: e.status === 'REJECTED', docCount: e.documents.length, adjCount: e.adjustments.length, noDocs: e.documents.length === 0, canAddDoc: e.status !== 'CANCELLED' && e.documents.length < 5, isAdvance: e.kind === 'ADVANCE', advPaid: fmt(e.paid), advExpensed: fmt(e.expensed), advReturned: fmt(e.returned), noMov: movs.length === 0, noAdj: adjs.length === 0, hasMore: e.hasMore, editable: dr0 && d.isMaker, waitText: !!waitMsg, waitMsg, waitAsk };
+      const A = { POST: { title: 'Ghi nhận hồ sơ', help: 'Hồ sơ thu/chi thông thường được ghi nhận ngay, không cần người khác duyệt. Hệ thống không chuyển tiền.', broken: true }, SUBMIT: { title: 'Kiểm tra & gửi duyệt', help: 'Gửi xong sẽ khóa sửa cho đến khi người duyệt trả lại.' }, APPROVE: { title: 'Kiểm tra & duyệt', help: 'Duyệt chỉ cho phép chi/thu; chưa ghi nhận tiền.' }, REJECT: { title: 'Trả lại bổ sung', help: 'Ghi rõ cần bổ sung gì.', noteReq: true }, CANCEL: { title: 'Hủy bản nháp', help: 'Dữ liệu và lịch sử vẫn được giữ.', noteReq: true }, RESTORE: { title: 'Khôi phục bản nháp', help: 'Hồ sơ trở lại Bản nháp.', noteReq: true }, REFRESH: { title: 'Đọc lại nguồn lương & gửi duyệt lại', help: 'Đọc lại số tiền từ phiếu lương; hồ sơ về Bản nháp.', noteReq: true }, PAYMENT: { title: thu ? 'Ghi nhận tiền đã thu' : 'Ghi nhận tiền đã chi', help: 'Chỉ ghi khi tiền đã thực tế ' + (thu ? 'thu' : 'chi') + ' ngoài hệ thống; không vượt số còn lại.', amount: true, date: true, method: true, noteReq: true }, SETTLE: { title: 'Quyết toán / nhận hoàn ứng', help: 'Quyết toán chi phí không tạo dòng tiền; nhận hoàn tiền tạo một dòng tiền vào.', kind: true, amount: true, date: true, missing: true, noteReq: true }, RECONCILE: { title: 'Đối chiếu số còn lại', help: 'Đối chiếu hồ sơ, không phải khớp ngân hàng.', balance: true, noteReq: true }, ADJ_MOV: { title: 'Đề nghị điều chỉnh dòng tiền', help: 'Dòng gốc không bị sửa; nếu được duyệt sẽ tạo bút toán đảo.', reason: true }, ADJ_SET: { title: 'Đề nghị điều chỉnh quyết toán', help: 'Nếu được duyệt, khoản quyết toán bị vô hiệu.', reason: true }, DEC_OK: { title: 'Duyệt điều chỉnh', help: 'Tạo bút toán đảo vào ngày bạn chọn.', date: true, noteReq: true }, DEC_NO: { title: 'Từ chối điều chỉnh', help: 'Ghi rõ lý do từ chối.', noteReq: true } };
+      const a = A[S.act] || null;
+      if (a) form = { title: a.title, help: a.help, broken: !!a.broken, showKind: !!a.kind, showAmount: !!a.amount, showDate: !!a.date, showMethod: !!a.method, showMissing: !!a.missing, showBalance: !!a.balance, noteReq: !!a.noteReq, noteLabel: a.reason ? 'Lý do sai sót / nội dung cần điều chỉnh' : 'Nội dung kiểm tra / lý do / chứng từ liên quan', amount: String(d.balance), amountText: fmt(d.balance), balance: String(d.balance) };
+    }
+    const inAction = sheetOpen && !!S.act; const inDetail = sheetOpen && !S.act;
+    const canConfirm = inAction && S.tick1 && S.tick2;
+    const goTab = (t) => () => set({ dtab: t });
+    const afterTab = { PAYMENT: 'MONEY', SETTLE: 'MONEY', ADJ_MOV: 'ADJ', ADJ_SET: 'ADJ', DEC_OK: 'ADJ', DEC_NO: 'ADJ' };
+    return {
+      rAC: role === 'ACCOUNTANT', rSA: role === 'SUPER_ADMIN', rOther: role === 'OTHER', setAC: () => set({ role: 'ACCOUNTANT' }), setSA: () => set({ role: 'SUPER_ADMIN' }), setOther: () => set({ role: 'OTHER' }),
+      vNormal: view === 'normal', vLoading: view === 'loading', vEmpty: view === 'empty', vError: view === 'error', vNoperm: view === 'noperm',
+      setNormal: () => set({ view: 'normal', sel: S.sel || 'e1' }), setLoading: () => set({ view: 'loading' }), setEmpty: () => set({ view: 'empty' }), setError: () => set({ view: 'error' }), setNoperm: () => set({ view: 'noperm' }),
+      denied, allowed,
+      showCreate: allowed && type !== 'payroll', createAria: 'Lập hồ sơ mới, loại mặc định ' + (type === 'advance' ? 'Tạm ứng' : (type === 'debt' ? 'Phải trả nhà cung cấp' : 'Chi tiền')),
+      tAll: type === 'all', tIncome: type === 'income', tExpense: type === 'expense', tAdvance: type === 'advance', tDebt: type === 'debt', tPayroll: type === 'payroll',
+      setTAll: () => setType('all'), setTIncome: () => setType('income'), setTExpense: () => setType('expense'), setTAdvance: () => setType('advance'), setTDebt: () => setType('debt'), setTPayroll: () => setType('payroll'),
+      filtOpen: S.filtOpen, toggleFilt: () => set({ filtOpen: !S.filtOpen }), filtCount: S.filter === 'ALL' ? 0 : 1,
+      chips, scopeCaption: S.filter === 'ALL' ? 'Ngày lập hồ sơ trong kỳ đang chọn' : 'Khoản còn mở từ mọi kỳ, không bỏ sót kỳ trước',
+      hasNotice: view === 'normal' && !!S.notice, notice: S.notice, slips,
+      listTitle: type === 'all' ? 'Hồ sơ cần tra cứu / xử lý' : 'Hồ sơ ' + typeNames[type].toLowerCase(),
+      rows: rowsOut, showList: view === 'normal' && rowsOut.length > 0, showEmpty: view === 'empty' || (view === 'normal' && rowsOut.length === 0),
+      sheetOpen, inAction, inDetail, dr, checks, docs, movs, sets, adjs, hist, acts, hasPrimary: inDetail && !!primary, primary: primary || {}, form,
+      closeSheet: () => set({ sel: null, act: null }), backToDetail: () => set({ act: null }),
+      tabInfo: S.dtab === 'INFO', tabDocs: S.dtab === 'DOCS', tabMoney: S.dtab === 'MONEY', tabAdj: S.dtab === 'ADJ', tabHist: S.dtab === 'HIST', tabNext: S.dtab === 'NEXT',
+      goInfo: goTab('INFO'), goDocs: goTab('DOCS'), goMoney: goTab('MONEY'), goAdj: goTab('ADJ'), goHist: goTab('HIST'), goNext: goTab('NEXT'),
+      tick1: S.tick1, tick2: S.tick2, toggleTick1: () => set({ tick1: !S.tick1 }), toggleTick2: () => set({ tick2: !S.tick2 }),
+      canConfirm, cannotConfirm: inAction && !canConfirm,
+      confirmAct: () => set({ act: null, tick1: false, tick2: false, dtab: afterTab[S.act] || 'INFO', notice: 'Đã xác nhận · ' + (form.title || '') + ' (mẫu). Hồ sơ đã tải lại.' })
+    };
+  }
+}
+</script>
+</body>
+</html>

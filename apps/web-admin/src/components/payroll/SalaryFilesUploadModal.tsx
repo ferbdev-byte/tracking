@@ -22,6 +22,8 @@ import {
   assignSalaryFileApi
 } from '@/lib/payrollApi';
 import { useToast } from '@/components/providers/ToastProvider';
+import '@/components/calm/payroll/calm-payroll.css';
+import '@/components/calm/calm-primitives.css';
 
 interface SalaryFilesUploadModalProps {
   open: boolean;
@@ -153,44 +155,43 @@ export default function SalaryFilesUploadModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
+    <div className="py-modal-bg">
       <div
-        className="w-full max-w-3xl rounded-2xl shadow-2xl flex flex-col max-h-[90vh] overflow-hidden border border-[var(--fp-border)]"
-        style={{ background: 'var(--fp-surface)' }}
+        className="py-modal flex flex-col"
+        style={{ '--py-modal-width': '768px' } as React.CSSProperties}
       >
         {/* Header */}
-        <div className="p-5 border-b border-[var(--fp-border)] flex items-center justify-between">
+        <div className="py-modal-head pb-3 border-b border-[var(--calm-line)]">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[var(--fp-accent)]/10 text-[var(--fp-accent)] border border-[var(--fp-accent)]/20 flex items-center justify-center">
+            <div className="w-10 h-10 rounded-[8px] bg-[var(--calm-navy-tint)] text-[var(--calm-navy)] flex items-center justify-center shrink-0">
               <Paperclip size={20} />
             </div>
             <div>
-              <h2 className="text-lg font-bold text-white">Đính kèm phiếu lương cho nhân viên</h2>
-              <p className="text-xs text-[var(--fp-text-muted)]">
-                Kỳ: <span className="text-slate-200 font-medium">{periodName}</span> • Tự động khớp theo mã nhân viên
-                trong tên file (VD: <span className="font-mono text-amber-400">NV000025.pdf</span>)
+              <h2 className="py-modal-title">Đính kèm phiếu lương cho nhân viên</h2>
+              <p className="text-xs text-[var(--calm-ink-muted)]">
+                Kỳ: <span className="text-[var(--calm-ink)] font-medium">{periodName}</span> • Tự động khớp theo mã nhân viên
+                trong tên file (VD: <span className="py-mono text-[var(--calm-navy)]">NV000025.pdf</span>)
               </p>
             </div>
           </div>
           <button
             type="button"
-            onClick={uploadResult ? handleFinish : onClose}
-            aria-label="Đóng"
-            className="p-1.5 rounded-lg text-[var(--fp-text-muted)] hover:text-white transition-colors"
+            onClick={onClose}
+            className="p-1.5 rounded-[6px] text-[var(--calm-ink-muted)] hover:text-[var(--calm-ink)] hover:bg-[var(--calm-surface-sunken)] transition-colors"
           >
             <X size={20} />
           </button>
         </div>
 
         {/* Content Body */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-6">
+        <div className="flex-1 min-h-0 overflow-y-auto space-y-6">
           {!uploadResult ? (
             /* Bước 1: Chọn và xem danh sách file chuẩn bị upload */
             <div className="space-y-4">
               {/* Drop area */}
               <div
                 onClick={() => fileInputRef.current?.click()}
-                className="border-2 border-dashed border-[var(--fp-border)] hover:border-[var(--fp-accent)] rounded-2xl p-8 text-center cursor-pointer transition-all hover:bg-[var(--fp-bg-base)]/50 group"
+                className="border-2 border-dashed border-[var(--calm-border-control)] hover:border-[var(--calm-navy)] rounded-[10px] bg-[var(--calm-canvas)] p-8 text-center cursor-pointer transition-colors"
               >
                 <input
                   ref={fileInputRef}
@@ -200,13 +201,13 @@ export default function SalaryFilesUploadModal({
                   className="hidden"
                   onChange={handleFileChange}
                 />
-                <div className="w-14 h-14 rounded-2xl bg-slate-800 text-[var(--fp-accent)] flex items-center justify-center mx-auto mb-3 group-hover:scale-110 transition-transform">
+                <div className="w-14 h-14 rounded-[10px] bg-[var(--calm-navy-tint)] text-[var(--calm-navy)] flex items-center justify-center mx-auto mb-3">
                   <Upload size={28} />
                 </div>
-                <p className="text-sm font-semibold text-white mb-1">
+                <p className="text-sm font-semibold text-[var(--calm-ink)] mb-1">
                   Nhấn để chọn file phiếu lương hoặc kéo thả vào đây
                 </p>
-                <p className="text-xs text-[var(--fp-text-muted)]">
+                <p className="text-xs text-[var(--calm-ink-muted)]">
                   Chấp nhận nhiều file cùng lúc: PDF, PNG, JPG, JPEG, WEBP (Tối đa 5MB/file)
                 </p>
               </div>
@@ -214,36 +215,36 @@ export default function SalaryFilesUploadModal({
               {/* Danh sách file đã chọn */}
               {selectedFiles.length > 0 && (
                 <div className="space-y-3">
-                  <div className="flex items-center justify-between text-xs font-semibold text-[var(--fp-text-secondary)]">
+                  <div className="flex items-center justify-between text-xs font-semibold text-[var(--calm-ink-muted)]">
                     <span>Đã chọn {selectedFiles.length} file</span>
                     <button
                       type="button"
                       onClick={() => setSelectedFiles([])}
-                      className="text-red-400 hover:text-red-300 transition-colors"
+                      className="text-[var(--calm-danger-text)] hover:underline transition-colors"
                     >
                       Xóa tất cả
                     </button>
                   </div>
 
-                  <div className="max-h-60 overflow-y-auto space-y-1.5 pr-1 divide-y divide-[var(--fp-border)]/50 rounded-xl border border-[var(--fp-border)] p-2 bg-[var(--fp-bg-base)]/60">
+                  <div className="max-h-60 overflow-y-auto divide-y divide-[var(--calm-line)] rounded-[8px] border border-[var(--calm-line)] bg-[var(--calm-canvas)]">
                     {selectedFiles.map((file, idx) => {
                       const isPdf = file.name.toLowerCase().endsWith('.pdf');
                       const sizeKb = Math.round(file.size / 1024);
                       return (
-                        <div key={idx} className="flex items-center justify-between p-2 text-xs">
+                        <div key={idx} className="flex items-center justify-between gap-3 px-3 py-2 text-xs">
                           <div className="flex items-center gap-2 min-w-0">
                             {isPdf ? (
-                              <FileText size={16} className="text-rose-400 shrink-0" />
+                              <FileText size={16} className="text-[var(--calm-danger-text)] shrink-0" />
                             ) : (
-                              <FileImage size={16} className="text-sky-400 shrink-0" />
+                              <FileImage size={16} className="text-[var(--calm-navy)] shrink-0" />
                             )}
-                            <span className="truncate text-white font-mono">{file.name}</span>
-                            <span className="text-[var(--fp-text-muted)] shrink-0 font-mono">({sizeKb} KB)</span>
+                            <span className="truncate text-[var(--calm-ink)] py-mono">{file.name}</span>
+                            <span className="text-[var(--calm-ink-subtle)] shrink-0 py-mono">({sizeKb} KB)</span>
                           </div>
                           <button
                             type="button"
                             onClick={() => handleRemoveFile(idx)}
-                            className="text-slate-400 hover:text-red-400 p-1 rounded transition-colors shrink-0"
+                            className="py-iconbtn shrink-0"
                           >
                             <Trash2 size={14} />
                           </button>
@@ -258,19 +259,19 @@ export default function SalaryFilesUploadModal({
             /* Bước 2: Hiển thị kết quả ghép file & Ghép thủ công */
             <div className="space-y-6">
               {/* Thống kê nhanh */}
-              <div className="grid grid-cols-2 gap-3">
-                <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400">
-                  <div className="text-xs uppercase font-semibold">Khớp mã NV tự động</div>
-                  <div className="text-2xl font-bold text-white mt-1">
+              <div className="py-kpis">
+                <div className="py-kpi py-kpi--ok">
+                  <div className="py-kpi-k">Khớp mã NV tự động</div>
+                  <div className="py-kpi-v">
                     {uploadResult.matchedCount}{' '}
-                    <span className="text-xs font-normal text-emerald-400">nhân viên</span>
+                    <span className="text-xs font-normal font-sans text-[var(--calm-ink-subtle)]">nhân viên</span>
                   </div>
                 </div>
-                <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-400">
-                  <div className="text-xs uppercase font-semibold">Chưa nhận diện mã NV</div>
-                  <div className="text-2xl font-bold text-white mt-1">
+                <div className="py-kpi py-kpi--warn">
+                  <div className="py-kpi-k">Chưa nhận diện mã NV</div>
+                  <div className="py-kpi-v">
                     {uploadResult.unmatchedCount}{' '}
-                    <span className="text-xs font-normal text-amber-400">file cần ghép tay</span>
+                    <span className="text-xs font-normal font-sans text-[var(--calm-ink-subtle)]">file cần ghép tay</span>
                   </div>
                 </div>
               </div>
@@ -278,7 +279,7 @@ export default function SalaryFilesUploadModal({
               {/* Danh sách chưa khớp cần gán tay */}
               {uploadResult.unmatchedFiles.length > 0 && (
                 <div className="space-y-3">
-                  <div className="flex items-center gap-2 text-sm font-bold text-amber-400">
+                  <div className="flex items-center gap-2 text-sm font-bold text-[var(--calm-warning-text)]">
                     <AlertTriangle size={18} />
                     <span>Các file chưa nhận diện được mã nhân viên:</span>
                   </div>
@@ -289,27 +290,27 @@ export default function SalaryFilesUploadModal({
                       return (
                         <div
                           key={unmatched.tempPath}
-                          className={`p-3.5 rounded-xl border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs transition-colors ${
+                          className={`p-3 rounded-[8px] border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs transition-colors ${
                             isAssigned
-                              ? 'bg-emerald-500/5 border-emerald-500/20'
-                              : 'bg-[var(--fp-bg-base)] border-[var(--fp-border)]'
+                              ? 'bg-[var(--calm-success-tint)] border-transparent'
+                              : 'bg-[var(--calm-canvas)] border-[var(--calm-line)]'
                           }`}
                         >
                           <div className="flex items-center gap-2 min-w-0">
                             {unmatched.fileType === 'pdf' ? (
-                              <FileText size={16} className="text-rose-400 shrink-0" />
+                              <FileText size={16} className="text-[var(--calm-danger-text)] shrink-0" />
                             ) : (
-                              <FileImage size={16} className="text-sky-400 shrink-0" />
+                              <FileImage size={16} className="text-[var(--calm-navy)] shrink-0" />
                             )}
-                            <span className="font-mono text-white font-medium truncate">
+                            <span className="py-mono text-[var(--calm-ink)] font-medium truncate">
                               {unmatched.fileName}
                             </span>
                           </div>
 
                           <div className="flex items-center gap-2 w-full sm:w-auto shrink-0">
                             {isAssigned ? (
-                              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-emerald-500/20 text-emerald-400 font-semibold text-xs border border-emerald-500/30">
-                                <Check size={14} /> Đã gán xong
+                              <span className="calm-chip calm-chip--ok">
+                                <Check size={12} className="align-middle" /> Đã gán xong
                               </span>
                             ) : (
                               <>
@@ -321,7 +322,7 @@ export default function SalaryFilesUploadModal({
                                       [unmatched.tempPath]: { ...prev[unmatched.tempPath], slipId: e.target.value }
                                     }))
                                   }
-                                  className="px-3 py-1.5 bg-slate-900 border border-[var(--fp-border)] rounded-lg text-white text-xs focus:outline-none focus:border-[var(--fp-accent)] max-w-xs"
+                                  className="py-inp max-w-xs"
                                 >
                                   <option value="">-- Chọn nhân viên để gán --</option>
                                   {slips.map((s) => (
@@ -335,7 +336,7 @@ export default function SalaryFilesUploadModal({
                                   type="button"
                                   onClick={() => handleAssignSingle(unmatched)}
                                   disabled={!assignment.slipId || assignment.isAssigning}
-                                  className="px-3 py-1.5 rounded-lg bg-[var(--fp-accent)] hover:bg-[var(--fp-accent)]/80 text-white font-medium text-xs transition-colors disabled:opacity-50 flex items-center gap-1 shrink-0"
+                                  className="calm-btn calm-btn--primary shrink-0"
                                 >
                                   {assignment.isAssigning ? (
                                     <RefreshCw size={12} className="animate-spin" />
@@ -357,7 +358,7 @@ export default function SalaryFilesUploadModal({
               {/* Danh sách đã ghép thành công */}
               {uploadResult.matched.length > 0 && (
                 <div className="space-y-2">
-                  <div className="text-xs font-semibold text-emerald-400 flex items-center gap-1.5">
+                  <div className="text-xs font-semibold text-[var(--calm-success-text)] flex items-center gap-1.5">
                     <CheckCircle2 size={16} />
                     <span>Đã tự động ghép cho {uploadResult.matched.length} nhân viên:</span>
                   </div>
@@ -365,12 +366,12 @@ export default function SalaryFilesUploadModal({
                     {uploadResult.matched.map((m) => (
                       <div
                         key={m.slipId}
-                        className="p-2 rounded-lg bg-[var(--fp-bg-base)] border border-[var(--fp-border)]/60 flex items-center justify-between"
+                        className="px-3 py-2 rounded-[8px] bg-[var(--calm-canvas)] border border-[var(--calm-line)] flex items-center justify-between gap-3"
                       >
-                        <span className="font-semibold text-white">
+                        <span className="font-semibold text-[var(--calm-ink)]">
                           [{m.employeeCode}] {m.fullName}
                         </span>
-                        <span className="font-mono text-slate-400 text-[11px] truncate max-w-xs">
+                        <span className="py-mono text-[var(--calm-ink-subtle)] text-xs truncate max-w-xs">
                           {m.fileName}
                         </span>
                       </div>
@@ -383,13 +384,13 @@ export default function SalaryFilesUploadModal({
         </div>
 
         {/* Footer */}
-        <div className="p-4 border-t border-[var(--fp-border)] flex items-center justify-end gap-3 bg-[var(--fp-bg-base)]/50">
+        <div className="py-modal-foot">
           {!uploadResult ? (
             <>
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 rounded-xl text-xs font-medium text-[var(--fp-text-secondary)] hover:text-white transition-colors"
+                className="calm-btn"
               >
                 Hủy bỏ
               </button>
@@ -397,7 +398,7 @@ export default function SalaryFilesUploadModal({
                 type="button"
                 onClick={handleStartUpload}
                 disabled={selectedFiles.length === 0 || isUploading}
-                className="px-5 py-2 rounded-xl text-xs font-semibold text-white bg-[var(--fp-accent)] hover:bg-[var(--fp-accent)]/80 shadow-lg transition-all disabled:opacity-50 flex items-center gap-2"
+                className="calm-btn calm-btn--primary"
               >
                 {isUploading ? (
                   <>
@@ -416,7 +417,7 @@ export default function SalaryFilesUploadModal({
             <button
               type="button"
               onClick={handleFinish}
-              className="px-6 py-2 rounded-xl text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-500 shadow-lg transition-all flex items-center gap-2"
+              className="calm-btn calm-btn--primary"
             >
               <CheckCircle2 size={15} />
               Hoàn tất & Cập nhật danh sách

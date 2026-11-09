@@ -1,85 +1,59 @@
 'use client';
+import { useSurfaceMotion } from '@/hooks/useSurfaceMotion';
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { authFetch, getUserInfo } from '@/lib/auth';
-import {
-  History,
-  Search,
-  Filter,
-  RotateCcw,
-  Calendar,
-  AlertCircle,
-  Info,
-  ChevronRight,
-  User,
-  ShieldAlert,
-  Loader2
-} from 'lucide-react';
-import AuditLogDetailDrawer, {
-  AuditLogItem,
-  ACTION_CONFIG,
-  formatDateTimeVN
-} from '@/components/AuditLogDetailDrawer';
+import { RotateCcw, ChevronRight, Loader2 } from 'lucide-react';
+import AuditLogDetailDrawer from '@/components/AuditLogDetailDrawer';
 import { LucianAuditTableSkeleton } from '@/components/ui/LucianBloomSkeleton';
 import LucianEmptySearchState from '@/components/ui/LucianEmptySearchState';
-import { LucianCustomSelect } from '@/components/ui/LucianCustomSelect';
-import { EmptyState } from '@/components/ui/EmptyState3D';
+import { StateBlock } from '@/components/calm/StateBlock';
+import { Chip } from '@/components/calm/Chip';
+import { SysHead } from '@/components/calm/sys/SysHead';
+import VisualGuide from '@/components/guide/VisualGuide';
+import {
+  AUDIT_ALLOWED_ROLES,
+  RANGE_ERROR_MESSAGE,
+  actionPresentation,
+  actorInitial,
+  actorOptionLabel,
+  bannerScopeByRole,
+  buildAuditQuery,
+  buildFilterSuggestions,
+  canViewAuditLog,
+  exceedsMaxRange,
+  filterActorAccounts,
+  formatDateTimeVN,
+  getActionOptionsByRole,
+  hasActiveFilters,
+  presetRange,
+  type AccountOption,
+  type AuditLogItem,
+  type DatePreset,
+} from '@/components/calm/sys/auditLogic';
+import '@/components/calm/sys/calm-sys.css';
+import { accentFor } from '@/components/calm/accent';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
-interface AccountOption {
-  id: string;
-  username: string;
-  fullName?: string | null;
-  role?: string;
-}
+// SY-H-02: import giữ nguyên như hôm nay (không render) — mô hình chip SY-025 vẫn ĐANG HỎNG.
+void LucianEmptySearchState;
 
-function getActionOptionsByRole(role?: string): Array<{ value: string; label: string }> {
-  const isIt = role === 'IT';
-  const isSuperAdmin = role === 'SUPER_ADMIN';
-
-  const options: Array<{ value: string; label: string }> = [
-    { value: 'ALL', label: 'Tất cả hành động' }
-  ];
-
-  // Quản lý tài khoản: SUPER_ADMIN và IT
-  if (isIt || isSuperAdmin) {
-    options.push(
-      { value: 'USER_CREATE', label: 'Tạo tài khoản' },
-      { value: 'USER_LOCK', label: 'Khóa tài khoản' },
-      { value: 'USER_UNLOCK', label: 'Mở khóa tài khoản' },
-      { value: 'USER_ROLE_CHANGE', label: 'Đổi vai trò' }
-    );
-
-    // Đặt lại mật khẩu: CHỈ IT được thấy
-    if (isIt) {
-      options.push({ value: 'USER_PASSWORD_RESET', label: 'Đặt lại mật khẩu' });
-    }
-
-    options.push({ value: 'USER_DELETE', label: 'Xóa tài khoản' });
-  }
-
-  // Nghiệp vụ: IT, SUPER_ADMIN, ADMIN đều được thấy
-  options.push(
-    { value: 'LEAVE_APPROVE', label: 'Duyệt đơn nghỉ phép' },
-    { value: 'LEAVE_REJECT', label: 'Từ chối đơn nghỉ phép' },
-    { value: 'LEAVE_BULK_APPROVED', label: 'Duyệt hàng loạt đơn' },
-    { value: 'LEAVE_BULK_REJECTED', label: 'Từ chối hàng loạt đơn' },
-    { value: 'GEOFENCE_CREATE', label: 'Tạo vùng chấm công' },
-    { value: 'GEOFENCE_UPDATE', label: 'Cập nhật vùng chấm công' },
-    { value: 'GEOFENCE_DELETE', label: 'Xóa vùng chấm công' }
-  );
-
-  return options;
-}
+const PRESETS: Array<{ value: DatePreset; label: string }> = [
+  { value: 'today', label: 'Hôm nay' },
+  { value: '7days', label: '7 ngày qua' },
+  { value: '30days', label: '30 ngày qua' },
+  { value: 'custom', label: 'Tùy chọn' },
+];
 
 export default function AuditLogPage() {
   const router = useRouter();
   const [userInfo, setUserInfo] = useState<{ username: string; role: string } | null>(null);
+  const [deniedRole, setDeniedRole] = useState<string | null>(null);
 
   // Filter states
-  const [datePreset, setDatePreset] = useState<'today' | '7days' | '30days' | 'custom'>('7days');
+  const [datePreset, setDatePreset] = useState<DatePreset>('7days');
   const [fromDate, setFromDate] = useState<string>('');
   const [toDate, setToDate] = useState<string>('');
   const [selectedAction, setSelectedAction] = useState<string>('ALL');
@@ -93,6 +67,8 @@ export default function AuditLogPage() {
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [hasMore, setHasMore] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(true);
+  const motionScope = useRef<HTMLDivElement>(null);
+  useSurfaceMotion(motionScope, !loading, 'audit');
   const [loadingMore, setLoadingMore] = useState<boolean>(false);
   const [serverError, setServerError] = useState<string | null>(null);
 
@@ -100,40 +76,25 @@ export default function AuditLogPage() {
   const [selectedLog, setSelectedLog] = useState<AuditLogItem | null>(null);
   const [isDrawerOpen, setIsDrawerOpen] = useState<boolean>(false);
 
-  // Calculate default dates for presets in local / VN time
-  const applyPreset = useCallback((preset: 'today' | '7days' | '30days' | 'custom') => {
+  // Calculate default dates for presets in local / VN time (SY-016…019)
+  const applyPreset = useCallback((preset: DatePreset) => {
     setDatePreset(preset);
-    const now = new Date();
-    const formatDate = (d: Date) => {
-      const year = d.getFullYear();
-      const month = String(d.getMonth() + 1).padStart(2, '0');
-      const day = String(d.getDate()).padStart(2, '0');
-      return `${year}-${month}-${day}`;
-    };
-
-    const to = formatDate(now);
-    if (preset === 'today') {
-      setFromDate(to);
-      setToDate(to);
-    } else if (preset === '7days') {
-      const from = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-      setFromDate(formatDate(from));
-      setToDate(to);
-    } else if (preset === '30days') {
-      const from = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
-      setFromDate(formatDate(from));
-      setToDate(to);
+    const range = presetRange(preset, new Date());
+    if (range) {
+      setFromDate(range.from);
+      setToDate(range.to);
     }
   }, []);
 
-  // Check auth and initial preset
+  // Check auth and initial preset (SY-010): không có user → /login; vai trò ngoài danh sách → chặn render + về /
   useEffect(() => {
     const user = getUserInfo();
     if (!user) {
       router.push('/login');
       return;
     }
-    if (!['ADMIN', 'SUPER_ADMIN', 'IT'].includes(user.role)) {
+    if (!canViewAuditLog(user.role)) {
+      setDeniedRole(user.role);
       router.push('/');
       return;
     }
@@ -141,7 +102,7 @@ export default function AuditLogPage() {
     applyPreset('7days');
   }, [router, applyPreset]);
 
-  // Fetch accounts for filter dropdown
+  // Fetch accounts for filter dropdown (SY-023, SY-EP-15): lỗi nạp bị nuốt im lặng
   useEffect(() => {
     async function loadAccounts() {
       try {
@@ -154,7 +115,7 @@ export default function AuditLogPage() {
                 id: u.id,
                 username: u.username,
                 fullName: u.fullName,
-                role: u.role
+                role: u.role,
               }))
             );
           }
@@ -166,22 +127,17 @@ export default function AuditLogPage() {
     loadAccounts();
   }, []);
 
-  // Fetch audit logs
+  // Fetch audit logs (SY-027)
   const fetchLogs = useCallback(
     async (cursor?: string | null, isAppend = false) => {
       if (!fromDate || !toDate) return;
 
-      // Validate 90 days range on client side before sending
-      const fDate = new Date(fromDate);
-      const tDate = new Date(toDate);
-      if (!isNaN(fDate.getTime()) && !isNaN(tDate.getTime())) {
-        const diffDays = (tDate.getTime() - fDate.getTime()) / (1000 * 60 * 60 * 24);
-        if (diffDays > 90) {
-          setServerError('Khoảng thời gian tra cứu không được vượt quá 90 ngày. Vui lòng chọn lại.');
-          setLoading(false);
-          setLoadingMore(false);
-          return;
-        }
+      // Validate 90 days range on client side before sending (SY-026)
+      if (exceedsMaxRange(fromDate, toDate)) {
+        setServerError(RANGE_ERROR_MESSAGE);
+        setLoading(false);
+        setLoadingMore(false);
+        return;
       }
 
       if (isAppend) {
@@ -192,20 +148,7 @@ export default function AuditLogPage() {
       setServerError(null);
 
       try {
-        const params = new URLSearchParams();
-        params.set('from', fromDate);
-        params.set('to', toDate);
-        params.set('limit', '20');
-        if (selectedAction !== 'ALL') {
-          params.set('action', selectedAction);
-        }
-        if (selectedActorId !== 'ALL') {
-          params.set('actorId', selectedActorId);
-        }
-        if (cursor) {
-          params.set('cursor', cursor);
-        }
-
+        const params = buildAuditQuery({ fromDate, toDate, selectedAction, selectedActorId, cursor });
         const res = await authFetch(`${API_URL}/api/v1/admin/audit-logs?${params.toString()}`);
         if (!res.ok) {
           const errData = await res.json().catch(() => ({}));
@@ -235,427 +178,323 @@ export default function AuditLogPage() {
     [fromDate, toDate, selectedAction, selectedActorId]
   );
 
-  // Trigger initial query whenever filters change
+  // Trigger initial query whenever filters change (SY-028)
   useEffect(() => {
     if (fromDate && toDate) {
       fetchLogs(null, false);
     }
   }, [fromDate, toDate, selectedAction, selectedActorId, fetchLogs]);
 
-  // Load more items
+  // Load more items (SY-034)
   const handleLoadMore = () => {
     if (nextCursor && !loadingMore) {
       fetchLogs(nextCursor, true);
     }
   };
 
-  // Reset filters
+  // Reset filters (SY-024)
   const handleResetFilters = () => {
     setSelectedAction('ALL');
     setSelectedActorId('ALL');
     applyPreset('7days');
   };
 
-  const auditFilterSuggestions = useMemo(() => {
-    const list: Array<{
-      filterKey: string;
-      label: string;
-      onRemove: () => void;
-    }> = [];
-
-    if (selectedAction !== 'ALL') {
-      const opt = getActionOptionsByRole(userInfo?.role).find((o) => o.value === selectedAction);
-      list.push({
-        filterKey: 'action',
-        label: opt ? `Hành động: ${opt.label}` : `Hành động: ${selectedAction}`,
-        onRemove: () => setSelectedAction('ALL'),
-      });
-    }
-
-    if (selectedActorId !== 'ALL') {
-      const actor = accounts.find((a) => a.id === selectedActorId);
-      list.push({
-        filterKey: 'actor',
-        label: actor ? `Người thực hiện: @${actor.username}` : `Người thực hiện: ${selectedActorId}`,
-        onRemove: () => setSelectedActorId('ALL'),
-      });
-    }
-
-    if (datePreset !== '7days') {
-      list.push({
-        filterKey: 'date',
-        label: `Khoảng ngày: ${fromDate} ~ ${toDate}`,
-        onRemove: () => applyPreset('7days'),
-      });
-    }
-
-    return list;
-  }, [selectedAction, selectedActorId, datePreset, fromDate, toDate, userInfo, accounts, applyPreset]);
+  // SY-025 (ĐANG HỎNG, giữ nguyên): tính bằng useMemo nhưng KHÔNG render
+  const auditFilterSuggestions = useMemo(
+    () =>
+      buildFilterSuggestions({
+        selectedAction,
+        selectedActorId,
+        datePreset,
+        fromDate,
+        toDate,
+        role: userInfo?.role,
+        accounts,
+        onClearAction: () => setSelectedAction('ALL'),
+        onClearActor: () => setSelectedActorId('ALL'),
+        onResetDate: () => applyPreset('7days'),
+      }),
+    [selectedAction, selectedActorId, datePreset, fromDate, toDate, userInfo, accounts, applyPreset]
+  );
+  void auditFilterSuggestions;
 
   const handleRowClick = (log: AuditLogItem) => {
     setSelectedLog(log);
     setIsDrawerOpen(true);
   };
 
-  return (
-    <div className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-7xl mx-auto">
-      {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-2xl bg-[var(--fp-accent)]/10 text-[var(--fp-accent)] border border-[var(--fp-accent)]/20 shadow-sm">
-              <History size={24} />
-            </div>
-            <div>
-              <h1 className="text-xl sm:text-2xl font-bold text-[var(--fp-text-primary)] tracking-tight">
-                Nhật ký thao tác (Audit Log)
-              </h1>
-              <p className="text-xs sm:text-sm text-[var(--fp-text-muted)]">
-                Theo dõi và tra cứu toàn bộ hoạt động quản trị trong tổ chức
-              </p>
-            </div>
-          </div>
-        </div>
+  const filtersActive = hasActiveFilters(selectedAction, selectedActorId, datePreset);
+  const actionOptions = getActionOptionsByRole(userInfo?.role);
+  const actorOptions = filterActorAccounts(accounts, userInfo?.role);
 
-        <button
-          onClick={() => fetchLogs(null, false)}
-          disabled={loading}
-          className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold text-[var(--fp-text-muted)] hover:text-[var(--fp-text-primary)] bg-[var(--fp-bg-panel)] hover:bg-[var(--fp-bg-hover)] border border-[var(--fp-border)] transition-all shadow-sm disabled:opacity-50"
-        >
-          <RotateCcw size={14} className={loading ? 'animate-spin' : ''} />
-          <span>Làm mới</span>
-        </button>
+  // SY-010: vai trò ngoài ADMIN / SUPER_ADMIN / IT → trạng thái "Không có quyền" chặn render (đang chuyển về Bảng điều khiển)
+  if (deniedRole) {
+    return (
+      <div className="sys-page">
+        <div className="sys-page-inner" style={{ maxWidth: 640 }}>
+          <StateBlock
+            kind="forbidden"
+            message={`Bạn không có quyền truy cập nhật ký thao tác. Vai trò ${deniedRole} không được xem mục này. Chỉ ${AUDIT_ALLOWED_ROLES.join(', ')}.`}
+            actionLabel="Về Bảng điều khiển"
+            actionHref="/"
+          />
+        </div>
       </div>
+    );
+  }
 
-      {/* Role Notice Banner (IT không ghi chú; SUPER_ADMIN/ADMIN có ghi chú bản rút gọn) */}
-      {userInfo && userInfo.role !== 'IT' && (
-        <div className="p-4 rounded-2xl border border-blue-500/20 bg-blue-500/5 flex items-start gap-3">
-          <Info size={18} className="text-blue-500 shrink-0 mt-0.5" />
-          <div className="text-xs sm:text-sm text-[var(--fp-text-primary)] leading-relaxed">
-            <span className="font-semibold text-blue-500">Lưu ý:</span> Bạn đang xem bản rút gọn.
-          </div>
-        </div>
-      )}
-
-      {/* Server Error Alert */}
-      {serverError && (
-        <div className="p-4 rounded-2xl border border-red-500/20 bg-red-500/5 flex items-start gap-3">
-          <AlertCircle size={18} className="text-red-500 shrink-0 mt-0.5" />
-          <div className="flex-1 text-xs sm:text-sm text-red-500 font-medium">
-            {serverError}
-          </div>
-          <button
-            onClick={() => setServerError(null)}
-            className="text-xs text-red-400 hover:text-red-600 font-semibold underline"
-          >
-            Đóng
-          </button>
-        </div>
-      )}
-
-      {/* Filter Card */}
-      <div className="p-4 sm:p-5 rounded-2xl border border-[var(--fp-border)] bg-[var(--fp-bg-panel)] shadow-sm space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--fp-border)]/60">
-          <div className="flex items-center gap-2 text-xs font-bold text-[var(--fp-text-muted)] uppercase tracking-wider">
-            <Filter size={14} />
-            <span>Bộ lọc tra cứu</span>
-          </div>
-
-          {/* Date Presets */}
-          <div className="inline-flex p-1 rounded-xl bg-[var(--fp-bg-base)] border border-[var(--fp-border)] text-xs">
+  return (
+    <div ref={motionScope} data-fp-motion-scope className="sys-page">
+      <div className="sys-page-inner">
+        {/* SY-011, SY-012 */}
+        <SysHead
+          title="Nhật ký thao tác (Audit Log)"
+          subtitle="Theo dõi và tra cứu toàn bộ hoạt động quản trị trong tổ chức"
+          actions={
+            <>
+            <VisualGuide area="audit" />
             <button
-              onClick={() => applyPreset('today')}
-              className={`px-3 py-1 rounded-lg font-medium transition-all ${
-                datePreset === 'today'
-                  ? 'bg-[var(--fp-bg-panel)] text-[var(--fp-accent)] shadow-sm font-semibold'
-                  : 'text-[var(--fp-text-muted)] hover:text-[var(--fp-text-primary)]'
-              }`}
+              type="button"
+              className="calm-btn"
+              onClick={() => fetchLogs(null, false)}
+              disabled={loading}
+              aria-label="Làm mới, tải lại trang 1 với bộ lọc hiện tại"
             >
-              Hôm nay
+              <RotateCcw size={16} className={loading ? 'sys-spin' : ''} aria-hidden="true" />
+              <span>{loading ? 'Đang tải…' : 'Làm mới'}</span>
             </button>
-            <button
-              onClick={() => applyPreset('7days')}
-              className={`px-3 py-1 rounded-lg font-medium transition-all ${
-                datePreset === '7days'
-                  ? 'bg-[var(--fp-bg-panel)] text-[var(--fp-accent)] shadow-sm font-semibold'
-                  : 'text-[var(--fp-text-muted)] hover:text-[var(--fp-text-primary)]'
-              }`}
-            >
-              7 ngày qua
-            </button>
-            <button
-              onClick={() => applyPreset('30days')}
-              className={`px-3 py-1 rounded-lg font-medium transition-all ${
-                datePreset === '30days'
-                  ? 'bg-[var(--fp-bg-panel)] text-[var(--fp-accent)] shadow-sm font-semibold'
-                  : 'text-[var(--fp-text-muted)] hover:text-[var(--fp-text-primary)]'
-              }`}
-            >
-              30 ngày qua
-            </button>
-            <button
-              onClick={() => setDatePreset('custom')}
-              className={`px-3 py-1 rounded-lg font-medium transition-all ${
-                datePreset === 'custom'
-                  ? 'bg-[var(--fp-bg-panel)] text-[var(--fp-accent)] shadow-sm font-semibold'
-                  : 'text-[var(--fp-text-muted)] hover:text-[var(--fp-text-primary)]'
-              }`}
-            >
-              Tùy chọn
-            </button>
-          </div>
-        </div>
+            </>
+          }
+        />
 
-        {/* Filter Inputs Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          {/* From Date */}
-          <div>
-            <label className="block text-xs font-medium text-[var(--fp-text-muted)] mb-1">
-              Từ ngày (Giờ VN)
-            </label>
-            <div className="relative">
-              <Calendar
-                size={14}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--fp-text-muted)] pointer-events-none"
-              />
+        {/* SY-013: IT không ghi chú; SUPER_ADMIN/ADMIN thấy bản rút gọn (câu phạm vi theo vai trò, logic không đổi) */}
+        {userInfo && userInfo.role !== 'IT' && (
+          <div className="sys-alert sys-alert--warn" role="status">
+            <span className="sys-alert-title">Lưu ý: Bạn đang xem bản rút gọn.</span>
+            <span className="sys-alert-body">{bannerScopeByRole(userInfo.role)}</span>
+          </div>
+        )}
+
+        {/* SY-014: lỗi server / 90 ngày; dữ liệu cũ vẫn hiện; "Làm mới" là thử lại */}
+        {serverError && (
+          <div className="sys-alert" role="alert">
+            <span className="sys-alert-title">Không thể tải nhật ký thao tác</span>
+            <span className="sys-alert-body">{serverError}</span>
+            <button type="button" className="calm-btn calm-btn--sm" onClick={() => setServerError(null)}>Đóng</button>
+          </div>
+        )}
+
+        {/* SY-015…SY-024: Bộ lọc tra cứu */}
+        <section className="sys-card sys-card--pad sys-stack" aria-labelledby="audit-filter-title" style={{ gap: 12 }}>
+          <div className="sys-row sys-row--between">
+            <h2 id="audit-filter-title" className="sys-card-title">Bộ lọc tra cứu</h2>
+            <div className="sys-seg" role="group" aria-label="Khoảng ngày nhanh">
+              {PRESETS.map((p) => (
+                <button
+                  key={p.value}
+                  type="button"
+                  aria-pressed={datePreset === p.value}
+                  onClick={() => (p.value === 'custom' ? setDatePreset('custom') : applyPreset(p.value))}
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div data-fp-motion="cards" className="sys-filters">
+            <div>
+              <label className="sys-lbl" htmlFor="audit-from">Từ ngày (Giờ VN)</label>
               <input
+                id="audit-from"
                 type="date"
+                className="sys-inp sys-inp--mono"
                 value={fromDate}
                 onChange={(e) => {
                   setFromDate(e.target.value);
                   setDatePreset('custom');
                 }}
-                className="w-full h-9 pl-9 pr-3 rounded-xl border border-[var(--fp-border)] bg-[var(--fp-bg-base)] text-xs text-[var(--fp-text-primary)] focus:outline-none focus:border-[var(--fp-accent)] focus:ring-1 focus:ring-[var(--fp-accent)] transition-all font-mono"
               />
             </div>
-          </div>
-
-          {/* To Date */}
-          <div>
-            <label className="block text-xs font-medium text-[var(--fp-text-muted)] mb-1">
-              Đến ngày (Tối đa 90 ngày)
-            </label>
-            <div className="relative">
-              <Calendar
-                size={14}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--fp-text-muted)] pointer-events-none"
-              />
+            <div>
+              <label className="sys-lbl" htmlFor="audit-to">Đến ngày (Tối đa 90 ngày)</label>
               <input
+                id="audit-to"
                 type="date"
+                className="sys-inp sys-inp--mono"
                 value={toDate}
                 onChange={(e) => {
                   setToDate(e.target.value);
                   setDatePreset('custom');
                 }}
-                className="w-full h-9 pl-9 pr-3 rounded-xl border border-[var(--fp-border)] bg-[var(--fp-bg-base)] text-xs text-[var(--fp-text-primary)] focus:outline-none focus:border-[var(--fp-accent)] focus:ring-1 focus:ring-[var(--fp-accent)] transition-all font-mono"
               />
+            </div>
+            <div>
+              <label className="sys-lbl" htmlFor="audit-action">Loại thao tác</label>
+              <select
+                id="audit-action"
+                className="sys-inp"
+                aria-label="Lọc theo loại thao tác"
+                value={selectedAction}
+                onChange={(e) => setSelectedAction(e.target.value)}
+              >
+                {actionOptions.map((o) => (
+                  <option key={o.value} value={o.value}>{o.label}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="sys-lbl" htmlFor="audit-actor">Người thực hiện</label>
+              <select
+                id="audit-actor"
+                className="sys-inp"
+                aria-label="Lọc theo người thực hiện"
+                value={selectedActorId}
+                onChange={(e) => setSelectedActorId(e.target.value)}
+              >
+                <option value="ALL">Tất cả người thực hiện</option>
+                {actorOptions.map((acc) => (
+                  <option key={acc.id} value={acc.id}>{actorOptionLabel(acc)}</option>
+                ))}
+              </select>
             </div>
           </div>
 
-          {/* Action Filter */}
-          <div>
-            <label className="block text-xs font-medium text-[var(--fp-text-muted)] mb-1">
-              Loại thao tác
-            </label>
-            <LucianCustomSelect
-              value={selectedAction}
-              onChange={setSelectedAction}
-              options={getActionOptionsByRole(userInfo?.role)}
-              ariaLabel="Lọc theo loại thao tác"
-            />
+          <div className="sys-row">
+            <span className="sys-caption">Mặc định khi mở: 7 ngày qua. Đổi bộ lọc tự tải lại trang 1; không tự làm mới.</span>
+            <span className="sys-spacer" />
+            {filtersActive && (
+              <button type="button" className="sys-linkbtn" onClick={handleResetFilters}>Xóa tất cả bộ lọc</button>
+            )}
           </div>
+        </section>
 
-          {/* Actor Filter */}
-          <div>
-            <label className="block text-xs font-medium text-[var(--fp-text-muted)] mb-1">
-              Người thực hiện
-            </label>
-            <LucianCustomSelect
-              value={selectedActorId}
-              onChange={setSelectedActorId}
-              options={[
-                { value: 'ALL', label: 'Tất cả người thực hiện' },
-                ...accounts
-                  .filter((acc) => {
-                    if (userInfo?.role === 'IT') return true;
-                    return acc.role !== 'IT';
-                  })
-                  .map((acc) => ({
-                    value: acc.id,
-                    label: acc.fullName ? `${acc.fullName} (@${acc.username})` : `@${acc.username}`,
-                  })),
-              ]}
-              ariaLabel="Lọc theo người thực hiện"
-            />
-          </div>
-        </div>
-
-        {/* Clear Filters Link */}
-        {(selectedAction !== 'ALL' || selectedActorId !== 'ALL' || datePreset !== '7days') && (
-          <div className="flex justify-end pt-1">
-            <button
-              onClick={handleResetFilters}
-              className="text-xs text-[var(--fp-accent)] hover:underline font-medium"
-            >
-              Xóa tất cả bộ lọc
-            </button>
-          </div>
-        )}
-      </div>
-
-      {/* Main Table Card */}
-      <div className="rounded-2xl border border-[var(--fp-border)] bg-[var(--fp-bg-panel)] shadow-sm overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-[var(--fp-bg-base)] text-[var(--fp-text-muted)] uppercase tracking-wider font-semibold border-b border-[var(--fp-border)]">
-              <tr>
-                <th className="py-3 px-4 w-44">Thời gian</th>
-                <th className="py-3 px-4 w-52">Người thực hiện</th>
-                <th className="py-3 px-4 w-48">Hành động</th>
-                <th className="py-3 px-4">Đối tượng</th>
-                <th className="py-3 px-4 w-32">Địa chỉ IP</th>
-                <th className="py-3 px-4 w-24 text-right">Chi tiết</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[var(--fp-border)]">
-              {loading ? (
-                <LucianAuditTableSkeleton rows={6} />
-              ) : logs.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="py-12 px-4">
-                    <EmptyState
-                      illustration="/illustrations/ControlPanelScreen-Metal-V-L-Stone200.svg"
-                      illustrationHeight={150}
-                      title="Không tìm thấy nhật ký thao tác"
-                      description="Không có sự kiện ghi nhận nào khớp với khoảng thời gian hoặc bộ lọc đã chọn."
-                      action={
-                        (selectedAction !== 'ALL' || selectedActorId !== 'ALL' || datePreset !== '7days') ? (
-                          <button
-                            type="button"
-                            onClick={handleResetFilters}
-                            className="px-3.5 py-1.5 rounded-xl text-xs font-medium bg-[var(--fp-accent-orange,#fa5d19)] text-white hover:opacity-90 transition-opacity"
-                          >
-                            Xóa tất cả bộ lọc
-                          </button>
-                        ) : undefined
-                      }
-                    />
-                  </td>
-                </tr>
-              ) : (
-                // Real Data Rows
-                logs.map((log) => {
-                  const actionCfg = ACTION_CONFIG[log.action] || {
-                    label: log.action,
-                    color: 'text-[var(--fp-text-muted)]',
-                    badgeClass: 'bg-[var(--fp-border)]/50 text-[var(--fp-text-muted)] border-[var(--fp-border)]'
-                  };
-
-                  return (
-                    <tr
-                      key={log.id}
-                      onClick={() => handleRowClick(log)}
-                      className="hover:bg-[var(--fp-bg-hover)] transition-colors cursor-pointer group"
-                    >
-                      {/* Timestamp */}
-                      <td className="py-3.5 px-4 font-mono text-[var(--fp-text-muted)] whitespace-nowrap">
-                        {formatDateTimeVN(log.timestamp)}
-                      </td>
-
-                      {/* Actor */}
-                      <td className="py-3.5 px-4">
-                        {log.actor ? (
-                          <div className="flex items-center gap-2">
-                            <div className="w-6 h-6 rounded-full bg-[var(--fp-accent)]/10 text-[var(--fp-accent)] flex items-center justify-center font-bold text-[10px] overflow-hidden border border-[var(--fp-accent)]/20 shrink-0">
-                              {log.actor.avatarUrl ? (
-                                <img src={log.actor.avatarUrl} alt="avatar" className="w-full h-full object-cover" />
-                              ) : (
-                                (log.actor.fullName || log.actor.username || 'U')[0].toUpperCase()
-                              )}
-                            </div>
-                            <span className="font-medium text-[var(--fp-text-primary)] truncate max-w-[140px]" title={log.actor.fullName || log.actor.username}>
-                              {log.actor.fullName || log.actor.username}
-                            </span>
-                          </div>
-                        ) : (
-                          <span className="text-[var(--fp-text-muted)] italic">Hệ thống</span>
-                        )}
-                      </td>
-
-                      {/* Action */}
-                      <td className="py-3.5 px-4 whitespace-nowrap">
-                        <span
-                          className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium border ${actionCfg.badgeClass}`}
-                        >
-                          {actionCfg.label}
-                        </span>
-                      </td>
-
-                      {/* Resource */}
-                      <td className="py-3.5 px-4 text-[var(--fp-text-muted)] truncate max-w-xs">
-                        <span className="font-medium text-[var(--fp-text-primary)] mr-1">
-                          {log.resourceType}
-                        </span>
-                        {log.resourceId && (
-                          <code className="text-[10px] font-mono bg-[var(--fp-bg-base)] px-1.5 py-0.5 rounded border border-[var(--fp-border)]">
-                            {log.resourceId.slice(0, 8)}...
-                          </code>
-                        )}
-                      </td>
-
-                      {/* IP Address */}
-                      <td className="py-3.5 px-4 font-mono text-[var(--fp-text-muted)] whitespace-nowrap">
-                        {log.ipAddress || '—'}
-                      </td>
-
-                      {/* Actions */}
-                      <td className="py-3.5 px-4 text-right">
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleRowClick(log);
-                          }}
-                          className="inline-flex items-center gap-1 text-[var(--fp-accent)] hover:underline font-medium text-xs group-hover:translate-x-0.5 transition-transform"
-                        >
-                          <span>Xem</span>
-                          <ChevronRight size={14} />
-                        </button>
-                      </td>
+        {/* SY-029…SY-039: bảng (cuộn ngang) · SY-032 khung xương · SY-033 trống · SY-034 trang kế */}
+        {!loading && logs.length === 0 ? (
+          <StateBlock
+            kind="empty"
+            title="Không tìm thấy nhật ký thao tác"
+            message="Không có sự kiện ghi nhận nào khớp với khoảng thời gian hoặc bộ lọc đã chọn."
+            actionLabel={filtersActive ? 'Xóa tất cả bộ lọc' : undefined}
+            onAction={filtersActive ? handleResetFilters : undefined}
+            className="sys-center"
+          />
+        ) : (
+          <section className="sys-card" aria-labelledby="audit-table-title" aria-busy={loading || undefined}>
+            <h2 id="audit-table-title" className="sys-sr-only">Bảng nhật ký thao tác</h2>
+            <>
+              <div className="sys-table-wrap">
+                <table className="sys-table" style={{ minWidth: 960 }}>
+                  <thead>
+                    <tr>
+                      <th scope="col">Thời gian</th>
+                      <th scope="col">Người thực hiện</th>
+                      <th scope="col">Hành động</th>
+                      <th scope="col">Đối tượng</th>
+                      <th scope="col">Địa chỉ IP</th>
+                      <th scope="col" className="num">Chi tiết</th>
                     </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
+                  </thead>
+                  <tbody>
+                    {loading ? (
+                      <LucianAuditTableSkeleton rows={6} />
+                    ) : (
+                      logs.map((log) => {
+                        const actionCfg = actionPresentation(log.action);
+                        const when = formatDateTimeVN(log.timestamp);
+                        const selected = isDrawerOpen && selectedLog?.id === log.id;
+                        return (
+                          <tr
+                            key={log.id}
+                            onClick={() => handleRowClick(log)}
+                            className={`is-clickable${selected ? ' is-selected' : ''}`}
+                          >
+                            <td className="sys-nowrap">
+                              <button
+                                type="button"
+                                className="sys-rowbtn sys-mono"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleRowClick(log);
+                                }}
+                                aria-label={`Mở chi tiết bản ghi ${log.action} lúc ${when}`}
+                              >
+                                {when}
+                              </button>
+                            </td>
+                            <td className="sys-nowrap">
+                              {log.actor ? (
+                                <span className="sys-row" style={{ flexWrap: 'nowrap' }}>
+                                  <span className="sys-av calm-acc calm-acc-avatar" data-accent={accentFor(log.actor.username || log.actor.fullName)} aria-hidden="true">
+                                    {log.actor.avatarUrl ? <img src={log.actor.avatarUrl} alt="" /> : actorInitial(log.actor)}
+                                  </span>
+                                  <span className="sys-truncate sys-strong" style={{ maxWidth: 140 }} title={log.actor.fullName || log.actor.username}>
+                                    {log.actor.fullName || log.actor.username}
+                                  </span>
+                                </span>
+                              ) : (
+                                <span className="sys-muted sys-italic">Hệ thống</span>
+                              )}
+                            </td>
+                            <td className="sys-nowrap">
+                              <Chip tone={actionCfg.tone}>{actionCfg.label}</Chip>
+                            </td>
+                            <td className="sys-truncate" style={{ maxWidth: 280 }}>
+                              <span className="sys-strong">{log.resourceType}</span>{' '}
+                              {log.resourceId && <code className="sys-code">{log.resourceId.slice(0, 8)}...</code>}
+                            </td>
+                            <td className="sys-nowrap sys-mono sys-muted">{log.ipAddress || '—'}</td>
+                            <td className="num sys-nowrap">
+                              <button
+                                type="button"
+                                className="calm-btn calm-btn--sm"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleRowClick(log);
+                                }}
+                                aria-label={`Xem chi tiết bản ghi ${log.action}`}
+                              >
+                                <span>Xem</span>
+                                <ChevronRight size={14} aria-hidden="true" />
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
 
-        {/* Load More Button Section */}
-        {hasMore && !loading && (
-          <div className="p-4 border-t border-[var(--fp-border)] bg-[var(--fp-bg-base)]/50 flex justify-center">
-            <button
-              onClick={handleLoadMore}
-              disabled={loadingMore}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-semibold text-[var(--fp-text-primary)] bg-[var(--fp-bg-panel)] hover:bg-[var(--fp-bg-hover)] border border-[var(--fp-border)] transition-all shadow-sm disabled:opacity-50"
-            >
-              {loadingMore ? (
-                <>
-                  <Loader2 size={14} className="animate-spin text-[var(--fp-accent)]" />
-                  <span>Đang tải thêm...</span>
-                </>
-              ) : (
-                <span>Xem thêm các thao tác cũ hơn</span>
+              {!loading && (
+                <div className="sys-card-foot">
+                  <span>
+                    Hiện {logs.length} bản ghi trong khoảng {fromDate} → {toDate} · 20 dòng/trang (con trỏ theo thời gian, mới nhất trước)
+                  </span>
+                  <span className="sys-spacer" />
+                  {hasMore ? (
+                    <button type="button" className="calm-btn" onClick={handleLoadMore} disabled={loadingMore}>
+                      {loadingMore ? (
+                        <>
+                          <Loader2 size={14} className="sys-spin" aria-hidden="true" />
+                          <span>Đang tải thêm...</span>
+                        </>
+                      ) : (
+                        <span>Xem thêm các thao tác cũ hơn</span>
+                      )}
+                    </button>
+                  ) : (
+                    <span>Đã hiện hết trong khoảng đã chọn</span>
+                  )}
+                </div>
               )}
-            </button>
-          </div>
+            </>
+          </section>
         )}
-      </div>
 
-      {/* Slide-over Drawer for Log Detail */}
-      <AuditLogDetailDrawer
-        isOpen={isDrawerOpen}
-        onClose={() => setIsDrawerOpen(false)}
-        log={selectedLog}
-      />
+        {/* SY-040…SY-049: Drawer chi tiết */}
+        <AuditLogDetailDrawer isOpen={isDrawerOpen} onClose={() => setIsDrawerOpen(false)} log={selectedLog} />
+      </div>
     </div>
   );
 }

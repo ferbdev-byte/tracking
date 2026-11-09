@@ -1,4 +1,5 @@
 import express from 'express';
+import compression from 'compression';
 import cors from 'cors';
 import { createServer } from 'http';
 import { Server } from 'socket.io';
@@ -69,6 +70,14 @@ app.use(helmet({
 // 2. CORS
 app.use(cors(corsOptions));
 
+// 2.5 Bank provider webhooks: raw body, authenticated per connection (must precede the JSON parser)
+import bankWebhookRouter from './routes/bankWebhook';
+app.use('/api/v1/bank-webhooks', bankWebhookRouter);
+
+// 2.9 Nén phản hồi (gzip/brotli khi trình duyệt hỗ trợ): dữ liệu JSON nhẹ đi 3–9 lần trên mạng di động.
+//     Ngưỡng 1 KB (gói nhỏ không đáng nén); bỏ qua luồng sự kiện (text/event-stream) để không bị giữ đệm.
+app.use(compression({ threshold: 1024, filter: (req, res) => String(res.getHeader('Content-Type') || '').includes('text/event-stream') ? false : compression.filter(req, res) }));
+
 // 3. JSON parser with payload limits
 app.use('/api/v1/dev', devToolsEnabled, devBodyParser);
 app.use(express.json({ limit: '10mb' }));
@@ -80,12 +89,13 @@ app.use(sanitizeInput);
 
 // 3.5. Simple Request Logger & In-Memory Metrics
 import { metricsMiddleware } from './middleware/metrics';
+import { requestLine } from './utils/safeErrorLog';
 
+// Logs the route PATTERN, never req.url: the query string (search text, ids, tokens) must not reach the server log.
 app.use((req, res, next) => {
   const start = Date.now();
   res.on('finish', () => {
-    const duration = Date.now() - start;
-    console.log(`[${new Date().toISOString()}] ${req.method} ${req.url} ${res.statusCode} - ${duration}ms`);
+    console.log(requestLine(req, res.statusCode, Date.now() - start));
   });
   next();
 });

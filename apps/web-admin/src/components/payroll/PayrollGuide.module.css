@@ -1,0 +1,55 @@
+/* PayrollGuide — Calm Enterprise (token --calm-*; <dialog> ở top layer vẫn kế thừa biến từ DOM cha .fp-calm) */
+.trigger{display:inline-flex;align-self:flex-start;align-items:center;gap:6px;min-height:36px;padding:0 14px;box-sizing:border-box;border:1px solid var(--calm-border-control);border-radius:var(--calm-radius-sm);background:var(--calm-surface);color:var(--calm-ink);font:inherit;font-weight:500;white-space:nowrap}
+.trigger:hover{background:var(--calm-surface-sunken)}
+.dialog{margin:auto;padding:0;border:1px solid var(--calm-line);border-radius:12px;width:min(1220px,calc(100% - 24px));height:min(860px,94dvh);max-height:94dvh;background:var(--calm-surface);color:var(--calm-ink);box-shadow:0 16px 48px rgba(18,26,43,.24);overflow:hidden;font-size:14px;line-height:20px}
+.dialog::backdrop{background:rgba(18,26,43,.35)}
+.header{display:flex;justify-content:space-between;gap:20px;padding:20px 24px;border-bottom:1px solid var(--calm-line)}
+.eyebrow{color:var(--calm-ink-subtle);font-size: 13px;line-height: 18px;font-weight:600;}
+.header h2{font-size:20px;line-height:28px;font-weight:600;margin:4px 0}
+.header p{color:var(--calm-ink-muted);font-size:13px;line-height:1.6;margin:0}
+.close{display:grid;place-items:center;min-width:44px;height:44px;align-self:start;border:1px solid var(--calm-line);border-radius:var(--calm-radius-sm);background:var(--calm-surface);color:var(--calm-ink)}
+.close:hover{background:var(--calm-surface-sunken)}
+.dialog[open]{display:flex;flex-direction:column}
+.layout{display:grid;grid-template-columns:260px minmax(0,1fr);min-height:0;flex:1}
+.sidebar{padding:18px 14px;border-right:1px solid var(--calm-line);overflow:auto;background:var(--calm-canvas)}
+.sidebar label{display:block;color:var(--calm-ink-muted);font-size: 13px;line-height: 18px;font-weight:500;margin-bottom:6px}
+.sidebar select{width:100%;box-sizing:border-box;min-height:36px;background:var(--calm-surface);border:1px solid var(--calm-border-control);color:var(--calm-ink);border-radius:var(--calm-radius-sm);padding:6px 10px;font:inherit;margin-bottom:16px;max-width:100%}
+.sidebar nav{display:flex;flex-direction:column;gap:4px}
+.sidebar nav button{display:flex;gap:10px;align-items:start;text-align:left;font:inherit;font-size:13px;line-height:1.5;border:1px solid transparent;border-radius:var(--calm-radius-sm);padding:10px;color:var(--calm-ink-muted);background:transparent}
+.sidebar nav button:hover{background:var(--calm-surface-sunken)}
+.sidebar nav button span{font-family:var(--calm-font-mono);color:var(--calm-ink-subtle)}
+.sidebar nav button[aria-current]{background:var(--calm-navy-tint);border-color:transparent;color:var(--calm-navy);font-weight:600}
+.sidebar nav button[aria-current] span{color:var(--calm-navy)}
+.content{overflow:auto;overscroll-behavior:contain;padding:24px}
+.stepHeading h3{font-size:20px;line-height:28px;font-weight:600;margin:6px 0 16px}
+.instructions{list-style:decimal;padding-left:23px;font-size:14px;line-height:1.8;color:var(--calm-ink)}
+.instructions li{padding-left:5px;margin-bottom:10px}
+.instructions li::marker{color:var(--calm-navy);font-weight:600}
+.check{background:var(--calm-success-tint);border:1px solid transparent;border-radius:var(--calm-radius-md);padding:14px 16px;font-size:13px;line-height:1.7;margin:18px 0;color:var(--calm-success-text)}
+.check strong{display:block;font-size: 13px;margin-bottom:4px}
+.figure{border:1px solid var(--calm-line);border-radius:var(--calm-radius-md);overflow:hidden;background:var(--calm-canvas);margin:20px 0 0}
+.figureBar{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:8px 14px;font-size: 13px;color:var(--calm-ink-muted);border-bottom:1px solid var(--calm-line)}
+.figureBar button{display:flex;gap:6px;align-items:center;min-height:32px;padding:0 10px;border:1px solid var(--calm-border-control);border-radius:var(--calm-radius-sm);background:var(--calm-surface);color:var(--calm-ink);font:inherit;font-size: 13px;font-weight:500}
+.imageScroll{overflow:auto}
+.figure img{display:block;width:100%;height:auto;max-height:520px;object-fit:contain}
+.zoomed img{width:1280px;max-width:none;max-height:none}
+.figure figcaption{font-size: 13px;line-height:1.6;padding:8px 14px;color:var(--calm-ink-subtle);border-top:1px solid var(--calm-line)}
+.footer{padding:12px 22px;border-top:1px solid var(--calm-line);display:flex;justify-content:space-between;align-items:center;gap:16px;background:var(--calm-canvas)}
+.footer>a{color:var(--calm-navy);font-weight:500;font-size:13px}
+.footer>div{display:flex;gap:8px}
+.footer button{display:inline-flex;align-items:center;gap:5px;min-height:36px;border:1px solid var(--calm-border-control);padding:0 14px;border-radius:var(--calm-radius-sm);font:inherit;font-size:13px;font-weight:500;white-space:nowrap;background:var(--calm-surface);color:var(--calm-ink)}
+.footer button:hover:not(:disabled){background:var(--calm-surface-sunken)}
+.footer button.primary{background:var(--calm-navy);color:var(--calm-on-navy);border-color:var(--calm-navy)}
+.footer button.primary:hover:not(:disabled){background:var(--calm-navy-hover)}
+.dialog button,.trigger{cursor:pointer}
+.dialog button:disabled{opacity:.5;cursor:not-allowed}
+.dialog :is(button,select,a):focus-visible,.trigger:focus-visible{outline:2px solid var(--calm-focus);outline-offset:2px}
+@media(max-width:900px){.layout{grid-template-columns:210px minmax(0,1fr)}.content{padding:18px}}
+@media(max-width:650px){.dialog{width:calc(100% - 12px);height:96dvh;max-height:96dvh;border-radius:12px}.header{padding:14px}.header h2{font-size:18px}.header p{font-size: 13px}.layout{display:flex;flex-direction:column}.sidebar{overflow:visible;border-right:0;border-bottom:1px solid var(--calm-line);padding:10px}.sidebar label{display:none}.sidebar select{margin-bottom:8px}.sidebar nav{flex-direction:row;overflow:auto}.sidebar nav button{min-width:165px;padding:8px;font-size: 13px;align-items:center}.content{padding:16px;flex:1;min-height:0}.stepHeading h3{font-size:18px}.instructions{font-size:13px}.footer{padding:10px 12px}.footer>div{margin-left:auto}.figureBar>span{display:none}}
+@media(pointer:coarse){.trigger,.footer button,.sidebar nav button{min-height:44px}}
+@media(prefers-reduced-motion:reduce){.dialog *{scroll-behavior:auto}}
+.footer{flex-wrap:wrap}.footer>div{flex-wrap:wrap}@media(max-width:650px){.footer>div{width:100%;justify-content:flex-end}.footer>div>button:first-child{margin-right:auto}}
+
+/* Điện thoại: nút hướng dẫn gọn ("Hướng dẫn") để không chiếm cả một hàng. */
+.short{display:none}
+@media (max-width:639.98px){.long{display:none}.short{display:inline}.trigger{padding:0 10px}}

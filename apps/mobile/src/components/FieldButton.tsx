@@ -66,7 +66,7 @@ export default function FieldButton({
       case 'warning':
         return [theme.colors.warning, theme.colors.warning];
       default:
-        return [theme.colors.primary, theme.colors.primaryDark];
+        return [theme.colors.primary, theme.colors.primary]; // Calm: flat navy, no gradient
     }
   };
 
@@ -112,8 +112,6 @@ export default function FieldButton({
             styles.baseBtn,
             { height: getHeight() },
             !isInteractive && styles.disabledGradient,
-            variant === 'primary' && theme.shadows.float,
-            variant === 'danger' && theme.shadows.danger,
           ]}
         >
           {renderContent(theme.colors.textInverted)}
@@ -123,21 +121,21 @@ export default function FieldButton({
   }
 
   // Outline / Ghost / Secondary flat buttons
-  let bgColor = theme.colors.surfaceElevated;
+  let bgColor = theme.colors.surface;
   let textColor = theme.colors.textPrimary;
-  let borderColor = theme.colors.border;
+  let borderColor = theme.colors.borderControl;
 
   if (variant === 'outline') {
-    bgColor = 'transparent';
-    borderColor = theme.colors.borderStrong;
-    textColor = theme.colors.textPrimary;
+    bgColor = theme.colors.surface;
+    borderColor = theme.colors.navy;
+    textColor = theme.colors.navy;
   } else if (variant === 'ghost') {
     bgColor = 'transparent';
     borderColor = 'transparent';
-    textColor = theme.colors.textSecondary;
+    textColor = theme.colors.navy;
   } else if (variant === 'secondary') {
-    bgColor = theme.colors.surfaceElevated;
-    borderColor = theme.colors.border;
+    bgColor = theme.colors.surface;
+    borderColor = theme.colors.borderControl;
     textColor = theme.colors.textPrimary;
   }
 
@@ -173,7 +171,7 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   baseBtn: {
-    borderRadius: theme.radius.md,
+    borderRadius: theme.radius.control,
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: theme.spacing.lg,
@@ -184,9 +182,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   btnText: {
-    fontSize: 15.5,
-    fontWeight: '700',
-    letterSpacing: 0.3,
+    fontSize: 15,
+    lineHeight: 20,
+    fontWeight: '600',
   },
   spinner: {
     marginRight: theme.spacing.sm,
@@ -198,7 +196,7 @@ const styles = StyleSheet.create({
     marginLeft: theme.spacing.sm,
   },
   disabledGradient: {
-    opacity: 0.65,
+    opacity: 0.5,
   },
   disabledFlat: {
     opacity: 0.5,

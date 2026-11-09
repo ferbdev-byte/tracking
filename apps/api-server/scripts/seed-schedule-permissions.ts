@@ -1,3 +1,4 @@
+require('./lib/assert-local-write-target')(__filename); // refuses to run against a non-local database
 import { PrismaClient } from '@prisma/client';
 
 const prisma = new PrismaClient();

@@ -1,0 +1,76 @@
+[
+  {
+    "id": "leaves",
+    "title": "Đơn nghỉ phép · Duyệt đơn và lịch nghỉ",
+    "steps": [
+      {
+        "title": "Tìm đơn cần xử lý",
+        "image": "/guides/leaves/01-tong-quan.png",
+        "alt": "Trang Đơn nghỉ phép: ba thẻ Chờ xử lý, Đã duyệt, Tất cả đơn; ô tìm kiếm; ô Trạng thái; bảng đơn.",
+        "width": 1280,
+        "height": 800,
+        "actions": [
+          "Bấm Đơn nghỉ phép ở menu bên trái. Số màu vàng cạnh tên menu là số đơn đang chờ.",
+          "Bấm thẻ Chờ xử lý (khung 1) để chỉ xem đơn chưa duyệt. Thẻ Đã duyệt và Tất cả đơn lọc tương tự.",
+          "Gõ tên hoặc mã nhân viên vào ô tìm kiếm (khung 2), hoặc chọn trạng thái ở ô bên phải (khung 3).",
+          "Mỗi dòng (khung 4) là một đơn: loại nghỉ, từ ngày – đến ngày, lý do và trạng thái. Bấm vào dòng để xem chi tiết."
+        ],
+        "check": "Dòng Đơn đang hiển thị cho biết số đơn khớp bộ lọc. Trang tự làm mới mỗi 20 giây khi đang mở."
+      },
+      {
+        "title": "Xem chi tiết rồi duyệt hoặc từ chối",
+        "image": "/guides/leaves/02-chi-tiet.png",
+        "alt": "Ngăn Chi tiết đơn: tên nhân viên, loại nghỉ, trạng thái, từ ngày, đến ngày, lý do và hai nút Duyệt, Từ chối.",
+        "width": 1280,
+        "height": 800,
+        "actions": [
+          "Đọc kỹ loại nghỉ, từ ngày, đến ngày và lý do (khung 1).",
+          "Bấm Duyệt (khung 2) nếu đồng ý, rồi bấm Xác nhận trong hộp hỏi lại.",
+          "Bấm Từ chối… (khung 3) nếu không đồng ý. Nhập lý do để nhân viên biết vì sao, rồi xác nhận.",
+          "Bấm dấu X hoặc phím Esc để đóng mà không thay đổi gì."
+        ],
+        "check": "Sau khi xử lý, trạng thái đơn đổi thành Đã duyệt hoặc Từ chối và nhân viên nhận được thông báo trên app."
+      },
+      {
+        "title": "Duyệt nhanh ngay trên dòng",
+        "image": "/guides/leaves/03-duyet-nhanh.png",
+        "alt": "Hộp Xác nhận duyệt hỏi Bạn có chắc chắn muốn duyệt đơn xin phép này, với nút Hủy và Xác nhận.",
+        "width": 1280,
+        "height": 800,
+        "actions": [
+          "Ở cột Thao tác, bấm nút dấu ✓ màu xanh để duyệt, hoặc nút ✕ màu đỏ để từ chối.",
+          "Hộp Xác nhận hiện ra. Bấm Xác nhận (khung 1) để thực hiện.",
+          "Bấm Hủy (khung 2) nếu bấm nhầm; đơn giữ nguyên trạng thái."
+        ],
+        "check": "Luôn đọc tên người và ngày nghỉ trên dòng trước khi bấm. Duyệt chỉ ghi nhận nghỉ phép, không sửa bảng công Excel đã duyệt."
+      },
+      {
+        "title": "Xử lý nhiều đơn cùng lúc",
+        "image": "/guides/leaves/04-chon-nhieu.png",
+        "alt": "Bảng đơn với ô chọn ở đầu mỗi dòng đã được tích, thanh dưới ghi Đã chọn 2 đơn chờ duyệt với nút Bỏ chọn, Duyệt (2), Từ chối (2).",
+        "width": 1280,
+        "height": 800,
+        "actions": [
+          "Tích ô vuông ở đầu từng đơn, hoặc tích ô trên tiêu đề bảng (khung 1) để chọn tất cả đơn đang hiện.",
+          "Thanh màu xanh đậm hiện ở dưới, ghi số đơn đã chọn. Bấm Duyệt (khung 2) hoặc Từ chối (khung 3) để xử lý tất cả cùng lúc, rồi xác nhận.",
+          "Bấm Bỏ chọn (khung 4) để thôi chọn."
+        ],
+        "check": "Chỉ đơn đang chờ duyệt mới được xử lý hàng loạt. Kiểm tra số đơn trên thanh trước khi xác nhận."
+      },
+      {
+        "title": "Xem lịch nghỉ của tháng",
+        "image": "/guides/leaves/05-lich-nghi.png",
+        "alt": "Tab Lịch nghỉ: lịch tháng, mỗi ngày ghi số người đã duyệt nghỉ và nhãn Có đơn chờ; ô chọn tháng ở góc phải.",
+        "width": 1280,
+        "height": 800,
+        "actions": [
+          "Bấm tab Lịch nghỉ (khung 1).",
+          "Chọn tháng ở ô Tháng (khung 2).",
+          "Mỗi ô ngày ghi số người đã được duyệt nghỉ. Dòng Có đơn chờ (khung 3) báo ngày đó còn đơn chưa xử lý.",
+          "Bấm Danh sách đơn để quay lại bảng đơn."
+        ],
+        "check": "Đơn chờ duyệt chưa phải lịch nghỉ chính thức. Dùng lịch để tránh cho quá nhiều người cùng nghỉ một ngày."
+      }
+    ]
+  }
+]

@@ -1,462 +1,259 @@
 import ScreenReveal from '../components/ui/ScreenReveal';
-import React, { useState, useEffect, useCallback } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  FlatList,
-  TouchableOpacity,
-  RefreshControl,
-  ActivityIndicator,
-} from 'react-native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import SalaryAdvanceList from '../components/SalaryAdvanceList';
+import { Animated, View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import {
-  ArrowLeft,
-  Calendar,
-  ChevronRight,
-  Sparkles,
-  CheckCircle2,
-  Receipt,
-  FileText,
-  FileImage,
-} from 'lucide-react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useFocusEffect } from '@react-navigation/native';
+import { CalendarCheck, ChevronRight, Eye, EyeOff, HandCoins, Receipt } from 'lucide-react-native';
 import {
   getMySalarySlips,
   SalarySlipSummary,
   formatVND,
+  periodLine,
+  salaryFileKind,
+  SALARY_FILE_LABEL,
+  LAST_SEEN_SALARY_SLIP_KEY,
 } from '../api/payroll';
-import { theme } from '../theme';
+import { Card, ScreenHeader } from '../components/ui';
+import { theme, motionSpec, fresh } from '../theme';
+import { useReduceMotion } from '../theme/motion';
+import type { HubTint } from '../accounting/hub';
+import { PAY_TINTS } from '../accounting/payTints';
 import { hapticFeedback } from '../utils/haptics';
-import FieldEmptyState from '../components/FieldEmptyState';
+import { PayrollSection, SlipList, SlipListCopy, SlipTarget, fmtDate } from './PayrollListScreen';
 
-export const LAST_SEEN_SALARY_SLIP_KEY = 'last_seen_salary_slip_id';
+export { LAST_SEEN_SALARY_SLIP_KEY };
 
-export default function SalaryListScreen({ navigation }: any) {
-  const [slips, setSlips] = useState<SalarySlipSummary[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [lastSeenSlipId, setLastSeenSlipId] = useState<string | null>(null);
+const c = theme.colors;
 
-  const fetchSlips = async () => {
-    try {
-      const [data, seenId] = await Promise.all([
-        getMySalarySlips(),
-        AsyncStorage.getItem(LAST_SEEN_SALARY_SLIP_KEY),
-      ]);
-      setSlips(data);
-      setLastSeenSlipId(seenId);
-    } catch (err: any) {
-      if (__DEV__) console.warn('[SalaryList] Error fetching salary slips:', err);
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  };
+const workDays = (item: SalarySlipSummary) =>
+  item.actualWorkDays != null ? `${item.actualWorkDays}${item.standardWorkDays ? `/${item.standardWorkDays}` : ''} công` : null;
 
-  useFocusEffect(
-    useCallback(() => {
-      fetchSlips();
-    }, [])
-  );
+/**
+ * Direction B (Claude Design canvas B-Luong): the newest slip is the teal card — amount hidden until the eye is pressed,
+ * work days and status, one white "Xem chi tiết phiếu" button; older months are short white rows under "Các tháng trước".
+ */
+export function SalaryCard({ item, isNew, onPress, index = 0 }: { item: SalarySlipSummary; isNew: boolean; onPress: () => void; index?: number }) {
+  if (index > 0) return <SalaryMonthRow item={item} onPress={onPress} heading={index === 1} />;
+  return <SalaryHero item={item} isNew={isNew} onPress={onPress} />;
+}
 
-  const handleRefresh = () => {
-    hapticFeedback.touch();
-    setRefreshing(true);
-    fetchSlips();
-  };
-
-  const handleOpenSlip = async (slip: SalarySlipSummary) => {
-    hapticFeedback.action();
-    if (slips.length > 0 && slips[0].id === slip.id) {
-      await AsyncStorage.setItem(LAST_SEEN_SALARY_SLIP_KEY, slip.id);
-      setLastSeenSlipId(slip.id);
-    }
-    navigation.navigate('SalaryDetail', { slipId: slip.id });
-  };
-
-  const renderSlipItem = ({ item, index }: { item: SalarySlipSummary; index: number }) => {
-    const isNew = index === 0 && lastSeenSlipId !== item.id;
-    const isPdf = item.salaryFileType === 'pdf';
-    const hasFile = Boolean(item.hasSalaryFile ?? item.salaryFileUrl);
-
-    return (
-      <TouchableOpacity
-        activeOpacity={0.8}
-        onPress={() => handleOpenSlip(item)}
-        style={[
-          styles.card,
-          isNew && styles.cardHighlight,
-        ]}
-      >
-        {/* Card Header: Tiêu đề + Badge */}
-        <View style={styles.cardHeader}>
-          <View style={styles.cardHeaderLeft}>
-            <View style={[styles.iconCircle, isPdf ? styles.iconCirclePdf : hasFile ? styles.iconCircleImg : styles.iconCircleDoc]}>
-              {isPdf ? (
-                <FileText size={20} color="#F43F5E" />
-              ) : hasFile ? (
-                <FileImage size={20} color="#FF986A" />
-              ) : (
-                <Receipt size={20} color="#52D6A0" />
-              )}
-            </View>
-            <View style={styles.headerTextContainer}>
-              <Text style={styles.periodName} numberOfLines={1} ellipsizeMode="tail">
-                Phiếu lương tháng {item.month}/{item.year}
-              </Text>
-              <Text style={styles.periodSub} numberOfLines={1} ellipsizeMode="tail">
-                {(item.periodName || '').replace(/bảng lương|bang luong/gi, 'Bảng công')}
-              </Text>
-            </View>
-          </View>
-
-          {isNew ? (
-            <View style={styles.newBadge}>
-              <Sparkles size={11} color="#ffffff" style={{ marginRight: 3 }} />
-              <Text style={styles.newBadgeText}>MỚI</Text>
-            </View>
-          ) : (
-            <View style={styles.statusBadge}>
-              <CheckCircle2 size={12} color="#52D6A0" style={{ marginRight: 3 }} />
-              <Text style={styles.statusText}>Đã phát hành</Text>
-            </View>
-          )}
+function SalaryHero({ item, isNew, onPress }: { item: SalarySlipSummary; isNew: boolean; onPress: () => void }) {
+  const [shown, setShown] = useState(false);
+  const label = SALARY_FILE_LABEL[salaryFileKind(item)];
+  const title = `Phiếu lương tháng ${item.month}/${item.year}`;
+  const net = formatVND(item.netSalary);
+  const days = workDays(item);
+  // the soft mint circle drifts 6 px up and back (4 s), at rest under Reduce Motion
+  const reduceMotion = useReduceMotion();
+  const drift = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (reduceMotion) { drift.setValue(0); return; }
+    const loop = Animated.loop(Animated.sequence([
+      Animated.timing(drift, { toValue: 1, duration: 2000, useNativeDriver: true, isInteraction: false }),
+      Animated.timing(drift, { toValue: 0, duration: 2000, useNativeDriver: true, isInteraction: false }),
+    ]));
+    loop.start(); return () => loop.stop();
+  }, [reduceMotion, drift]);
+  return (
+    <View style={styles.hero} accessibilityLabel={`${title}, thực lĩnh ${shown ? net : 'đang ẩn'}, ${label}${isNew ? ', mới' : ''}`}>
+      <Animated.View pointerEvents="none" style={[styles.heroBlob, { transform: [{ translateY: drift.interpolate({ inputRange: [0, 1], outputRange: [0, -6] }) }] }]} />
+      <View style={styles.heroHead}>
+        <View style={styles.headText}>
+          <Text style={styles.heroTitle} numberOfLines={1}>{`Lương tháng ${item.month}/${item.year}`}</Text>
+          <Text style={styles.heroCaption} numberOfLines={1}>{item.salaryPublishedAt ? `Phát hành: ${fmtDate(item.salaryPublishedAt)}` : periodLine(item.periodName)}</Text>
         </View>
-
-        {/* Tóm tắt Thực lĩnh & thông tin */}
-        <View style={styles.summaryBox}>
-          <View style={styles.summaryLeft}>
-            <Text style={styles.summaryLabel}>Thực lĩnh</Text>
-            <Text style={styles.summaryAmount}>{formatVND(item.netSalary)}</Text>
-          </View>
-          <View style={styles.summaryRight}>
-            {hasFile ? (
-              <View style={[styles.fileTag, isPdf ? styles.fileTagPdf : styles.fileTagImg]}>
-                <Text style={[styles.fileTagText, isPdf ? styles.fileTagTextPdf : styles.fileTagTextImg]}>
-                  {isPdf ? 'TÀI LIỆU PDF' : 'ẢNH GỐC'}
-                </Text>
-              </View>
-            ) : (
-              <View style={styles.fileTagDigital}>
-                <Text style={styles.fileTagTextDigital}>ĐIỆN TỬ</Text>
-              </View>
-            )}
-            {item.actualWorkDays != null && (
-              <Text style={styles.workDaysText}>
-                {item.actualWorkDays}{item.standardWorkDays ? `/${item.standardWorkDays}` : ''} công
-              </Text>
-            )}
-          </View>
+        {isNew ? <Text style={styles.heroNew}>MỚI</Text> : null}
+      </View>
+      <View style={styles.heroAmountRow}>
+        <View style={styles.headText}>
+          <Text style={styles.heroCaption}>Thực lĩnh</Text>
+          <Text style={styles.heroAmount} numberOfLines={1} adjustsFontSizeToFit>{shown ? net : '•••••• ₫'}</Text>
         </View>
-
-        {/* Footer */}
-        <View style={styles.cardFooter}>
-          <Text style={styles.footerDate}>
-            {item.salaryPublishedAt
-              ? `Phát hành: ${new Date(item.salaryPublishedAt).toLocaleDateString('vi-VN')}`
-              : `Tháng ${item.month}/${item.year}`}
-          </Text>
-          <View style={styles.viewDetailLink}>
-            <Text style={styles.viewDetailText}>Xem chi tiết</Text>
-            <ChevronRight size={14} color="#52D6A0" />
-          </View>
-        </View>
+        <TouchableOpacity style={styles.eye} onPress={() => { hapticFeedback.selection(); setShown(v => !v); }}
+          accessibilityRole="button" accessibilityLabel={shown ? 'Ẩn số tiền' : 'Hiện số tiền'} hitSlop={6}>
+          {shown ? <EyeOff size={20} color={fresh.onTeal} /> : <Eye size={20} color={fresh.onTeal} />}
+        </TouchableOpacity>
+      </View>
+      <View style={styles.heroCells}>
+        <View style={styles.heroCell}><Text style={styles.heroCellLabel}>Công thực tế</Text><Text style={styles.heroCellValue} numberOfLines={1}>{days ?? '--'}</Text></View>
+        <View style={styles.heroCell}><Text style={styles.heroCellLabel}>Trạng thái</Text><Text style={styles.heroCellValue} numberOfLines={1}>Đã phát hành</Text></View>
+      </View>
+      <TouchableOpacity style={styles.heroButton} onPress={onPress} activeOpacity={0.85}
+        accessibilityRole="button" accessibilityLabel={`Xem chi tiết ${title.toLowerCase()}`} accessibilityHint="Mở chi tiết phiếu lương">
+        <Text style={styles.heroButtonText}>Xem chi tiết phiếu</Text>
+        <ChevronRight size={18} color={fresh.teal} strokeWidth={2.4} />
       </TouchableOpacity>
-    );
-  };
+    </View>
+  );
+}
+
+function SalaryMonthRow({ item, onPress, heading }: { item: SalarySlipSummary; onPress: () => void; heading: boolean }) {
+  const label = SALARY_FILE_LABEL[salaryFileKind(item)];
+  const title = `Phiếu lương tháng ${item.month}/${item.year}`;
+  const days = workDays(item);
+  return (
+    <View style={styles.rowWrap}>
+      {heading ? <Text style={styles.olderTitle} accessibilityRole="header">Các tháng trước</Text> : null}
+      <Card onPress={onPress} padding="s3" accessibilityLabel={`${title}${days ? `, ${days}` : ''}, ${label}`} accessibilityHint="Mở chi tiết phiếu lương">
+        <View style={styles.monthRow}>
+          <View style={styles.monthBadge}><Text style={styles.monthBadgeTop}>TH</Text><Text style={styles.monthBadgeNum}>{item.month}</Text></View>
+          <View style={styles.headText}>
+            <Text style={styles.monthTitle} numberOfLines={1}>{`Tháng ${item.month}/${item.year}`}</Text>
+            <Text style={styles.caption} numberOfLines={1}>{[days, 'đã phát hành'].filter(Boolean).join(' · ')}</Text>
+          </View>
+          <ChevronRight size={18} color={c.inkMuted} />
+        </View>
+      </Card>
+    </View>
+  );
+}
+
+const SALARY_COPY: SlipListCopy = {
+  loading: 'Đang tải danh sách phiếu lương...',
+  emptyTitle: 'Chưa có phiếu lương',
+  emptyBody: 'Phiếu lương hàng tháng sẽ xuất hiện tại đây ngay khi kế toán phát hành.',
+  errorTitle: 'Không tải được danh sách phiếu lương',
+  refreshLabel: 'Làm mới danh sách phiếu lương',
+};
+
+type PayTabKey = 'salary' | 'payroll' | 'advance';
+/** `advanceId`: the salary advance a notification is about (highlighted on the "Ứng lương" tab). */
+export type SalaryListParams = SlipTarget & { tab?: PayTabKey; advanceId?: string };
+
+type Glyph = React.ComponentType<{ size?: number; color?: string; strokeWidth?: number }>;
+/** The three parts of Lương, each in its web colour (accounting/payTints.ts) with one line saying what it is for. */
+export const PAY_TABS: { key: PayTabKey; label: string; purpose: string; Icon: Glyph; tint: HubTint }[] = [
+  { key: 'salary', label: 'Phiếu lương', purpose: 'Số tiền thực lĩnh của bạn mỗi tháng', Icon: Receipt, tint: PAY_TINTS.salary },
+  { key: 'payroll', label: 'Bảng công', purpose: 'Ngày công, ngày nghỉ, tăng ca mỗi kỳ lương', Icon: CalendarCheck, tint: PAY_TINTS.payroll },
+  { key: 'advance', label: 'Ứng lương', purpose: 'Khoản bạn ứng trước, sẽ trừ vào phiếu lương', Icon: HandCoins, tint: PAY_TINTS.advance },
+];
+
+/**
+ * M-PAY "Lương": tab `PayTab` (staff) and route `SalaryList` (Tôi › Phiếu lương, Hôm nay, push).
+ * Three sub-tabs, Phiếu lương · Bảng công · Ứng lương; the first two stay mounted so each carries its own "MỚI".
+ * Optional params `{ tab, slipId | month+year, notificationId }` open that slip once the list loads.
+ */
+export default function SalaryListScreen({ navigation, route }: any) {
+  const params: SalaryListParams = route?.params || {};
+  const isTabRoot = route?.name === 'PayTab';
+  const [tab, setTab] = useState<PayTabKey>(params.tab === 'payroll' ? 'payroll' : params.tab === 'advance' ? 'advance' : 'salary');
+  // a notification opened while this screen is already mounted brings its tab forward
+  useEffect(() => { if (params.tab) setTab(params.tab); }, [params.tab, params.advanceId]);
+  const [unread, setUnread] = useState<Record<PayTabKey, boolean>>({ salary: false, payroll: false, advance: false });
+  const onSalaryNew = useCallback((v: boolean) => setUnread(u => (u.salary === v ? u : { ...u, salary: v })), []);
+  const onPayrollNew = useCallback((v: boolean) => setUnread(u => (u.payroll === v ? u : { ...u, payroll: v })), []);
+  const target = params.tab === 'payroll' ? 'payroll' : 'salary';
+  const active = PAY_TABS.find(p => p.key === tab) ?? PAY_TABS[0];
+  const ActiveIcon = active.Icon;
+
+  // Switching part plays the same short rise as opening the screen (ScreenReveal plays the first one); none under reduced motion.
+  const reduceMotion = useReduceMotion();
+  const rise = useRef(new Animated.Value(1)).current;
+  const firstTab = useRef(true);
+  useEffect(() => {
+    if (firstTab.current) { firstTab.current = false; return; }
+    if (reduceMotion) { rise.setValue(1); return; }
+    rise.setValue(0);
+    const animation = Animated.timing(rise, { toValue: 1, duration: motionSpec.revealDuration, useNativeDriver: true, isInteraction: false });
+    animation.start(); return () => animation.stop();
+  }, [tab, reduceMotion, rise]);
 
   return (
-    <ScreenReveal><SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
-      {/* Header Bar */}
-      <View style={styles.header}>
-        <TouchableOpacity
-          onPress={() => {
-            hapticFeedback.touch();
-            navigation.goBack();
-          }}
-          style={styles.backBtn}
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-        >
-          <ArrowLeft size={22} color="#ffffff" />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Phiếu lương</Text>
-        <View style={{ width: 40 }} />
+    <ScreenReveal><SafeAreaView style={styles.safeArea} edges={['left', 'right']}>
+      <ScreenHeader
+        title="Lương"
+        subtitle="Chỉ phiếu của bạn, đã phát hành"
+        onBack={isTabRoot ? undefined : () => { hapticFeedback.touch(); navigation.goBack(); }}
+      />
+      <View style={styles.tabs} accessibilityRole="tablist">
+        {PAY_TABS.map(({ key, label }) => {
+          const selected = tab === key;
+          return (
+            <TouchableOpacity
+              key={key}
+              style={[styles.tab, selected && styles.tabSelected]}
+              onPress={() => { if (!selected) { hapticFeedback.selection(); setTab(key); } }}
+              accessibilityRole="tab"
+              accessibilityState={{ selected }}
+              aria-selected={selected}
+              accessibilityLabel={label + (unread[key] ? ', có phiếu mới chưa xem' : '')}
+            >
+              <Text style={[styles.tabText, selected && styles.tabTextSelected]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{label}</Text>
+              {/* App v2: a red dot, not a chip, so the label keeps its room in the pill (the label above says it in words). */}
+              {unread[key] ? <View style={[styles.newDot, selected && styles.newDotOn]} /> : null}
+            </TouchableOpacity>
+          );
+        })}
       </View>
-
-      {/* Main Content */}
-      {loading ? (
-        <View style={styles.centerContainer}>
-          <ActivityIndicator size="large" color="#52D6A0" />
-          <Text style={styles.loadingText}>Đang tải danh sách phiếu lương...</Text>
-        </View>
-      ) : slips.length === 0 ? (
-        <View style={styles.emptyContainer}>
-          <FieldEmptyState
-            icon={<Receipt size={32} color="#52D6A0" />}
-            title="Chưa có phiếu lương"
-            description="Phiếu lương hàng tháng sẽ xuất hiện tại đây ngay khi kế toán phát hành."
-          />
-        </View>
-      ) : (
-        <FlatList
-          data={slips}
-          keyExtractor={(item) => item.id}
-          renderItem={renderSlipItem}
-          contentContainerStyle={styles.listContent}
-          showsVerticalScrollIndicator={false}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={handleRefresh}
-              tintColor="#52D6A0"
-              colors={['#52D6A0']}
-            />
-          }
+      <Animated.View style={[styles.pane, { opacity: rise, transform: [{ translateY: rise.interpolate({ inputRange: [0, 1], outputRange: [motionSpec.revealOffset, 0] }) }] }]}>
+      <View style={styles.purpose} testID="pay-purpose">
+        <View style={[styles.purposeIcon, { backgroundColor: active.tint.bg }]}><ActiveIcon size={16} color={active.tint.fg} strokeWidth={2} /></View>
+        <Text style={styles.purposeText} accessibilityLiveRegion="polite">{active.purpose}</Text>
+      </View>
+      <View style={[styles.pane, tab !== 'salary' && styles.hidden]}>
+        <SlipList<SalarySlipSummary>
+          load={getMySalarySlips}
+          seenKey={LAST_SEEN_SALARY_SLIP_KEY}
+          detailRoute="SalaryDetail"
+          navigation={navigation}
+          params={target === 'salary' ? params : null}
+          copy={SALARY_COPY}
+          onNewChange={onSalaryNew}
+          renderCard={(item, isNew, onPress, index) => <SalaryCard item={item} isNew={isNew} onPress={onPress} index={index} />}
         />
-      )}
+      </View>
+      <View style={[styles.pane, tab !== 'payroll' && styles.hidden]}>
+        <PayrollSection navigation={navigation} params={target === 'payroll' ? params : null} title="Bảng công của tôi" onNewChange={onPayrollNew} />
+      </View>
+      <View style={[styles.pane, tab !== 'advance' && styles.hidden]}>
+        {tab === 'advance' ? <SalaryAdvanceList focusId={params.advanceId ?? null} /> : null}
+      </View>
+      </Animated.View>
     </SafeAreaView></ScreenReveal>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: '#0E1119',
-  },
-  header: {
-    height: 64,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.08)',
-    backgroundColor: 'rgba(9, 10, 15, 0.95)',
-  },
-  backBtn: {
-    width: 48,
-    height: 48,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 12,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
-  },
-  headerTitle: {
-    fontSize: 22,
-    fontWeight: '700',
-    color: '#ffffff',
-    letterSpacing: 0.3,
-  },
-  listContent: {
-    padding: 16,
-    paddingBottom: 32,
-  },
-  centerContainer: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  loadingText: {
-    marginTop: 12,
-    fontSize: 13,
-    color: 'rgba(255, 255, 255, 0.6)',
-  },
-  emptyContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    paddingHorizontal: 24,
-  },
-  card: {
-    backgroundColor: '#1A2030',
-    borderRadius: 26,
-    borderWidth: 1.2,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
-    padding: 16,
-    marginBottom: 14,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 10,
-    elevation: 4,
-  },
-  cardHighlight: {
-    borderColor: 'rgba(16, 185, 129, 0.5)',
-    backgroundColor: 'rgba(20, 32, 26, 0.9)',
-  },
-  cardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  cardHeaderLeft: {
-    flex: 1,
-    minWidth: 0,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    marginRight: 8,
-  },
-  headerTextContainer: {
-    flex: 1,
-    minWidth: 0,
-  },
-  iconCircle: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    backgroundColor: 'rgba(16, 185, 129, 0.15)',
-    borderWidth: 1,
-    borderColor: 'rgba(16, 185, 129, 0.3)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  periodName: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: '#ffffff',
-  },
-  periodSub: {
-    fontSize: 11,
-    color: 'rgba(255, 255, 255, 0.5)',
-    marginTop: 1,
-  },
-  newBadge: {
-    flexShrink: 0,
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#FF986A',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 10,
-  },
-  newBadgeText: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: '#0E1119',
-    letterSpacing: 0.5,
-  },
-  statusBadge: {
-    flexShrink: 0,
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(16, 185, 129, 0.12)',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 8,
-  },
-  statusText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: '#52D6A0',
-  },
-  iconCirclePdf: {
-    backgroundColor: 'rgba(244, 63, 94, 0.12)',
-    borderColor: 'rgba(244, 63, 94, 0.25)',
-  },
-  iconCircleImg: {
-    backgroundColor: 'rgba(255, 130, 72, 0.12)',
-    borderColor: 'rgba(255, 130, 72, 0.25)',
-  },
-  iconCircleDoc: {
-    backgroundColor: 'rgba(16, 185, 129, 0.12)',
-    borderColor: 'rgba(16, 185, 129, 0.25)',
-  },
-  summaryBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    backgroundColor: 'rgba(255, 255, 255, 0.03)',
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-    marginBottom: 12,
-  },
-  summaryLeft: {
-    flex: 1,
-  },
-  summaryLabel: {
-    fontSize: 11,
-    color: 'rgba(255, 255, 255, 0.5)',
-    fontWeight: '500',
-    marginBottom: 2,
-  },
-  summaryAmount: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: '#52D6A0',
-    letterSpacing: 0.3,
-  },
-  summaryRight: {
-    alignItems: 'flex-end',
-    gap: 4,
-  },
-  workDaysText: {
-    fontSize: 11,
-    color: 'rgba(255, 255, 255, 0.45)',
-  },
-  fileTag: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 8,
-    flexShrink: 0,
-  },
-  fileTagPdf: {
-    backgroundColor: 'rgba(244, 63, 94, 0.15)',
-    borderWidth: 1,
-    borderColor: 'rgba(244, 63, 94, 0.3)',
-  },
-  fileTagImg: {
-    backgroundColor: 'rgba(255, 130, 72, 0.15)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 130, 72, 0.3)',
-  },
-  fileTagDigital: {
-    backgroundColor: 'rgba(16, 185, 129, 0.15)',
-    borderWidth: 1,
-    borderColor: 'rgba(16, 185, 129, 0.3)',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 8,
-    flexShrink: 0,
-  },
-  fileTagText: {
-    fontSize: 10,
-    fontWeight: '800',
-  },
-  fileTagTextPdf: {
-    color: '#F43F5E',
-  },
-  fileTagTextImg: {
-    color: '#FF986A',
-  },
-  fileTagTextDigital: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: '#52D6A0',
-  },
-  cardFooter: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingTop: 6,
-  },
-  footerDate: {
-    fontSize: 11,
-    color: 'rgba(255, 255, 255, 0.4)',
-  },
-  viewDetailLink: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-  },
-  viewDetailText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#52D6A0',
-  },
+  safeArea: { flex: 1, backgroundColor: c.canvas },
+  // Direction B (canvas B-Luong): a white pill segmented control; the chosen part filled teal with white text, the others ink.
+  tabs: { flexDirection: 'row', gap: 4, marginHorizontal: theme.spacing.md, marginBottom: theme.spacing.sm, padding: 4, borderRadius: theme.radius.pill, backgroundColor: c.surface, ...theme.shadows.card },
+  tab: { flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: theme.spacing.xs, borderRadius: theme.radius.pill, paddingHorizontal: 6 },
+  tabSelected: { backgroundColor: fresh.teal },
+  // flexShrink lets adjustsFontSizeToFit shrink a long name (large text, 360 dp) instead of running into the next tab
+  tabText: { ...theme.typography.body, fontSize: 14, fontWeight: '700', color: c.ink, flexShrink: 1 },
+  // what the open part is for: one quiet line with the part's small icon, no box
+  purpose: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm, marginHorizontal: theme.spacing.md, marginBottom: theme.spacing.xs },
+  purposeIcon: { width: 28, height: 28, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  purposeText: { ...theme.typography.dense, flex: 1, minWidth: 0, color: c.inkMuted },
+  tabTextSelected: { fontWeight: '800', color: fresh.onTeal },
+  newDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: c.dangerText },
+  newDotOn: { backgroundColor: c.onNavy },
+  pane: { flex: 1 },
+  hidden: { display: 'none' },
+  headText: { flex: 1, minWidth: 0 },
+  caption: { ...theme.typography.caption, color: c.inkMuted },
+  // the newest slip: teal card 28, glass cells, white button, a soft mint circle drifting in the corner
+  hero: { borderRadius: 28, backgroundColor: fresh.teal, padding: 20, gap: 14, overflow: 'hidden', ...theme.shadows.elevated },
+  heroBlob: { position: 'absolute', right: -30, bottom: -40, width: 150, height: 150, borderRadius: 75, backgroundColor: fresh.glowSoft },
+  heroHead: { flexDirection: 'row', alignItems: 'flex-start', gap: theme.spacing.sm },
+  heroTitle: { ...theme.typography.bodyStrong, fontWeight: '800', color: fresh.onTeal },
+  heroCaption: { ...theme.typography.caption, color: fresh.onTealMuted },
+  heroNew: { ...theme.typography.captionBold, fontWeight: '800', overflow: 'hidden', paddingHorizontal: 10, paddingVertical: 3, borderRadius: 999, backgroundColor: fresh.onTealMuted, color: fresh.tealDeep },
+  heroAmountRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 12 },
+  heroAmount: { ...theme.typography.figureLg, fontSize: 32, lineHeight: 40, color: fresh.onTeal, fontVariant: ['tabular-nums'] },
+  eye: { width: 44, height: 44, borderRadius: 22, backgroundColor: fresh.glassDark, alignItems: 'center', justifyContent: 'center' },
+  heroCells: { flexDirection: 'row', gap: 8 },
+  heroCell: { flex: 1, minWidth: 0, borderRadius: 16, backgroundColor: fresh.glassDark, paddingHorizontal: 12, paddingVertical: 10, gap: 2 },
+  heroCellLabel: { ...theme.typography.caption, color: fresh.onTealMuted },
+  heroCellValue: { ...theme.typography.bodyStrong, fontWeight: '800', color: fresh.onTeal },
+  heroButton: { height: 50, borderRadius: 25, backgroundColor: fresh.onTeal, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  heroButtonText: { ...theme.typography.bodyStrong, fontWeight: '800', color: fresh.teal },
+  // older months: short white rows with a month badge
+  rowWrap: { gap: theme.spacing.s3 },
+  olderTitle: { ...theme.typography.sectionTitle, color: c.ink, marginTop: theme.spacing.sm },
+  monthRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  monthBadge: { width: 44, height: 44, borderRadius: 15, backgroundColor: fresh.tealTint, alignItems: 'center', justifyContent: 'center' },
+  monthBadgeTop: { fontSize: 13, lineHeight: 15, fontWeight: '800', color: fresh.teal },
+  monthBadgeNum: { fontSize: 16, lineHeight: 18, fontWeight: '800', color: fresh.teal },
+  monthTitle: { ...theme.typography.bodyStrong, fontWeight: '800', color: c.ink },
 });

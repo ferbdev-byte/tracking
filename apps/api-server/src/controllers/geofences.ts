@@ -17,6 +17,30 @@ export const getGeofences = async (req: AuthorizedRequest, res: Response) => {
   }
 };
 
+/**
+ * GET /places — the organization's active work places (điểm làm việc) for every signed-in user, so the phone can
+ * say "Đang ở Văn phòng Rạch Giá" before a check-in. Read-only, names and shapes only; managing them stays system.manage.
+ */
+export const getPlaces = async (req: AuthorizedRequest, res: Response) => {
+  try {
+    const auth = req.authUser!;
+    const rows = await prisma.geofence.findMany({
+      where: { organizationId: auth.organizationId, isActive: true },
+      select: { id: true, name: true, polygon: true, radius: true, centerLat: true, centerLng: true },
+      orderBy: { name: 'asc' },
+      take: 200,
+    });
+    const data = rows.map(r => {
+      const coords = (r.polygon as any)?.coordinates?.[0];
+      return { id: r.id, name: r.name, centerLat: r.centerLat, centerLng: r.centerLng, radius: r.radius, polygon: Array.isArray(coords) ? coords : null };
+    }).filter(p => p.polygon || (p.centerLat != null && p.centerLng != null && p.radius));
+    res.json({ data });
+  } catch (error) {
+    console.error('[Geofences] Error fetching places');
+    res.status(500).json({ error: 'Internal server error' });
+  }
+};
+
 export const createGeofence = async (req: AuthorizedRequest, res: Response) => {
   try {
     const auth = req.authUser!;

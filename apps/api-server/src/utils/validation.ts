@@ -64,7 +64,7 @@ export const breakStartSchema = z.object({
   reason: z.string().max(255).optional().nullable(),
 });
 
-export const breakEndSchema = z.object({}).passthrough();
+export const breakEndSchema = z.object({ deviceTime: timeSchema.optional() }).passthrough();
 
 export const cleanOldDataSchema = z.object({
   days: z.preprocess((val) => (val === '' || val === null || val === undefined ? NaN : Number(val)), z.number().min(90, 'Dữ liệu phải lưu trữ ít nhất 90 ngày').max(3650, 'Days must be less than 3650')),
@@ -82,7 +82,7 @@ export const changePasswordSchema = z.object({
 });
 
 export const savePushTokenSchema = z.object({
-  pushToken: z.string().min(1, 'Push token is required'),
+  pushToken: z.string().trim().min(1, 'Push token is required').max(200),
 });
 
 export const updateProfileSchema = z.object({
@@ -97,6 +97,23 @@ export const updateTaskStatusSchema = z.object({
   status: z.enum(['PENDING', 'IN_PROGRESS', 'COMPLETED'], {
     errorMap: () => ({ message: 'Trạng thái công việc không hợp lệ' })
   }),
+});
+
+export const createTasksSchema = z.object({
+  name: z.string().trim().min(1, 'Nhập tên việc').max(200, 'Tên việc tối đa 200 ký tự'),
+  description: z.string().trim().max(1000, 'Ghi chú tối đa 1000 ký tự').optional().nullable(),
+  assigneeIds: z.array(z.string().min(1)).min(1, 'Chọn ít nhất một người').max(50, 'Tối đa 50 người một lần'),
+  dueAt: z.string().datetime({ offset: true, message: 'Hạn không hợp lệ' }).optional().nullable(),
+  requirePhoto: z.boolean().optional().default(false),
+  points: z.array(z.object({
+    name: z.string().trim().min(1, 'Nhập tên điểm').max(120, 'Tên điểm tối đa 120 ký tự'),
+    latitude: z.number().min(-90).max(90),
+    longitude: z.number().min(-180).max(180),
+  })).max(10, 'Tối đa 10 điểm cần đến').optional().default([]),
+});
+
+export const completeTaskSchema = z.object({
+  note: z.string().trim().max(1000, 'Ghi chú tối đa 1000 ký tự').optional().nullable(),
 });
 
 export const updateTaskPointStatusSchema = z.object({

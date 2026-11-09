@@ -1,0 +1,455 @@
+{
+  "$comment": "Tạo bởi scripts/video-guides/record.cjs từ scripts/video-guides/accounting.cjs. Sửa chữ ở accounting.cjs rồi quay lại, không sửa tay file này.",
+  "lessons": [
+    {
+      "id": "them-tk-ke-toan",
+      "title": "Thêm tài khoản ACB của kế toán",
+      "who": "owner",
+      "sections": [
+        "settings"
+      ],
+      "summary": "Khai báo tài khoản ACB đứng tên kế toán nhưng giữ tiền công ty.",
+      "video": "/guides/videos/them-tk-ke-toan.webm",
+      "poster": "/guides/videos/them-tk-ke-toan.jpg",
+      "duration": 53,
+      "steps": [
+        {
+          "text": "Vào Kế toán, bấm “Thiết lập”. Mục này chỉ SUPER_ADMIN thấy; kế toán không vào được.",
+          "at": 3.4
+        },
+        {
+          "text": "Bấm “Thêm tài khoản”.",
+          "at": 9.5
+        },
+        {
+          "text": "Gõ tên dễ nhớ, ngân hàng ACB và chỉ 4 số cuối. Không nhập số tài khoản đầy đủ.",
+          "at": 13.2
+        },
+        {
+          "text": "Chủ tài khoản: chọn “Cá nhân” và ghi tên người đứng tên. Mục này chỉ ghi ai đứng tên, không biến giao dịch thành tiền riêng.",
+          "at": 21.3
+        },
+        {
+          "text": "Cách tính vào sổ công ty: chọn “Dùng thu/chi hộ công ty (tài khoản kế toán)”. Mọi khoản ra vào ở đây sẽ được theo dõi và đối chiếu.",
+          "at": 30.2
+        },
+        {
+          "text": "Số dư đầu để trống: khai sau ở “Tiền công ty”. Bấm “Lưu tài khoản”.",
+          "at": 39.7
+        },
+        {
+          "text": "Tài khoản mới hiện trong danh sách, ghi rõ chủ tài khoản và cách tính vào sổ.",
+          "at": 44.5
+        }
+      ],
+      "result": "Tài khoản đã có trong danh sách. Bước tiếp theo: thêm tài khoản cấp tiền, rồi giao tài khoản cho kế toán giữ."
+    },
+    {
+      "id": "them-tk-cap-tien",
+      "title": "Thêm tài khoản của người cấp tiền",
+      "who": "owner",
+      "sections": [
+        "settings"
+      ],
+      "summary": "Khai báo tài khoản ACB của Lê Thanh Duy là nguồn cấp tiền cho kế toán.",
+      "video": "/guides/videos/them-tk-cap-tien.webm",
+      "poster": "/guides/videos/them-tk-cap-tien.jpg",
+      "duration": 42,
+      "steps": [
+        {
+          "text": "Ở Thiết lập, bấm “Thêm tài khoản”.",
+          "at": 3.4
+        },
+        {
+          "text": "Gõ tên dễ nhớ, ngân hàng ACB và 4 số cuối tài khoản của người cấp tiền.",
+          "at": 6.9
+        },
+        {
+          "text": "Chủ tài khoản: chọn “Cá nhân” và ghi tên người đứng tên.",
+          "at": 16.7
+        },
+        {
+          "text": "Cách tính vào sổ công ty: chọn “Nguồn cấp tiền”. Tiền từ đây chuyển sang kế toán là tiền cấp, không phải doanh thu.",
+          "at": 24
+        },
+        {
+          "text": "Bấm “Lưu tài khoản”. Tài khoản hiện trong danh sách với cách tính “Nguồn cấp tiền”.",
+          "at": 32.3
+        }
+      ],
+      "result": "Tiền từ tài khoản này chuyển sang kế toán sẽ được ghi là tiền cấp, không phải doanh thu."
+    },
+    {
+      "id": "giao-nguoi-giu",
+      "title": "Giao tài khoản cho kế toán giữ",
+      "who": "owner",
+      "sections": [
+        "settings"
+      ],
+      "summary": "Chọn kế toán giữ tài khoản ACB kế toán. Khi kế toán nghỉ thì bấm Thôi giao.",
+      "video": "/guides/videos/giao-nguoi-giu.webm",
+      "poster": "/guides/videos/giao-nguoi-giu.jpg",
+      "duration": 36,
+      "steps": [
+        {
+          "text": "Ở Thiết lập, bấm “Người giữ & nối tự động”.",
+          "at": 3.4
+        },
+        {
+          "text": "Ở thẻ “ACB kế toán”, bấm “Giao cho…”.",
+          "at": 7.6
+        },
+        {
+          "text": "Chọn kế toán sẽ giữ tài khoản này, rồi bấm “Giao”.",
+          "at": 11.5
+        },
+        {
+          "text": "Thẻ ghi “Người giữ: Lê Kế Toán”. Từ giờ người này thấy và xác nhận biến động của tài khoản.",
+          "at": 18
+        },
+        {
+          "text": "Khi kế toán nghỉ: bấm “Thôi giao” và ghi lý do. Người cũ mất quyền ngay; hồ sơ và lịch sử vẫn ở lại công ty.",
+          "at": 24.6
+        }
+      ],
+      "result": "Kế toán được giao sẽ thấy và xác nhận biến động của tài khoản này ở “Biến động ACB”, và nhận lời nhắc khi có khoản chờ."
+    },
+    {
+      "id": "so-du-dau",
+      "title": "Khai số dư đầu",
+      "who": "owner",
+      "sections": [
+        "money"
+      ],
+      "summary": "Nhập số dư ACB lúc bắt đầu theo dõi, để hệ thống tính được tiền công ty.",
+      "video": "/guides/videos/so-du-dau.webm",
+      "poster": "/guides/videos/so-du-dau.jpg",
+      "duration": 43,
+      "steps": [
+        {
+          "text": "Vào Kế toán, bấm “Tiền công ty”. Mỗi ô là một tài khoản đang giữ tiền công ty.",
+          "at": 3.4
+        },
+        {
+          "text": "Ở ô “tài khoản của Lê Kế Toán” (ACB kế toán), bấm “Khai số dư đầu”.",
+          "at": 9
+        },
+        {
+          "text": "Chọn ngày bắt đầu theo dõi.",
+          "at": 13.9
+        },
+        {
+          "text": "Mở app ACB, xem số dư lúc đầu ngày đó (trước giao dịch đầu tiên của ngày) rồi gõ vào đây.",
+          "at": 16.7
+        },
+        {
+          "text": "“Trong đó tiền công ty” tự điền bằng số dư. Bớt đi nếu trong tài khoản có tiền riêng của chủ tài khoản.",
+          "at": 23.2
+        },
+        {
+          "text": "Bấm “Lưu số dư đầu”. Ô không còn báo “Chưa khai số dư đầu”. Tiền công ty theo sổ tính được khi kế toán đã xác nhận hết biến động.",
+          "at": 30.6
+        }
+      ],
+      "result": "Số dư đầu đã lưu, có ghi ai khai và lúc nào. Từ đây hệ thống đối chiếu từng tuần, và tính tiền công ty khi mọi biến động đã được xác nhận."
+    },
+    {
+      "id": "doi-chieu-tuan",
+      "title": "Đối chiếu tuần: sổ có khớp ngân hàng không",
+      "who": "owner",
+      "sections": [
+        "money"
+      ],
+      "summary": "Mỗi tuần xem một ô: số dư phải có theo sổ so với số dư ACB thật.",
+      "video": "/guides/videos/doi-chieu-tuan.webm",
+      "poster": "/guides/videos/doi-chieu-tuan.jpg",
+      "duration": 42,
+      "steps": [
+        {
+          "text": "Ở “Tiền công ty”, xem phần “Đối chiếu tuần” trong ô tài khoản của kế toán.",
+          "at": 3.4
+        },
+        {
+          "text": "Đọc từ trên xuống: số dư đầu tuần, cộng tiền vào đã ghi sổ, trừ tiền ra đã ghi sổ, ra “Số dư phải có”.",
+          "at": 8.7
+        },
+        {
+          "text": "So với số dư ACB cuối tuần. Bằng nhau là “Khớp”; khác nhau là “Lệch” kèm số tiền lệch.",
+          "at": 16
+        },
+        {
+          "text": "Lệch thì xem “Biến động chưa có hồ sơ”: đây là các khoản kế toán chưa xác nhận.",
+          "at": 22.2
+        },
+        {
+          "text": "Bấm “Mở Biến động ACB để xác nhận” để xem hoặc nhắc kế toán xác nhận các khoản đó.",
+          "at": 28
+        },
+        {
+          "text": "Các tuần trước hiện bên dưới. Tuần trước đã ghi đủ nên “Khớp”.",
+          "at": 33.9
+        }
+      ],
+      "result": "Mỗi tuần chỉ cần nhìn một chữ: Khớp hay Lệch. Lệch thì biết ngay khoản nào chưa có hồ sơ."
+    },
+    {
+      "id": "hom-nay",
+      "title": "Mỗi ngày bắt đầu ở “Hôm nay”",
+      "who": "accountant",
+      "sections": [
+        "overview"
+      ],
+      "summary": "Trang đầu của Kế toán cho biết hôm nay cần làm gì và bấm vào đâu.",
+      "video": "/guides/videos/hom-nay.webm",
+      "poster": "/guides/videos/hom-nay.jpg",
+      "duration": 40,
+      "steps": [
+        {
+          "text": "Mở Kế toán: trang đầu là “Hôm nay”, cho biết hôm nay có bao nhiêu việc đang chờ.",
+          "at": 3.4
+        },
+        {
+          "text": "Các ô lớn là việc chính: biến động chờ xác nhận, khoản thiếu hóa đơn, ứng chưa quyết toán, công nợ đến hạn.",
+          "at": 9.2
+        },
+        {
+          "text": "“Việc cần xử lý”: làm từ trên xuống. Mỗi dòng có một nút đưa đến đúng chỗ làm.",
+          "at": 16.9
+        },
+        {
+          "text": "Cần ghi một khoản mới: dùng các nút ở “Bắt đầu một việc”.",
+          "at": 22.5
+        },
+        {
+          "text": "Cột bên trái là các mục, mỗi mục một màu và một dòng nói mục đó dùng để làm gì.",
+          "at": 26.6
+        },
+        {
+          "text": "Bấm ô “Biến động chờ xác nhận” để làm việc đầu tiên trong ngày.",
+          "at": 32.3
+        }
+      ],
+      "result": "Mỗi sáng mở “Hôm nay”, làm các việc từ trên xuống. Việc xong tự ẩn."
+    },
+    {
+      "id": "xac-nhan-bien-dong",
+      "title": "Xác nhận biến động ACB",
+      "who": "accountant",
+      "sections": [
+        "feed"
+      ],
+      "summary": "Tiền ra vào tài khoản ACB tự về. Kế toán chỉ cho biết đây là khoản gì rồi bấm Xác nhận.",
+      "video": "/guides/videos/xac-nhan-bien-dong.webm",
+      "poster": "/guides/videos/xac-nhan-bien-dong.jpg",
+      "duration": 59,
+      "steps": [
+        {
+          "text": "Vào Kế toán, bấm “Biến động ACB”. Giao dịch của tài khoản bạn giữ tự về từ ngân hàng, không cần gõ lại.",
+          "at": 3.4
+        },
+        {
+          "text": "Nhóm “Chờ xác nhận”: máy chưa biết đây là khoản gì. Mỗi khoản chỉ cần chọn một lần.",
+          "at": 10.8
+        },
+        {
+          "text": "Khoản 1.200.000 đ đổ dầu xe: bấm “Chi phí”.",
+          "at": 16.8
+        },
+        {
+          "text": "Người nhận tiền: máy gợi ý theo nội dung chuyển khoản. Sai thì bấm “Bỏ chọn”, gõ vài chữ của tên rồi chọn lại.",
+          "at": 19.9
+        },
+        {
+          "text": "Để nguyên dấu “Lần sau tự nhận…”: lần sau máy tự nhận khoản giống vậy. Bấm “Xác nhận”.",
+          "at": 27.9
+        },
+        {
+          "text": "Khoản tiền vào 18.500.000 đ của UBND xã: bấm “Tiền thu”, xem người trả tiền rồi bấm “Xác nhận”.",
+          "at": 34.1
+        },
+        {
+          "text": "Nhóm “Máy đã nhận”: máy nhận theo cách đã nhớ. Xem lại, đúng thì bấm “Xác nhận tất cả”; sai thì bấm “Đổi”.",
+          "at": 41.8
+        },
+        {
+          "text": "Khoản đã xác nhận nằm ở “Đã ghi”. Có hóa đơn thì bấm “Gắn hóa đơn”; chưa có thì gắn sau.",
+          "at": 49.4
+        }
+      ],
+      "result": "Mỗi khoản xác nhận một lần là có hồ sơ. Bấm hai lần, hoặc mất mạng rồi bấm lại, vẫn chỉ có một hồ sơ."
+    },
+    {
+      "id": "ghi-khoan-chi",
+      "title": "Ghi một khoản chi tiền mặt",
+      "who": "accountant",
+      "sections": [
+        "cash"
+      ],
+      "summary": "Khoản trả bằng tiền mặt (hoặc tài khoản chưa nối tự động) thì ghi tay ở Thu chi, trên một màn hình.",
+      "video": "/guides/videos/ghi-khoan-chi.webm",
+      "poster": "/guides/videos/ghi-khoan-chi.jpg",
+      "duration": 51,
+      "steps": [
+        {
+          "text": "Vào “Thu chi”, bấm “Ghi khoản chi”. Mọi thứ nằm trên một màn hình.",
+          "at": 3.4
+        },
+        {
+          "text": "Người nhận tiền: gõ tên rồi bấm chọn trong danh sách.",
+          "at": 10.2
+        },
+        {
+          "text": "Gõ số tiền (dấu chấm tự thêm) và nội dung.",
+          "at": 15.6
+        },
+        {
+          "text": "Tiền đã đưa thì chọn “Đã chi”, rồi chọn trả bằng tiền mặt hay chuyển khoản.",
+          "at": 22.5
+        },
+        {
+          "text": "Có chứng từ thì chọn ảnh hoặc PDF. Chưa có vẫn ghi được: hồ sơ ghi “thiếu chứng từ”, bổ sung sau.",
+          "at": 27.9
+        },
+        {
+          "text": "Bấm nút Ghi ở cuối màn hình. Hệ thống hiện từng bước máy chủ đã xác nhận.",
+          "at": 34.9
+        },
+        {
+          "text": "Hồ sơ mở với trạng thái thật: “Đã ghi nhận” và “Đã chi đủ”. Thiếu chứng từ thì bổ sung ở tab Chứng từ của hồ sơ.",
+          "at": 40.2
+        }
+      ],
+      "result": "Khoản chi đã vào sổ với trạng thái thật. Khoản chuyển khoản qua ACB đã nối thì xác nhận ở “Biến động ACB”, không ghi tay lại."
+    },
+    {
+      "id": "ghi-nhanh",
+      "title": "Ghi nhanh bằng một câu",
+      "who": "accountant",
+      "sections": [
+        "cash",
+        "overview"
+      ],
+      "summary": "Gõ một câu như khi nói, hệ thống tự điền số tiền, nội dung và cách trả.",
+      "video": "/guides/videos/ghi-nhanh.webm",
+      "poster": "/guides/videos/ghi-nhanh.jpg",
+      "duration": 29,
+      "steps": [
+        {
+          "text": "Ở “Hôm nay” hoặc “Thu chi” có ô “Ghi nhanh”. Gõ như khi nói.",
+          "at": 3.4
+        },
+        {
+          "text": "Ví dụ: “chi 350k mua dầu máy cắt sắt tiền mặt”.",
+          "at": 7.7
+        },
+        {
+          "text": "Xem lại phần hệ thống đã hiểu: loại khoản, số tiền, nội dung, tiền mặt. Sai thì sửa câu.",
+          "at": 13.2
+        },
+        {
+          "text": "Đúng rồi thì bấm “Ghi”. Chưa có chứng từ thì khoản hiện “thiếu chứng từ”, bổ sung sau.",
+          "at": 19.5
+        }
+      ],
+      "result": "Khoản đã được ghi như khi dùng biểu mẫu thường. Cần thêm chi tiết thì bấm “Thêm chi tiết” trước khi Ghi."
+    },
+    {
+      "id": "ung-tien",
+      "title": "Ứng tiền công việc và quyết toán",
+      "who": "accountant",
+      "sections": [
+        "advances"
+      ],
+      "summary": "Đưa trước tiền cho nhân viên đi mua vật tư, đi công tác; khi họ nộp biên nhận thì quyết toán.",
+      "video": "/guides/videos/ung-tien.webm",
+      "poster": "/guides/videos/ung-tien.jpg",
+      "duration": 72,
+      "steps": [
+        {
+          "text": "Vào “Ứng và công nợ”, chọn “Ứng tiền” rồi “Ứng tiền công việc”. Ứng lương có màn riêng, tự trừ vào lương.",
+          "at": 3.4
+        },
+        {
+          "text": "Bấm “Ứng tiền công việc”, chọn nhân viên nhận tiền ứng.",
+          "at": 11
+        },
+        {
+          "text": "Gõ số tiền và mục đích ứng.",
+          "at": 16.6
+        },
+        {
+          "text": "Tiền đã đưa thì chọn “Đã đưa”, rồi chọn tiền mặt hay chuyển khoản.",
+          "at": 25.2
+        },
+        {
+          "text": "Bấm “Ghi ứng tiền”. Khoản ứng nằm trong danh sách “Ứng chưa quyết toán”.",
+          "at": 29.9
+        },
+        {
+          "text": "Khi người nhận nộp biên nhận: bấm “Quyết toán” ở khoản đó.",
+          "at": 37.2
+        },
+        {
+          "text": "Bấm “Quyết toán / hoàn ứng”, chọn “Quyết toán chi phí đã sử dụng” và nhập số tiền đã chi thật.",
+          "at": 41.7
+        },
+        {
+          "text": "Chưa có biên nhận trong hồ sơ thì ghi lý do. Ghi nội dung đã kiểm tra.",
+          "at": 49.8
+        },
+        {
+          "text": "Đánh dấu đã kiểm tra rồi bấm “Xác nhận”. Tiền thừa trả lại thì làm thêm một lần, chọn “Đã nhận hoàn tiền”.",
+          "at": 60.7
+        }
+      ],
+      "result": "Số còn treo tự tính lại. Quyết toán chi phí không tạo thêm một lần chi. Khoản còn treo hiện ở “Hôm nay” đến khi quyết toán xong."
+    },
+    {
+      "id": "cong-no",
+      "title": "Ghi công nợ và ghi đã trả",
+      "who": "accountant",
+      "sections": [
+        "debts"
+      ],
+      "summary": "Ghi khoản công ty còn nợ (hoặc khách còn nợ), có hạn thanh toán; trả nhiều lần được.",
+      "video": "/guides/videos/cong-no.webm",
+      "poster": "/guides/videos/cong-no.jpg",
+      "duration": 67,
+      "steps": [
+        {
+          "text": "Vào “Ứng và công nợ”, chọn “Công nợ”.",
+          "at": 3.4
+        },
+        {
+          "text": "Công ty còn nợ nhà cung cấp: bấm “Ghi khoản phải trả”. Khách còn nợ công ty: bấm “Ghi khoản phải thu”.",
+          "at": 11.1
+        },
+        {
+          "text": "Chọn người được trả, gõ số tiền và nội dung.",
+          "at": 18.4
+        },
+        {
+          "text": "Chọn hạn thanh toán. Khoản đến hạn sẽ hiện ở “Hôm nay”.",
+          "at": 31.2
+        },
+        {
+          "text": "Chưa trả ngay thì chọn “Chưa”, rồi bấm “Ghi khoản phải trả”.",
+          "at": 35.1
+        },
+        {
+          "text": "Khi trả tiền: bấm “Ghi đã trả” ở khoản nợ đó, rồi bấm “Ghi đã trả” trong hồ sơ.",
+          "at": 44.2
+        },
+        {
+          "text": "Nhập số tiền trả lần này (trả nhiều lần được) và cách trả.",
+          "at": 51.8
+        },
+        {
+          "text": "Đánh dấu đã kiểm tra rồi bấm “Xác nhận”. Số còn nợ hệ thống tự tính.",
+          "at": 57.5
+        }
+      ],
+      "result": "Số còn nợ tự tính sau mỗi lần trả. Khoản đến hạn hoặc quá hạn hiện ở “Hôm nay”."
+    }
+  ]
+}

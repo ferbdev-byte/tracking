@@ -1,0 +1,37 @@
+<!-- @dsCard height=300 -->
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  body { margin: 0; background: var(--canvas); }
+  .cover { position: relative; width: 960px; height: 300px; overflow: hidden; }
+  .text { position: absolute; left: 32px; bottom: 32px; width: 440px; font-family: Geist, system-ui, sans-serif; }
+  .name { margin: 0; font-size: 72px; line-height: 0.95; font-weight: 600; color: var(--ink); letter-spacing: -0.02em; }
+  .tag { margin: 12px 0 0; font-size: 14px; line-height: 20px; color: var(--ink-muted); }
+  svg { position: absolute; left: 0; top: 0; }
+  .navy { fill: var(--navy); } .ink { fill: var(--ink); } .tint { fill: var(--navy-tint); }
+  .sunk { fill: var(--surface-sunken); } .warn { fill: var(--warning-tint); } .surf { fill: var(--surface); stroke: var(--line); }
+  .t { rx: var(--radius-md); }
+</style>
+<div class="cover">
+  <svg width="960" height="300" viewBox="0 0 960 300" aria-hidden="true">
+    <!-- blocks: navy slab 216x160, ink 104x104, navy-tint slab 104x160, navy 104x104; sunken 104x48, warning-tint 48x48 (state hue stays small)
+         arrangement: modular dense grid, pitch 56 (48 tile + space-2 gap), some tiles merged two or four wide like the components
+         pattern: precise dense UI, tiles cut by radius-md, a few white ledger tiles with hairlines read as rows of a table
+         steps and radii: space-2 gap, 48/104/216 sides, radius-md 10 -->
+    <rect class="navy t" x="496" y="16" width="216" height="160" rx="10"/>
+    <rect class="ink t" x="720" y="16" width="104" height="104" rx="10"/>
+    <rect class="tint t" x="832" y="16" width="104" height="160" rx="10"/>
+    <rect class="warn t" x="720" y="128" width="48" height="48" rx="10"/>
+    <rect class="surf t" x="776" y="128" width="48" height="48" rx="10"/>
+    <rect class="sunk t" x="496" y="184" width="104" height="48" rx="10"/>
+    <rect class="navy t" x="608" y="184" width="104" height="104" rx="10"/>
+    <rect class="surf t" x="720" y="184" width="104" height="48" rx="10"/>
+    <rect class="tint t" x="832" y="184" width="48" height="48" rx="10"/>
+    <rect class="ink t" x="888" y="184" width="48" height="104" rx="10"/>
+    <rect class="sunk t" x="496" y="240" width="104" height="48" rx="10"/>
+    <rect class="surf t" x="720" y="240" width="160" height="48" rx="10"/>
+  </svg>
+  <div class="text">
+    <h1 class="name">FieldPulse Accounting</h1>
+    <p class="tag">Một màn hình, một việc. Việc cần làm đứng đầu.</p>
+  </div>
+</div>

@@ -187,7 +187,7 @@ function GraphScene({
                     ? 'bg-orange-950/90 text-orange-200 border-orange-500/60 font-bold'
                     : node.type === 'dept'
                     ? 'bg-sky-950/90 text-sky-200 border-sky-500/60 font-semibold'
-                    : 'bg-emerald-950/90 text-emerald-200 border-emerald-500/50 text-[11px]'
+                    : 'bg-emerald-950/90 text-emerald-200 border-emerald-500/50 text-xs'
                 } ${isHovered ? 'scale-115 ring-2 ring-white/50' : 'opacity-85'}`}
               >
                 {node.type === 'org' && <Building2 size={12} className="text-orange-400" />}
@@ -232,7 +232,7 @@ export default function Organization3DGraph({
 
         {/* Floating Instruction & Legend */}
         <div className="absolute top-3 left-3 z-10 flex items-center gap-2 pointer-events-none">
-          <div className="px-2.5 py-1 rounded-lg bg-zinc-950/80 border border-zinc-800 backdrop-blur-md text-[11px] font-mono text-zinc-400 flex items-center gap-2">
+          <div className="px-2.5 py-1 rounded-lg bg-zinc-950/80 border border-zinc-800 backdrop-blur-md text-xs font-mono text-zinc-400 flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-orange-500" />
             <span>Tổ chức</span>
             <span className="w-2 h-2 rounded-full bg-sky-400 ml-1" />
@@ -243,7 +243,7 @@ export default function Organization3DGraph({
         </div>
 
         <div className="absolute bottom-3 right-3 z-10 pointer-events-none">
-          <div className="px-2.5 py-1 rounded-lg bg-zinc-950/80 border border-zinc-800 backdrop-blur-md text-[10px] font-mono text-zinc-500">
+          <div className="px-2.5 py-1 rounded-lg bg-zinc-950/80 border border-zinc-800 backdrop-blur-md text-xs font-mono text-zinc-500">
             Kéo chuột để xoay · Cuộn để thu phóng
           </div>
         </div>
@@ -263,7 +263,7 @@ export default function Organization3DGraph({
                 <button
                   type="button"
                   onClick={onCreateDepartment}
-                  className="bg-[var(--fp-accent)] hover:bg-[var(--fp-accent-hover)] text-white px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider shadow-lg transition-all flex items-center gap-2 mx-auto cursor-pointer"
+                  className="bg-[var(--fp-accent)] hover:bg-[var(--fp-accent-hover)] text-white px-4 py-2 rounded-xl text-xs font-bold shadow-lg transition-all flex items-center gap-2 mx-auto cursor-pointer"
                 >
                   <Plus size={14} />
                   <span>Tạo Phòng Ban Đầu Tiên</span>

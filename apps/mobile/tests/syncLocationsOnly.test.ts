@@ -75,6 +75,8 @@ Module.prototype.require = function(id: string) {
     };
   }
 
+  if (id === 'expo-secure-store') return { isAvailableAsync: async () => true, getItemAsync: async () => 'mock-jwt-token', setItemAsync: async () => {}, deleteItemAsync: async () => {} };
+  if (id === 'expo-notifications') return new Proxy({}, { get: () => async () => undefined });
   if (id === 'axios') {
     return {
       interceptors: { request: { use: () => 0 }, response: { use: () => 0 } },
@@ -260,20 +262,20 @@ async function runTests() {
   networkCalls = [];
   await syncLocationsOnly('user1');
   if (networkCalls.length !== 0) {
-    throw new Error('Case 3 failed: Immediate subsequent call should be throttled (< 10s)');
+    throw new Error('Case 3 failed: Immediate subsequent call should be throttled (< 5s)');
   }
-  console.log('✅ Case 3: Throttle blocks subsequent call within 10s');
+  console.log('✅ Case 3: Throttle blocks subsequent call within 5s');
 
-  // Case 4: After throttle expires (simulate 11s elapsed)
-  __setLastBackgroundSyncTimeForTest(Date.now() - 11000);
+  // Case 4: After throttle expires (simulate 6s elapsed)
+  __setLastBackgroundSyncTimeForTest(Date.now() - 6000);
   await syncLocationsOnly('user1');
   if ((networkCalls.length as number) !== 1) {
-    throw new Error('Case 4 failed: Should allow sync after 10s elapsed');
+    throw new Error('Case 4 failed: Should allow sync after 5s elapsed');
   }
   if (!syncedEventIds.includes('evt-2')) {
     throw new Error('Case 4 failed: evt-2 was not marked as synced');
   }
-  console.log('✅ Case 4: Allows sync after 10s throttle expires');
+  console.log('✅ Case 4: Allows sync after 5s throttle expires');
 
   // Case 5: When attendance START is pending (synced=0) and network push fails -> skip locations
   mockLocations = [

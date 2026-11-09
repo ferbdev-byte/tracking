@@ -1,0 +1,536 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Đối soát ngày</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{--canvas:#F6F7F9;--surface:#FFFFFF;--sunk:#EEF0F4;--line:#E1E5EB;--bc:#8A94A3;--ink:#121A2B;--ink2:#4A5568;--ink3:#5B6779;--navy:#1B2F5B;--navyh:#13234A;--tint:#E8EDF7;--focus:#2F5BD3;--okt:#0F6B45;--okb:#E3F4EC;--wt:#8A4B00;--wb:#FFF1DC;--dt:#A8261F;--db:#FDE9E7}
+body{margin:0;background:var(--canvas);color:var(--ink);font:400 14px/20px Geist,system-ui,sans-serif}
+button,a,input,select,textarea{font:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.amt{font-family:"Geist Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums;font-weight:500}
+.rail{flex:0 0 232px;box-sizing:border-box;padding:16px 12px;display:flex;flex-direction:column;gap:2px;background:var(--surface);border-right:1px solid var(--line);min-height:960px}
+.rail.c{flex-basis:76px}
+.rail .grp{margin:12px 12px 4px;font:600 11px/16px Geist,sans-serif;letter-spacing:.04em;color:var(--ink3);text-transform:uppercase}
+.rail.c .grp{display:none}
+.rail a{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:6px;color:var(--ink);text-decoration:none;min-height:36px;box-sizing:border-box}
+.rail a[aria-current]{background:var(--tint);color:var(--navy);font-weight:600}
+.rail a:hover{background:var(--sunk)}
+.rail .mono{display:none;width:28px;height:28px;border-radius:6px;background:var(--sunk);font:600 11px/28px Geist,sans-serif;text-align:center;flex:none}
+.rail.c .mono{display:block}
+.rail.c .lab,.rail.c .bdg,.rail.c .ft-text{display:none}
+.rail .lab{flex:1;min-width:0}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:12px 32px;background:var(--surface);border-bottom:1px solid var(--line);min-height:64px;box-sizing:border-box}
+.btn{min-height:36px;padding:0 14px;border-radius:6px;border:1px solid var(--bc);background:var(--surface);color:var(--ink);font-weight:500;display:inline-flex;align-items:center;gap:6px;box-sizing:border-box}
+.btn.pri{background:var(--navy);border-color:var(--navy);color:#fff}
+.btn.pri:hover{background:var(--navyh)}
+.btn.dng{color:var(--dt);border-color:var(--dt)}
+.btn.ghost{border-color:transparent;background:transparent}
+.btn.sm{min-height:28px;padding:0 10px;font-size:12px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.seg{display:inline-flex;flex-wrap:wrap;gap:2px;padding:2px;background:var(--sunk);border-radius:8px}
+.seg button{min-height:32px;padding:0 12px;border:0;background:transparent;color:var(--ink2);font-weight:500;border-radius:6px}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--navy);font-weight:600}
+.chip{display:inline-block;padding:2px 8px;border-radius:6px;font:500 12px/16px Geist,sans-serif;white-space:nowrap}
+.chip.ok{background:var(--okb);color:var(--okt)}.chip.warn{background:var(--wb);color:var(--wt)}.chip.dng{background:var(--db);color:var(--dt)}.chip.info{background:var(--tint);color:var(--navy)}.chip.mute{background:var(--sunk);color:var(--ink2)}
+.mk{display:inline-block;padding:1px 6px;border-radius:4px;font:600 10px/14px Geist,sans-serif;letter-spacing:.03em;vertical-align:middle;margin-left:6px;white-space:nowrap}
+.mk.broken{background:var(--db);color:var(--dt)}.mk.new{background:var(--tint);color:var(--navy)}.mk.ask{background:var(--sunk);color:var(--ink2);border:1px dashed var(--bc)}.mk.role{background:var(--wb);color:var(--wt)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px}
+.tabs{display:flex;flex-wrap:wrap;gap:4px;border-bottom:1px solid var(--line)}
+.tabs button{min-height:40px;padding:0 12px;border:0;background:transparent;color:var(--ink2);font-weight:500;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs button[aria-selected="true"]{color:var(--navy);border-bottom-color:var(--navy);font-weight:600}
+th{padding:8px 16px;font:500 12px/16px Geist,sans-serif;color:var(--ink2);text-align:left;background:var(--sunk)}
+td{padding:10px 16px;border-top:1px solid var(--line);vertical-align:middle}
+.rowbtn{all:unset;cursor:pointer;display:block;width:100%;box-sizing:border-box}
+.rowbtn:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.lbl{display:block;font:500 12px/16px Geist,sans-serif;color:var(--ink2);margin-bottom:4px}
+.inp{box-sizing:border-box;width:100%;min-height:36px;padding:0 10px;border:1px solid var(--bc);border-radius:6px;background:var(--surface);color:var(--ink)}
+.menu{position:absolute;right:32px;top:60px;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 32px rgba(18,26,43,.16);min-width:240px;padding:6px;display:flex;flex-direction:column;z-index:5}
+.menu button{all:unset;cursor:pointer;display:block;padding:8px 10px;border-radius:6px;box-sizing:border-box}
+.menu button:hover{background:var(--sunk)}
+.menu button:focus-visible{outline:2px solid var(--focus)}
+.panel{position:absolute;top:0;right:0;bottom:0;width:min(540px,100%);box-sizing:border-box;background:var(--surface);border-left:1px solid var(--line);box-shadow:-8px 0 32px rgba(18,26,43,.16);padding:16px 20px;display:flex;flex-direction:column;gap:12px;overflow:auto;z-index:6}
+.tile{all:unset;cursor:pointer;box-sizing:border-box;flex:1 1 100px;padding:8px 10px;border:1px solid var(--line);border-radius:8px}
+.tile[aria-pressed="true"]{border-color:var(--navy);background:var(--tint)}
+.tile:focus-visible{outline:2px solid var(--focus)}
+.sk{height:12px;border-radius:6px;background:var(--sunk)}
+.sample{font:500 12px/16px Geist,sans-serif;color:var(--wt);background:var(--wb);padding:6px 10px;border-radius:6px}
+/* Riêng màn Đối soát ngày */
+.tabs a{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 12px;color:var(--ink2);font-weight:500;text-decoration:none;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs a[aria-current]{color:var(--navy);border-bottom-color:var(--navy);font-weight:600}
+.menu a{display:block;padding:8px 10px;border-radius:6px;box-sizing:border-box;color:var(--ink);text-decoration:none}
+.menu a:hover{background:var(--sunk)}
+.kpi{flex:1 1 150px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface);box-sizing:border-box}
+.kpi .k{display:block;font:500 12px/16px Geist,sans-serif;color:var(--ink3)}
+.kpi .v{font-family:"Geist Mono",ui-monospace,monospace;font-size:22px;line-height:28px;font-weight:500}
+.av{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:50%;background:var(--tint);color:var(--navy);font-weight:600;flex:none}
+.tbl thead th{position:sticky;top:0;z-index:1}
+.tbl{max-height:560px;overflow:auto}
+.rowsel{background:var(--tint)}
+.modal-bg{position:absolute;inset:0;background:rgba(18,26,43,.32);z-index:7;display:flex;align-items:flex-start;justify-content:center;padding:40px 16px;box-sizing:border-box}
+.modal{background:var(--surface);border-radius:12px;box-shadow:0 16px 48px rgba(18,26,43,.24);width:min(680px,100%);padding:20px 24px;display:flex;flex-direction:column;gap:14px;box-sizing:border-box;max-height:100%;overflow:auto}
+.kv{display:grid;grid-template-columns:150px 1fr;gap:6px 12px;margin:0}
+.kv dt{color:var(--ink2);font:500 12px/20px Geist,sans-serif}
+.kv dd{margin:0}
+</style>
+</helmet>
+<div style="position:relative;display:flex;flex-wrap:wrap;min-height:960px;align-items:stretch">
+  <nav class="rail {{railCls}}" aria-label="Điều hướng chính">
+    <a href="Dashboard.dc.html" aria-label="FieldPulse, về Bảng điều khiển" style="font-weight:600;font-size:16px;line-height:24px;margin-bottom:8px"><span class="mono" aria-hidden="true">FP</span><span class="lab">FieldPulse</span></a>
+    <sc-for list="{{groups}}" as="g" hint-placeholder-count="5">
+      <sc-if value="{{g.show}}" hint-placeholder-val="{{ true }}">
+        <div class="grp">{{g.name}}</div>
+      </sc-if>
+      <sc-for list="{{g.items}}" as="n" hint-placeholder-count="2">
+        <a href="{{n.href}}" aria-current="{{n.cur}}" aria-label="{{n.label}}">
+          <span class="mono" aria-hidden="true">{{n.mono}}</span>
+          <span class="lab">{{n.label}}</span>
+          <sc-if value="{{n.badge}}" hint-placeholder-val="{{ false }}">
+            <span class="bdg chip warn" aria-label="{{n.badge}} đơn nghỉ phép chờ duyệt">{{n.badge}}</span>
+          </sc-if>
+        </a>
+      </sc-for>
+    </sc-for>
+    <div style="flex:1"></div>
+    <button class="btn ghost" aria-label="Chất lượng đồ họa 3D: Cao" style="justify-content:flex-start"><span class="mono" aria-hidden="true" style="display:block">3D</span><span class="ft-text">3D: Cao</span><span class="ft-text mk ask">?</span></button>
+    <button class="btn ghost" onClick="{{toggleRail}}" aria-expanded="{{railExpanded}}" aria-label="{{railToggleAria}}" style="justify-content:flex-start"><span class="mono" aria-hidden="true" style="display:block">«</span><span class="ft-text">Thu gọn</span></button>
+    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:8px 12px;border-top:1px solid var(--line);margin-top:4px">
+      <span class="mono" aria-hidden="true" style="display:block;background:var(--tint);color:var(--navy)">{{userMono}}</span>
+      <span class="ft-text" style="flex:1;min-width:0"><span style="display:block;font-weight:600">{{userName}}</span><span style="display:block;color:var(--ink3);font:500 12px/16px Geist,sans-serif">{{roleLabel}}</span></span>
+      <button class="btn ghost sm ft-text" aria-label="Đăng xuất (không thu hồi phiên máy chủ)">Đăng xuất<span class="mk ask">?</span></button>
+    </div>
+  </nav>
+
+  <div style="flex:999 1 560px;min-width:0;display:flex;flex-direction:column">
+    <header class="top">
+      <div style="flex:1 1 200px;min-width:0">
+        <div style="font:500 12px/16px Geist,sans-serif;color:var(--ink3)">Không gian làm việc</div>
+        <h1 style="margin:0;font-size:18px;line-height:24px;font-weight:600">Đối soát</h1>
+      </div>
+      <button class="btn" aria-label="Tìm kiếm nhanh hoặc gõ lệnh (Ctrl+K)" style="flex:0 1 320px;justify-content:space-between;color:var(--ink3);font-weight:400"><span>Tìm kiếm nhanh...</span><span class="chip mute">Ctrl K</span></button>
+      <span title="Hệ thống Real-time đang hoạt động" style="display:inline-flex;align-items:center;gap:6px;color:var(--okt)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Real-time đang hoạt động"><path d="M3 12h4l3-8 4 16 3-8h4"></path></svg><span class="mk ask">?</span></span>
+      <button class="btn" aria-label="Trung tâm thông báo, 3 chưa đọc (xem ShellDialogs)" aria-expanded="false" style="position:relative;padding:0 10px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.7 21a2 2 0 0 1-3.4 0"></path></svg><span class="chip dng" style="position:absolute;top:-6px;right:-6px;padding:0 6px">3</span></button>
+      <button class="btn" onClick="{{toggleMenu}}" aria-label="Menu tài khoản" aria-haspopup="menu" aria-expanded="{{menuOpen}}"><span class="mono" aria-hidden="true" style="display:block;background:var(--tint);color:var(--navy)">{{userMono}}</span><span>{{userName}}</span><span style="color:var(--ink3)">{{roleLabel}}</span></button>
+    </header>
+
+    <sc-if value="{{menuOpen}}" hint-placeholder-val="{{ false }}">
+      <div class="menu" role="menu" aria-label="Menu tài khoản">
+        <button role="menuitem">Cài đặt hệ thống<span class="mk ask">?</span></button>
+        <button role="menuitem">Hỗ trợ &amp; Tài liệu</button>
+        <button role="menuitem">Thiết bị &amp; phiên đăng nhập</button>
+        <button role="menuitem" style="color:var(--dt)">Đăng xuất</button>
+      </div>
+    </sc-if>
+
+    <main style="padding:24px 32px 48px;display:flex;flex-direction:column;gap:20px">
+      <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center">
+        <span class="sample">DỮ LIỆU MẪU - bản thiết kế, không phải số liệu thật</span>
+        <div class="seg" role="group" aria-label="Xem màn với vai trò (điều khiển của bản mẫu)">
+          <button aria-pressed="{{rSA}}" onClick="{{setSA}}">SUPER_ADMIN</button>
+          <button aria-pressed="{{rAD}}" onClick="{{setAD}}">ADMIN</button>
+          <button aria-pressed="{{rAC}}" onClick="{{setAC}}">ACCOUNTANT</button>
+          <button aria-pressed="{{rIT}}" onClick="{{setIT}}">IT</button>
+          <button aria-pressed="{{rDV}}" onClick="{{setDV}}">IT + developer</button>
+        </div>
+        <div class="seg" role="group" aria-label="Trạng thái (bản mẫu)">
+          <button aria-pressed="{{sNormal}}" onClick="{{setNormal}}">Bình thường</button>
+          <button aria-pressed="{{sEmpty}}" onClick="{{setEmpty}}">Trống</button>
+          <button aria-pressed="{{sError}}" onClick="{{setError}}">Lỗi</button>
+          <button aria-pressed="{{sDenied}}" onClick="{{setDenied}}">Không có quyền</button>
+          <button aria-pressed="{{sLoading}}" onClick="{{setLoading}}">Đang tải</button>
+        </div>
+      </div>
+
+      <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start;justify-content:space-between">
+        <div style="flex:1 1 360px;min-width:0">
+          <div style="font:600 11px/16px Geist,sans-serif;letter-spacing:.06em;color:var(--ink3);text-transform:uppercase">Quản lý công và lương</div>
+          <h1 style="margin:0;font-size:24px;line-height:32px;font-weight:600">Công &amp; Lương</h1>
+          <div style="color:var(--ink2)">Đối soát &amp; Chấm công · Reconciliation Report — ca và số lần check-in của từng người trong một ngày. <span style="color:var(--ink3)">Tiêu đề gộp vào khung, không còn H1 thứ hai (nhãn giữ).</span></div>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end">
+          <div style="flex:0 0 200px">
+            <label class="lbl" for="period">Kỳ làm việc</label>
+            <input class="inp" id="period" type="month" value="2026-10" min="2000-01" max="2100-12">
+          </div>
+          <a class="btn" href="Timesheets.dc.html">← Về Kiểm tra chấm công</a>
+        </div>
+      </div>
+
+      <div class="tabs" role="navigation" aria-label="Khu vực Công &amp; Lương" style="align-items:center">
+        <a href="Timesheets.dc.html" aria-current="page"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4"></path><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>Kiểm tra chấm công</a>
+        <sc-if value="{{isFin}}" hint-placeholder-val="{{ true }}">
+          <a href="PayrollPeriods.dc.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"></rect><circle cx="12" cy="12" r="2"></circle></svg>Lập &amp; gửi lương<span class="mk role" style="margin-left:4px">THEO QUYỀN · FIN</span></a>
+        </sc-if>
+        <span style="flex:1"></span>
+        <span style="color:var(--ink3);font:500 12px/16px Geist,sans-serif;padding:0 4px">URL <code>/reconciliation?date={{dateIso}}</code> — alias legacy không có mục nav, mở tab review; tương tác đầu router.replace sang /timesheets (URL phải giữ cho bookmark/test)</span>
+      </div>
+
+      <section class="card" aria-labelledby="h-dr" style="padding:16px;display:flex;flex-direction:column;gap:12px">
+        <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center">
+          <h2 id="h-dr" style="margin:0;font-size:20px;line-height:28px;font-weight:600;flex:1 1 240px">Đối soát &amp; Chấm công <span style="color:var(--ink3);font:400 14px/20px Geist,sans-serif">· Reconciliation Report</span></h2>
+          <button class="btn pri" onClick="{{openExp}}" aria-haspopup="dialog"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><path d="M14 2v6h6"></path><path d="M8 13h8M8 17h8"></path></svg>Xuất bảng công</button>
+          <div style="position:relative">
+            <button class="btn" onClick="{{toggleMore}}" aria-haspopup="menu" aria-expanded="{{moreOpen}}">Thêm ▾</button>
+            <sc-if value="{{moreOpen}}" hint-placeholder-val="{{ false }}">
+              <div class="menu" role="menu" aria-label="Thao tác khác" style="right:0;top:40px">
+                <a role="menuitem" href="Timesheets.dc.html">Mở bảng công tháng (Kiểm tra chấm công)</a>
+                <a role="menuitem" href="PayrollPeriods.dc.html">Mở kỳ Excel / phiếu lương</a>
+                <a role="menuitem" href="PayrollImport.dc.html">Xem hướng dẫn bằng hình ảnh</a>
+                <button role="menuitem" onClick="{{toggleMore}}">Tải lại ngày này<span style="display:block;color:var(--ink3);font:500 12px/16px Geist,sans-serif">GET /admin/reconciliation?date= · không auto-refresh</span></button>
+              </div>
+            </sc-if>
+          </div>
+        </div>
+
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end">
+          <button class="btn" onClick="{{prevDay}}" aria-label="Ngày trước"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg></button>
+          <div style="flex:0 0 180px"><label class="lbl" for="dr-date">Chọn ngày</label><input class="inp" id="dr-date" type="date" value="{{dateIso}}" aria-label="Chọn ngày"></div>
+          <button class="btn" onClick="{{nextDay}}" aria-label="Ngày tiếp theo"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"></path></svg></button>
+          <button class="btn" onClick="{{today}}">Hôm nay</button>
+          <span class="mk ask">?</span>
+          <span style="color:var(--ink3);font:500 12px/16px Geist,sans-serif;flex:1 1 280px">Bước ngày dùng new Date() + toISOString() (UTC) → có thể nhảy/lặp ngày theo múi giờ trình duyệt; "Hôm nay" = GMT+7; server gom ngày theo GMT+7. Ngày tự do, không khóa theo Kỳ làm việc; ô rỗng → server 400.</span>
+        </div>
+
+        <div style="display:flex;flex-wrap:wrap;gap:12px">
+          <div class="kpi"><span class="k">Tổng nhân sự</span><span class="v">{{kTotal}}</span></div>
+          <div class="kpi"><span class="k">Hoạt động</span><span class="v" style="color:var(--okt)">{{kActive}}</span></div>
+          <div class="kpi"><span class="k">Không HĐ</span><span class="v" style="color:var(--ink3)">{{kInactive}}</span></div>
+          <div class="kpi"><span class="k">Lượt Check-in</span><span class="v" style="color:var(--navy)">{{kCheckins}}</span></div>
+          <div style="flex:1 1 220px;color:var(--ink3);font:500 12px/16px Geist,sans-serif;align-self:center">Tính trên cả ngày, không theo bộ lọc. Thẻ hôm nay có cursor-pointer nhưng không có handler<span class="mk broken">ĐANG HỎNG</span> → quyết định: bỏ cursor hoặc gắn lọc theo thẻ.</div>
+        </div>
+
+        <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center">
+          <div style="flex:1 1 220px;max-width:320px">
+            <label for="dr-q" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Tìm kiếm nhân viên</label>
+            <input class="inp" id="dr-q" type="search" placeholder="Tìm nhân viên..." aria-label="Tìm kiếm nhân viên" value="{{q}}" onChange="{{setQ}}">
+          </div>
+          <div style="flex:0 0 200px">
+            <label for="dr-st" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Lọc theo trạng thái</label>
+            <select class="inp" id="dr-st" aria-label="Lọc theo trạng thái" onChange="{{setFilter}}">
+              <option value="all">Tất cả</option>
+              <option value="working">Đang làm việc</option>
+              <option value="done">Đã kết thúc</option>
+              <option value="notstarted">Chưa bắt đầu</option>
+              <option value="checkin">Chỉ Check-in</option>
+            </select>
+          </div>
+          <div class="seg" role="group" aria-label="Lọc nhanh theo trạng thái (đồng bộ với select)">
+            <button aria-pressed="{{fAll}}" onClick="{{setAll}}">Tất cả</button>
+            <button aria-pressed="{{fWorking}}" onClick="{{setWorking}}">Đang làm việc</button>
+            <button aria-pressed="{{fDone}}" onClick="{{setDone}}">Đã kết thúc</button>
+            <button aria-pressed="{{fNot}}" onClick="{{setNot}}">Chưa bắt đầu</button>
+            <button aria-pressed="{{fCheckin}}" onClick="{{setCheckin}}">Chỉ Check-in</button>
+          </div>
+          <span style="flex:1"></span>
+          <span role="status" style="color:var(--ink2)"><span class="amt">{{countText}}</span> bản ghi</span>
+        </div>
+
+        <sc-if value="{{isLoading}}" hint-placeholder-val="{{ false }}">
+          <div role="status" style="color:var(--ink2)">Đang tải đối soát ngày {{dateVi}}…</div>
+          <div class="card" style="padding:12px 16px;display:flex;flex-direction:column;gap:14px">
+            <div class="sk" style="width:70%"></div><div class="sk" style="width:90%"></div><div class="sk" style="width:60%"></div><div class="sk" style="width:85%"></div><div class="sk" style="width:75%"></div><div class="sk" style="width:88%"></div>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{isError}}" hint-placeholder-val="{{ false }}">
+          <div class="card" role="alert" style="padding:16px;border-color:var(--dt);display:flex;flex-direction:column;gap:8px">
+            <div style="font-weight:600;color:var(--dt)">Lỗi tải dữ liệu</div>
+            <pre class="amt" style="margin:0;white-space:pre-wrap;color:var(--ink2);font-size:12px">[500] {"error":"Internal server error (mẫu)"}</pre>
+            <div><button class="btn sm">Thử lại</button></div>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{isDenied}}" hint-placeholder-val="{{ false }}">
+          <div class="card" role="alert" style="padding:16px;display:flex;flex-direction:column;gap:8px">
+            <div style="font-weight:600">Không có quyền xem đối soát</div>
+            <pre class="amt" style="margin:0;white-space:pre-wrap;color:var(--ink2);font-size:12px">[403] {"error":"Bạn không có quyền thực hiện thao tác này (yêu cầu quyền reports.view)."}</pre>
+            <div style="color:var(--ink2)">{{deniedWho}}<span class="mk ask">?</span></div>
+            <div style="display:flex;gap:8px"><a class="btn sm" href="Dashboard.dc.html">Về Bảng điều khiển</a><button class="btn sm">Thử lại</button></div>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{isEmpty}}" hint-placeholder-val="{{ false }}">
+          <div class="card" style="padding:32px 24px;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center">
+            <svg width="96" height="64" viewBox="0 0 96 64" fill="none" stroke="var(--bc)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="16" y="20" width="64" height="36" rx="4"></rect><path d="M16 32h64M32 20v36M64 20v36"></path><path d="M40 8l8 6 8-6"></path></svg>
+            <div style="font-weight:600">Không có dữ liệu đối soát</div>
+            <div style="color:var(--ink2)">{{emptyDesc}}</div>
+            <div><button class="btn sm" onClick="{{clearFilters}}">Xóa bộ lọc</button></div>
+            <div style="color:var(--ink3);font:500 12px/16px Geist,sans-serif">Minh họa SpaceCrate thay bằng icon stroke; mô tả theo có/không bộ lọc giữ nguyên.</div>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{isNormal}}" hint-placeholder-val="{{ true }}">
+          <div class="tbl card" style="overflow-x:auto">
+            <table style="width:100%;border-collapse:collapse;min-width:760px">
+              <thead><tr><th scope="col">Nhân sự</th><th scope="col">Trạng thái</th><th scope="col">Ca làm việc</th><th scope="col">Check-in</th><th scope="col">Hành động</th></tr></thead>
+              <tbody>
+                <sc-for list="{{rows}}" as="r" hint-placeholder-count="8">
+                  <tr class="{{r.cls}}">
+                    <td><button class="rowbtn" onClick="{{r.pick}}" aria-label="Mở chi tiết đối soát: {{r.username}}" style="display:flex;align-items:center;gap:10px"><span class="av" aria-hidden="true">{{r.initial}}</span><span><span style="display:block;font-weight:600">{{r.username}}</span><span class="amt" style="display:block;color:var(--ink3);font-size:12px">{{r.uuid}}</span></span></button></td>
+                    <td><span class="chip {{r.stCls}}">{{r.status}}</span></td>
+                    <td class="amt" style="white-space:nowrap">{{r.shift}}</td>
+                    <td style="white-space:nowrap"><span class="chip info">{{r.checkins}} lượt</span> <span class="amt" style="color:var(--ink2)">{{r.range}}</span></td>
+                    <td><a class="btn sm ghost" href="Employee.dc.html" aria-label="Chi tiết {{r.username}} ngày {{r.dateVi}}">Chi tiết ›</a></td>
+                  </tr>
+                </sc-for>
+              </tbody>
+            </table>
+          </div>
+          <div style="color:var(--ink3);font:500 12px/16px Geist,sans-serif">Trạng thái suy từ getHistoricalStatus: không ca &amp; 0 check-in → Chưa bắt đầu · có bắt đầu + kết thúc → Đã kết thúc · bắt đầu chưa kết thúc → Đang làm việc · còn lại → Chỉ Check-in. Ca hiển thị HH:mm theo múi giờ trình duyệt; "ĐANG LÀM" khi chưa kết thúc. Hiệu ứng GSAP 12 dòng đầu là tùy chọn chuyển động (SH-GFX).</div>
+        </sc-if>
+      </section>
+    </main>
+  </div>
+
+  <sc-if value="{{hasSel}}" hint-placeholder-val="{{ true }}">
+    <aside class="panel" role="dialog" aria-modal="true" aria-labelledby="h-selr">
+      <div style="display:flex;align-items:flex-start;gap:8px">
+        <div style="flex:1;min-width:0">
+          <div style="font:600 11px/16px Geist,sans-serif;letter-spacing:.06em;color:var(--ink3);text-transform:uppercase">Chi tiết đối soát</div>
+          <h2 id="h-selr" style="margin:0;font-size:16px;line-height:24px;font-weight:600">{{sel.username}} · {{sel.dateVi}}</h2>
+          <div class="amt" style="color:var(--ink3);font-size:12px">{{sel.uuidFull}}</div>
+        </div>
+        <button class="btn sm" onClick="{{closeSel}}" aria-label="Đóng chi tiết đối soát">×</button>
+      </div>
+      <div><span class="chip {{sel.stCls}}">{{sel.status}}</span></div>
+      <dl class="kv">
+        <dt>Ca sớm nhất (startTime)</dt><dd class="amt">{{sel.start}}</dd>
+        <dt>Ca muộn nhất (endTime)</dt><dd class="amt">{{sel.end}}</dd>
+        <dt>Số lượt check-in</dt><dd><span class="amt">{{sel.checkins}}</span> (đếm theo deviceTime)</dd>
+        <dt>Check-in đầu → cuối</dt><dd class="amt">{{sel.range}}</dd>
+        <dt>Chênh lệch ca / check-in</dt><dd>{{sel.gap}}</dd>
+      </dl>
+      <div class="card" style="padding:10px 12px;background:var(--canvas);color:var(--ink2)">Đối soát chỉ đọc: hôm nay không có hành động xác nhận, sửa hay ghi chú trong khu vực này; duyệt công đi qua Excel ở Lập &amp; gửi lương. Không có GPS không đồng nghĩa với nghỉ làm.</div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px">
+        <a class="btn pri" href="Employee.dc.html">Chi tiết › lộ trình &amp; check-in</a>
+        <a class="btn" href="Timesheets.dc.html">Mở ngày này trong bảng công</a>
+        <button class="btn" onClick="{{closeSel}}">Đóng</button>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;border-top:1px solid var(--line);padding-top:12px">
+        <button class="btn sm" disabled>Xác nhận đã đối soát</button>
+        <button class="btn sm" disabled>Ghi chú đối soát</button>
+        <span class="mk ask" style="margin:0">?</span>
+        <span style="color:var(--ink3);font:500 12px/16px Geist,sans-serif;flex:1 1 200px">Ý định "xác nhận / ghi chú" chưa có endpoint và chưa có dòng ma trận — chờ chủ sản phẩm; vẽ mờ để không bị hiểu là có sẵn.</span>
+      </div>
+    </aside>
+  </sc-if>
+
+  <sc-if value="{{expOpen}}" hint-placeholder-val="{{ false }}">
+    <div class="modal-bg">
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="h-exp">
+        <div style="display:flex;align-items:flex-start;gap:8px">
+          <div style="flex:1;min-width:0">
+            <h2 id="h-exp" style="margin:0;font-size:18px;line-height:24px;font-weight:600">Xuất bảng công Excel</h2>
+            <div style="color:var(--ink2)">Tải file .xlsx gồm sheet Tổng hợp &amp; Chi tiết ngày</div>
+          </div>
+          <button class="btn sm" onClick="{{closeExp}}" aria-label="Đóng xuất bảng công">×</button>
+        </div>
+        <div class="seg" role="group" aria-label="Trạng thái modal (bản mẫu)" style="align-self:flex-start">
+          <button aria-pressed="{{epForm}}" onClick="{{setEpForm}}">Nhập</button>
+          <button aria-pressed="{{epBusy}}" onClick="{{setEpBusy}}">Đang tạo</button>
+          <button aria-pressed="{{epDone}}" onClick="{{setEpDone}}">Thành công</button>
+          <button aria-pressed="{{epErr}}" onClick="{{setEpErr}}">Lỗi máy chủ</button>
+        </div>
+        <div class="seg" role="group" aria-label="Chế độ xuất" style="align-self:flex-start">
+          <button aria-pressed="{{emMonth}}" onClick="{{setEmMonth}}">Theo tháng</button>
+          <button aria-pressed="{{emRange}}" onClick="{{setEmRange}}">Khoảng ngày (Tối đa 31 ngày)</button>
+        </div>
+        <sc-if value="{{emMonth}}" hint-placeholder-val="{{ true }}">
+          <div style="max-width:240px"><label class="lbl" for="ex-month">Chọn tháng</label><input class="inp" id="ex-month" type="month" value="2026-10"></div>
+          <div style="color:var(--ink3);font:500 12px/16px Geist,sans-serif">Mặc định tháng hiện tại theo GMT+7; ô tháng không có min/max.</div>
+        </sc-if>
+        <sc-if value="{{emRange}}" hint-placeholder-val="{{ false }}">
+          <div style="display:flex;flex-wrap:wrap;gap:12px">
+            <div style="flex:1 1 180px"><label class="lbl" for="ex-from">Từ ngày</label><input class="inp" id="ex-from" type="date" value="2026-10-01"></div>
+            <div style="flex:1 1 180px"><label class="lbl" for="ex-to">Đến ngày</label><input class="inp" id="ex-to" type="date" value="2026-11-05"></div>
+          </div>
+          <div role="alert" class="card" style="padding:10px 12px;border-color:var(--dt);color:var(--dt)">Khoảng thời gian tối đa để xuất bảng công là 31 ngày <span style="color:var(--ink3);font:500 12px/16px Geist,sans-serif">(kiểm tra client khác: "Vui lòng chọn ngày bắt đầu và kết thúc" · "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc"; mặc định đầu tháng → hôm nay)</span></div>
+        </sc-if>
+        <div style="display:flex;flex-wrap:wrap;gap:12px">
+          <div style="flex:1 1 200px"><label class="lbl" for="ex-dept">Phòng ban / Đơn vị</label><select class="inp" id="ex-dept"><option>Tất cả phòng ban</option><option>Kho Bình Tân</option><option>Tuyến 3</option><option>Tuyến 5</option><option>Văn phòng</option></select></div>
+          <div style="flex:1 1 200px"><label class="lbl" for="ex-user">Nhân viên cụ thể</label><select class="inp" id="ex-user"><option>Tất cả nhân viên</option><option>Nguyễn Văn A (mẫu) (NV001)</option><option>Trần Thị B (mẫu) (NV002)</option><option>Lê Văn C (mẫu) (NV003)</option></select></div>
+        </div>
+        <div style="color:var(--ink3);font:500 12px/16px Geist,sans-serif">Danh sách lấy từ GET /admin/employees khi mở (users.view; lỗi chỉ ghi console) · phòng ban = distinct · nhãn NV "tên (MÃ)" · đổi phòng ban thu hẹp danh sách NV nhưng không reset NV đã chọn · tham số department / userId</div>
+        <div class="card" style="padding:10px 12px;background:var(--canvas)">
+          <div style="font-weight:600;margin-bottom:4px">Quy tắc tính toán áp dụng:</div>
+          <ul style="margin:0;padding-left:18px;color:var(--ink2)">
+            <li>Giờ hành chính 08:00–11:30 &amp; 13:00–17:30, 8.0 giờ/ngày công</li>
+            <li>Đi trễ khi bắt đầu sau 08:15; ca tăng ca (bắt đầu ≥ 17:30) được miễn trễ</li>
+            <li>Giờ làm sau 17:30 tính là tăng ca</li>
+            <li>Ngày nghỉ phép đã duyệt ghi "P"</li>
+            <li>Múi giờ Asia/Ho_Chi_Minh</li>
+          </ul>
+        </div>
+        <sc-if value="{{epBusy}}" hint-placeholder-val="{{ false }}">
+          <div role="status" class="chip info" style="align-self:flex-start">Đang tạo file Excel...</div>
+        </sc-if>
+        <sc-if value="{{epDone}}" hint-placeholder-val="{{ false }}">
+          <div role="status" class="chip ok" style="align-self:flex-start">Đã xuất file thành công! Đang đóng cửa sổ... (tự đóng sau 1,5 s)</div>
+        </sc-if>
+        <sc-if value="{{epErr}}" hint-placeholder-val="{{ false }}">
+          <div role="alert" class="card" style="padding:10px 12px;border-color:var(--dt);display:flex;flex-direction:column;gap:4px">
+            <div style="color:var(--dt);font-weight:600">Bạn không có quyền thực hiện thao tác này (yêu cầu quyền reports.view).</div>
+            <details><summary style="cursor:pointer;color:var(--ink2)">Ánh xạ lỗi máy chủ giữ nguyên</summary>
+              <ul style="margin:4px 0 0;padding-left:18px;color:var(--ink2);font:500 12px/18px Geist,sans-serif">
+                <li>JSON error/message của máy chủ</li>
+                <li>404 "Server chưa hỗ trợ chức năng này…" · 401 "Phiên đăng nhập đã hết hạn…"</li>
+                <li>≥ 500 "Máy chủ gặp sự cố nội bộ…" · khác "Yêu cầu xuất dữ liệu thất bại (Mã lỗi n)…" · JSON hỏng</li>
+                <li>summary rỗng: "Không có dữ liệu nhân viên nào trong khoảng thời gian đã chọn"</li>
+              </ul>
+            </details>
+          </div>
+        </sc-if>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end;border-top:1px solid var(--line);padding-top:12px">
+          <span style="flex:1;color:var(--ink3);font:500 12px/16px Geist,sans-serif">Bang_Cham_Cong_2026-10-01_den_2026-10-31.xlsx · sheet "Tổng hợp" + "Chi tiết ngày" · GET /admin/timesheet-range?startDate&amp;endDate[&amp;department][&amp;userId] · Hủy disabled khi đang tạo · không đóng bằng Esc/backdrop</span>
+          <button class="btn" onClick="{{closeExp}}">Hủy</button>
+          <button class="btn pri">Tải file .xlsx</button>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"collapsed":{"editor":"boolean","default":false,"section":"Khung"},"$preview":{"width":1360,"height":960}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { role: 'SUPER_ADMIN', collapsed: null, menu: false, more: false, st: 'normal', day: 5, q: '', filter: 'all', sel: 'u2', exp: false, expMode: 'month', expPhase: 'form' };
+  }
+  renderVals() {
+    const S = this.state;
+    const role = S.role;
+    const isDev = role === 'IT_DEV';
+    const baseRole = isDev ? 'IT' : role;
+    const can = (roles) => roles === 'all' || roles.indexOf(baseRole) >= 0;
+    const items = [
+      { g: 'Hiện trường', label: 'Bảng điều khiển', href: 'Dashboard.dc.html', mono: 'BĐ', roles: 'all' },
+      { g: 'Hiện trường', label: 'Thư viện ảnh', href: 'Gallery.dc.html', mono: 'TV', roles: 'all' },
+      { g: 'Tài chính', label: 'Kế toán', href: 'Main.dc.html', mono: 'KT', roles: ['ACCOUNTANT', 'SUPER_ADMIN'] },
+      { g: 'Tài chính', label: 'Công & Lương', href: 'Timesheets.dc.html', mono: 'CL', roles: 'all', cur: 'page' },
+      { g: 'Nhân sự', label: 'Đơn nghỉ phép', href: 'Leaves.dc.html', mono: 'NP', roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER'], badge: 3 },
+      { g: 'Nhân sự', label: 'Báo cáo', href: 'Reports.dc.html', mono: 'BC', roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER'] },
+      { g: 'Tổ chức', label: 'Phòng ban & Đội nhóm', href: 'Organization.dc.html', mono: 'PB', roles: ['SUPER_ADMIN', 'ADMIN'] },
+      { g: 'Tổ chức', label: 'Tài khoản', href: 'Accounts.dc.html', mono: 'TK', roles: ['SUPER_ADMIN', 'ADMIN'] },
+      { g: 'Hệ thống', label: 'Nhật ký', href: 'AuditLog.dc.html', mono: 'NK', roles: ['IT', 'SUPER_ADMIN', 'ADMIN'] },
+      { g: 'Hệ thống', label: 'Hướng dẫn', href: 'Help.dc.html', mono: 'HD', roles: ['SUPER_ADMIN', 'IT'] },
+      { g: 'Nhà phát triển', label: 'Dev', href: 'Dev.dc.html', mono: 'DV', roles: ['DEV'] },
+      { g: 'Nhà phát triển', label: 'Hệ thống', href: 'SystemHealth.dc.html', mono: 'HT', roles: ['DEV'] },
+      { g: 'Nhà phát triển', label: 'Phiên đăng nhập', href: 'Sessions.dc.html', mono: 'PH', roles: ['DEV'] }
+    ];
+    const visible = items.filter(i => i.roles[0] === 'DEV' ? isDev : can(i.roles));
+    const groupNames = ['Hiện trường', 'Tài chính', 'Nhân sự', 'Tổ chức', 'Hệ thống', 'Nhà phát triển'];
+    const groups = groupNames.map(name => {
+      const list = visible.filter(i => i.g === name).map(i => ({ label: i.label, href: i.href, mono: i.mono, cur: i.cur, badge: i.badge || false }));
+      return { name, show: list.length > 0, items: list };
+    });
+    const collapsed = S.collapsed === null ? !!this.props.collapsed : S.collapsed;
+    const roleLabels = { SUPER_ADMIN: 'SUPER_ADMIN', ADMIN: 'ADMIN', ACCOUNTANT: 'ACCOUNTANT', IT: 'IT', IT_DEV: 'IT · developer' };
+    const isFin = baseRole === 'SUPER_ADMIN' || baseRole === 'ACCOUNTANT';
+
+    const dd = (d) => (d < 10 ? '0' : '') + d;
+    const day = S.day;
+    const dateIso = '2026-10-' + dd(day);
+    const dateVi = dd(day) + '/10/2026';
+
+    const people = [
+      { id: 'u1', username: 'nguyenvana', uuid: '3f9a1c2e-5b7d-4e1a-9c0f-1a2b3c4d5e6f', start: '07:58', end: '17:33', checkins: 6, first: '08:01', last: '17:20' },
+      { id: 'u2', username: 'tranthib', uuid: '8c2d4e6f-1a3b-4c5d-8e9f-0a1b2c3d4e5f', start: '08:27', end: null, checkins: 4, first: '08:30', last: '15:42' },
+      { id: 'u3', username: 'levanc', uuid: 'b1c2d3e4-f5a6-4b7c-8d9e-0f1a2b3c4d5e', start: null, end: null, checkins: 0, first: null, last: null },
+      { id: 'u4', username: 'phamd', uuid: 'd4e5f6a7-b8c9-4d0e-9f1a-2b3c4d5e6f7a', start: null, end: null, checkins: 3, first: '09:10', last: '16:05' },
+      { id: 'u5', username: 'hoange', uuid: 'e5f6a7b8-c9d0-4e1f-8a2b-3c4d5e6f7a8b', start: '08:02', end: '19:02', checkins: 7, first: '08:05', last: '18:50' },
+      { id: 'u6', username: 'vuthif', uuid: 'f6a7b8c9-d0e1-4f2a-9b3c-4d5e6f7a8b9c', start: '08:05', end: '17:31', checkins: 5, first: '08:06', last: '17:10' },
+      { id: 'u7', username: 'dangg', uuid: 'a7b8c9d0-e1f2-4a3b-8c4d-5e6f7a8b9c0d', start: '17:35', end: null, checkins: 1, first: '17:40', last: '17:40' },
+      { id: 'u8', username: 'buih', uuid: 'b8c9d0e1-f2a3-4b4c-9d5e-6f7a8b9c0d1e', start: null, end: null, checkins: 0, first: null, last: null },
+      { id: 'u9', username: 'ngoi', uuid: 'c9d0e1f2-a3b4-4c5d-8e6f-7a8b9c0d1e2f', start: '08:00', end: '17:30', checkins: 2, first: '08:02', last: '17:25' },
+      { id: 'u10', username: 'dok', uuid: 'd0e1f2a3-b4c5-4d6e-9f7a-8b9c0d1e2f3a', start: null, end: null, checkins: 1, first: '12:40', last: '12:40' }
+    ];
+    const statusOf = (p) => {
+      if (!p.start && p.checkins === 0) return { key: 'notstarted', label: 'Chưa bắt đầu', cls: 'mute' };
+      if (p.start && p.end) return { key: 'done', label: 'Đã kết thúc', cls: 'ok' };
+      if (p.start && !p.end) return { key: 'working', label: 'Đang làm việc', cls: 'info' };
+      return { key: 'checkin', label: 'Chỉ Check-in', cls: 'warn' };
+    };
+    const enriched = people.map(p => Object.assign({}, p, { s: statusOf(p) }));
+    const ql = (S.q || '').toLowerCase();
+    const f = S.filter;
+    const shown = enriched.filter(p => (!ql || p.username.indexOf(ql) >= 0 || p.uuid.indexOf(ql) >= 0) && (f === 'all' || p.s.key === f));
+    const kTotal = enriched.length;
+    const kActive = enriched.filter(p => p.s.key !== 'notstarted').length;
+    const kCheckins = enriched.reduce((a, p) => a + p.checkins, 0);
+
+    const st = S.st;
+    const scopeDenied = st === 'normal' && baseRole === 'ACCOUNTANT';
+    const isNormal = st === 'normal' && !scopeDenied;
+    const isDenied = st === 'denied' || scopeDenied;
+    const deniedWho = scopeDenied
+      ? 'Đang xem với ACCOUNTANT: resolveScope không có nhánh ACCOUNTANT (default-deny) và reports.view không được seed → GET /admin/reconciliation trả 403/rỗng. Hôm nay panel lỗi chỉ in body thô; bản mẫu nêu rõ vai trò.'
+      : 'Vai trò bị từ chối theo ma trận: ACCOUNTANT (resolveScope default-deny); tài khoản chưa được cấp reports.view. ADMIN/IT/SUPER_ADMIN xem được.';
+    const hasFilter = !!ql || f !== 'all';
+    const emptyDesc = hasFilter ? 'Không tìm thấy nhân viên nào khớp với bộ lọc hiện tại.' : 'Chưa có dữ liệu hoạt động làm việc hoặc check-in trong ngày đã chọn.';
+
+    const selP = enriched.find(p => p.id === S.sel);
+    const shiftText = (p) => p.start ? (p.start + ' → ' + (p.end ? p.end : 'ĐANG LÀM')) : '—';
+    const rangeText = (p) => p.checkins > 0 ? (p.first + ' → ' + p.last) : '—';
+    const gapText = (p) => {
+      if (!p.start && p.checkins > 0) return 'Có check-in nhưng không có ca: kiểm tra quên vào ca.';
+      if (p.start && !p.end) return 'Ca chưa kết thúc; check-in cuối ' + p.last + '.';
+      if (!p.start && p.checkins === 0) return 'Không có ca lẫn check-in trong ngày.';
+      return 'Ca và check-in khớp trong khung giờ.';
+    };
+    const setFilter = (v) => () => this.setState({ filter: v });
+    return {
+      railCls: collapsed ? 'c' : '',
+      railExpanded: !collapsed,
+      railToggleAria: collapsed ? 'Mở rộng menu điều hướng' : 'Thu gọn menu điều hướng',
+      toggleRail: () => this.setState({ collapsed: !collapsed }),
+      groups,
+      userMono: 'CV', userName: 'vongoccuong', roleLabel: roleLabels[role],
+      rSA: role === 'SUPER_ADMIN', rAD: role === 'ADMIN', rAC: role === 'ACCOUNTANT', rIT: role === 'IT', rDV: isDev,
+      setSA: () => this.setState({ role: 'SUPER_ADMIN' }), setAD: () => this.setState({ role: 'ADMIN' }),
+      setAC: () => this.setState({ role: 'ACCOUNTANT' }), setIT: () => this.setState({ role: 'IT' }), setDV: () => this.setState({ role: 'IT_DEV' }),
+      menuOpen: S.menu, toggleMenu: () => this.setState({ menu: !S.menu }),
+      moreOpen: S.more, toggleMore: () => this.setState({ more: !S.more }),
+      sNormal: st === 'normal', sEmpty: st === 'empty', sError: st === 'error', sDenied: st === 'denied', sLoading: st === 'loading',
+      setNormal: () => this.setState({ st: 'normal' }), setEmpty: () => this.setState({ st: 'empty' }), setError: () => this.setState({ st: 'error' }),
+      setDenied: () => this.setState({ st: 'denied' }), setLoading: () => this.setState({ st: 'loading' }),
+      isNormal, isDenied, isEmpty: st === 'empty', isError: st === 'error', isLoading: st === 'loading', deniedWho, emptyDesc,
+      isFin,
+      dateIso, dateVi,
+      prevDay: () => this.setState({ day: Math.max(1, day - 1) }),
+      nextDay: () => this.setState({ day: Math.min(31, day + 1) }),
+      today: () => this.setState({ day: 31 }),
+      kTotal, kActive, kInactive: kTotal - kActive, kCheckins,
+      q: S.q, setQ: (e) => this.setState({ q: e && e.target ? e.target.value : '' }),
+      setFilterSel: (e) => this.setState({ filter: e && e.target ? e.target.value : 'all' }),
+      setFilter: (e) => this.setState({ filter: e && e.target ? e.target.value : 'all' }),
+      fAll: f === 'all', fWorking: f === 'working', fDone: f === 'done', fNot: f === 'notstarted', fCheckin: f === 'checkin',
+      setAll: setFilter('all'), setWorking: setFilter('working'), setDone: setFilter('done'), setNot: setFilter('notstarted'), setCheckin: setFilter('checkin'),
+      clearFilters: () => this.setState({ q: '', filter: 'all', st: 'normal' }),
+      countText: st === 'loading' ? '—' : String(isNormal ? shown.length : 0),
+      rows: shown.map(p => ({
+        username: p.username, uuid: p.uuid.slice(0, 8), initial: p.username.charAt(0).toUpperCase(),
+        status: p.s.label, stCls: p.s.cls, shift: shiftText(p), checkins: p.checkins, range: rangeText(p), dateVi,
+        cls: S.sel === p.id ? 'rowsel' : '',
+        pick: () => this.setState({ sel: p.id })
+      })),
+      hasSel: !!selP,
+      sel: selP ? { username: selP.username, uuidFull: selP.uuid, dateVi, status: selP.s.label, stCls: selP.s.cls, start: selP.start || 'Chưa ghi nhận', end: selP.end || (selP.start ? 'ĐANG LÀM' : 'Chưa ghi nhận'), checkins: selP.checkins, range: rangeText(selP), gap: gapText(selP) } : {},
+      closeSel: () => this.setState({ sel: null }),
+      expOpen: S.exp, openExp: () => this.setState({ exp: true, more: false, expPhase: 'form' }), closeExp: () => this.setState({ exp: false }),
+      emMonth: S.expMode === 'month', emRange: S.expMode === 'range',
+      setEmMonth: () => this.setState({ expMode: 'month' }), setEmRange: () => this.setState({ expMode: 'range' }),
+      epForm: S.expPhase === 'form', epBusy: S.expPhase === 'busy', epDone: S.expPhase === 'done', epErr: S.expPhase === 'err',
+      setEpForm: () => this.setState({ expPhase: 'form' }), setEpBusy: () => this.setState({ expPhase: 'busy' }), setEpDone: () => this.setState({ expPhase: 'done' }), setEpErr: () => this.setState({ expPhase: 'err' })
+    };
+  }
+}
+</script>
+</body>
+</html>

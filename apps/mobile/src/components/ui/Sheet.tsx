@@ -10,7 +10,6 @@ import {
   Dimensions,
   StyleProp,
   ViewStyle,
-  Platform,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { theme } from '../../theme';
@@ -20,6 +19,7 @@ import { X } from 'lucide-react-native';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 
+// Calm bottom sheet: surface, radius 16 on the top corners, shadow-drawer, ink scrim; slides up in 220 ms on the one ease.
 export interface SheetProps {
   visible: boolean;
   onClose: () => void;
@@ -27,6 +27,7 @@ export interface SheetProps {
   children: React.ReactNode;
   snapPoints?: number[]; // e.g. [300] or fraction
   style?: StyleProp<ViewStyle>;
+  closeLabel?: string;
 }
 
 export default function Sheet({
@@ -35,6 +36,7 @@ export default function Sheet({
   title,
   children,
   style,
+  closeLabel = 'Đóng bảng chi tiết',
 }: SheetProps) {
   const insets = useSafeAreaInsets();
   const translateY = useRef(new Animated.Value(SCREEN_HEIGHT)).current;
@@ -42,19 +44,11 @@ export default function Sheet({
 
   useEffect(() => {
     if (visible) {
-      const duration = isReduceMotionEnabled() ? 0 : theme.motion.durations.smooth;
+      if (isReduceMotionEnabled()) { translateY.setValue(0); backdropOpacity.setValue(1); return; }
+      // App v2: the sheet springs up with a small settle; the scrim fades in beside it.
       Animated.parallel([
-        Animated.timing(translateY, {
-          toValue: 0,
-          duration,
-          easing: theme.motion.easing.decelerate,
-          useNativeDriver: true,
-        }),
-        Animated.timing(backdropOpacity, {
-          toValue: 1,
-          duration,
-          useNativeDriver: true,
-        }),
+        Animated.spring(translateY, { toValue: 0, speed: 14, bounciness: 4, useNativeDriver: true }),
+        Animated.timing(backdropOpacity, { toValue: 1, duration: theme.motion.durations.normal, useNativeDriver: true }),
       ]).start();
     } else {
       translateY.setValue(SCREEN_HEIGHT);
@@ -65,17 +59,8 @@ export default function Sheet({
   const handleClose = () => {
     const duration = isReduceMotionEnabled() ? 0 : theme.motion.durations.fast;
     Animated.parallel([
-      Animated.timing(translateY, {
-        toValue: SCREEN_HEIGHT,
-        duration,
-        easing: theme.motion.easing.accelerate,
-        useNativeDriver: true,
-      }),
-      Animated.timing(backdropOpacity, {
-        toValue: 0,
-        duration,
-        useNativeDriver: true,
-      }),
+      Animated.timing(translateY, { toValue: SCREEN_HEIGHT, duration, easing: theme.motion.easing.accelerate, useNativeDriver: true }),
+      Animated.timing(backdropOpacity, { toValue: 0, duration, useNativeDriver: true }),
     ]).start(() => {
       onClose();
     });
@@ -86,20 +71,16 @@ export default function Sheet({
       onStartShouldSetPanResponder: () => true,
       onMoveShouldSetPanResponder: (_, gestureState) => gestureState.dy > 5,
       onPanResponderMove: (_, gestureState) => {
-        if (gestureState.dy > 0) {
-          translateY.setValue(gestureState.dy);
-        }
+        if (gestureState.dy > 0) translateY.setValue(gestureState.dy);
       },
       onPanResponderRelease: (_, gestureState) => {
         if (gestureState.dy > 120 || gestureState.vy > 0.6) {
           handleClose();
+        } else if (isReduceMotionEnabled()) {
+          translateY.setValue(0);
         } else {
-          Animated.spring(translateY, {
-            toValue: 0,
-            useNativeDriver: true,
-            friction: 8,
-            tension: 50,
-          }).start();
+          // settle back without a bounce
+          Animated.timing(translateY, { toValue: 0, duration: theme.motion.durations.fast, easing: theme.motion.easing.taste, useNativeDriver: true }).start();
         }
       },
     })
@@ -108,50 +89,26 @@ export default function Sheet({
   if (!visible) return null;
 
   return (
-    <Modal
-      transparent
-      visible={visible}
-      animationType="none"
-      onRequestClose={handleClose}
-      statusBarTranslucent
-    >
+    <Modal transparent visible={visible} animationType="none" onRequestClose={handleClose} statusBarTranslucent>
       <View style={styles.overlay}>
-        {/* Backdrop */}
-        <TouchableWithoutFeedback onPress={handleClose}>
-          <Animated.View
-            style={[
-              styles.backdrop,
-              {
-                opacity: backdropOpacity.interpolate({
-                  inputRange: [0, 1],
-                  outputRange: [0, 0.6],
-                }),
-              },
-            ]}
-          />
+        <TouchableWithoutFeedback onPress={handleClose} accessibilityRole="button" accessibilityLabel={closeLabel}>
+          <Animated.View style={[styles.backdrop, { opacity: backdropOpacity }]} />
         </TouchableWithoutFeedback>
 
-        {/* Sheet Content */}
         <Animated.View
           accessibilityViewIsModal
-          style={[
-            styles.sheetContainer,
-            {
-              transform: [{ translateY }],
-              paddingBottom: Math.max(insets.bottom, theme.spacing.lg),
-            },
-            style,
-          ]}
+          style={[styles.sheetContainer, { transform: [{ translateY }], paddingBottom: Math.max(insets.bottom, theme.spacing.xl) }, style]}
         >
-          {/* Drag Handle */}
-          <View {...panResponder.panHandlers} style={styles.handleContainer}>
+          <View {...panResponder.panHandlers} style={styles.handleContainer} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
             <View style={styles.handleBar} />
           </View>
 
           {title ? (
             <View style={styles.header}>
-              <Text style={styles.headerTitle}>{title}</Text>
-              <AnimatedButton onPress={handleClose} style={styles.closeButton} accessibilityRole="button" accessibilityLabel="Đóng bảng chi tiết"><X size={22} color={theme.colors.textPrimary} /></AnimatedButton>
+              <Text style={styles.headerTitle} accessibilityRole="header">{title}</Text>
+              <AnimatedButton onPress={handleClose} style={styles.closeButton} accessibilityRole="button" accessibilityLabel={closeLabel}>
+                <X size={22} color={theme.colors.ink} />
+              </AnimatedButton>
             </View>
           ) : null}
 
@@ -162,58 +119,29 @@ export default function Sheet({
   );
 }
 
+const c = theme.colors;
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    justifyContent: 'flex-end',
-  },
-  backdrop: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: '#000000',
-  },
+  overlay: { flex: 1, justifyContent: 'flex-end' },
+  backdrop: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: c.overlay },
   sheetContainer: {
-    backgroundColor: theme.colors.surfaceCard,
-    borderTopLeftRadius: theme.radius.xxl,
-    borderTopRightRadius: theme.radius.xxl,
-    borderWidth: 1,
-    borderColor: theme.colors.borderStrong,
+    backgroundColor: c.surface,
+    borderTopLeftRadius: theme.radius.sheet,
+    borderTopRightRadius: theme.radius.sheet,
     maxHeight: SCREEN_HEIGHT * 0.88,
-    ...theme.shadows.elevated,
+    ...theme.shadows.drawer,
   },
-  handleContainer: {
-    width: '100%',
-    alignItems: 'center',
-    paddingVertical: theme.spacing.sm,
-  },
-  handleBar: {
-    width: 38,
-    height: 4.5,
-    borderRadius: theme.radius.full,
-    backgroundColor: theme.colors.textMuted,
-    opacity: 0.6,
-  },
+  handleContainer: { width: '100%', alignItems: 'center', paddingVertical: theme.spacing.sm },
+  handleBar: { width: 44, height: 5, borderRadius: 3, backgroundColor: c.line },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 12,
-    paddingHorizontal: theme.spacing.lg,
+    gap: theme.spacing.s3,
+    paddingLeft: theme.spacing.xl,
+    paddingRight: theme.spacing.md,
     paddingBottom: theme.spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.divider,
   },
-  headerTitle: {
-    flex: 1,
-    ...theme.typography.h3,
-    color: theme.colors.textPrimary,
-  },
-  closeButton: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.surfaceElevated },
-  body: {
-    paddingHorizontal: theme.spacing.lg,
-    paddingTop: theme.spacing.md,
-  },
+  headerTitle: { flex: 1, ...theme.typography.sectionTitle, fontSize: 20, lineHeight: 28, color: c.ink },
+  closeButton: { width: 44, height: 44, borderRadius: 22, backgroundColor: c.surfaceSunken, alignItems: 'center', justifyContent: 'center' },
+  body: { paddingHorizontal: theme.spacing.xl, paddingTop: theme.spacing.sm },
 });

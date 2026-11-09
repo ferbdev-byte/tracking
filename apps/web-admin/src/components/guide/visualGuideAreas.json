@@ -1,0 +1,101 @@
+[
+  {
+    "area": "dashboard",
+    "content": "src/components/guide/visual/dashboard.json",
+    "title": "Bảng điều khiển: theo dõi nhân viên hiện trường",
+    "intro": "Xem ai đang trong ca → lọc danh sách → xem vị trí trên bản đồ → mở chi tiết và lộ trình trong ngày.",
+    "note": "Bảng điều khiển chỉ để theo dõi và tra cứu. Không sửa công, không duyệt đơn và không chấm công thay nhân viên.",
+    "catalogLabel": "Các phần Bảng điều khiển",
+    "closeLabel": "Đóng hướng dẫn Bảng điều khiển",
+    "downloadHref": "/guides/dashboard/huong-dan-bang-dieu-khien.html",
+    "imageCaption": "Ảnh chụp giao diện thử nghiệm với tên và vị trí minh họa; không phải dữ liệu nhân viên thật."
+  },
+  {
+    "area": "gallery",
+    "content": "src/components/guide/visual/gallery.json",
+    "title": "Thư viện ảnh: xem ảnh check-in hiện trường",
+    "intro": "Chọn nhân viên → xem các lượt check-in có ảnh hôm nay → mở ảnh để đối chiếu giờ và vị trí GPS.",
+    "note": "Thư viện chỉ hiện ảnh của ngày hôm nay. Ảnh là bằng chứng nhân viên gửi từ app, không tự xác nhận ngày công.",
+    "catalogLabel": "Các phần Thư viện ảnh",
+    "closeLabel": "Đóng hướng dẫn Thư viện ảnh",
+    "downloadHref": "/guides/gallery/huong-dan-thu-vien-anh.html",
+    "imageCaption": "Ảnh check-in trên ảnh chụp là hình vẽ minh họa của môi trường thử nghiệm."
+  },
+  {
+    "area": "accounting",
+    "content": "src/components/guide/visual/accounting.json",
+    "title": "Kế toán: thu chi, sổ quỹ ACB và đối soát",
+    "intro": "Mỗi tab Kế toán có một phần riêng: Tổng quan, Cần xử lý, Sổ quỹ ACB, Dòng tiền, Hồ sơ, Đối soát, Báo cáo, Thiết lập và Kết nối ngân hàng tự động.",
+    "note": "Hệ thống không chuyển tiền. Ghi nhận là xác nhận tiền đã thu/chi ngoài hệ thống. Mỗi khoản chuyển khoản phải khớp với biến động số dư ACB.",
+    "catalogLabel": "Các phần Kế toán",
+    "closeLabel": "Đóng hướng dẫn Kế toán",
+    "downloadHref": "/guides/accounting/huong-dan-ke-toan.html",
+    "imageCaption": "Ảnh chụp giao diện thử nghiệm với số tiền và đối tượng minh họa; không dùng số trên ảnh để thu chi thật."
+  },
+  {
+    "area": "payroll",
+    "content": "src/components/payroll/payrollGuideContent.json",
+    "title": "Công & Lương: kiểm tra chấm công, nhập Excel và phát hành phiếu",
+    "intro": "Chọn tháng → kiểm tra chấm công từ app → nhập Excel đã duyệt → kiểm tra khoản lương → phát hành bảng công và phiếu lương.",
+    "note": "Phát hành phiếu lương không chuyển tiền. Kế toán chuyển khoản thủ công rồi ghi nhận tại Kế toán.",
+    "catalogLabel": "Các phần Công & Lương",
+    "closeLabel": "Đóng hướng dẫn bảng công",
+    "downloadHref": "/payroll-guide/huong-dan-bang-cong.html",
+    "imageCaption": "Ảnh giao diện dùng dữ liệu minh họa. Không dùng tên, số công hoặc số tiền trên ảnh để xử lý dữ liệu thật."
+  },
+  {
+    "area": "leaves",
+    "content": "src/components/guide/visual/leaves.json",
+    "title": "Đơn nghỉ phép: duyệt đơn và xem lịch nghỉ",
+    "intro": "Xem đơn chờ xử lý → đọc chi tiết → duyệt hoặc từ chối có lý do → kiểm tra lịch nghỉ của đội.",
+    "note": "Duyệt đơn chỉ ghi nhận nghỉ phép; không tự sửa bảng công Excel đã duyệt.",
+    "catalogLabel": "Các phần Đơn nghỉ phép",
+    "closeLabel": "Đóng hướng dẫn Đơn nghỉ phép",
+    "downloadHref": "/guides/leaves/huong-dan-don-nghi-phep.html",
+    "imageCaption": "Ảnh chụp giao diện thử nghiệm với tên và lý do minh họa."
+  },
+  {
+    "area": "reports",
+    "content": "src/components/reports/reportGuideContent.json",
+    "title": "Đọc tổng quan hoạt động và báo cáo công việc",
+    "intro": "Chọn kỳ → xem tổng quan → tìm trường hợp cần xác minh → xuất Excel hoặc đối chiếu tại Công & Lương.",
+    "note": "Tổng quan hoạt động tổng hợp ca làm và nghỉ phép; Báo cáo công việc hiển thị nội dung nhân viên gửi. Đây là nơi tra cứu, không tự chốt công hoặc phát hành lương.",
+    "catalogLabel": "Các phần Báo cáo",
+    "closeLabel": "Đóng hướng dẫn báo cáo",
+    "downloadHref": "/reports-guide/huong-dan-bao-cao.html",
+    "imageCaption": "Ảnh giao diện với tên và số liệu minh họa; không phải dữ liệu nhân viên thật."
+  },
+  {
+    "area": "organization",
+    "content": "src/components/organization/organizationGuideContent.json",
+    "title": "Thiết lập phòng ban, đội nhóm và người phụ trách",
+    "intro": "Tạo phòng → tạo đội → kiểm tra nhân sự → gán người phụ trách → xác minh phạm vi.",
+    "note": "Gán phạm vi quản lý không tự nâng role. Chỉ SUPER_ADMIN được cấp hoặc đổi role tại Tài khoản. Tất cả ảnh dùng dữ liệu minh họa.",
+    "catalogLabel": "Các phần Tổ chức",
+    "closeLabel": "Đóng hướng dẫn tổ chức",
+    "downloadHref": "/organization-guide/huong-dan-to-chuc.html",
+    "imageCaption": "Ảnh giao diện với tên và dữ liệu minh họa; không phải dữ liệu nhân viên thật."
+  },
+  {
+    "area": "accounts",
+    "content": "src/components/guide/visual/accounts.json",
+    "title": "Tài khoản: thêm nhân viên, phân quyền và lịch ca",
+    "intro": "Tìm tài khoản → thêm nhân viên → đổi phòng/đội, mật khẩu, khóa tài khoản → xem ma trận quyền, lịch ca và lưu trữ dữ liệu.",
+    "note": "Chỉ SUPER_ADMIN được tạo tài khoản, cấp hoặc đổi vai trò. Xóa tài khoản không hoàn tác được.",
+    "catalogLabel": "Các phần Tài khoản",
+    "closeLabel": "Đóng hướng dẫn Tài khoản",
+    "downloadHref": "/guides/accounts/huong-dan-tai-khoan.html",
+    "imageCaption": "Ảnh chụp giao diện thử nghiệm với tài khoản minh họa; không phải nhân viên thật."
+  },
+  {
+    "area": "audit",
+    "content": "src/components/guide/visual/audit.json",
+    "title": "Nhật ký: tra cứu ai đã làm gì, lúc nào",
+    "intro": "Chọn khoảng ngày → lọc theo loại thao tác và người thực hiện → mở Xem để đọc chi tiết.",
+    "note": "Nhật ký chỉ để đọc. Không sửa hay xóa được dòng nhật ký nào.",
+    "catalogLabel": "Các phần Nhật ký",
+    "closeLabel": "Đóng hướng dẫn Nhật ký",
+    "downloadHref": "/guides/audit/huong-dan-nhat-ky.html",
+    "imageCaption": "Ảnh chụp giao diện thử nghiệm; tên và thao tác là dữ liệu minh họa."
+  }
+]

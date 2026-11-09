@@ -1,3 +1,5 @@
+import { privateDeveloperEmployees } from '../../services/DeveloperGpsProjection';
+import { privateLiveEmployees, canTrackLiveAt, liveSegmentStart } from '../../utils/liveTrackingPrivacy';
 import { Response } from 'express';
 import { prisma } from '../../db';
 import { getDayBoundsGMT7, getTodayDateStringGMT7 } from '../../utils/timezone';
@@ -6,6 +8,8 @@ import { AuthorizedRequest } from '../../middleware/authorization';
 import { authService } from './_shared';
 import { dateQuerySchema } from '../../utils/validation';
 import { sanitizeUserForViewer } from '../../utils/sanitizeUser';
+import { privacyDay } from '../../utils/shiftPrivacy';
+import { getTrackingPolicy } from '../../utils/trackingPolicy';
 
 export const getEmployees = async (req: AuthorizedRequest, res: Response) => {
   const reqStart = Date.now();
@@ -28,7 +32,7 @@ export const getEmployees = async (req: AuthorizedRequest, res: Response) => {
 
     const userWhere = {
       AND: [
-        { role: { in: ['USER', 'STAFF', 'ADMIN', 'SUPER_ADMIN'] } },
+        { role: { in: ['USER', 'STAFF', 'ADMIN', 'SUPER_ADMIN', 'IT'] } },
         userScope
       ]
     };
@@ -84,7 +88,8 @@ export const getEmployees = async (req: AuthorizedRequest, res: Response) => {
             endLatitude: true,
             endLongitude: true,
             endAccuracy: true,
-            lastHeartbeatAt: true
+            lastHeartbeatAt: true,
+            status: true, breaks: true, overtimeStart: true
           },
           orderBy: { startTime: 'desc' }
         });
@@ -145,7 +150,9 @@ export const getEmployees = async (req: AuthorizedRequest, res: Response) => {
     // Build O(1) lookup maps
     const activeAttendanceMap = new Map<string, typeof attendances[0]>();
     const latestAttendanceMap = new Map<string, typeof attendances[0]>();
+    const shiftsByUser = new Map<string, typeof attendances>();
     for (const att of attendances) {
+      shiftsByUser.set(att.userId, [...(shiftsByUser.get(att.userId) || []), att]);
       if (!latestAttendanceMap.has(att.userId)) {
         latestAttendanceMap.set(att.userId, att);
       }
@@ -171,6 +178,7 @@ export const getEmployees = async (req: AuthorizedRequest, res: Response) => {
     }
 
     const now = Date.now();
+    const liveIds = new Set<string>();
     const result = employees.map(emp => {
       const activeAttendance = activeAttendanceMap.get(emp.id) || latestAttendanceMap.get(emp.id);
       const latestLoc = latestLocMap.get(emp.id);
@@ -178,21 +186,28 @@ export const getEmployees = async (req: AuthorizedRequest, res: Response) => {
       const latestServerReceiptTimeMs = latestLoc ? latestLoc.serverTime.getTime() : null;
       const checkinCount = checkinCountMap.get(emp.id) || 0;
       const lastCheckinTime = lastCheckinTimeMap.get(emp.id) || null;
+      // Shared tracking rule (canTrackLiveAt): shift / overtime until 22:00 / allowTrackingWithoutShift in working hours.
+      const liveSubject = { allowTrackingWithoutShift: emp.allowTrackingWithoutShift, shifts: shiftsByUser.get(emp.id) || [] };
+      const confirmed = canTrackLiveAt(liveSubject, now);
+      // Tracked without an open shift: measured from the start of the current live segment (07:30 / 13:00).
+      const shiftless = confirmed && !activeAttendanceMap.has(emp.id);
+      const trackingStartMs = shiftless ? liveSegmentStart(now) : activeAttendance ? activeAttendance.startTime.getTime() : null;
+      const trackingEndMs = shiftless ? null : activeAttendance?.endTime ? activeAttendance.endTime.getTime() : null;
 
       const statusResult = calculateEmployeeStatus(
         now,
         latestGpsTimeMs,
-        activeAttendance ? activeAttendance.startTime.getTime() : null,
-        activeAttendance?.endTime ? activeAttendance.endTime.getTime() : null,
+        trackingStartMs,
+        trackingEndMs,
         latestServerReceiptTimeMs
       );
 
       const detailedTracking = calculateDetailedTrackingStatus(
         now,
         latestGpsTimeMs,
-        activeAttendance ? activeAttendance.startTime.getTime() : null,
-        activeAttendance?.endTime ? activeAttendance.endTime.getTime() : null,
-        activeAttendance?.lastHeartbeatAt ? activeAttendance.lastHeartbeatAt.getTime() : null,
+        trackingStartMs,
+        trackingEndMs,
+        !shiftless && activeAttendance?.lastHeartbeatAt ? activeAttendance.lastHeartbeatAt.getTime() : null,
         latestServerReceiptTimeMs
       );
 
@@ -264,7 +279,16 @@ export const getEmployees = async (req: AuthorizedRequest, res: Response) => {
         checkinCountToday: checkinCount,
         lastCheckinTime: lastCheckinTime
       };
-      return sanitizeUserForViewer(empItem);
+      const displayStart = now < privacyDay(now).afternoon ? privacyDay(now).start : privacyDay(now).afternoon;
+      const visible = confirmed && !!latestLoc && canTrackLiveAt(liveSubject, latestLoc.deviceTime) && latestLoc.deviceTime.getTime() >= Math.max(displayStart, shiftless ? 0 : activeAttendance!.startTime.getTime()) && latestLoc.deviceTime.getTime() <= now;
+      if (visible) liveIds.add(emp.id);
+      if (!visible) {
+        const pending = getTrackingPolicy(now) === 'ALLOWED' && !!activeAttendance && !activeAttendance.endTime && !confirmed;
+        return sanitizeUserForViewer({ ...empItem, checkinLocation: null, checkoutLocation: null, lastKnownLocation: null, lastLocation: null, lastSeen: null,
+          trackingStatus: pending ? 'AFTERNOON_PENDING' : confirmed ? 'GPS_PENDING' : 'PRIVACY_PAUSED', trackingStatusLabel: pending ? 'Chưa xác nhận làm việc' : confirmed ? 'Chờ điểm GPS mới' : 'Tạm dừng để bảo vệ riêng tư',
+          shift: { ...empItem.shift, status: activeAttendance?.status || empItem.shift.status } });
+      }
+      return sanitizeUserForViewer({ ...empItem, shift: { ...empItem.shift, status: activeAttendance?.status || empItem.shift.status } });
     });
 
     if (process.env.NODE_ENV === 'production' || process.env.PERF_LOG === '1') {
@@ -272,7 +296,7 @@ export const getEmployees = async (req: AuthorizedRequest, res: Response) => {
       console.log(`[perf] employees: users=${usersMs}ms attendance=${attendanceMs}ms location=${locationMs}ms checkin=${checkinMs}ms total=${totalMs}ms`);
     }
 
-    res.json(result);
+    res.json(await privateDeveloperEmployees(privateLiveEmployees(result, now, employee => liveIds.has(employee.id)), authUser.organizationId));
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: 'Internal server error' });

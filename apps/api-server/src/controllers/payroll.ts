@@ -2,8 +2,38 @@ import { Response } from 'express';
 import { AuthorizedRequest } from '../middleware/authorization';
 import { PayrollService } from '../services/PayrollService';
 import { logAuditEvent } from '../utils/auditLogger';
+import { prisma } from '../db';
 
 const payrollService = new PayrollService();
+
+/** Published-record violations are conflicts (409), not generic bad requests. */
+function payrollFailure(req: AuthorizedRequest, res: Response, error: any, fallback: string) {
+  if (error?.code === 'PAYROLL_FORBIDDEN') {
+    return res.status(403).json({ error: error.message, code: error.code });
+  }
+  if (error?.code === 'PAYROLL_PUBLISHED_LOCKED') {
+    // The change itself rolled back; record the refused attempt (best effort, outside the failed transaction).
+    logAuditEvent({
+      req,
+      action: 'PAYROLL_CHANGE_REJECTED',
+      resourceType: 'Payroll',
+      resourceId: req.params.slipId || req.params.id || null,
+      metadata: { result: 'REJECTED', role: req.authUser?.role, reason: error.message, method: req.method }
+    });
+    return res.status(409).json({ error: error.message, code: error.code });
+  }
+  return res.status(400).json({ error: error.message || fallback });
+}
+
+const auditCtx = (req: AuthorizedRequest) => ({ role: req.authUser?.role ?? null, ip: req.ip ?? null });
+
+async function recordPayrollActivity(user: { id: string; organizationId: string }, kind: string, periodId: string, title: string, body: string) {
+  // Operator notices are best effort; employee publication notifications remain transactional in PayrollService.
+  try {
+    await prisma.notification.create({ data: { userId: user.id, organizationId: user.organizationId, type: `WEB_PAYROLL_${kind}:${periodId}`, title, body } });
+  } catch { console.error('[payroll] Could not record operator notification'); }
+}
+
 
 /**
  * Gắn header cấm tuyệt đối bộ nhớ đệm (Cache-Control: no-store)
@@ -53,20 +83,8 @@ export const createAdminPeriod = async (req: AuthorizedRequest, res: Response) =
       year: parseInt(year, 10),
       name,
       note
-    });
+    }, auditCtx(req));
 
-    logAuditEvent({
-      req,
-      action: 'PAYROLL_PERIOD_CREATE',
-      resourceType: 'PayrollPeriod',
-      resourceId: period.id,
-      metadata: {
-        periodId: period.id,
-        month: period.month,
-        year: period.year,
-        name: period.name
-      }
-    });
 
     return res.status(201).json({ data: period, message: 'Tạo kỳ lương thành công' });
   } catch (error: any) {
@@ -108,15 +126,8 @@ export const updateAdminPeriod = async (req: AuthorizedRequest, res: Response) =
     const { id } = req.params;
     const { name, note } = req.body;
 
-    const period = await payrollService.updatePeriod(authUser.organizationId, id, { name, note });
+    const period = await payrollService.updatePeriod(authUser.organizationId, id, { name, note }, { id: authUser.id, ...auditCtx(req) });
 
-    logAuditEvent({
-      req,
-      action: 'PAYROLL_PERIOD_UPDATE',
-      resourceType: 'PayrollPeriod',
-      resourceId: period.id,
-      metadata: { periodId: period.id, name: period.name }
-    });
 
     return res.json({ data: period, message: 'Cập nhật kỳ lương thành công' });
   } catch (error: any) {
@@ -135,20 +146,13 @@ export const deleteAdminPeriod = async (req: AuthorizedRequest, res: Response) =
     const authUser = req.authUser!;
     const { id } = req.params;
 
-    const result = await payrollService.deletePeriod(authUser.organizationId, id);
+    const result = await payrollService.deletePeriod(authUser.organizationId, id, { id: authUser.id, ...auditCtx(req) });
 
-    logAuditEvent({
-      req,
-      action: 'PAYROLL_PERIOD_DELETE',
-      resourceType: 'PayrollPeriod',
-      resourceId: id,
-      metadata: { deletedPeriodId: id }
-    });
 
     return res.json({ message: 'Xóa kỳ lương thành công', data: result });
   } catch (error: any) {
     console.error('[payroll] Error deleteAdminPeriod:', error);
-    return res.status(400).json({ error: error.message || 'Không thể xóa kỳ lương' });
+    return payrollFailure(req, res, error, 'Không thể xóa kỳ lương');
   }
 };
 
@@ -175,25 +179,13 @@ export const upsertAdminSlip = async (req: AuthorizedRequest, res: Response) => 
       remainingAdvance,
       note,
       items: items || []
-    });
+    }, { id: authUser.id, ...auditCtx(req) });
 
-    logAuditEvent({
-      req,
-      action: 'PAYROLL_SLIP_UPSERT',
-      resourceType: 'PayrollSlip',
-      resourceId: slip.id,
-      metadata: {
-        slipId: slip.id,
-        periodId,
-        targetUserId: userId,
-        itemCount: Array.isArray(items) ? items.length : 0
-      }
-    });
 
     return res.json({ data: slip, message: 'Lưu phiếu lương nhân viên thành công' });
   } catch (error: any) {
     console.error('[payroll] Error upsertAdminSlip:', error);
-    return res.status(400).json({ error: error.message || 'Không thể lưu phiếu lương' });
+    return payrollFailure(req, res, error, 'Không thể lưu phiếu lương');
   }
 };
 
@@ -214,23 +206,10 @@ export const importTimesheet = async (req: AuthorizedRequest, res: Response) => 
       month: parseInt(month, 10),
       year: parseInt(year, 10),
       rows: rows || []
-    });
+    }, auditCtx(req));
 
-    logAuditEvent({
-      req,
-      action: 'PAYROLL_TIMESHEET_IMPORT',
-      resourceType: 'PayrollPeriod',
-      resourceId: result.periodId,
-      metadata: {
-        periodId: result.periodId,
-        month: result.month,
-        year: result.year,
-        isNewPeriod: result.isNewPeriod,
-        totalRows: result.totalRows,
-        matchedCount: result.matchedCount,
-        unmatchedCount: result.unmatchedCount
-      }
-    });
+
+    await recordPayrollActivity(authUser, 'IMPORT', result.periodId, 'Đã nhập Excel chấm công', `Đã cập nhật ${result.matchedCount}/${result.totalRows} nhân viên; ${result.unmatchedCount} dòng chưa khớp. Kiểm tra kỳ trước khi phát hành.`);
 
     return res.json({
       data: result,
@@ -238,7 +217,7 @@ export const importTimesheet = async (req: AuthorizedRequest, res: Response) => 
     });
   } catch (error: any) {
     console.error('[payroll] Error importTimesheet:', error);
-    return res.status(400).json({ error: error.message || 'Không thể nhập bảng chấm công' });
+    return payrollFailure(req, res, error, 'Không thể nhập bảng chấm công');
   }
 };
 
@@ -287,20 +266,13 @@ export const deleteAdminSlip = async (req: AuthorizedRequest, res: Response) => 
     const authUser = req.authUser!;
     const { slipId } = req.params;
 
-    const result = await payrollService.deleteSlip(authUser.organizationId, slipId);
+    const result = await payrollService.deleteSlip(authUser.organizationId, slipId, { id: authUser.id, ...auditCtx(req) });
 
-    logAuditEvent({
-      req,
-      action: 'PAYROLL_SLIP_DELETE',
-      resourceType: 'PayrollSlip',
-      resourceId: slipId,
-      metadata: { deletedSlipId: slipId }
-    });
 
     return res.json({ message: 'Xóa phiếu lương thành công', data: result });
   } catch (error: any) {
     console.error('[payroll] Error deleteAdminSlip:', error);
-    return res.status(400).json({ error: error.message || 'Không thể xóa phiếu lương' });
+    return payrollFailure(req, res, error, 'Không thể xóa phiếu lương');
   }
 };
 
@@ -315,18 +287,10 @@ export const publishAdminPeriod = async (req: AuthorizedRequest, res: Response) 
     const authUser = req.authUser!;
     const { id } = req.params;
 
-    const result = await payrollService.publishPeriod(authUser.organizationId, id, authUser.id);
+    const result = await payrollService.publishPeriod(authUser.organizationId, id, authUser.id, auditCtx(req));
 
-    logAuditEvent({
-      req,
-      action: 'PAYROLL_PERIOD_PUBLISH',
-      resourceType: 'PayrollPeriod',
-      resourceId: id,
-      metadata: {
-        periodId: id,
-        publishedSlipCount: result.publishedSlipCount
-      }
-    });
+
+    if (!(result as any).alreadyPublished) await recordPayrollActivity(authUser, 'TIMESHEET', id, 'Đã phát hành bảng công', `Đã phát hành cho ${result.publishedSlipCount} nhân viên. Phát hành phiếu lương là bước riêng.`);
 
     return res.json({
       data: result,
@@ -354,49 +318,14 @@ export const revokeAdminPeriod = async (req: AuthorizedRequest, res: Response) =
       return res.status(400).json({ error: 'Lý do thu hồi là bắt buộc (tối thiểu 3 ký tự)' });
     }
 
-    const result = await payrollService.revokePeriod(authUser.organizationId, id, authUser.id, reason);
+    const result = await payrollService.revokePeriod(authUser.organizationId, id, authUser.id, reason, auditCtx(req));
 
-    logAuditEvent({
-      req,
-      action: 'PAYROLL_PERIOD_REVOKE',
-      resourceType: 'PayrollPeriod',
-      resourceId: id,
-      metadata: {
-        periodId: id,
-        reason: result.reason
-      }
-    });
 
+    await recordPayrollActivity(authUser, 'REVOKE', id, 'Đã thu hồi kỳ công', 'Mở kỳ để kiểm tra trạng thái và xử lý tiếp theo.');
     return res.json({ data: result, message: 'Thu hồi kỳ lương thành công' });
   } catch (error: any) {
     console.error('[payroll] Error revokeAdminPeriod:', error);
     return res.status(400).json({ error: error.message || 'Không thể thu hồi kỳ lương' });
-  }
-};
-
-/**
- * POST /api/v1/admin/payroll/periods/:id/revoke-salary
- * Thu hồi phiếu lương đã phát hành để sửa (salaryStatus PUBLISHED -> DRAFT)
- */
-export const revokeAdminSalaryPeriod = async (req: AuthorizedRequest, res: Response) => {
-  setPayrollNoCacheHeaders(res);
-  try {
-    const authUser = req.authUser!;
-    const { id } = req.params;
-    const result = await payrollService.revokeSalaryPeriod(authUser.organizationId, id, authUser.id, req.body?.reason);
-
-    logAuditEvent({
-      req,
-      action: 'PAYROLL_PERIOD_REVOKE_SALARY',
-      resourceType: 'PayrollPeriod',
-      resourceId: id,
-      metadata: { periodId: id, reason: result.reason, revokedSlipCount: result.revokedSlipCount }
-    });
-
-    return res.json({ data: result, message: 'Đã thu hồi phiếu lương' });
-  } catch (error: any) {
-    console.error('[payroll] Error revokeAdminSalaryPeriod:', error);
-    return res.status(400).json({ error: error.message || 'Không thể thu hồi phiếu lương' });
   }
 };
 
@@ -411,15 +340,8 @@ export const reopenAdminPeriod = async (req: AuthorizedRequest, res: Response) =
     const { id } = req.params;
     const { reason } = req.body;
 
-    const result = await payrollService.reopenPeriod(authUser.organizationId, id, authUser.id, reason);
+    const result = await payrollService.reopenPeriod(authUser.organizationId, id, authUser.id, reason, auditCtx(req));
 
-    logAuditEvent({
-      req,
-      action: 'PAYROLL_PERIOD_REOPEN',
-      resourceType: 'PayrollPeriod',
-      resourceId: id,
-      metadata: { periodId: id }
-    });
 
     return res.json({ data: result, message: 'Đã mở lại kỳ lương thành bản nháp để chỉnh sửa' });
   } catch (error: any) {
@@ -505,20 +427,9 @@ export const publishAdminSalaryPeriod = async (req: AuthorizedRequest, res: Resp
     const authUser = req.authUser!;
     const { id } = req.params;
 
-    const result = await payrollService.publishSalaryPeriod(authUser.organizationId, id, authUser.id);
+    const result = await payrollService.publishSalaryPeriod(authUser.organizationId, id, authUser.id, auditCtx(req));
 
-    logAuditEvent({
-      req,
-      action: 'PAYROLL_PERIOD_PUBLISH_SALARY',
-      resourceType: 'PayrollPeriod',
-      resourceId: id,
-      metadata: {
-        periodId: id,
-        salaryStatus: 'PUBLISHED',
-        publishedSlipCount: result.publishedSlipCount,
-        alreadyPublished: (result as any).alreadyPublished || false
-      }
-    });
+    if (!(result as any).alreadyPublished) await recordPayrollActivity(authUser, 'SALARY', id, 'Đã phát hành phiếu lương', `Đã phát hành cho ${result.publishedSlipCount} nhân viên. Thao tác này không chuyển tiền ngân hàng.`);
 
     return res.json({
       data: result,
@@ -528,7 +439,7 @@ export const publishAdminSalaryPeriod = async (req: AuthorizedRequest, res: Resp
     });
   } catch (error: any) {
     console.error('[payroll] Error publishAdminSalaryPeriod:', error);
-    return res.status(400).json({ error: error.message || 'Không thể phát hành phiếu lương' });
+    return payrollFailure(req, res, error, 'Không thể phát hành phiếu lương');
   }
 };
 
@@ -582,20 +493,7 @@ export const assignAdminSalaryFile = async (req: AuthorizedRequest, res: Respons
     const authUser = req.authUser!;
     const { id } = req.params;
 
-    const result = await payrollService.assignSalaryFile(authUser.organizationId, id, authUser.id, req.body);
-
-    logAuditEvent({
-      req,
-      action: 'PAYROLL_SALARY_FILE_ASSIGN',
-      resourceType: 'PayrollSlip',
-      resourceId: result.id,
-      metadata: {
-        periodId: id,
-        slipId: result.id,
-        userId: result.userId,
-        fileKey: req.body.fileKey
-      }
-    });
+    const result = await payrollService.assignSalaryFile(authUser.organizationId, id, authUser.id, req.body, auditCtx(req));
 
     return res.json({
       data: result,
@@ -603,7 +501,7 @@ export const assignAdminSalaryFile = async (req: AuthorizedRequest, res: Respons
     });
   } catch (error: any) {
     console.error('[payroll] Error assignAdminSalaryFile:', error);
-    return res.status(400).json({ error: error.message || 'Không thể gán file phiếu lương' });
+    return payrollFailure(req, res, error, 'Không thể gán file phiếu lương');
   }
 };
 
@@ -622,19 +520,7 @@ export const replaceAdminSalarySlipFile = async (req: AuthorizedRequest, res: Re
       return res.status(400).json({ error: 'Vui lòng chọn 1 file phiếu lương mới' });
     }
 
-    const result = await payrollService.replaceSalarySlipFile(authUser.organizationId, slipId, authUser.id, file);
-
-    logAuditEvent({
-      req,
-      action: 'PAYROLL_SALARY_FILE_REPLACE',
-      resourceType: 'PayrollSlip',
-      resourceId: slipId,
-      metadata: {
-        slipId,
-        filename: file.originalname,
-        size: file.size
-      }
-    });
+    const result = await payrollService.replaceSalarySlipFile(authUser.organizationId, slipId, authUser.id, file, auditCtx(req));
 
     return res.json({
       data: result,
@@ -642,7 +528,7 @@ export const replaceAdminSalarySlipFile = async (req: AuthorizedRequest, res: Re
     });
   } catch (error: any) {
     console.error('[payroll] Error replaceAdminSalarySlipFile:', error);
-    return res.status(400).json({ error: error.message || 'Không thể thay file phiếu lương' });
+    return payrollFailure(req, res, error, 'Không thể thay file phiếu lương');
   }
 };
 
@@ -683,19 +569,7 @@ export const saveAdminSalarySlip = async (req: AuthorizedRequest, res: Response)
     const authUser = req.authUser!;
     const { id } = req.params;
 
-    const result = await payrollService.saveSalarySlip(authUser.organizationId, id, authUser.id, req.body);
-
-    logAuditEvent({
-      req,
-      action: 'PAYROLL_SALARY_SLIP_SAVE',
-      resourceType: 'PayrollSlip',
-      resourceId: result.slip.id,
-      metadata: {
-        periodId: id,
-        employeeCode: req.body.employeeCode,
-        warningsCount: result.warnings.length
-      }
-    });
+    const result = await payrollService.saveSalarySlip(authUser.organizationId, id, authUser.id, req.body, auditCtx(req));
 
     return res.json({
       data: result.slip,
@@ -704,7 +578,7 @@ export const saveAdminSalarySlip = async (req: AuthorizedRequest, res: Response)
     });
   } catch (error: any) {
     console.error('[payroll] Error saveAdminSalarySlip:', error);
-    return res.status(400).json({ error: error.message || 'Không thể lưu phiếu lương' });
+    return payrollFailure(req, res, error, 'Không thể lưu phiếu lương');
   }
 };
 
@@ -723,7 +597,7 @@ export const saveAdminSalarySlipsBatch = async (req: AuthorizedRequest, res: Res
       return res.status(400).json({ error: 'Dữ liệu slips phải là mảng các phiếu lương' });
     }
 
-    const result = await payrollService.saveSalarySlipsBatch(authUser.organizationId, id, authUser.id, slips);
+    const result = await payrollService.saveSalarySlipsBatch(authUser.organizationId, id, authUser.id, slips, auditCtx(req));
 
     logAuditEvent({
       req,
@@ -744,7 +618,7 @@ export const saveAdminSalarySlipsBatch = async (req: AuthorizedRequest, res: Res
     });
   } catch (error: any) {
     console.error('[payroll] Error saveAdminSalarySlipsBatch:', error);
-    return res.status(400).json({ error: error.message || 'Không thể lưu danh sách phiếu lương' });
+    return payrollFailure(req, res, error, 'Không thể lưu danh sách phiếu lương');
   }
 };
 
@@ -848,14 +722,8 @@ export const importAdminSalaryProfiles = async (req: AuthorizedRequest, res: Res
     if (!Array.isArray(rows) || rows.length === 0) {
       return res.status(400).json({ error: 'Danh sách hồ sơ lương không được để trống' });
     }
-    const result = await payrollService.upsertSalaryProfiles(authUser.organizationId, { rows });
+    const result = await payrollService.upsertSalaryProfiles(authUser.organizationId, { rows }, { id: authUser.id, ...auditCtx(req) });
 
-    logAuditEvent({
-      req,
-      action: 'SALARY_PROFILES_IMPORT',
-      resourceType: 'EmployeeSalaryProfile',
-      metadata: { matchedCount: result.matchedCount, created: result.created, updated: result.updated, skipped: result.skipped }
-    });
 
     return res.json({ data: result });
   } catch (error: any) {
@@ -894,7 +762,7 @@ export const deleteAdminSalaryProfile = async (req: AuthorizedRequest, res: Resp
   try {
     const authUser = req.authUser!;
     const { userId } = req.params;
-    const result = await payrollService.deleteSalaryProfile(authUser.organizationId, userId);
+    const result = await payrollService.deleteSalaryProfile(authUser.organizationId, userId, { id: authUser.id, ...auditCtx(req) });
     return res.json({ data: result });
   } catch (error: any) {
     console.error('[payroll] Error deleteAdminSalaryProfile:', error);
@@ -922,20 +790,12 @@ export const overrideAdminPayrollItem = async (req: AuthorizedRequest, res: Resp
       itemId,
       amount: Number(amount),
       overrideNote
-    });
-
-    logAuditEvent({
-      req,
-      action: 'PAYROLL_ITEM_MANUAL_OVERRIDE',
-      resourceType: 'PayrollItem',
-      resourceId: itemId,
-      metadata: { slipId, itemId, amount, overrideNote }
-    });
+    }, { id: authUser.id, ...auditCtx(req) });
 
     return res.json({ data: slip });
   } catch (error: any) {
     console.error('[payroll] Error overrideAdminPayrollItem:', error);
-    return res.status(400).json({ error: error.message || 'Lỗi khi chỉnh tay khoản mục' });
+    return payrollFailure(req, res, error, 'Lỗi khi chỉnh tay khoản mục');
   }
 };
 
@@ -949,19 +809,64 @@ export const resetAdminPayrollItemOverride = async (req: AuthorizedRequest, res:
     const authUser = req.authUser!;
     const { slipId, itemId } = req.params;
 
-    const slip = await payrollService.resetPayrollItemOverride(authUser.organizationId, slipId, itemId);
-
-    logAuditEvent({
-      req,
-      action: 'PAYROLL_ITEM_OVERRIDE_RESET',
-      resourceType: 'PayrollItem',
-      resourceId: itemId,
-      metadata: { slipId, itemId }
-    });
+    const slip = await payrollService.resetPayrollItemOverride(authUser.organizationId, slipId, itemId, { id: authUser.id, ...auditCtx(req) });
 
     return res.json({ data: slip });
   } catch (error: any) {
     console.error('[payroll] Error resetAdminPayrollItemOverride:', error);
-    return res.status(400).json({ error: error.message || 'Lỗi khi reset khoản mục' });
+    return payrollFailure(req, res, error, 'Lỗi khi reset khoản mục');
+  }
+};
+
+// ==========================================
+// ĐIỀU CHỈNH PHIẾU LƯƠNG ĐÃ PHÁT HÀNH
+// ==========================================
+const actorOf = (req: AuthorizedRequest) => ({ id: req.authUser!.id, role: req.authUser!.role, ip: req.ip ?? null });
+
+/** POST /api/v1/admin/payroll/slips/:slipId/adjustments */
+export const createAdminAdjustment = async (req: AuthorizedRequest, res: Response) => {
+  setPayrollNoCacheHeaders(res);
+  try {
+    const data = await payrollService.createAdjustment(req.authUser!.organizationId, req.params.slipId, actorOf(req), { reason: req.body?.reason, lines: req.body?.lines });
+    return res.status(201).json({ data });
+  } catch (error: any) {
+    return payrollFailure(req, res, error, 'Không thể tạo yêu cầu điều chỉnh');
+  }
+};
+
+/** GET /api/v1/admin/payroll/adjustments?status=&slipId= */
+export const listAdminAdjustments = async (req: AuthorizedRequest, res: Response) => {
+  setPayrollNoCacheHeaders(res);
+  try {
+    const data = await payrollService.listAdjustments(req.authUser!.organizationId, {
+      slipId: typeof req.query.slipId === 'string' ? req.query.slipId : req.params.slipId,
+      status: typeof req.query.status === 'string' ? req.query.status : undefined
+    });
+    return res.json({ data });
+  } catch (error: any) {
+    return payrollFailure(req, res, error, 'Không thể tải danh sách điều chỉnh');
+  }
+};
+
+const decide = (decision: 'APPROVE' | 'REJECT') => async (req: AuthorizedRequest, res: Response) => {
+  setPayrollNoCacheHeaders(res);
+  try {
+    const data = await payrollService.decideAdjustment(req.authUser!.organizationId, req.params.id, actorOf(req), decision, req.body?.note);
+    return res.json({ data });
+  } catch (error: any) {
+    return payrollFailure(req, res, error, 'Không thể xử lý yêu cầu điều chỉnh');
+  }
+};
+export const approveAdminAdjustment = decide('APPROVE');
+export const rejectAdminAdjustment = decide('REJECT');
+
+/** POST /api/v1/admin/payroll/adjustments/:id/cancel */
+export const cancelAdminAdjustment = async (req: AuthorizedRequest, res: Response) => {
+  setPayrollNoCacheHeaders(res);
+  try {
+    const data = await payrollService.cancelAdjustment(req.authUser!.organizationId, req.params.id, actorOf(req));
+    return res.json({ data });
+  } catch (error: any) {
+    return payrollFailure(req, res, error, 'Không thể hủy yêu cầu điều chỉnh');
   }
 };

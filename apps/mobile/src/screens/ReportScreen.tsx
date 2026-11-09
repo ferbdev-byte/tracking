@@ -1,45 +1,91 @@
 import ScreenReveal from '../components/ui/ScreenReveal';
-import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, TextInput, Alert, ActivityIndicator, RefreshControl, AppState } from 'react-native';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { View, Text, StyleSheet, TextInput, RefreshControl, AppState, ScrollView, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Calendar } from 'lucide-react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
 import { getAuthToken } from '../services/TokenStorage';
-import { theme } from '../theme';
+import { theme, TAB_BAR_HEIGHT } from '../theme';
 import { useFocusEffect } from '@react-navigation/native';
-import FieldHeader from '../components/FieldHeader';
-import FieldStatusBadge from '../components/FieldStatusBadge';
-import FieldEmptyState from '../components/FieldEmptyState';
-import Button from '../components/ui/Button';
-import Skeleton from '../components/ui/Skeleton';
+import { Button, Card, Chip, ScreenHeader, StateView, Toast, errorStateKind } from '../components/ui';
+import { formatDay, formatVnTime, formatVnWeekday, vnDateKey } from '../components/DatePickerModal';
 import Animated, { FadeInDown } from 'react-native-reanimated';
-import { CUSTOM_TAB_BAR_HEIGHT } from '../navigation/AppNavigator';
+import { TEAM_ROLES } from '../navigation/AppNavigator';
 import { hapticFeedback } from '../utils/haptics';
 
 const API_URL = (process.env.EXPO_PUBLIC_API_URL && process.env.EXPO_PUBLIC_API_URL !== 'undefined') ? process.env.EXPO_PUBLIC_API_URL : 'https://tracking-ih70.onrender.com';
+const isNetworkError = (e: any) => e?.message === 'Network Error' || e?.code === 'ECONNABORTED';
 
 const getErrorMsg = (e: any, url: string) => {
   if (__DEV__) {
     console.warn(`API Error [${url}]:`, e.response?.data || e.message);
   }
-  if (e.message === 'Network Error' || e.code === 'ECONNABORTED') {
+  if (isNetworkError(e)) {
     return 'Server đang khởi động, vui lòng đợi và thử lại sau ít phút.';
   }
   return 'Không thể tải dữ liệu, vui lòng thử lại sau.';
 };
 
+/** The viewer's own report for the Vietnamese "today" (the server stores date = VN day at 00:00Z). */
+export function findTodayReport(reports: any[], userId: string | null, now: number | Date = Date.now()) {
+  const today = vnDateKey(now);
+  return reports.find(r => typeof r?.date === 'string' && r.date.startsWith(today) && !!userId && r.userId === userId) || null;
+}
+
+/**
+ * Text the editor should show after a refresh: the saved report fills the box only while the
+ * user has not typed (MW-060) — a poll never overwrites a draft.
+ */
+export function nextDraft(current: string, dirty: boolean, today: { content?: string } | null): string {
+  if (dirty) return current;
+  return today?.content ?? current;
+}
+
+/**
+ * Ai chưa gửi báo cáo hôm nay (owner 04/11/2026): people in the manager's /admin/employees list who started a
+ * shift today (VN) and have no report dated today. Never the viewer; names in Vietnamese order.
+ */
+export function missingReports(employees: any[], reports: any[], todayKey: string, meId: string | null) {
+  const sent = new Set(reports.filter(r => typeof r?.date === 'string' && r.date.startsWith(todayKey)).map(r => r.userId));
+  return employees
+    .filter(e => e?.id && e.id !== meId && !sent.has(e.id) && e.shift?.startTime && vnDateKey(e.shift.startTime) === todayKey)
+    .map(e => ({ id: e.id as string, name: (e.fullName || e.name || e.username || 'Nhân viên') as string, since: formatVnTime(e.shift.startTime) }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'vi'));
+}
+
 export default function ReportScreen({ navigation }: any) {
   const [reports, setReports] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  
+  const [loadError, setLoadError] = useState<unknown>(null);
+  const [me, setMe] = useState<{ id: string | null; role: string | null }>({ id: null, role: null });
+  const [scope, setScope] = useState<'mine' | 'team'>('mine');
+  const [employees, setEmployees] = useState<any[] | null>(null);
+
   const [content, setContent] = useState('');
+  const [dirty, setDirty] = useState(false);
+  const dirtyRef = useRef(false);
+  const meRef = useRef<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [todayReport, setTodayReport] = useState<any>(null);
+  const [fieldError, setFieldError] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const mounted = useRef(true);
+  useEffect(() => () => { mounted.current = false; }, []);
+
+  const readMe = async () => {
+    if (meRef.current) return;
+    try {
+      const raw = await AsyncStorage.getItem('user');
+      const u = raw ? JSON.parse(raw) : null;
+      meRef.current = u?.id || null;
+      setMe({ id: u?.id || null, role: u?.role ? String(u.role).toUpperCase() : null });
+    } catch {}
+  };
 
   useFocusEffect(
-    React.useCallback(() => {
+    useCallback(() => {
       fetchReports();
     }, [])
   );
@@ -65,31 +111,35 @@ export default function ReportScreen({ navigation }: any) {
 
   const fetchReports = async (isRetry = false) => {
     try {
+      await readMe();
       const token = await getAuthToken();
       const response = await axios.get(`${API_URL}/api/v1/reports`, {
         headers: { Authorization: `Bearer ${token}` },
         timeout: 60000
       });
+      if (!mounted.current) return;
       const data = response.data.data || [];
       setReports(data);
-      
-      // Check if we have a report for today
-      const today = new Date().toISOString().split('T')[0];
-      const found = data.find((r: any) => r.date.startsWith(today));
-      if (found) {
-        setTodayReport(found);
-        setContent(found.content);
+      if (TEAM_ROLES.includes(String(JSON.parse((await AsyncStorage.getItem('user').catch(() => null)) || 'null')?.role || '').toUpperCase())) {
+        axios.get(`${API_URL}/api/v1/admin/employees`, { headers: { Authorization: `Bearer ${token}` }, timeout: 30000 })
+          .then(r => { if (mounted.current) setEmployees(Array.isArray(r.data) ? r.data : []); }, () => {});
       }
+      // Only the viewer's own report for the VN day; only while the box holds no unsaved typing.
+      const found = findTodayReport(data, meRef.current);
+      setContent(current => nextDraft(current, dirtyRef.current, found));
+      setLoadError(null);
       setLoading(false);
       setRefreshing(false);
     } catch (e: any) {
-      if (!isRetry && (e.message === 'Network Error' || e.code === 'ECONNABORTED')) {
+      if (!isRetry && isNetworkError(e)) {
         setTimeout(() => fetchReports(true), 2000);
         return;
       }
+      if (!mounted.current) return;
+      getErrorMsg(e, `${API_URL}/api/v1/reports`);
+      setLoadError(e);
       setLoading(false);
       setRefreshing(false);
-      Alert.alert('Lỗi', getErrorMsg(e, `${API_URL}/api/v1/reports`));
     }
   };
 
@@ -98,14 +148,25 @@ export default function ReportScreen({ navigation }: any) {
     fetchReports();
   };
 
+  const contentRef = useRef('');
+  const onChangeText = (text: string) => {
+    contentRef.current = text;
+    dirtyRef.current = true;
+    setDirty(true);
+    setFieldError(false);
+    setContent(text);
+  };
+
   const handleSubmit = async (retryCount = 0) => {
     if (!content.trim()) {
       hapticFeedback.warning();
-      Alert.alert('Lỗi', 'Vui lòng nhập nội dung báo cáo');
+      setFieldError(true);
       return;
     }
     hapticFeedback.action();
+    setSaveError(null);
     setSubmitting(true);
+    const sent = content;
     try {
       const token = await getAuthToken();
       await axios.post(`${API_URL}/api/v1/reports`, {
@@ -115,174 +176,239 @@ export default function ReportScreen({ navigation }: any) {
         timeout: 90000
       });
       hapticFeedback.success();
+      // Still a draft if the user kept typing while the save was in flight.
+      if (contentRef.current === sent || !dirtyRef.current) {
+        dirtyRef.current = false;
+        setDirty(false);
+      }
       fetchReports();
-      Alert.alert('Thành công', 'Đã lưu báo cáo ngày hôm nay');
+      setToast('Đã lưu báo cáo ngày hôm nay');
       setSubmitting(false);
     } catch (e: any) {
       hapticFeedback.error();
       if (__DEV__) console.warn('Submit report error:', e.response?.data || e.message);
       const status = e.response?.status;
-      const isNetworkOrTimeout = e.message === 'Network Error' || e.code === 'ECONNABORTED';
+      const isNetworkOrTimeout = isNetworkError(e);
       const isRetryableServerErr = status === 502 || status === 503 || status === 504;
-      
+
       if ((isNetworkOrTimeout || isRetryableServerErr) && retryCount < 2) {
         const backoff = (retryCount + 1) * 2000;
         setTimeout(() => handleSubmit(retryCount + 1), backoff);
       } else {
-        Alert.alert(
-          'Lỗi gửi báo cáo',
-          isNetworkOrTimeout ? 'Server đang khởi động hoặc mạng yếu, vui lòng thử lại.' : 'Không thể gửi báo cáo, vui lòng thử lại sau.',
-          [
-            { text: 'Đóng', style: 'cancel' },
-            { text: 'Thử lại', onPress: () => handleSubmit(0) }
-          ]
+        setSaveError(
+          isNetworkOrTimeout ? 'Server đang khởi động hoặc mạng yếu, vui lòng thử lại.'
+            : status === 429 ? 'Máy chủ đang bận, vui lòng thử lại sau ít phút.'
+            : status === 403 ? 'Tài khoản không có quyền gửi báo cáo ngày (report.create).'
+            : 'Không thể gửi báo cáo, vui lòng thử lại sau.'
         );
         setSubmitting(false);
       }
     }
   };
 
-  const renderItem = ({ item, index }: { item: any; index: number }) => (
-    <Animated.View entering={FadeInDown.duration(250).delay(Math.min(index * 50, 300))}>
-      <View style={styles.card}>
-        <View style={styles.cardHeader}>
-          <View style={styles.dateIconWrapper}>
-            <Calendar size={14} color={theme.colors.primary} />
-          </View>
-          <Text style={styles.cardDate}>{item.date.split('T')[0]}</Text>
-        </View>
-        <Text style={styles.cardContent}>{item.content}</Text>
+  const todayKey = vnDateKey();
+  const todayReport = findTodayReport(reports, me.id);
+  const team = TEAM_ROLES.includes(me.role || '');
+  const mine = me.id ? reports.filter(r => r.userId === me.id) : reports;
+  const teamToday = reports.filter(r => r.userId !== me.id && typeof r.date === 'string' && r.date.startsWith(todayKey));
+  const notSent = employees ? missingReports(employees, reports, todayKey, me.id) : null;
+  const errorKind = loadError ? errorStateKind(loadError) : null;
+  const loadErrorText = loadError && errorKind === 'error' ? `${getErrorMsg(loadError, '')} Đã tự thử lại 1 lần sau 2 giây; không bật hộp thoại lặp lại.` : undefined;
+
+  if (errorKind === 'noPermission') {
+    return (
+      <ScreenReveal><SafeAreaView style={styles.container} edges={['left', 'right']}>
+        <ScreenHeader title="Báo cáo ngày" onBack={() => navigation.goBack()} />
+        <StateView
+          kind="noPermission"
+          title="Không có quyền báo cáo ngày"
+          message="Tài khoản thiếu quyền report.create hoặc report.view, máy chủ trả 403."
+          action={{ label: 'Quay lại', onPress: () => navigation.goBack() }}
+          style={styles.inset}
+        />
+      </SafeAreaView></ScreenReveal>
+    );
+  }
+
+  const history = (
+    <>
+      <View style={styles.historyHead}>
+        <Text style={styles.sectionTitle} accessibilityRole="header">Lịch sử báo cáo</Text>
+        <Text style={styles.hint}>Kéo xuống để làm mới</Text>
       </View>
-    </Animated.View>
+      {loading && !reports.length && !loadError ? (
+        <StateView kind="loading" title="Đang tải báo cáo…" />
+      ) : loadError && !reports.length ? (
+        <StateView kind="error" error={loadError} title="Không tải được lịch sử báo cáo" message={loadErrorText} onRetry={onRefresh} />
+      ) : mine.length === 0 ? (
+        <StateView kind="empty" title="Chưa có báo cáo nào" message="Nội dung báo cáo công việc hằng ngày của bạn sẽ được lưu trữ và thống kê tại đây." />
+      ) : (
+        mine.map((item, index) => (
+          <Animated.View key={item.id} entering={FadeInDown.duration(250).delay(Math.min(index * 50, 300))}>
+            <Card style={styles.card}>
+              <View style={styles.cardHeader}>
+                <Calendar size={14} color={theme.colors.navy} />
+                <Text style={styles.cardDate}>{formatVnWeekday(String(item.date).slice(0, 10))}</Text>
+              </View>
+              <Text style={styles.cardContent}>{item.content}</Text>
+            </Card>
+          </Animated.View>
+        ))
+      )}
+      {loadError && reports.length ? (
+        <StateView kind="error" error={loadError} title="Chưa làm mới được lịch sử" message={loadErrorText} onRetry={onRefresh} />
+      ) : null}
+      <Text style={styles.hint}>Tự làm mới mỗi 20 giây khi app đang mở, khi quay lại app và khi mở màn — chỉ cập nhật lịch sử, không bao giờ ghi đè ô đang gõ.</Text>
+    </>
+  );
+
+  const teamView = (
+    <>
+      <Text style={styles.sectionTitle} accessibilityRole="header">Báo cáo của đội · {formatDay(todayKey)}</Text>
+      <Text style={styles.hint}>{me.role === 'MANAGER' ? 'Phạm vi: phòng/đội bạn được gán.' : 'Phạm vi: toàn tổ chức.'} {teamToday.length} đã gửi hôm nay. Chỉ xem, không sửa được báo cáo của người khác.</Text>
+      {loading && !reports.length && !loadError ? (
+        <StateView kind="loading" title="Đang tải báo cáo…" />
+      ) : loadError && !reports.length ? (
+        <StateView kind="error" error={loadError} title="Không tải được báo cáo của đội" message={loadErrorText} onRetry={onRefresh} />
+      ) : teamToday.length === 0 ? (
+        <StateView kind="empty" title="Chưa có báo cáo nào của đội hôm nay" />
+      ) : (
+        teamToday.map(item => (
+          <Card key={item.id} style={styles.card}>
+            <View style={styles.cardHeader}>
+              <Text style={[styles.cardDate, { flex: 1 }]}>{item.user?.fullName || 'Chưa cập nhật'}</Text>
+              <Text style={styles.hint}>{formatVnTime(item.updatedAt || item.createdAt)}</Text>
+            </View>
+            {item.user?.employeeCode ? <Text style={styles.hint}>Mã NV: {item.user.employeeCode}</Text> : null}
+            <Text style={styles.cardContent}>{item.content}</Text>
+          </Card>
+        ))
+      )}
+      {notSent && notSent.length ? (
+        <Card style={styles.card}>
+          <Text style={styles.cardDate} accessibilityRole="header">Chưa gửi hôm nay ({notSent.length})</Text>
+          <Text style={styles.hint}>Người đã vào ca hôm nay nhưng chưa có báo cáo.</Text>
+          {notSent.map(p => <Text key={p.id} style={styles.cardContent}>{p.name} · vào ca {p.since}</Text>)}
+        </Card>
+      ) : notSent ? <Text style={styles.hint}>Mọi người đã vào ca hôm nay đều đã gửi báo cáo.</Text> : null}
+    </>
   );
 
   return (
-    <ScreenReveal><SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-      <FieldHeader
+    <ScreenReveal><SafeAreaView style={styles.container} edges={['left', 'right']}>
+      <ScreenHeader
         title="Báo cáo ngày"
+        subtitle="Một báo cáo mỗi ngày, sửa được trong ngày"
         onBack={() => {
           hapticFeedback.touch();
           navigation.goBack();
         }}
       />
 
-      <View style={styles.form}>
-        <View style={styles.formHeader}>
-          <Text style={styles.formTitle}>BÁO CÁO HÔM NAY</Text>
-          {todayReport && (
-            <FieldStatusBadge
-              status="success"
-              label="Đã gửi (có thể sửa)"
-            />
-          )}
-        </View>
+      <ScrollView
+        contentContainerStyle={styles.scroll}
+        keyboardShouldPersistTaps="handled"
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.colors.navy} />}
+      >
+        {team ? (
+          <View style={styles.seg} accessibilityRole="tablist">
+            {([['mine', 'Của tôi'], ['team', 'Của đội']] as const).map(([key, label]) => (
+              <TouchableOpacity
+                key={key}
+                style={[styles.segItem, scope === key && styles.segItemOn]}
+                onPress={() => { hapticFeedback.selection(); setScope(key); }}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: scope === key }}
+                aria-selected={scope === key}
+              >
+                <Text style={[styles.segText, scope === key && styles.segTextOn]}>{label}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        ) : null}
 
-        <TextInput
-          style={styles.textArea}
-          value={content}
-          onChangeText={setContent}
-          placeholder="Nhập nội dung công việc và kết quả hôm nay..."
-          placeholderTextColor={theme.colors.textSecondary}
-          multiline
-        />
+        {team && scope === 'team' ? teamView : (
+          <>
+            <Card>
+              <View style={styles.formHeader}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.sectionTitle} accessibilityRole="header">Báo cáo hôm nay</Text>
+                  <Text style={styles.hint}>{formatVnWeekday(todayKey)} · giờ Việt Nam</Text>
+                </View>
+                {todayReport ? (
+                  <Chip label={`Đã gửi lúc ${formatVnTime(todayReport.updatedAt || todayReport.createdAt)} (có thể sửa)`} tone="ok" />
+                ) : loadError ? null : (
+                  <Chip label="Chưa gửi" tone="mute" />
+                )}
+              </View>
 
-        <Button
-          title="LƯU BÁO CÁO HÔM NAY"
-          onPress={() => handleSubmit(0)}
-          loading={submitting}
-          style={{ marginTop: 8 }}
-        />
-      </View>
+              <Text style={styles.label}>Nội dung công việc và kết quả</Text>
+              <TextInput
+                style={styles.textArea}
+                value={content}
+                onChangeText={onChangeText}
+                placeholder="Nhập nội dung công việc và kết quả hôm nay..."
+                placeholderTextColor={theme.colors.inkSubtle}
+                accessibilityLabel="Nội dung báo cáo hôm nay"
+                multiline
+              />
+              {dirty ? <Text style={styles.hint}>Đang soạn, chưa lưu. Tự làm mới không ghi đè nội dung bạn đang gõ.</Text> : null}
+              {!todayReport && loadError ? <Text style={styles.hint}>Chưa biết hôm nay đã gửi hay chưa — lưu sẽ cập nhật đúng báo cáo hôm nay nếu đã có.</Text> : null}
+              {fieldError ? <Text style={styles.fieldError} accessibilityRole="alert">Vui lòng nhập nội dung báo cáo</Text> : null}
+              {saveError ? (
+                <View style={styles.errorCard} accessibilityRole="alert">
+                  <Text style={styles.errorTitle}>Lỗi gửi báo cáo</Text>
+                  <Text style={styles.errorText}>{saveError}</Text>
+                  <Text style={styles.hint}>Nội dung vẫn ở trong ô.</Text>
+                  <View style={styles.actionsRow}>
+                    <Button title="Đóng" variant="ghost" size="sm" onPress={() => setSaveError(null)} />
+                    <Button title="Thử lại" variant="secondary" size="sm" onPress={() => handleSubmit(0)} />
+                  </View>
+                </View>
+              ) : null}
 
-      <Text style={styles.historyTitle}>LỊCH SỬ BÁO CÁO</Text>
-
-      {loading ? (
-        <View style={{ paddingHorizontal: 16, gap: 12 }}>
-          <Skeleton width="100%" height={90} borderRadius={theme.radius.lg} />
-          <Skeleton width="100%" height={90} borderRadius={theme.radius.lg} />
-          <Skeleton width="100%" height={90} borderRadius={theme.radius.lg} />
-        </View>
-      ) : (
-        <FlatList
-          data={reports}
-          keyExtractor={(item) => item.id}
-          renderItem={renderItem}
-          contentContainerStyle={styles.list}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-          ListEmptyComponent={
-            <FieldEmptyState
-              title="Chưa có báo cáo nào"
-              description="Nội dung báo cáo công việc hằng ngày của bạn sẽ được lưu trữ và thống kê tại đây."
-            />
-          }
-        />
-      )}
+              <Button
+                title="Lưu báo cáo hôm nay"
+                onPress={() => handleSubmit(0)}
+                loading={submitting}
+                style={{ marginTop: theme.spacing.s3 }}
+              />
+            </Card>
+            {history}
+          </>
+        )}
+      </ScrollView>
+      <Toast visible={!!toast} message={toast || ''} type="success" onDismiss={() => setToast(null)} />
     </SafeAreaView></ScreenReveal>
   );
 }
 
+const c = theme.colors;
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: 'transparent' },
-  
-  form: {
-    margin: 16,
-    padding: 18,
-    backgroundColor: '#1A2030',
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.12)',
-    elevation: 4,
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 10,
-  },
-  formHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 },
-  formTitle: { fontSize: 13, fontWeight: '800', color: theme.colors.textSecondary, letterSpacing: 0.8 },
-  
+  container: { flex: 1, backgroundColor: c.canvas },
+  inset: { marginHorizontal: theme.spacing.md },
+  scroll: { paddingHorizontal: theme.spacing.md, paddingTop: theme.spacing.xs, paddingBottom: TAB_BAR_HEIGHT + 30, gap: theme.spacing.s3 },
+  seg: { flexDirection: 'row', backgroundColor: c.surface, borderWidth: 1, borderColor: c.line, borderRadius: theme.radius.pill, padding: 4 },
+  segItem: { flex: 1, minHeight: 44, borderRadius: theme.radius.pill, alignItems: 'center', justifyContent: 'center' },
+  segItemOn: { backgroundColor: c.navy },
+  segText: { ...theme.typography.bodyStrong, color: c.inkMuted },
+  segTextOn: { color: c.onNavy },
+  formHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: theme.spacing.sm, marginBottom: theme.spacing.s3 },
+  sectionTitle: { ...theme.typography.sectionTitle, color: c.ink },
+  label: { ...theme.typography.bodyStrong, color: c.ink, marginBottom: theme.spacing.xs },
+  hint: { ...theme.typography.caption, color: c.inkMuted },
   textArea: {
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.18)',
-    borderRadius: 14,
-    padding: 14,
-    fontSize: 15,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
-    color: theme.colors.textPrimary,
-    minHeight: 110,
-    textAlignVertical: 'top'
+    borderWidth: 1, borderColor: c.borderControl, borderRadius: theme.radius.control, padding: theme.spacing.s3,
+    ...theme.typography.body, backgroundColor: c.surface, color: c.ink, minHeight: 120, textAlignVertical: 'top', marginBottom: theme.spacing.xs,
   },
-  
-  submitButton: {
-    backgroundColor: theme.colors.primary,
-    paddingVertical: 15,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 14,
-    minHeight: 52
-  },
-  submitButtonDisabled: { opacity: 0.7 },
-  submitText: { color: '#0E1119', fontSize: 15, fontWeight: '800', letterSpacing: 0.3 },
-  
-  historyTitle: { fontSize: 12, fontWeight: '800', color: theme.colors.textSecondary, letterSpacing: 0.8, marginHorizontal: 20, marginTop: 10, marginBottom: 10 },
-  list: { paddingHorizontal: 16, paddingBottom: CUSTOM_TAB_BAR_HEIGHT + 30 },
-  card: {
-    backgroundColor: '#1A2030',
-    padding: 16,
-    borderRadius: 26,
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.12)',
-    elevation: 3,
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 10,
-  },
-  cardHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 },
-  dateIconWrapper: { width: 26, height: 26, borderRadius: 13, backgroundColor: theme.colors.primaryGlow, justifyContent: 'center', alignItems: 'center' },
-  cardDate: { fontSize: 13, fontWeight: '700', color: theme.colors.textPrimary },
-  cardContent: { fontSize: 14, color: theme.colors.textPrimary, lineHeight: 20 },
-  
-  center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  fieldError: { ...theme.typography.body, color: c.dangerText, marginTop: theme.spacing.xs },
+  errorCard: { marginTop: theme.spacing.s3, padding: theme.spacing.s3, borderRadius: theme.radius.card, borderWidth: 1, borderColor: c.dangerText, backgroundColor: c.dangerTint, gap: theme.spacing.xs },
+  errorTitle: { ...theme.typography.bodyStrong, color: c.dangerText },
+  errorText: { ...theme.typography.body, color: c.ink },
+  actionsRow: { flexDirection: 'row', gap: theme.spacing.sm, marginTop: theme.spacing.xs },
+  historyHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: theme.spacing.sm },
+  card: { marginBottom: theme.spacing.xs },
+  cardHeader: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm, marginBottom: theme.spacing.sm },
+  cardDate: { ...theme.typography.bodyStrong, color: c.ink },
+  cardContent: { ...theme.typography.body, color: c.ink },
 });

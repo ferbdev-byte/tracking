@@ -2,6 +2,7 @@ import { Response } from 'express';
 import { prisma } from '../../db';
 import { AuthorizedRequest } from '../../middleware/authorization';
 import { cleanOldDataSchema } from '../../utils/validation';
+import { sanitizeAuditMetadata } from '../../utils/auditLogger';
 
 export const cleanOldData = async (req: AuthorizedRequest, res: Response) => {
   try {
@@ -20,13 +21,28 @@ export const cleanOldData = async (req: AuthorizedRequest, res: Response) => {
     const cutoffDate = new Date();
     cutoffDate.setDate(cutoffDate.getDate() - days);
 
-    const result = await prisma.location.deleteMany({
-      where: {
-        AND: [
-          { deviceTime: { lt: cutoffDate } },
-          { organizationId: authUser.organizationId }
-        ]
-      }
+    // Irreversible: the audit row is written in the same transaction, so no purge happens without a trace.
+    const result = await prisma.$transaction(async (tx) => {
+      const deleted = await tx.location.deleteMany({
+        where: {
+          AND: [
+            { deviceTime: { lt: cutoffDate } },
+            { organizationId: authUser.organizationId }
+          ]
+        }
+      });
+      await tx.auditLog.create({
+        data: {
+          organizationId: authUser.organizationId,
+          actorUserId: authUser.id,
+          action: 'DATA_RETENTION_PURGE',
+          resourceType: 'Location',
+          resourceId: null,
+          metadata: sanitizeAuditMetadata({ days, cutoff: cutoffDate.toISOString(), deletedCount: deleted.count }),
+          ipAddress: req.ip || null
+        }
+      });
+      return deleted;
     });
 
     res.json({

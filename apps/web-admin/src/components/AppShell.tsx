@@ -8,9 +8,10 @@ import { isAuthenticated } from '../lib/auth';
 // Routes that don't need auth or sidebar
 const PUBLIC_ROUTES = ['/login'];
 
-import Header from './Header';
-import { LucianSideRail } from './navigation/LucianSideRail';
-import { LucianBottomTabBar } from './navigation/LucianBottomTabBar';
+import { useControlMotion } from '@/hooks/useControlMotion';
+import { CalmRail } from './calm/CalmRail';
+import { CalmHeader } from './calm/CalmHeader';
+import { CalmBottomTabBar } from './calm/CalmBottomTabBar';
 import { LucianCommandPalette } from './navigation/LucianCommandPalette';
 import WelcomeOverlay from './three/WelcomeOverlay';
 import { useGfxQuality } from './three/hooks/useGfxQuality';
@@ -32,6 +33,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   );
 
   const isAuthed = isClient ? isAuthenticated() : false;
+  useControlMotion(shellRef, isAuthed && !isPublic, pathname);
 
   // Cursor tracking for ambient light
   const handleMouseMove = useCallback(
@@ -58,7 +60,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   if (!isClient || !isAuthed) {
     return (
       <div
-        className="flex h-full w-full items-center justify-center flex-col gap-3"
+        className="fp-calm flex h-full w-full items-center justify-center flex-col gap-3"
         style={{ background: 'var(--fp-bg-base)' }}
       >
         <div
@@ -68,19 +70,19 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             borderTopColor: 'var(--fp-accent)',
           }}
         />
-        <p style={{ color: 'var(--fp-text-muted)', fontSize: '12px', fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase' }}>
+        <p style={{ color: 'var(--fp-text-muted)', fontSize: '13px', fontWeight: 600 }}>
           Đang xác thực...
         </p>
       </div>
     );
   }
 
-  // Authenticated: show full admin shell with Lucian Side Rail & Mobile Tab Bar
+  // Authenticated: khung Calm Enterprise (rail + header + tab bar + palette); trang chưa chuyển tự bọc .fp-legacy
   return (
     <div
       ref={shellRef}
       onMouseMove={handleMouseMove}
-      className="flex flex-col md:flex-row w-full h-full overflow-hidden relative"
+      className="fp-calm flex flex-col md:flex-row w-full h-full overflow-hidden relative"
       style={{ background: 'var(--fp-bg-base)' }}
     >
       {/* Ambient Mouse Follower Light (Disabled on Low/Off tier) */}
@@ -90,24 +92,24 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           className="pointer-events-none fixed inset-0 z-[1] transition-opacity duration-300"
           style={{
             background:
-              'radial-gradient(750px circle at var(--mouse-x, 50%) var(--mouse-y, 30%), rgba(250, 93, 25, 0.04), transparent 70%)',
+              'radial-gradient(750px circle at var(--mouse-x, 50%) var(--mouse-y, 30%), rgba(27, 47, 91, 0.05), transparent 70%)',
           }}
         />
       )}
 
       <WelcomeOverlay />
-      <LucianSideRail />
+      <CalmRail />
       <main className="flex-1 flex flex-col h-full overflow-hidden relative min-w-0 min-h-0 bg-[var(--fp-bg-base)] z-[2]">
-        <Header />
+        <CalmHeader />
         {/* Page Warp Transition Container */}
         <div
           key={pathname}
-          className="flex-1 overflow-hidden pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))] md:pb-0 animate-fp-warp flex flex-col min-h-0"
+          className="flex-1 overflow-hidden pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))] md:pb-0 flex flex-col min-h-0"
         >
           <DeveloperRouteBoundary>{children}</DeveloperRouteBoundary>
         </div>
       </main>
-      <LucianBottomTabBar />
+      <CalmBottomTabBar />
       <LucianCommandPalette />
     </div>
   );

@@ -4,7 +4,8 @@ import { AuthorizedRequest } from '../../middleware/authorization';
 import { getDayBoundsGMT7, getTodayDateStringGMT7 } from '../../utils/timezone';
 import { 
   calculateDayWorkMetrics, 
-  isExemptScheduledDayOff, 
+  isExemptScheduledDayOff,
+  automaticExemptSeed, 
   calcExemptOvertime, 
   getVNUTCDayOfWeek,
   getExemptStandardWorkDays 
@@ -15,6 +16,8 @@ import { authService } from './_shared';
 import { LRUCache } from 'lru-cache';
 import { timesheetQuerySchema } from '../../utils/validation';
 import { sanitizeUsersForViewer } from '../../utils/sanitizeUser';
+import { privateDeveloperDashboard } from '../../services/DeveloperGpsProjection';
+import { privateLiveDashboard, canTrackLiveAt, liveSegmentStart } from '../../utils/liveTrackingPrivacy';
 
 const dashboardCache = new LRUCache<string, any>({
   max: 100,
@@ -26,7 +29,8 @@ export const getDashboard = async (req: AuthorizedRequest, res: Response) => {
     const authUser = req.authUser!;
     const cacheKey = `dashboard_${authUser.id}_${authUser.organizationId}`;
     if (dashboardCache.has(cacheKey)) {
-      return res.json(dashboardCache.get(cacheKey));
+      const cached = dashboardCache.get(cacheKey);
+      return res.json(await privateDeveloperDashboard(privateLiveDashboard(cached.data, Date.now(), cached.computedAt), authUser.organizationId));
     }
 
     const reqStart = Date.now();
@@ -64,7 +68,7 @@ export const getDashboard = async (req: AuthorizedRequest, res: Response) => {
         const s = Date.now();
         const r = await prisma.user.findMany({
           where: userWhere,
-          select: { id: true }
+          select: { id: true, allowTrackingWithoutShift: true }
         });
         usersMs = Date.now() - s;
         return r;
@@ -79,7 +83,7 @@ export const getDashboard = async (req: AuthorizedRequest, res: Response) => {
               attendanceScope
             ]
           },
-          select: { id: true, userId: true, startTime: true, endTime: true, lastHeartbeatAt: true },
+          select: { id: true, userId: true, startTime: true, endTime: true, lastHeartbeatAt: true, overtimeStart: true, breaks: true },
           orderBy: { startTime: 'desc' }
         });
         attendanceMs = Date.now() - s;
@@ -214,7 +218,9 @@ export const getDashboard = async (req: AuthorizedRequest, res: Response) => {
 
     // Pre-index active attendances for O(1) lookup
     const activeAttendanceMap = new Map<string, typeof attendancesToday[0]>();
+    const shiftsByUser = new Map<string, typeof attendancesToday>();
     for (const att of attendancesToday) {
+      shiftsByUser.set(att.userId, [...(shiftsByUser.get(att.userId) || []), att]);
       if (!att.endTime && !activeAttendanceMap.has(att.userId)) {
         activeAttendanceMap.set(att.userId, att);
       }
@@ -239,11 +245,16 @@ export const getDashboard = async (req: AuthorizedRequest, res: Response) => {
       const latestGps = locMap.get(u.id);
       const latestGpsTimeMs = latestGps?.deviceTime ? latestGps.deviceTime.getTime() : null;
       const latestServerReceiptTimeMs = latestGps?.serverTime ? latestGps.serverTime.getTime() : null;
+      // Shared tracking rule (canTrackLiveAt): live counts only for users trackable right now
+      // (shift / overtime until 22:00 / allowTrackingWithoutShift in working hours).
+      const liveAllowed = canTrackLiveAt({ allowTrackingWithoutShift: u.allowTrackingWithoutShift, shifts: shiftsByUser.get(u.id) || [] }, now);
+      const shiftless = liveAllowed && !uAttendance;
+      const trackingStartMs = shiftless ? liveSegmentStart(now) : uAttendance ? uAttendance.startTime.getTime() : null;
 
       const status = calculateEmployeeStatus(
         now,
         latestGpsTimeMs,
-        uAttendance ? uAttendance.startTime.getTime() : null,
+        trackingStartMs,
         uAttendance && uAttendance.endTime ? uAttendance.endTime.getTime() : null,
         latestServerReceiptTimeMs
       );
@@ -251,7 +262,7 @@ export const getDashboard = async (req: AuthorizedRequest, res: Response) => {
       const detailed = calculateDetailedTrackingStatus(
         now,
         latestGpsTimeMs,
-        uAttendance ? uAttendance.startTime.getTime() : null,
+        trackingStartMs,
         uAttendance && uAttendance.endTime ? uAttendance.endTime.getTime() : null,
         uAttendance && uAttendance.lastHeartbeatAt ? uAttendance.lastHeartbeatAt.getTime() : null,
         latestServerReceiptTimeMs
@@ -261,9 +272,11 @@ export const getDashboard = async (req: AuthorizedRequest, res: Response) => {
       else if (status.status === 'IDLE') idle++;
       else offline++;
 
-      if (detailed.trackingStatus === 'LIVE') liveCount++;
+      const liveStatus = ['LIVE', 'RECENT', 'STALE', 'GPS_STALE_HEARTBEAT_RECENT'].includes(detailed.trackingStatus);
+      if (liveStatus && !liveAllowed) { /* hidden: lunch, break, after hours (except overtime), not tracked */ }
+      else if (detailed.trackingStatus === 'LIVE') liveCount++;
       else if (detailed.trackingStatus === 'RECENT') recentCount++;
-      else if (detailed.trackingStatus === 'STALE') staleCount++;
+      else if (detailed.trackingStatus === 'STALE' || detailed.trackingStatus === 'GPS_STALE_HEARTBEAT_RECENT') staleCount++;
       else if (detailed.trackingStatus === 'OFFLINE') offlineTrackingCount++;
       else if (detailed.trackingStatus === 'NOT_TRACKING') notTrackingCount++;
       else notStartedCount++;
@@ -292,8 +305,8 @@ export const getDashboard = async (req: AuthorizedRequest, res: Response) => {
       console.log(`[perf] dashboard: users=${usersMs}ms attendance=${attendanceMs}ms location=${locationMs}ms checkin=${checkinMs}ms total=${totalMs}ms`);
     }
 
-    dashboardCache.set(cacheKey, responseData);
-    res.json(responseData);
+    dashboardCache.set(cacheKey, { data: responseData, computedAt: now });
+    res.json(await privateDeveloperDashboard(privateLiveDashboard(responseData, now, now), authUser.organizationId));
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: 'Internal server error' });
@@ -397,14 +410,20 @@ export const getDailyReconciliation = async (req: AuthorizedRequest, res: Respon
 
 
 
-export const getTimesheetRange = async (req: AuthorizedRequest, res: Response) => {
+export const getTimesheetRange = (req: AuthorizedRequest, res: Response) => timesheetRange(req, res, false);
+/** GET /me/timesheet — the same day-by-day công, always for the caller only (no reports.view needed). */
+export const getMyTimesheet = (req: AuthorizedRequest, res: Response) => timesheetRange(req, res, true);
+
+async function timesheetRange(req: AuthorizedRequest, res: Response, self: boolean) {
   try {
     const authUser = req.authUser!;
     const parsed = timesheetQuerySchema.safeParse(req.query);
     if (!parsed.success) {
       return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Vui lòng cung cấp startDate và endDate (YYYY-MM-DD)' });
     }
-    const { startDate, endDate, department, userId } = parsed.data;
+    const { startDate, endDate } = parsed.data;
+    const department = self ? undefined : parsed.data.department;
+    const userId = self ? req.authUser!.id : parsed.data.userId;
 
     const { start: rangeStart } = getDayBoundsGMT7(startDate);
     const { end: rangeEnd } = getDayBoundsGMT7(endDate);
@@ -422,14 +441,15 @@ export const getTimesheetRange = async (req: AuthorizedRequest, res: Response) =
       return res.status(400).json({ error: 'Khoảng thời gian tối đa được chọn là 31 ngày' });
     }
 
-    // RBAC Scopes
-    const userScope = await authService.resolveScope(authUser, 'reports.view', 'User');
-    const attendanceScope = await authService.resolveScope(authUser, 'reports.view', 'Attendance');
-    const checkinScope = await authService.resolveScope(authUser, 'reports.view', 'Checkin');
-    const leaveScope = await authService.resolveScope(authUser, 'reports.view', 'LeaveRequest');
+    // RBAC Scopes (self: only the caller's own rows, in their organization)
+    const own = { userId: authUser.id, organizationId: authUser.organizationId };
+    const userScope = self ? { id: authUser.id, organizationId: authUser.organizationId } : await authService.resolveScope(authUser, 'reports.view', 'User');
+    const attendanceScope = self ? own : await authService.resolveScope(authUser, 'reports.view', 'Attendance');
+    const checkinScope = self ? own : await authService.resolveScope(authUser, 'reports.view', 'Checkin');
+    const leaveScope = self ? own : await authService.resolveScope(authUser, 'reports.view', 'LeaveRequest');
 
     const userWhere: any = {
-      AND: [
+      AND: self ? [userScope] : [
         { role: { in: ['USER', 'STAFF', 'ADMIN', 'SUPER_ADMIN'] } },
         userScope
       ]
@@ -455,6 +475,7 @@ export const getTimesheetRange = async (req: AuthorizedRequest, res: Response) =
         attendanceMode: true,
         attendanceExemptNote: true,
         hideAttendanceMode: true,
+        role: true,
       },
       orderBy: [{ department: 'asc' }, { fullName: 'asc' }, { username: 'asc' }]
     });
@@ -741,7 +762,7 @@ export const getTimesheetRange = async (req: AuthorizedRequest, res: Response) =
 
           const monthStr = dStr.substring(0, 7);
           const userDeclaredDays = (exemptDaysByUserId.get(u.id) || []).filter(d => d.startsWith(monthStr));
-          const dayOffCheck = isExemptScheduledDayOff(dStr, userDeclaredDays);
+          const dayOffCheck = isExemptScheduledDayOff(dStr, userDeclaredDays, automaticExemptSeed(rawUser));
 
           // Bỏ fallback giờ giả 08:00/17:30 - chỉ dùng dữ liệu thật hoặc '-'
           const checkinTime = formatTimeVN(shiftStart) || '-';
@@ -970,7 +991,7 @@ export const getTimesheetRange = async (req: AuthorizedRequest, res: Response) =
     console.error('[Timesheet Range] Error:', error);
     res.status(500).json({ error: error.message || 'Internal server error' });
   }
-};
+}
 
 interface ReportCacheEntry {
   data: any;
@@ -1101,6 +1122,7 @@ export const getPeriodReportSummary = async (req: AuthorizedRequest, res: Respon
           attendanceMode: true,
           attendanceExemptNote: true,
           hideAttendanceMode: true,
+        role: true,
           createdAt: true,
           isActive: true
         },
@@ -1284,7 +1306,7 @@ export const getPeriodReportSummary = async (req: AuthorizedRequest, res: Respon
 
           const monthStr = dStr.substring(0, 7);
           const userDeclaredDays = (exemptDaysByUserId.get(u.id) || []).filter(d => d.startsWith(monthStr));
-          const dayOffCheck = isExemptScheduledDayOff(dStr, userDeclaredDays);
+          const dayOffCheck = isExemptScheduledDayOff(dStr, userDeclaredDays, automaticExemptSeed(rawUser));
 
           if (dayOffCheck.isDayOff) {
             if (actualOvertimeHours > 0) {

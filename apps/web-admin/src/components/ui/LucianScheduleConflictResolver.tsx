@@ -238,7 +238,7 @@ export function LucianScheduleConflictResolver({
     <div className="u110c-container" data-clear={isResolved}>
       <div className="u110c-header">
         <div className="flex items-center gap-2">
-          <CalendarClock size={16} className={isResolved ? 'text-emerald-400' : 'text-amber-400'} />
+          <CalendarClock size={16} className={isResolved ? 'u110c-ok' : 'u110c-warn'} />
           <h4 className="font-bold text-sm text-[var(--fp-text-primary)]">
             Xử lý xung đột ca làm việc (Shift Conflict Resolver)
           </h4>
@@ -265,14 +265,14 @@ export function LucianScheduleConflictResolver({
       </p>
 
       {error && (
-        <div className="mb-3 p-2.5 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs flex items-center gap-2">
+        <div className="u110c-box error" role="alert">
           <AlertCircle size={14} className="shrink-0" />
           <span>{error}</span>
         </div>
       )}
 
       {availabilityWarning && (
-        <div className="mb-3 p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-400 text-xs flex items-center gap-2">
+        <div className="u110c-box warn" role="status">
           <Clock size={14} className="shrink-0" />
           <span>{availabilityWarning}</span>
         </div>
@@ -285,23 +285,23 @@ export function LucianScheduleConflictResolver({
         </div>
       ) : totalShiftsCount === 0 ? (
         /* Empty State: Chưa có ca nào trong khoảng thời gian này */
-        <div className="p-8 text-center flex flex-col items-center justify-center rounded-xl bg-[var(--fp-bg-card)]/50 border border-[var(--fp-border)]">
+        <div className="u110c-state">
           <CalendarClock size={28} className="mb-2 text-[var(--fp-text-muted)] opacity-60" />
-          <p className="text-xs font-bold text-[var(--fp-text-primary)]">
+          <p className="u110c-state-title">
             Chưa có ca nào trong khoảng thời gian này
           </p>
-          <p className="text-[11px] mt-1 text-[var(--fp-text-muted)]">
+          <p className="u110c-state-sub">
             Không tìm thấy ca làm việc nào trong tuần của nhân sự được chọn.
           </p>
         </div>
       ) : !fixedShift ? (
         /* State: Có ca nhưng không có xung đột */
-        <div className="p-6 text-center flex flex-col items-center justify-center rounded-xl bg-emerald-500/5 border border-emerald-500/20">
-          <CheckCircle2 size={26} className="mb-2 text-emerald-400" />
-          <p className="text-xs font-bold text-emerald-400">
+        <div className="u110c-state clear">
+          <CheckCircle2 size={26} className="mb-2 u110c-ok" />
+          <p className="u110c-state-title">
             Lịch làm việc đồng bộ, không có xung đột
           </p>
-          <p className="text-[11px] mt-1 text-[var(--fp-text-muted)]">
+          <p className="u110c-state-sub">
             Tất cả {totalShiftsCount} ca làm việc trong tuần đều có khung giờ tách biệt rõ ràng.
           </p>
         </div>
@@ -322,7 +322,7 @@ export function LucianScheduleConflictResolver({
             {/* Ca 1: Cố định */}
             <div className="u110c-event u110c-fixed">
               <span className="font-bold truncate">{fixedShift.title}</span>
-              <span className="text-[10px] opacity-80">
+              <span className="text-xs opacity-80">
                 {formatTimeOnly(fixedShift.startTime)} – {formatTimeOnly(fixedShift.endTime)}
               </span>
             </div>
@@ -330,7 +330,7 @@ export function LucianScheduleConflictResolver({
             {/* Ca 2: Di chuyển */}
             <div className={`u110c-event u110c-move ${isResolved ? 'shifted' : ''}`}>
               <span className="font-bold truncate">{movingShift?.title}</span>
-              <span className="text-[10px] opacity-80">
+              <span className="text-xs opacity-80">
                 {isResolved
                   ? displayStr
                   : `${formatTimeOnly(movingShift?.startTime)} – ${formatTimeOnly(movingShift?.endTime)}`}
@@ -373,7 +373,7 @@ export function LucianScheduleConflictResolver({
       {showConfirmModal && movingShift && (
         <div className="u110c-modal-backdrop" onClick={() => setShowConfirmModal(false)}>
           <div className="u110c-modal-card" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center gap-2.5 text-amber-400 mb-2">
+            <div className="flex items-center gap-2.5 u110c-warn mb-2">
               <ShieldAlert size={20} />
               <h5 className="font-bold text-sm text-[var(--fp-text-primary)]">
                 Xác nhận tự động dời ca làm việc
@@ -382,7 +382,7 @@ export function LucianScheduleConflictResolver({
             <p className="text-xs text-[var(--fp-text-secondary)] leading-relaxed mb-4">
               Bạn có chắc chắn muốn dời ca <strong>&ldquo;{movingShift.title}&rdquo;</strong> sang khung giờ <strong>{displayStr}</strong>?
               <br />
-              <span className="text-[11px] text-[var(--fp-text-muted)] block mt-1.5">
+              <span className="text-xs text-[var(--fp-text-muted)] block mt-1.5">
                 Máy chủ sẽ tự động kiểm tra xung đột với các ca khác và xác thực khung giờ rảnh đã đăng ký trước khi lưu thay đổi vào cơ sở dữ liệu.
               </span>
             </p>

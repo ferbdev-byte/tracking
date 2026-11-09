@@ -14,6 +14,27 @@ export interface ChangelogItem {
 
 export const SYSTEM_CHANGELOG: ChangelogItem[] = [
   {
+    version: '2.5.0',
+    releaseDate: '2026-10-29',
+    title: 'Công & Lương: nhập Excel, kiểm tra và chọn người nhận phiếu',
+    description: 'Nhập Excel chấm công để xem danh sách nhân viên, ngày công và giờ tăng ca. Kiểm tra mức lương, điều chỉnh các khoản theo kỳ rồi tích đúng người cần gửi phiếu về app. Kế toán chuyển tiền thủ công; phát phiếu không phải chuyển tiền.',
+    type: 'improvement',
+  },
+  {
+    version: '2.5.0',
+    releaseDate: '2026-10-29',
+    title: 'Hướng dẫn bằng hình ảnh ngay tại chức năng đang dùng',
+    description: 'Công & Lương, Báo cáo và Phòng ban & Đội nhóm có hướng dẫn từng bước với ảnh minh họa, phóng to và tải bản HTML để xem offline hoặc In/Lưu PDF. Chỉ mở khi bấm nút; chuyển tab hay vào lại trang không tự bật.',
+    type: 'feature',
+  },
+  {
+    version: '2.5.0',
+    releaseDate: '2026-10-29',
+    title: 'Chuyển động giao diện và thông báo rõ ràng hơn',
+    description: 'Bổ sung chuyển động GSAP ngắn cho menu, nội dung và hộp thoại; hỗ trợ giảm chuyển động và không chạy lại liên tục. Trung tâm thông báo giữ sự kiện thao tác thực tế, bỏ mục trạng thái kỳ công tự tạo lặp lại; nhật ký kiểm toán được giữ riêng.',
+    type: 'improvement',
+  },
+  {
     version: '2.4.0',
     releaseDate: '2026-10-11',
     title: 'Trung tâm Thông báo Vận hành & Tài liệu Hướng dẫn',

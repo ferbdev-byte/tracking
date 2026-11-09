@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Đăng nhập</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#0F766E}a:hover{color:#115E59}
+@keyframes drift{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(18px,-14px) scale(1.06)}}
+@keyframes drift2{0%,100%{transform:translate(0,0)}50%{transform:translate(-16px,12px)}}
+@keyframes rise{0%{transform:translateY(18px);opacity:0}100%{transform:translateY(0);opacity:1}}
+.drift{animation:drift 7s ease-in-out infinite}
+.drift2{animation:drift2 8s ease-in-out infinite}
+.rise{animation:rise .6s cubic-bezier(.2,.8,.2,1) both}
+.d1{animation-delay:.12s}.d2{animation-delay:.24s}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F1FBF7; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; color: #0F2A26; position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; padding: 0 18px 28px">
+  <span class="drift" style="position: absolute; left: -70px; top: -60px; width: 260px; height: 260px; border-radius: 130px; background: #99F6E4"></span>
+  <span class="drift2" style="position: absolute; right: -80px; top: 120px; width: 220px; height: 220px; border-radius: 110px; background: #BAE6FD"></span>
+  <span class="drift" style="position: absolute; left: 140px; top: 250px; width: 90px; height: 90px; border-radius: 45px; background: #DDD6FE"></span>
+
+  <div class="rise" style="position: relative; display: flex; flex-direction: column; gap: 6px; margin-bottom: 22px">
+    <span style="width: 52px; height: 52px; border-radius: 18px; background: #0F766E; display: flex; align-items: center; justify-content: center; box-shadow: 0 10px 22px rgba(15,118,110,.35)"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"></path><circle cx="12" cy="10" r="3"></circle></svg></span>
+    <span style="font-size: 15px; font-weight: 800; color: #0F766E; margin-top: 8px">FieldPulse</span>
+    <span style="font-size: 36px; line-height: 42px; font-weight: 800; letter-spacing: -0.8px">Chào ngày mới.</span>
+    <span style="font-size: 15px; color: #3F5F59">Một không gian cho mỗi ngày làm việc.</span>
+  </div>
+
+  <form class="rise d1" style="position: relative; border-radius: 28px; background: #FFFFFF; padding: 20px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 16px 36px rgba(15,118,110,.14)">
+    <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 800; color: #3F5F59">Tài khoản
+      <input placeholder="Tên đăng nhập hoặc email" style="height: 52px; border-radius: 16px; border: 2px solid #DDF5EC; background: #F7FDFA; padding: 0 16px; font-family: inherit; font-size: 15px; color: #0F2A26; outline: none">
+    </label>
+    <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 800; color: #3F5F59">Mật khẩu
+      <input type="password" placeholder="Nhập mật khẩu" style="height: 52px; border-radius: 16px; border: 2px solid #DDF5EC; background: #F7FDFA; padding: 0 16px; font-family: inherit; font-size: 15px; color: #0F2A26; outline: none">
+    </label>
+    <label style="display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 700"><input type="checkbox" checked style="width: 20px; height: 20px; accent-color: #0F766E; margin: 0">Duy trì đăng nhập</label>
+    <button type="button" style="height: 56px; border-radius: 28px; border: 0; background: #0F766E; color: #FFFFFF; font-family: inherit; font-size: 16px; font-weight: 800; box-shadow: 0 10px 20px rgba(15,118,110,.3)">Đăng nhập</button>
+    <button type="button" style="height: 52px; border-radius: 26px; border: 2px solid #DDF5EC; background: #FFFFFF; color: #0F2A26; font-family: inherit; font-size: 15px; font-weight: 800; display: flex; align-items: center; justify-content: center; gap: 8px">Tiếp tục bằng Google</button>
+  </form>
+  <a href="#" class="rise d2" style="position: relative; align-self: center; margin-top: 16px; font-size: 14px; font-weight: 700; text-decoration: none">Chưa có tài khoản? Đăng ký</a>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

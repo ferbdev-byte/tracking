@@ -1,8 +1,19 @@
+import accountingRouter from './accounting';
+import bankIntegrationRouter from './bankIntegration';
+import { requireAuthSession } from '../middleware/authSession';
+import { getMySessions, revokeMySession } from '../controllers/mySessions';
+import { exchangeMobileIdentity } from '../controllers/mobileIdentity';
+import { getTerms, acceptTerms } from '../controllers/terms';
+import { createSupportReport } from '../controllers/support';
+import { listItGuides, itGuideFile } from '../controllers/itGuides';
+import { googleDriveCallback } from '../controllers/storageCallback';
 import { Router } from 'express';
 import multer from 'multer';
 import rateLimit from 'express-rate-limit';
-import { login, getMe, updateProfile, uploadMyAvatar, savePushToken, changePassword } from '../controllers/auth';
-import { getTasks, updateTaskStatus, updateTaskPointStatus } from '../controllers/tasks';
+import { login, getMe, updateProfile, uploadMyAvatar, savePushToken, removePushToken, changePassword } from '../controllers/auth';
+import { getTasks, updateTaskStatus, updateTaskPointStatus, createTasks, getAssignedTasks, completeTask, getTaskPhotos, TASK_PHOTO_MAX } from '../controllers/tasks';
+import { getMyTimesheet } from '../controllers/admin/timesheet-reports.controller';
+import { getPlaces } from '../controllers/geofences';
 import { processLocationBatch } from '../controllers/locations';
 import { processCheckin, processCheckinBatch, getCheckinUrl, serveLocalFile } from '../controllers/checkins';
 import { startShift, endShift, getCurrentShift, startBreak, endBreak, startOvertime } from '../controllers/attendance';
@@ -60,22 +71,47 @@ const loginLimiter = rateLimit({
 });
 
 router.post('/auth/login', loginLimiter, login);
+router.post('/auth/mobile-identity', loginLimiter, exchangeMobileIdentity);
 
 // Open route for serving local files (no auth required because the URL itself acts as a capability, just like signed URLs)
 router.get('/files/local/:bucket/*', serveLocalFile);
 
+// Google Drive of the company (Kế toán › Thiết lập › Lưu trữ): Google's return after the SUPER_ADMIN's sign-in; the signed state is the check.
+router.get('/storage/google/callback', rateLimit({ windowMs: 15 * 60 * 1000, max: 30, standardHeaders: true, legacyHeaders: false }), googleDriveCallback);
+
 // Apply authentication middleware to all routes below this line
 router.use(authenticate);
 router.use(loadAuthContext);
+router.use(requireAuthSession);
+router.use('/accounting', accountingRouter);
+router.use('/bank-integration', bankIntegrationRouter);
+router.get('/auth/me/sessions', getMySessions);
+router.delete('/auth/me/sessions/:id', revokeMySession);
+router.post('/auth/logout', revokeMySession);
+
+// Cổng điều khoản mobile (RB-299): chỉ tài khoản đã đăng nhập, biên nhận theo tài khoản.
+router.get('/auth/terms', getTerms);
+router.post('/auth/terms/accept', acceptTerms);
 
 router.get('/auth/me', getMe);
 router.put('/auth/me', updateProfile);
 router.post('/auth/me/avatar', avatarUpload.single('avatar'), uploadMyAvatar);
 router.post('/auth/me/push-token', savePushToken);
+router.delete('/auth/me/push-token', removePushToken);
 router.post('/auth/password/change', changePassword);
 
 router.get('/files/checkins/:checkinId/url', getCheckinUrl);
 
+// Bảng công của tôi: the caller's own day-by-day công (same rules as /admin/timesheet-range).
+router.get('/me/timesheet', getMyTimesheet);
+// Điểm làm việc: active geofences (names and shapes) for the check-in hint on the phone.
+router.get('/places', getPlaces);
+
+// Giao việc: /tasks/assigned must stay above /tasks/:userId.
+router.post('/tasks', createTasks);
+router.get('/tasks/assigned', getAssignedTasks);
+router.post('/tasks/:taskId/complete', checkinUploadLimiter, upload.array('photos', TASK_PHOTO_MAX), completeTask);
+router.get('/tasks/:taskId/photos', getTaskPhotos);
 router.get('/tasks/:userId', getTasks);
 router.put('/tasks/:taskId/status', updateTaskStatus);
 router.put('/tasks/points/:pointId/status', updateTaskPointStatus);
@@ -109,10 +145,35 @@ router.post('/exempt-days/my', createMyExemptDay);
 router.delete('/exempt-days/my/:date', deleteMyExemptDay);
 
 // In-App Notifications
-import { getMyNotifications, markNotificationAsRead, markAllNotificationsAsRead } from '../controllers/notifications';
+import { getMyNotifications, markNotificationAsRead, markAllNotificationsAsRead, getWebNotificationReadState, markWebNotificationsRead } from '../controllers/notifications';
 router.get('/notifications/my', getMyNotifications);
+router.post('/notifications/web/read-state', getWebNotificationReadState);
+const webReadLimiter = rateLimit({ windowMs: 60000, limit: 30, standardHeaders: true, legacyHeaders: false, keyGenerator: req => `${(req as any).authUser?.organizationId}:${(req as any).authUser?.id}` });
+router.post('/notifications/web/read', webReadLimiter, markWebNotificationsRead);
 router.put('/notifications/:id/read', markNotificationAsRead);
 router.post('/notifications/read-all', markAllNotificationsAsRead);
+
+// Ứng lương: an employee reads only their own salary advances (the app opens these from the notification)
+import { mine as mySalaryAdvances } from '../services/accounting/salaryAdvance';
+import { prisma as salaryDb } from '../db';
+router.get('/salary-advances/mine', async (req, res) => {
+  const user = (req as any).authUser;
+  if (!user) return res.status(401).json({ error: 'Unauthorized' });
+  try {
+    const rows = await mySalaryAdvances(salaryDb, user);
+    res.setHeader('Cache-Control', 'private, no-store');
+    return res.json({ data: rows.map((r) => ({ ...r, transferredAt: r.transferredAt ? new Date(r.transferredAt).toISOString() : null })) });
+  } catch {
+    return res.status(500).json({ error: 'Chưa tải được ứng lương. Thử lại sau.' });
+  }
+});
+
+// Hỗ trợ & báo lỗi từ mobile: không thêm bảng — ghi AuditLog + thông báo SUPER_ADMIN/IT.
+const supportReportLimiter = rateLimit({ windowMs: 10 * 60000, limit: 5, standardHeaders: true, legacyHeaders: false, keyGenerator: req => `${(req as any).authUser?.organizationId}:${(req as any).authUser?.id}`, message: { error: 'Bạn đã gửi quá nhiều báo cáo. Vui lòng thử lại sau ít phút.', code: 'SUPPORT_RATE_LIMITED' } });
+router.post('/support/report', supportReportLimiter, createSupportReport);
+// Hướng dẫn kỹ thuật (video nối SePay…): IT role only, checked in the controller.
+router.get('/it-guides', listItGuides);
+router.get('/it-guides/:id/:kind', itGuideFile);
 
 // Payroll System (Giai đoạn 1: Backend API & Database)
 import payrollRouter, { adminPayrollRouter } from './payroll';

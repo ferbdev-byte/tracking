@@ -1,0 +1,81 @@
+<!-- @dsCard group="Navigation" height=940 subtitle="232 px mở rộng · 76 px thu gọn" -->
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@500&display=swap" rel="stylesheet"><style>body{margin:0;padding:16px;background:var(--canvas);color:var(--ink);font:400 14px/20px Geist,system-ui,sans-serif}button{font:inherit;cursor:pointer}:focus-visible{outline:2px solid var(--focus);outline-offset:2px}.amt{font:500 13px/20px "Geist Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums;text-align:right}.chip{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:var(--radius-sm);font:500 12px/16px Geist,sans-serif}.ok{background:var(--success-tint);color:var(--success-text)}.warn{background:var(--warning-tint);color:var(--warning-text)}.bad{background:var(--danger-tint);color:var(--danger-text)}.info{background:var(--navy-tint);color:var(--navy)}.btn{min-height:36px;padding:0 16px;border-radius:var(--radius-sm);border:1px solid var(--border-control);background:var(--surface);color:var(--ink);font-weight:500}.btn.pri{background:var(--navy);border-color:var(--navy);color:var(--on-navy)}.btn.pri:hover{background:var(--navy-hover)}th{padding:8px 12px;font:500 12px/16px Geist,sans-serif}td{padding:8px 12px}
+.rails{display:flex;gap:16px;align-items:stretch}
+.rail{width:232px;flex:none;box-sizing:border-box;padding:16px 12px;display:flex;flex-direction:column;gap:2px;background:var(--surface);border-right:1px solid var(--line)}
+.rail.c{width:76px}
+.rail .brand{font-weight:600;font-size:16px;line-height:24px;margin-bottom:8px}
+.rail .grp{margin:12px 12px 4px;font:600 11px/16px Geist,sans-serif;letter-spacing:.04em;color:var(--ink-subtle);text-transform:uppercase}
+.rail.c .grp{display:none}
+.rail a{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:var(--radius-sm);color:var(--ink);text-decoration:none;min-height:36px;box-sizing:border-box}
+.rail a:hover{background:var(--surface-sunken)}
+.rail a[aria-current]{background:var(--navy-tint);color:var(--navy);font-weight:600}
+.rail .mono{display:none;width:28px;height:28px;border-radius:var(--radius-sm);background:var(--surface-sunken);font:600 11px/28px Geist,sans-serif;text-align:center;flex:none}
+.rail.c .mono,.rail .ghost .mono,.rail .acct .mono{display:block}
+.rail .lab{flex:1;min-width:0}
+.rail.c .lab,.rail.c .bdg,.rail.c .ft{display:none}
+.rail .sp{flex:1;min-height:8px}
+.rail .ghost{min-height:36px;padding:0 12px;border:0;background:transparent;color:var(--ink);display:flex;align-items:center;gap:10px;border-radius:var(--radius-sm);font-weight:500;text-align:left}
+.rail .ghost:hover{background:var(--surface-sunken)}
+.rail .acct{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:8px 12px;border-top:1px solid var(--line);margin-top:4px}
+.rail .acct .me{background:var(--navy-tint);color:var(--navy)}
+.rail .who{flex:1 1 96px;min-width:0;display:flex;flex-direction:column}
+.rail .out{margin-left:auto}
+.rail .nm,.rail .rl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rail .nm{font-weight:600}
+.rail .rl{color:var(--ink-subtle);font:500 12px/16px Geist,sans-serif}
+.rail .out{min-height:28px;padding:0 10px;border:0;background:transparent;color:var(--ink);font-size:12px;font-weight:500;border-radius:var(--radius-sm)}
+.rail .out:hover{background:var(--surface-sunken)}</style>
+<div class="rails">
+<nav class="rail" aria-label="Điều hướng chính">
+<a class="brand" href="#" aria-label="FieldPulse, về Bảng điều khiển"><span class="mono" aria-hidden="true">FP</span><span class="lab">FieldPulse</span></a>
+<div class="grp">Hiện trường</div>
+<a href="#" aria-current="page"><span class="mono" aria-hidden="true">BĐ</span><span class="lab">Bảng điều khiển</span></a>
+<a href="#"><span class="mono" aria-hidden="true">TV</span><span class="lab">Thư viện ảnh</span></a>
+<div class="grp">Tài chính</div>
+<a href="#"><span class="mono" aria-hidden="true">KT</span><span class="lab">Kế toán</span></a>
+<a href="#"><span class="mono" aria-hidden="true">CL</span><span class="lab">Công &amp; Lương</span></a>
+<div class="grp">Nhân sự</div>
+<a href="#" aria-label="Đơn nghỉ phép, 3 chờ duyệt"><span class="mono" aria-hidden="true">NP</span><span class="lab">Đơn nghỉ phép</span><span class="bdg chip warn">3</span></a>
+<a href="#"><span class="mono" aria-hidden="true">BC</span><span class="lab">Báo cáo</span></a>
+<div class="grp">Tổ chức</div>
+<a href="#"><span class="mono" aria-hidden="true">PB</span><span class="lab">Phòng ban &amp; Đội nhóm</span></a>
+<a href="#"><span class="mono" aria-hidden="true">TK</span><span class="lab">Tài khoản</span></a>
+<div class="grp">Hệ thống</div>
+<a href="#"><span class="mono" aria-hidden="true">NK</span><span class="lab">Nhật ký</span></a>
+<a href="#"><span class="mono" aria-hidden="true">HD</span><span class="lab">Hướng dẫn</span></a>
+<div class="grp">Nhà phát triển</div>
+<a href="#"><span class="mono" aria-hidden="true">DV</span><span class="lab">Dev</span></a>
+<a href="#"><span class="mono" aria-hidden="true">HT</span><span class="lab">Hệ thống</span></a>
+<a href="#"><span class="mono" aria-hidden="true">PH</span><span class="lab">Phiên đăng nhập</span></a>
+<div class="sp"></div>
+<button class="ghost" aria-label="Chất lượng đồ họa 3D: Cao"><span class="mono" aria-hidden="true">3D</span><span class="ft">3D: Cao</span></button>
+<button class="ghost" aria-expanded="true" aria-label="Thu gọn menu điều hướng"><span class="mono" aria-hidden="true">«</span><span class="ft">Thu gọn</span></button>
+<div class="acct" title="vongoccuong · SUPER_ADMIN"><span class="mono me" aria-hidden="true">CV</span><span class="who ft"><span class="nm">vongoccuong</span><span class="rl">SUPER_ADMIN</span></span><button class="out ft">Đăng xuất</button></div>
+</nav>
+<nav class="rail c" aria-label="Điều hướng chính (thu gọn)">
+<a class="brand" href="#" aria-label="FieldPulse, về Bảng điều khiển" title="FieldPulse"><span class="mono" aria-hidden="true">FP</span><span class="lab">FieldPulse</span></a>
+<div class="grp">Hiện trường</div>
+<a href="#" aria-current="page" aria-label="Bảng điều khiển" title="Bảng điều khiển"><span class="mono" aria-hidden="true">BĐ</span><span class="lab">Bảng điều khiển</span></a>
+<a href="#" aria-label="Thư viện ảnh" title="Thư viện ảnh"><span class="mono" aria-hidden="true">TV</span><span class="lab">Thư viện ảnh</span></a>
+<div class="grp">Tài chính</div>
+<a href="#" aria-label="Kế toán" title="Kế toán"><span class="mono" aria-hidden="true">KT</span><span class="lab">Kế toán</span></a>
+<a href="#" aria-label="Công và Lương" title="Công &amp; Lương"><span class="mono" aria-hidden="true">CL</span><span class="lab">Công &amp; Lương</span></a>
+<div class="grp">Nhân sự</div>
+<a href="#" aria-label="Đơn nghỉ phép, 3 chờ duyệt" title="Đơn nghỉ phép, 3 chờ duyệt"><span class="mono" aria-hidden="true">NP</span><span class="lab">Đơn nghỉ phép</span><span class="bdg chip warn">3</span></a>
+<a href="#" aria-label="Báo cáo" title="Báo cáo"><span class="mono" aria-hidden="true">BC</span><span class="lab">Báo cáo</span></a>
+<div class="grp">Tổ chức</div>
+<a href="#" aria-label="Phòng ban và Đội nhóm" title="Phòng ban &amp; Đội nhóm"><span class="mono" aria-hidden="true">PB</span><span class="lab">Phòng ban &amp; Đội nhóm</span></a>
+<a href="#" aria-label="Tài khoản" title="Tài khoản"><span class="mono" aria-hidden="true">TK</span><span class="lab">Tài khoản</span></a>
+<div class="grp">Hệ thống</div>
+<a href="#" aria-label="Nhật ký" title="Nhật ký"><span class="mono" aria-hidden="true">NK</span><span class="lab">Nhật ký</span></a>
+<a href="#" aria-label="Hướng dẫn" title="Hướng dẫn"><span class="mono" aria-hidden="true">HD</span><span class="lab">Hướng dẫn</span></a>
+<div class="grp">Nhà phát triển</div>
+<a href="#" aria-label="Dev" title="Dev"><span class="mono" aria-hidden="true">DV</span><span class="lab">Dev</span></a>
+<a href="#" aria-label="Hệ thống" title="Hệ thống"><span class="mono" aria-hidden="true">HT</span><span class="lab">Hệ thống</span></a>
+<a href="#" aria-label="Phiên đăng nhập" title="Phiên đăng nhập"><span class="mono" aria-hidden="true">PH</span><span class="lab">Phiên đăng nhập</span></a>
+<div class="sp"></div>
+<button class="ghost" aria-label="Chất lượng đồ họa 3D: Cao" title="3D: Cao"><span class="mono" aria-hidden="true">3D</span><span class="ft">3D: Cao</span></button>
+<button class="ghost" aria-expanded="false" aria-label="Mở rộng menu điều hướng" title="Mở rộng"><span class="mono" aria-hidden="true">»</span><span class="ft">Mở rộng</span></button>
+<div class="acct" title="vongoccuong · SUPER_ADMIN"><span class="mono me" aria-hidden="true">CV</span><span class="who ft"><span class="nm">vongoccuong</span><span class="rl">SUPER_ADMIN</span></span><button class="out ft">Đăng xuất</button></div>
+</nav>
+</div>

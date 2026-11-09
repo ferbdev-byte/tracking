@@ -1,215 +1,227 @@
 ---
 name: FieldPulse Mobile
 version: alpha
-description: "Friendly Motion: dark navy surfaces, warm FieldPulse orange, soft
-  cards and restrained native animation."
+description: "Calm Enterprise (light): neutral canvas, white surfaces, one navy for
+  action and selection, tinted status chips, hairlines instead of shadows."
 colors:
-  workSurface: "#242C40"
-  workSurfaceDeep: "#1A2030"
-  workBorder: "#343E56"
-  workText: "#F5F6FB"
-  workMuted: "#ABB4CB"
-  workSecondary: "#ABB4CB"
-  background: "#0E1119"
-  backgroundSubtle: "#141925"
-  surface: "#1A2030"
-  surfaceElevated: "#242C40"
-  surfaceCard: "#1A2030"
-  surfaceHover: "#2D3650"
-  primary: "#FF986A"
-  primaryLight: "#FFB78A"
-  primaryDark: "#FF8754"
-  primaryGlow: rgba(255, 130, 72, 0.16)
-  accent: "#FF8754"
-  accentHover: "#E65116"
-  accentGlow: rgba(250, 93, 25, 0.18)
-  accentSubtle: "#2C2529"
-  secondary: "#ABB4CB"
-  secondaryLight: "#D5DEEB"
-  success: "#7AE2B0"
-  successLight: "#1B312F"
-  successDark: "#17996A"
-  live: "#7AE2B0"
-  liveGlow: rgba(82, 214, 160, 0.18)
-  warning: "#F5CF88"
-  warningLight: rgba(244, 196, 106, 0.12)
-  warningDark: "#A96E0B"
-  danger: "#FF7C8A"
-  dangerLight: "#30272F"
-  dangerDark: "#C9324A"
-  info: "#67D5E9"
-  infoLight: rgba(103, 213, 233, 0.12)
-  textPrimary: "#F5F6FB"
-  textSecondary: "#ABB4CB"
-  textTertiary: "#ABB4CB"
-  textMuted: "#A3AEC5"
-  textInverted: "#0E1119"
-  border: "#343E56"
-  borderStrong: "#46516C"
-  borderActive: "#FF986A"
-  divider: "#243044"
-  transparent: transparent
-  overlay: rgba(3, 7, 14, 0.78)
-  overlayLight: rgba(20, 27, 38, 0.96)
-  skeletonBase: "#242C40"
-  skeletonHighlight: "#29384D"
+  canvas: "#F6F7F9"
+  surface: "#FFFFFF"
+  surfaceSunken: "#EEF0F4"
+  line: "#E1E5EB"
+  borderControl: "#8A94A3"
+  ink: "#121A2B"
+  inkMuted: "#4A5568"
+  inkSubtle: "#5B6779"
+  navy: "#1B2F5B"
+  navyHover: "#13234A"
+  onNavy: "#FFFFFF"
+  navyTint: "#E8EDF7"
+  focus: "#2F5BD3"
+  successText: "#0F6B45"
+  successTint: "#E3F4EC"
+  warningText: "#8A4B00"
+  warningTint: "#FFF1DC"
+  dangerText: "#A8261F"
+  dangerTint: "#FDE9E7"
 typography:
-  title:
+  pageTitle:
     fontFamily: system-ui
-    fontSize: 28px
-    fontWeight: 700
-    lineHeight: 1.214
-  heading:
+    fontSize: 24px
+    fontWeight: 600
+    lineHeight: 32px
+  routeTitle:
     fontFamily: system-ui
-    fontSize: 22px
-    fontWeight: 700
-    lineHeight: 1.273
+    fontSize: 18px
+    fontWeight: 600
+    lineHeight: 24px
+  sectionTitle:
+    fontFamily: system-ui
+    fontSize: 16px
+    fontWeight: 600
+    lineHeight: 24px
   body:
     fontFamily: system-ui
-    fontSize: 15px
+    fontSize: 14px
     fontWeight: 400
-    lineHeight: 1.467
-  label:
+    lineHeight: 20px
+  bodyStrong:
     fontFamily: system-ui
-    fontSize: 13px
+    fontSize: 14px
     fontWeight: 600
-    lineHeight: 1.385
-  display:
+    lineHeight: 20px
+  caption:
+    fontFamily: system-ui
+    fontSize: 12px
+    fontWeight: 500
+    lineHeight: 16px
+  overline:
+    fontFamily: system-ui
+    fontSize: 11px
+    fontWeight: 600
+    lineHeight: 16px
+    letterSpacing: 0.04em
+  figureLg:
     fontSize: 28px
-    fontWeight: 700
-    lineHeight: 1.286
-    letterSpacing: -0.8px
-  readout:
-    fontSize: 40px
     fontWeight: 600
-    lineHeight: 1.35
-    letterSpacing: -1.7px
+    lineHeight: 36px
+  amount:
+    fontSize: 13px
+    fontWeight: 500
+    lineHeight: 20px
 spacing:
-  xs: 4px
-  sm: 8px
-  md: 16px
-  lg: 20px
-  xl: 24px
-  xxl: 32px
+  s1: 4px
+  s2: 8px
+  s3: 12px
+  s4: 16px
+  s6: 24px
+  s8: 32px
 rounded:
-  control: 17px
-  card: 26px
-  instrument: 26px
-  tile: 22px
-  sheet: 30px
+  control: 6px
+  chip: 6px
+  card: 10px
+  sheet: 16px
 components:
   button-primary:
-    backgroundColor: "{colors.primary}"
-    textColor: "{colors.textInverted}"
+    backgroundColor: "{colors.navy}"
+    textColor: "{colors.onNavy}"
     rounded: "{rounded.control}"
-    height: 52px
+    height: 48px
     padding: 16px
-    typography: "{typography.body}"
-  button-primary-disabled:
-    backgroundColor: "{colors.primary}"
-    textColor: "{colors.textInverted}"
+    typography: "{typography.bodyStrong}"
+  button-secondary:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.ink}"
     rounded: "{rounded.control}"
-    height: 52px
+    height: 48px
+  button-danger:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.dangerText}"
+    rounded: "{rounded.control}"
+    height: 48px
   card:
     backgroundColor: "{colors.surface}"
-    textColor: "{colors.textPrimary}"
+    textColor: "{colors.ink}"
     rounded: "{rounded.card}"
-    padding: 20px
-  input:
-    backgroundColor: "{colors.backgroundSubtle}"
-    textColor: "{colors.textPrimary}"
-    rounded: "{rounded.control}"
-    height: 56px
     padding: 16px
-  input-focus:
-    backgroundColor: "{colors.accentSubtle}"
-    textColor: "{colors.textPrimary}"
-    rounded: "{rounded.control}"
-    height: 56px
-  status-live:
-    backgroundColor: "{colors.successLight}"
-    textColor: "{colors.success}"
-    rounded: "{rounded.control}"
-  status-error:
-    backgroundColor: "{colors.dangerLight}"
-    textColor: "{colors.danger}"
-    rounded: "{rounded.control}"
-  work-session:
-    backgroundColor: "{colors.workSurface}"
-    textColor: "{colors.workText}"
-    rounded: "{rounded.instrument}"
-    padding: 18px
-    typography: "{typography.readout}"
-  tracking-instrument:
-    backgroundColor: "{colors.workSurfaceDeep}"
-    textColor: "{colors.workText}"
-    rounded: "{rounded.instrument}"
-    padding: 20px
-  action-tile:
+  input:
     backgroundColor: "{colors.surface}"
-    textColor: "{colors.textPrimary}"
-    rounded: "{rounded.tile}"
-    padding: 15px
+    textColor: "{colors.ink}"
+    rounded: "{rounded.control}"
+    height: 44px
+    padding: 12px
+  chip-ok:
+    backgroundColor: "{colors.successTint}"
+    textColor: "{colors.successText}"
+    rounded: "{rounded.chip}"
+  chip-warn:
+    backgroundColor: "{colors.warningTint}"
+    textColor: "{colors.warningText}"
+    rounded: "{rounded.chip}"
+  chip-danger:
+    backgroundColor: "{colors.dangerTint}"
+    textColor: "{colors.dangerText}"
+    rounded: "{rounded.chip}"
+  chip-info:
+    backgroundColor: "{colors.navyTint}"
+    textColor: "{colors.navy}"
+    rounded: "{rounded.chip}"
+  chip-mute:
+    backgroundColor: "{colors.surfaceSunken}"
+    textColor: "{colors.inkMuted}"
+    rounded: "{rounded.chip}"
+  sheet:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.sheet}"
+    padding: 16px
+  tab-bar:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.inkMuted}"
+    height: 60px
 ---
 
 ## Overview
 
-FieldPulse is an employee field-work product. The user approved a dark, orange, technology-focused redesign with animation on 2026-10-25. Preserve all routes, shift controls, privacy explanations, payroll data, offline sync and server-derived developer access.
+FieldPulse is an employee field-work product. On 2026-11-03 the product owner approved the mobile prototypes (`designs/fieldpulse-accounting-screens/project/Mobile*.dc.html`) and moved the app onto the shared Calm Enterprise design system (`designs/fieldpulse-accounting/project/tokens.json` + `README.md`), replacing the earlier dark "Friendly Motion" direction. Preserve all routes, shift controls, privacy explanations, payroll data, offline sync and server-derived developer access. Information architecture and decisions: `docs/ui-redesign/mobile/MOBILE-TARGET-IA.md`.
 
-The user approved the separate Friendly Motion interactive demo on 2026-10-25. Applied direction: dark navy surfaces, warm orange actions, softly rounded cards, a compact greeting, horizontally scrolling shortcuts, a restrained outline location icon and a sliding selected-tab highlight. The native application retains its real routes and actions; demo task toggles, fictional metrics and simulated offline switches are not copied into the product.
-
-Canonical reusable values live in src/theme/designTokens.ts; existing theme/colors.ts exports that palette. The app uses the dark palette; the legacy light palette is retained for compatibility and is not redesigned here. Semantic token values govern implementation; camera/photo overlays may retain white labels on dark image scrims.
+Canonical values live in `src/theme/designTokens.ts`: `calm` mirrors tokens.json one-to-one (the colours above); `palette` maps the legacy semantic keys used by existing screens (`primary`, `textPrimary`, `surfaceElevated`, `work*`, …) onto Calm values so a screen that has not been redrawn stays readable. New code uses the Calm names (`theme.colors.navy`, `inkMuted`, `successTint`, …). Only the light theme is designed; on a dark-mode device the app keeps the Calm light values (`darkColors` aliases them). Do not write raw hex values in screens.
 
 ## Colors
 
-Orange identifies the primary action and selected navigation. Cyan is information, green is live/success, amber is caution, and rose is destructive/error. Always pair status colors with text or icons. Use dark text on orange, green and amber filled actions. White on the orange primary fails normal-text contrast and must not be used.
+Neutral `canvas` behind every screen; cards, sheets and inputs sit on white `surface`; `surfaceSunken` is the segmented-control track, table header and skeleton. Navy is the one brand colour: primary button, current tab, selected card. Status colours (`success*`, `warning*`, `danger*`) appear only as small tinted chips or banners with words, never as large fills and never as the only signal; at most three per screen. `focus` is the 2 px focus ring. `line` hairlines separate rows and outline panels; it is decorative, so controls also carry `borderControl` (3:1).
 
-Text uses primary, secondary and muted tiers. Opaque card surfaces replace routine glass blur so text stays readable over the background. The grid is decoration and never communicates GPS availability.
+Text: `ink` primary, `inkMuted` secondary, `inkSubtle` captions and timestamps — all at least 4.5:1 on canvas, surface and surfaceSunken. White (`onNavy`) only on navy. Legacy mapping: `primary`→navy, `primaryDark`→navyHover, `primaryGlow`/`accentSubtle`/`infoLight`→navyTint, `textPrimary/Secondary/Tertiary/Muted`→ink/inkMuted/inkSubtle/inkSubtle, `textInverted`→onNavy, `success/warning/danger`→*Text, `*Light`→*Tint, `border`/`divider`→line, `borderStrong`→borderControl, `background`→canvas, `backgroundSubtle`/`surfaceElevated`→surfaceSunken, `work*`→surface/line/ink.
+
+## Direction B · Bạc hà tươi (owner 09/11/2026) — this section wins over everything below
+
+"Làm lại hoàn toàn toàn bộ giao diện app mobile, thêm animation, style trẻ trung hiện đại không cần dựa theo bảng web." Drawn first on the Claude Design canvas `designs/fieldpulse-app-tre-trung/` (three directions; the owner chose B) and then built from its B screens (B-TrongCa, B-CaLam, B-CongViec, B-Luong, B-Toi, B-DangNhap). The colours in the YAML above stay the web's reference; the app draws from `fresh` in `theme/designTokens.ts`, and the legacy keys (`palette`, `theme.colors`) map onto it.
+
+- **Colour.** A light mint ground (`fresh.ground` #F1FBF7), white cards, ink #0F2A26 and muted #3F5F59. One action colour, deep teal #0F766E (buttons, current tab, the open-shift card); its tints #DDF5EC / #E6F7F1 for chips and the slider track; bright #14B8A6 only for decorative arcs and dots next to words. Sky, violet, amber and rose tints mark meaning on icon squares only. Never orange. Every text pair, including white and light mint on the teal card and its darker glass, reads 4.5:1 (tested in `tests/mobile-design.test.ts`).
+- **Type.** Plus Jakarta Sans (SIL OFL, `assets/fonts/PlusJakartaSans-*.ttf`; covers Vietnamese) in 400/500/600/700/800; 800 and 900 use the ExtraBold file. Headings are heavy: greeting 30, sections 18, the ring clock 46, figures 22–26; body 15, dense 14, captions 13. Nothing under 13 px; tabular figures for time, money and counts.
+- **Shapes and depth.** Pill buttons, chips and shortcut pills; inputs and icon squares 14–16; cards 24, the attendance card 28, sheets 28. Cards rest on a soft teal-tinted shadow instead of a border.
+- **Hôm nay.** A two-line greeting that follows the shift status, then one white attendance card: the day ring (`components/home/DayRing.tsx`, 07:30 → 17:30 with the lunch break shown) around the clock — the time now before the shift, the time worked during it — the shift window, GPS / points / sync chips, and the main action. Starting a shift is a slide (`components/home/SlideToStart.tsx`, completes at 85 %; screen readers get a plain button with an "activate" action and its disabled state); the other actions stay buttons. Shortcuts scroll sideways as pills.
+- **Ca làm.** The open shift is the teal card with a radar spreading from the corner while the shift runs (still on a break), the elapsed time with smaller seconds, the day bar 07:30 → 17:30 (22:00 in overtime) that grows to now when the card opens with lunch as a lighter gap, GPS signal and accuracy cells, the last fix and the network. The start card is white with the clock and the same slide.
+- **Lương.** A white pill segmented control (chosen part teal, the others ink) and the part's purpose as one quiet line. The newest slip is the teal card: amount hidden as "•••••• ₫" until the eye button is pressed (per screen visit), work days, status, a white "Xem chi tiết phiếu" button and a soft mint circle drifting in the corner. Older months are short white rows with a month badge under "Các tháng trước", no amount in the list.
+- **Tôi, Đăng nhập.** The avatar sits in a slowly turning dashed halo (`components/AvatarHalo.tsx`), centred on its card; the rows below stay left-aligned, every row icon in the same 40 px tinted circle. Sign-in is dark text on the mint ground with three drifting soft blobs (`components/login/LoginBlobs.tsx`), none behind the greeting; the navy band is gone.
+- **Tab bar and motion.** The tab bar floats on a shadow; the current icon hops 2 px and a 5 px dot pops in under it (240 ms, back-out). The ring grows in, the slider knob nudges and its label breathes while idle, shortcut pills pop in. Native driver only, everything rests under Reduce Motion, and no animation delays an attendance action.
+
+## Attendance app in the web's look (owner 09/11/2026) — replaced by the section above where they differ
+
+"App khá là xấu, nó chưa đúng với web, tức là ngôn ngữ thiết kế của app đang không phải là 1 app chấm công." The app now speaks the web's Calm Enterprise language and reads as a timekeeping app first.
+
+- **Type.** Geist, the web's own font (`assets/fonts/Geist-*.ttf`, SIL OFL from github.com/vercel/geist-font; it covers every Vietnamese letter), 400/500/600/700, loaded and applied as before (`theme/fonts.ts`). The web's scale: label 13, dense 14, body 15, card title 16, block title 18, dialog 24, page title 28, figure 26; plus the 40 px attendance clock.
+- **Shapes.** The web's steps: chips 6, buttons, inputs, segments and icon squares 8, cards, blocks and tiles 12, sheets 16. Only avatars, dots and count badges are round. Flat white surfaces with a 1 px `line`; no shadow at rest.
+- **Hôm nay.** A white app bar (avatar, "Chào …", the date, notifications) and then the attendance card first and largest, as in any timekeeping app: the shift and its status chip, the big clock (the time now before the shift, the time worked during it), the day rail 07:30 → 17:30 on a light track, GPS / points / sync, and the one main action as a full-width navy button (Bắt đầu ca, Check-in ảnh, Mở Ca làm…). Below: shortcuts as white tiles with the meaning's tint only on the icon square, today's work, the month in the web's tinted figure tiles, the timeline and the route. No navy band; the status bar is dark on white.
+- **Ca làm and Tôi.** The open-shift instrument, the start card and the person card are the same white cards. Only Đăng nhập keeps the navy ground (the web's sign-in is navy too); `theme.hero` stays for it.
+- **Tab bar.** The web's phone tab bar (`calm-tabbar.css`): flat, white, on the bottom edge with a 1 px line above; icon + 12 px label; the current tab navy with a 3 px navy mark above it.
+
+## App v2 (owner 06/11/2026) — replaced by the section above where they differ
+
+"Làm lại hoàn toàn giao diện app … khá đi nhưng thân thiện, có animation, dễ dùng." Built with tasteskill's app-screen route (style: pastel-consumer — soft radii, pale tints by meaning). The colours above and the web's meaning tints are unchanged; what changed is the type, the shapes, the navy band and the motion. Where this section and an older paragraph below disagree, this section wins.
+
+- **Type.** Be Vietnam Pro (SIL OFL, `assets/fonts/`) in 400/500/600/700, loaded at boot (`services/AppFonts.ts`, at most 3 s) and applied to every `Text`/`TextInput` by weight (`theme/fonts.ts`; each weight is its own family on Android, so never stack `fontWeight` on a family). Scale: display 40/48 (the shift clock), page title 28/36, section and route 18/26, figure 22/30, large figure 28/36, body 16/24, dense 14/21, caption 13/19. Nothing under 13 px; tabular figures for money and counts; no monospace for money.
+- **Navy band.** Hôm nay opens on a flat navy band (`theme.hero`): greeting, the shift clock, the day rail 07:30 → 17:30 (`components/home/ShiftRail.tsx`), GPS / points / sync and one white pill button. Ca làm, Tôi and Đăng nhập use the same navy as a card or band. Every colour on navy reads 4.5:1 (tested). White status-bar text only while such a screen is in front (`ui/LightStatusBar`).
+- **Shapes.** Cards 20, figure tiles 18, inputs and inner boxes 14, buttons, chips, filters and segmented controls are pills, bottom sheet 28. Surfaces at rest are flat with a 1 px `line`; only floating things cast a shadow (tab bar, sheet, toast, the white button on navy).
+- **Tab bar.** A white bar floating 10 px above the bottom edge (`navigation/TabBar.tsx`); a navy pill springs to the current tab, whose icon and label turn white. Screens pad their bottom by `TAB_BAR_HEIGHT`.
+- **Motion.** Press: sink to .96, spring back with a small overshoot (Button, Card .98, AnimatedButton). Screen open: blocks rise 14 px in 320 ms with a 50 ms stagger (`ScreenReveal`). The day rail fills in 900 ms; the tab pill slides; the sheet springs up. Native driver only; everything rests under Reduce Motion and never delays an attendance action.
 
 ## Typography
 
-Use the device system font so Vietnamese diacritics render without a font download. Body copy uses 13–15 logical px with comfortable line height; primary controls use 15–16 px. Secondary labels use 11–13 px; nonessential edition/index labels use 8–10 px and never carry the only indication of a status. Dashboard headings use 28 px and elapsed readouts 38–40 px. Large elapsed-time values use tabular numerals. Do not disable font scaling or truncate essential status explanations.
+(Before App v2.) Geist is the design font but is not bundled: the app uses the platform system font (no font download, Vietnamese diacritics render natively); figures use tabular numerals. Scale: page title 24/32 600, route title 18/24 600, section 16/24 600, body 14/20, body-strong 14/20 600, caption 12/16 500, overline 11/16 600 uppercase, large figure 28/36 600, amount 13/20 500. Legacy keys map onto it (`h1`=page title, `h2`=route title, `h3`=section, `caption`, `mono`=amount). Do not disable font scaling or truncate essential status explanations.
 
 ## Layout
 
-Keep the existing navigation and safe-area handling. Standard screen gutters are 20 logical px; Home uses 21 and Login 26. Compact interiors use 16, section gaps 24, and related-item gaps 8. Lists and forms keep one dominant action. Home prioritizes current shift and the work action; tracking prioritizes shift state and privacy; account and payroll screens group rows into quieter bordered sections.
+Mobile gutter 16; spacing 4-8-12-16-24-32 (`spacing.s1…s8`; legacy `md`/`lg` = 16, `xl` = 24). Sections 24 apart. A screen has one job and at most one primary list, three figures and one banner; details move to a bottom sheet. Touch targets are at least 44 px: buttons 44/48/56, icon buttons 44, tabs 60.
 
-Touch targets are at least 48 px; normal filled controls are 52 px and form inputs 56 px. Preserve scrolling and keyboard avoidance. No coordinates, employee names or production data belong in design fixtures.
+Bottom tab bar by role (IA §1, §5.1): staff — Hôm nay · Ca làm · Công việc · Lương · Tôi; MANAGER, ADMIN, SUPER_ADMIN, IT — Đội · Hôm nay · Ca làm · Công việc · Tôi (Lương from Tôi). The bar is `surface` with a `line` hairline above, labels 11/14 in `inkMuted`, the current tab `navy` with a `navyTint` pill behind its icon; a red dot marks a new payslip on the tab leading to Lương and is spoken in its label.
 
 ## Elevation & Depth
 
-Use one-pixel graphite borders and shallow shadows. Use gentle surface hierarchy rather than sharp accent rules. Do not add broad blur, full-screen translucent layers or multiple animated canvases. Image/camera overlays remain functionally distinct for legibility.
+Structure over decoration: panels have a hairline and no shadow. Only the bottom sheet (and the floating toast) carries `shadow-drawer` (0 8 32 rgba(18,26,43,.16)); the sheet scrim is ink at 45 %. No gradients, glows, blur or coloured left borders.
 
 ## Shapes
 
-Shared controls use 17 px corners, cards 22–26 and sheets 30. The work session and tracking card use 26 px. Keep circular avatars and small status dots circular.
+Buttons, inputs and chips 6; cards and panels 10; bottom sheets 16 on the top corners. Circular avatars and status dots stay circular.
 
 ## Components
 
-Apply the contract to login, home, tracking, profile, tasks/detail, manager/staff, leave, reports, check-in history, payroll/salary lists and details, date pickers, support/edit forms and developer diagnostics. Shared buttons, cards, headers, status badges, sheets, empty/loading states and bottom navigation are the implementation surface.
+Shared primitives live in `src/components/ui`: Button (primary navy / secondary / ghost / danger outlined), Card, Chip (ok/warn/danger/info/mute), Sheet, Skeleton, Toast, StateView and ScreenHeader. `docs/ui-redesign/mobile/implementation/01-FOUNDATION.md` documents their API.
 
-States: loading retains labels and visible progress; disabled controls stay recognizable and noninteractive; errors retain retry/cancel; empty states explain the next action; offline status remains distinct from GPS/shift state. Developer badge/modal remain invisible without server permission.
+States: every data region uses StateView with the same words — loading (skeleton bars, busy), empty (one sentence + first action), error (alert, server message, Thử lại; HTTP 429 says "Máy chủ đang bận, vui lòng thử lại sau ít phút."), no permission, offline / waiting to sync (with the number of queued items) and out of hours (naming the window). An error is never shown as empty. Disabled controls stay recognizable at 50 % opacity and noninteractive. Developer badge/modal remain invisible without server permission.
 
-Motion contract: press scales to 0.96; focus reveal moves 10 px in 380 ms with optional 40–100 ms section staggering; selected tab content settles in 260 ms and the highlight uses a gentle native spring. Use native-driver opacity/transforms. Stop decorative motion when a screen loses focus or the app backgrounds. Respect OS Reduce Motion, including changes while the app is open. No animation may delay attendance actions, location collection or queued sync.
-
-The shared background has static warm/cool accents with no rendering loop. The location illustration uses an outline pin over thin coordinate guides with a 3 px vertical float. It has no filled orange block or success badge. The login header uses typography and a small brand mark, without a location illustration. It pauses offscreen, in the background, when muted or under Reduce Motion. It is hidden from accessibility and never indicates actual GPS policy. Login success retains its existing navigation callback. Motion details remain prose for alpha-format compatibility.
+Motion contract (unchanged by the Calm redesign): press scales to 0.96; entrance reveal moves 10 px in 380 ms with optional 40–100 ms section staggering; the selected tab's icon pill settles 2 px in 260 ms; the bottom sheet slides in 250 ms. Use native-driver opacity/transforms only. Stop decorative motion when a screen loses focus or the app backgrounds. Respect OS Reduce Motion, including changes while the app is open (`useReduceMotion`, `isReduceMotionEnabled`). No animation may delay attendance actions, location collection or queued sync.
 
 ## Do's and Don'ts
 
-- Do reuse the palette and existing style system; exact dimensions are logical px in React Native.
-- Do preserve accessible labels, selected/disabled/busy states, safe areas and offline controls.
-- Do validate type checks, contrast pairs, reduced-motion behavior and GPS/dev regressions.
+- Do use theme tokens only; no raw colours in screens.
+- Do preserve accessible labels, roles, selected/disabled/busy states, safe areas and offline controls.
+- Do validate type checks, contrast pairs, reduced-motion behaviour and GPS/dev regressions.
 - Do not alter endpoints, queues, tracking policy, Kalman logic, task registration or permission decisions for a visual change.
-- Do not fabricate metrics or expose developer tools to ordinary users.
+- Do not fabricate metrics or expose developer tools to ordinary users; prototype markers (ĐANG HỎNG, ĐỀ XUẤT, ?, THEO QUYỀN, DỮ LIỆU MẪU) never ship.
 - Do not run builds, OTA publication, deployments, database migrations or prohibited Git commands as part of this redesign.
 
-Assumptions: phone layouts from 360 px through tablet widths, native system fonts, existing navigation and route inventory. No new font/icon/animation dependency. The preview renders the same HomeDashboard, LoginHeader/LoginCard and TrackingInstrument used in the app, through React Native Web with synthetic data and CSS illustration of the native 3 px float. It supplements source checks; it does not establish real-device smoothness, camera correctness or production readiness.
+Assumptions: phone layouts from 360 px through tablet widths, existing navigation and route inventory, no new native dependency (App v2 adds font files only; expo-font ships with Expo and is in the 1.0.6 APK).
 
-The main dashboard no longer displays illustrative percentages or distance placeholders. It uses only existing shift, pending-queue and notification data. The Tracking instrument labels a last-known position and accuracy; display policy uses the existing shift-aware helper and does not control recording. Disabled buttons retain their variant and lower opacity; they do not switch to a different semantic action.
+The FieldPulse mark is a flat F monogram cut out of a location pin (assets/fieldpulse-logo.svg and components/FieldPulseLogo.tsx); the Calm prototypes draw it in navy. Launcher PNG assets are unchanged by this redesign.
 
-
-The FieldPulse mark is a flat F monogram cut out of an orange location pin (assets/fieldpulse-logo.svg and components/FieldPulseLogo.tsx). The old heartbeat mark is replaced. Launcher PNG assets are prepared, but the user canceled the APK build; an OTA can change the in-app mark, not the installed launcher icon. App version/runtime remains 1.0.2.
-
-The idle shift uses ShiftStartPanel: 28 px heading with 36 px line height, an 80 px decorative marker, a minimum 56 px start action and 24 px separation before the privacy card. Card rows wrap and the start action grows with text rather than enforcing a fixed height. Both ordinary and allowTrackingWithoutShift privacy explanations are preserved.
-
-The private technical room is exposed only with a server grant plus the exact username vongoccuong and role IT. Its manual read-only probes and existing diagnostic views do not control GPS policy. Native performance still requires a phone measurement.
+The private technical room is exposed only with a server grant plus the exact username vongoccuong and role IT. Its manual read-only probes and existing diagnostic views do not control GPS policy.

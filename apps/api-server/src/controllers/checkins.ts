@@ -5,7 +5,9 @@ import { checkinSingleSchema, checkinBatchSchema } from '../utils/validation';
 import { AuthorizationService } from '../services/AuthorizationService';
 import { AuthorizedRequest } from '../middleware/authorization';
 import { getTrackingPolicy } from '../utils/trackingPolicy';
+import { canTrackShiftAt } from '../utils/shiftPrivacy';
 import { uploadCheckinPhotoBuffer, getSignedUrl, deleteStorageObject, describeError } from '../utils/storage';
+import { rejectGpsPoint, readGpsPrivacyEvents, isPausedAt, withGpsWrite } from '../services/DeveloperGpsPrivacy';
 import crypto from 'crypto';
 import path from 'path';
 
@@ -17,7 +19,6 @@ export const processCheckin = async (req: AuthorizedRequest, res: Response) => {
     return res.status(401).json({ error: 'Unauthorized' });
   }
 
-  console.log(`[CHECKIN API] userId=${authUser.id}, received lat=${req.body.latitude}, lng=${req.body.longitude}`);
 
   const validationResult = checkinSingleSchema.safeParse(req.body);
   if (!validationResult.success) {
@@ -30,27 +31,18 @@ export const processCheckin = async (req: AuthorizedRequest, res: Response) => {
 
   const { eventId, userId, latitude, longitude, accuracy, deviceTime, type } = validationResult.data;
 
-  if (type !== 'OVERTIME' && getTrackingPolicy(deviceTime) !== 'ALLOWED') {
+  if (getTrackingPolicy(deviceTime) !== 'ALLOWED') {
     return res.status(403).json({ error: 'Ngoài giờ check-in' });
   }
 
-  // Authorization Check
-  try {
-    const canCreate = await authService.canAccessResource(authUser, 'checkin.create', 'User', userId);
-    if (!canCreate) {
-      console.error(`[CHECKIN VALIDATION FAILED] reason=rbac_forbidden, status=403`);
-      return res.status(403).json({ error: 'Forbidden: Cannot create check-in for this user' });
-    }
-  } catch (error) {
-    console.error(`[CHECKIN VALIDATION FAILED] reason=rbac_error, status=500`);
-    return res.status(500).json({ error: 'Internal server error during authorization' });
-  }
+  // Every check below is independent: run the reads together (one DB round trip instead of ~8 in a row) and,
+  // for the usual self check-in, upload the photo at the same time. Results are still checked in the old order.
+  const at = new Date(deviceTime);
+  const settle = <T,>(work: () => Promise<T>) => (async () => work())().then(value => ({ ok: true as const, value }), error => ({ ok: false as const, error }));
 
-  let imageUrl = null;
-  let objectKey = null;
-
-  if (req.file) {
-    const file = req.file;
+  let objectKey: string | null = null;
+  const file = req.file;
+  if (file) {
     const allowedMimeTypes = ['image/jpeg', 'image/png', 'image/webp'];
     const allowedExtensions = ['.jpg', '.jpeg', '.png', '.webp'];
     const ext = path.extname(file.originalname).toLowerCase();
@@ -65,81 +57,106 @@ export const processCheckin = async (req: AuthorizedRequest, res: Response) => {
       return res.status(400).json({ error: 'File size exceeds 5MB limit.' });
     }
 
-    const uuid = crypto.randomUUID();
-    objectKey = `${authUser.organizationId}/checkins/${userId}/${uuid}${ext}`;
-
-    try {
-      await uploadCheckinPhotoBuffer(file.buffer, objectKey, file.mimetype);
-      imageUrl = objectKey;
-    } catch (uploadError) {
-      console.error('Failed to upload check-in photo:', uploadError);
-      return res.status(500).json({ error: 'Failed to upload photo.' });
-    }
+    objectKey = `${authUser.organizationId}/checkins/${userId}/${crypto.randomUUID()}${ext}`;
   }
+  const key = objectKey;
+  const startUpload = () => settle(() => uploadCheckinPhotoBuffer(file!.buffer, key!, file!.mimetype));
+  let upload = file && userId === authUser.id ? startUpload() : null;
+  const dropUpload = async () => {
+    if (!key || !upload) return;
+    const done = await upload;
+    if (done.ok) { try { await deleteStorageObject('checkins', key); } catch (e) { } }
+  };
+
+  const [rbac, privacy, existing, shift, owner] = await Promise.all([
+    settle(() => authService.canAccessResource(authUser, 'checkin.create', 'User', userId)),
+    settle(() => rejectGpsPoint(authUser.organizationId, userId, at.getTime())),
+    settle(async () => eventId ? prisma.checkin.findUnique({ where: { eventId } }) : null),
+    settle(async () => type === 'OVERTIME' ? null : prisma.attendance.findFirst({
+      where: { userId, startTime: { lte: at }, OR: [{ endTime: null }, { endTime: { gte: at } }] },
+      include: { breaks: true },
+    })),
+    settle(() => prisma.user.findUnique({ where: { id: userId }, select: { fullName: true, username: true, departmentId: true, teamId: true } })),
+  ]);
+
+  let ownerInfo: NonNullable<Extract<typeof owner, { ok: true }>['value']> | null = null;
+
+  // Authorization Check
+  if (!rbac.ok) {
+    await dropUpload();
+    console.error(`[CHECKIN VALIDATION FAILED] reason=rbac_error, status=500`);
+    return res.status(500).json({ error: 'Internal server error during authorization' });
+  }
+  if (!rbac.value) {
+    await dropUpload();
+    console.error(`[CHECKIN VALIDATION FAILED] reason=rbac_forbidden, status=403`);
+    return res.status(403).json({ error: 'Forbidden: Cannot create check-in for this user' });
+  }
+  if (!privacy.ok) { await dropUpload(); return res.status(503).json({ error: 'GPS privacy state unavailable' }); }
+  if (privacy.value) { await dropUpload(); return res.status(403).json({ error: 'GPS_PRIVACY_PAUSED' }); }
 
   try {
-    if (eventId) {
-      const existing = await prisma.checkin.findUnique({
-        where: { eventId }
-      });
-
-      if (existing) {
-        if (objectKey) {
-          // Checkin already existed from a previous request, clean up the duplicate upload
-          try {
-            await deleteStorageObject('checkins', objectKey);
-          } catch (e) { }
-        }
-        return res.status(200).json({ success: true, checkin: existing });
-      }
+    if (!existing.ok) throw existing.error;
+    if (existing.value) {
+      // Checkin already existed from a previous request, clean up the duplicate upload
+      await dropUpload();
+      return res.status(200).json({ success: true, checkin: existing.value });
     }
 
     // GATING: Ensure user has active attendance at the time of checkin unless it's OVERTIME
-    let activeAttendance = null;
-    if (type !== 'OVERTIME') {
-      activeAttendance = await prisma.attendance.findFirst({
-        where: {
-          userId,
-          startTime: { lte: new Date(deviceTime) },
-          OR: [
-            { endTime: null },
-            { endTime: { gte: new Date(deviceTime) } }
-          ]
-        },
-      });
-
-      if (!activeAttendance) {
-        if (objectKey) {
-          try {
-            await deleteStorageObject('checkins', objectKey);
-          } catch (e) { }
-        }
-        console.error(`[CHECKIN VALIDATION FAILED] reason=no_active_shift, status=403, deviceTime=${deviceTime}`);
-        return res.status(403).json({ error: 'Cannot check-in outside of an active shift' });
-      }
+    if (!shift.ok) throw shift.error;
+    if (type !== 'OVERTIME' && (!shift.value || !canTrackShiftAt(shift.value, deviceTime))) {
+      await dropUpload();
+      console.error(`[CHECKIN VALIDATION FAILED] reason=no_active_shift, status=403, deviceTime=${deviceTime}`);
+      return res.status(403).json({ error: 'Cannot check-in outside of an active shift' });
     }
+    if (!owner.ok) throw owner.error;
+    if (!owner.value) throw new Error('CHECKIN_USER_NOT_FOUND');
+    ownerInfo = owner.value;
+  } catch (error) {
+    await dropUpload();
+    console.error('Error processing checkin:', error);
+    return res.status(500).json({ error: 'Failed to process checkin' });
+  }
 
+  let imageUrl = null;
+  if (file && key) {
+    upload = upload || startUpload();
+    const done = await upload;
+    if (!done.ok) {
+      console.error('Failed to upload check-in photo:', done.error);
+      return res.status(500).json({ error: 'Failed to upload photo.' });
+    }
+    imageUrl = key;
+  }
+
+  try {
     // [PHASE 4: FACE RECOGNITION (Mock Integration)]
     // In a real scenario, this would compare `imageUrl` with `authUser.referenceImage` using face-api.js or AWS Rekognition.
     let faceMatchScore: number | null = null;
     let faceMatchStatus: string | null = null;
 
-    const checkin = await prisma.checkin.create({
+    const noPosition = type === 'OVERTIME' || (latitude === 0 && longitude === 0);
+    const created = await withGpsWrite(authUser.organizationId, [userId], async (tx, blocked) => {
+      if (blocked(userId, at)) throw new Error('GPS_PRIVACY_PAUSED');
+      return tx.checkin.create({
       data: {
         eventId: eventId || null,
         userId,
         organizationId: authUser.organizationId,
         type: type || 'REGULAR',
-        latitude: (type === 'OVERTIME' || (latitude === 0 && longitude === 0)) ? null : (latitude ?? null),
-        longitude: (type === 'OVERTIME' || (latitude === 0 && longitude === 0)) ? null : (longitude ?? null),
-        accuracy: (type === 'OVERTIME' || (latitude === 0 && longitude === 0)) ? null : (accuracy || null),
-        deviceTime: new Date(deviceTime),
+        latitude: noPosition ? null : (latitude ?? null),
+        longitude: noPosition ? null : (longitude ?? null),
+        accuracy: noPosition ? null : (accuracy || null),
+        deviceTime: at,
         imageUrl,
         faceMatchScore,
         faceMatchStatus
-      },
-      include: { user: { select: { fullName: true, username: true, departmentId: true, teamId: true } } }
+      }
+      });
     });
+    // Same shape as before (`include: { user }`), without two extra queries inside the locked transaction.
+    const checkin = { ...created, user: ownerInfo! };
 
     console.log(`[CHECKIN SUCCESS] recordId=${checkin.id}`);
 
@@ -234,7 +251,7 @@ export const processCheckinBatch = async (req: AuthorizedRequest, res: Response)
     const userIds = [...new Set(checkins.map(c => c.userId))];
 
     const attendances = await prisma.attendance.findMany({
-      where: { userId: { in: userIds } }
+      where: { userId: { in: userIds } }, include: { breaks: true }
     });
 
     const users = await prisma.user.findMany({
@@ -243,9 +260,10 @@ export const processCheckinBatch = async (req: AuthorizedRequest, res: Response)
     });
     const userMap = new Map<string, any>(users.map(u => [u.id, u]));
 
+    const privacy = new Map(await Promise.all(userIds.map(async id => [id, await readGpsPrivacyEvents(authUser.organizationId, id)] as const)));
     const intentionallySkippedEventIds: string[] = [];
     const timeFilteredCheckins = checkins.filter(chk => {
-      if (chk.type !== 'OVERTIME' && getTrackingPolicy(chk.deviceTime) !== 'ALLOWED') {
+      if (getTrackingPolicy(chk.deviceTime) !== 'ALLOWED' || privacy.get(chk.userId)?.at(-1)?.action === 'DEV_GPS_PAUSE' || isPausedAt(privacy.get(chk.userId) || [], new Date(chk.deviceTime).getTime())) {
         if (chk.eventId) intentionallySkippedEventIds.push(chk.eventId);
         return false;
       }
@@ -264,6 +282,7 @@ export const processCheckinBatch = async (req: AuthorizedRequest, res: Response)
       const chkTime = new Date(chk.deviceTime).getTime();
       const userAttendances = attendances.filter(a => a.userId === chk.userId);
       return userAttendances.some(att => {
+        if (!canTrackShiftAt(att, chk.deviceTime)) return false;
         const startTime = new Date(att.startTime).getTime();
         const endTime = att.endTime ? new Date(att.endTime).getTime() : Infinity;
         return chkTime >= startTime && chkTime <= endTime;
@@ -284,9 +303,9 @@ export const processCheckinBatch = async (req: AuthorizedRequest, res: Response)
       deviceTime: new Date(chk.deviceTime),
     }));
 
-    await prisma.checkin.createMany({
-      data,
-      skipDuplicates: true
+    await withGpsWrite(authUser.organizationId, userIds, async (tx, blocked) => {
+      const kept = data.filter(point => !blocked(point.userId, point.deviceTime));
+      await tx.checkin.createMany({ data: kept, skipDuplicates: true });
     });
 
     data.forEach(chk => {
