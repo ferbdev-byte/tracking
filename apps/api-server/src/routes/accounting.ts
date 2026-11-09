@@ -511,6 +511,8 @@ router.post("/cash/deposits", safe(async (req, res) => {
   const data = await prisma.$transaction((tx) => cash.deposit(tx, actor(req), { ...req.body, kind: "DEPOSIT" }));
   return res.status(data.replay ? 200 : 201).json({ data });
 }));
+router.post("/cash/opening", requireAccountingOwner, safe(async (req, res) =>
+  res.json({ data: await prisma.$transaction((tx) => cash.setOpening(tx, actor(req), req.body)) })));
 router.post("/cash/withdrawals", safe(async (req, res) => {
   const data = await prisma.$transaction((tx) => cash.deposit(tx, actor(req), { ...req.body, kind: "WITHDRAWAL" }));
   return res.status(data.replay ? 200 : 201).json({ data });

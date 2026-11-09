@@ -4,6 +4,7 @@ import { AccountingError, actualDate, amount, text, uuid } from "./rules";
 import { bankAccountFor, create, entry, LOCK_ONLY, pay, transition, type Actor } from "./workflow";
 import { requireKeeperOrOwner } from "./keeper";
 import { matchMovement } from "./bank";
+import * as accounts from "./accounts";
 
 /**
  * Tiền mặt (owner 09/11/2026: "trả tiền mặt thì sao? kiểu gì cũng phải đi nộp tiền lại tài khoản").
@@ -38,21 +39,77 @@ const derived = (org: string, id: string, part: string) => {
 };
 const vnToday = () => new Date(Date.now() + 25200000).toISOString().slice(0, 10);
 
+/**
+ * Tiền mặt đầu kỳ (owner 09/11/2026): what the cash box held when it was counted at the start of day D, kept as the opening
+ * balance of the company cash fund (an active COMPANY "CASH" account, Thiết lập › Tài khoản & quỹ). Never guessed: with no
+ * opening, cash on hand is every cash movement recorded; two funds opened on different days are not added up (said instead).
+ */
+async function cashOpening(db: DB, org: string) {
+  const funds = await db.$queryRaw<any[]>`
+    SELECT "id","openingBalance"::text AS amount,"openingDate"::text AS date,"version" FROM "AccountingAccount"
+    WHERE "organizationId"=${org} AND "type"='CASH' AND "isActive"=TRUE AND "bookTreatment"='COMPANY' ORDER BY "name","id"`;
+  const declared = funds.filter((f) => f.amount !== null && f.date !== null);
+  const days = [...new Set(declared.map((f) => f.date as string))];
+  if (days.length > 1)
+    return { funds, opening: null, problem: "Có nhiều quỹ tiền mặt công ty với ngày đầu kỳ khác nhau: khai cùng một ngày ở Thiết lập › Tài khoản & quỹ." };
+  if (!declared.length) return { funds, opening: null, problem: null };
+  return { funds, opening: { amount: declared.reduce((n, f) => n + BigInt(f.amount), BigInt(0)).toString(), date: days[0] }, problem: null };
+}
+
 export async function cashOnHand(db: DB, org: string) {
   const today = vnToday();
+  const { opening, problem } = await cashOpening(db, org);
+  // From D on only: what was paid or received before D is already in the counted amount.
+  const from = opening?.date ?? null;
+  const counted = await db.$queryRaw<any[]>`
+    SELECT COALESCE(SUM(CASE WHEN m."direction"='IN' THEN m."amount" ELSE -m."amount" END),0)::text AS moved,
+      MIN(m."date")::text AS "firstMove", COUNT(*)::int AS n
+    FROM "AccountingMovement" m WHERE m."organizationId"=${org} AND m."method"='CASH' AND (${from}::date IS NULL OR m."date">=${from}::date)`;
   const rows = await db.$queryRaw<any[]>`
-    SELECT COALESCE(SUM(CASE WHEN m."direction"='IN' THEN m."amount" ELSE -m."amount" END),0)::text AS balance,
-      COALESCE(SUM(m."amount") FILTER (WHERE m."direction"='IN' AND m."date"=${today}::date),0)::text AS "inToday",
+    SELECT COALESCE(SUM(m."amount") FILTER (WHERE m."direction"='IN' AND m."date"=${today}::date),0)::text AS "inToday",
       COALESCE(SUM(m."amount") FILTER (WHERE m."direction"='OUT' AND m."date"=${today}::date),0)::text AS "outToday",
-      MIN(m."date")::text AS since, COUNT(*)::int AS movements
+      COUNT(*)::int AS movements
     FROM "AccountingMovement" m WHERE m."organizationId"=${org} AND m."method"='CASH'`;
+  const balance = (BigInt(opening?.amount ?? "0") + BigInt(counted[0].moved)).toString();
+  const base = {
+    balance, inToday: rows[0].inToday, outToday: rows[0].outToday, movements: rows[0].movements,
+    since: opening?.date ?? counted[0].firstMove ?? null,
+    opening, openingProblem: problem,
+    // cash movements dated before D: left out of the figure (the count at D already holds them)
+    beforeOpening: rows[0].movements - counted[0].n,
+  };
   const last = await db.$queryRaw<any[]>`
     SELECT e."date"::text AS date, e."amount"::text AS amount, e."transferGroupId" AS id
     FROM "AccountingEntry" e
     WHERE e."organizationId"=${org} AND e."kind"='TRANSFER_IN' AND e."transferGroupId" IS NOT NULL
       AND EXISTS (SELECT 1 FROM "AccountingMovement" m WHERE m."entryId"=e."id" AND m."organizationId"=e."organizationId" AND m."method"='BANK')
     ORDER BY e."date" DESC, e."createdAt" DESC LIMIT 1`;
-  return { ...rows[0], lastDeposit: last[0] ?? null };
+  return { ...base, lastDeposit: last[0] ?? null };
+}
+
+const FUND_NAME = "Quỹ tiền mặt công ty";
+/**
+ * "Khai tiền mặt đầu kỳ" (SUPER_ADMIN, like every opening balance — owner decision 06/11/2026): the cash counted at the start of
+ * day D. Written through the account catalogue's own create/update (validation, version, AuditLog before/after): the company
+ * cash fund is created when there is none. The same figure and day again change nothing; two presses at once wait for each other.
+ */
+export async function setOpening(tx: DB, actor: Actor, input: any) {
+  if (actor.role !== "SUPER_ADMIN")
+    throw new AccountingError("Chỉ SUPER_ADMIN được khai tiền mặt đầu kỳ.", 403, { code: "OPENING_OWNER_ONLY" });
+  const raw = typeof input?.amount === "string" ? input.amount.trim() : "";
+  if (!/^\d{1,12}$/.test(raw))
+    throw new AccountingError("Nhập số tiền mặt đếm được (đồng, không âm).", 400, { code: "OPENING_AMOUNT" });
+  const value = BigInt(raw).toString();
+  const day = actualDate(input?.date);
+  await tx.$queryRaw`SELECT 1 AS locked FROM (SELECT pg_advisory_xact_lock(hashtext(${"cash-opening:" + actor.organizationId}))) l`;
+  const { funds } = await cashOpening(tx, actor.organizationId);
+  if (funds.length > 1)
+    throw new AccountingError("Công ty có nhiều quỹ tiền mặt: khai số đầu kỳ cho từng quỹ ở Thiết lập › Tài khoản & quỹ.", 409, { code: "CASH_FUNDS_MANY" });
+  if (!funds.length)
+    await accounts.create(tx, actor, { name: FUND_NAME, type: "CASH", holderType: "COMPANY", bookTreatment: "COMPANY", openingBalance: value, openingDate: day });
+  else if (funds[0].amount !== value || funds[0].date !== day)
+    await accounts.update(tx, actor, funds[0].id, { openingBalance: value, openingDate: day, version: funds[0].version });
+  return cashOnHand(tx, actor.organizationId);
 }
 
 /** The deposits and withdrawals recorded, newest first, with whether the bank has shown the money yet. */
