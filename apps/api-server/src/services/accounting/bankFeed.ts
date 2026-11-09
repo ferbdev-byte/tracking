@@ -5,6 +5,7 @@ import { isKeptBy, keeperError } from "./keeper";
 import { classify, CLASSIFICATIONS } from "./bankStatements";
 import * as bankRules from "./bankRules";
 import { createEntryFromLine, POSTABLE } from "./bankPosting";
+import { depositFromLine } from "./cash";
 
 /**
  * Biến động tài khoản kế toán (07/11/2026). The accountant's ACB movements arrive by themselves (SePay polling); the account's
@@ -132,6 +133,17 @@ export async function confirm(tx: DB, actor: Actor, lineId: string, input: any) 
   if (!label || label === "UNCLASSIFIED" || !CLASSIFICATIONS.includes(label)) throw new AccountingError("Chọn khoản này là gì.", 400, { code: "LABEL_REQUIRED" });
   const plan = POSTABLE[label];
 
+  // "Nộp tiền mặt" / "Rút tiền mặt" (09/11/2026): a line that is cash moving between the bank and the cash box becomes an internal
+  // transfer matched to that deposit or withdrawal (recorded from the line when it was not recorded yet).
+  if (input?.cashDeposit === true || input?.cashWithdrawal === true) {
+    const want = input?.cashDeposit === true ? "IN" : "OUT";
+    if (label !== "INTERNAL_TRANSFER" || line.direction !== want)
+      throw new AccountingError(want === "IN" ? "“Nộp tiền mặt” chỉ dùng cho tiền vào, loại chuyển nội bộ." : "“Rút tiền mặt” chỉ dùng cho tiền ra, loại chuyển nội bộ.", 400, { code: "CASH_DEPOSIT_LABEL" });
+    if (!line.movementId && (line.classification !== label || line.classifiedByRuleId)) await classify(tx, actor, { ids: [id], classification: label });
+    const done = await depositFromLine(tx, actor, id, { id: input?.id, note: input?.note, confirmDuplicate: input?.confirmDuplicate, duplicateReason: input?.duplicateReason });
+    return { lineId: id, classification: label, entryId: null, depositId: done.id, ruleId: null, replay: done.replay };
+  }
+
   // Already settled (a second press, a retry, another device): answer with what exists, never write again.
   if (line.movementId) {
     if (!plan) return { lineId: id, classification: line.classification, entryId: null, ruleId: null, replay: true };
@@ -161,6 +173,6 @@ export async function confirm(tx: DB, actor: Actor, lineId: string, input: any) 
   }
   if (!plan) return { lineId: id, classification: label, entryId: null, ruleId, replay: false };
   const party = partyId ? { partyId } : plan.kind === "ADVANCE" ? {} : { noParty: true };
-  const posted = await createEntryFromLine(tx, actor, id, { id: input?.id, category, title: input?.title, ...party });
+  const posted = await createEntryFromLine(tx, actor, id, { id: input?.id, category, title: input?.title, ...party, notCashTransfer: input?.notCashTransfer, notCashTransferReason: input?.notCashTransferReason });
   return { lineId: id, classification: label, entryId: posted.entryId, ruleId, replay: posted.replay };
 }

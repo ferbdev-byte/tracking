@@ -5,6 +5,7 @@ import { requireKeeperOrOwner } from "./keeper";
 import { history, type Actor } from "./workflow";
 import { resolveParty } from "./parties";
 import { requirePrivateAccess } from "./privacy";
+import { likelyCashTransfer } from "./cash";
 
 /**
  * M2: the accountant turns ONE verified bank line into ONE income/expense record, in ONE database transaction, with no separate approver
@@ -53,6 +54,18 @@ export async function createEntryFromLine(tx: DB, actor: Actor, lineId: string, 
   }
   if (plan.direction !== line.direction) throw new AccountingError("Loại giao dịch không khớp chiều tiền. Phân loại lại rồi thử lại.", 409);
   if (!line.accountId) throw new AccountingError("Giao dịch chưa gắn với tài khoản trong danh mục nên chưa thể ghi sổ.", 409, { code: "ACCOUNT_REQUIRED" });
+  // Cash moving between the bank and the cash box is an internal transfer: cash received is not income a second time when
+  // it is handed in, and cash withdrawn is not an expense (the expense is recorded when the cash is spent).
+  const moved = await likelyCashTransfer(tx, actor.organizationId, line);
+  // Only the amount, account and dates point to the cash transfer: a customer can pay exactly the same round sum. The keeper
+  // may say so, with a reason that stays in the record's history.
+  const notTransfer = moved && input?.notCashTransfer === true ? text(input?.notCashTransferReason, 300) : "";
+  if (moved && !notTransfer) {
+    const when = String(moved.date).split("-").reverse().join("/");
+    throw plan.direction === "IN"
+      ? new AccountingError(`Khoản tiền vào này trùng số tiền với lần nộp tiền mặt ngày ${when} chưa khớp: đó là tiền mặt nộp vào, không phải doanh thu. Chọn “Nộp tiền mặt” để khớp, không ghi doanh thu lần nữa.`, 409, { code: "DEPOSIT_LIKELY", depositId: moved.depositId })
+      : new AccountingError(`Khoản tiền ra này trùng số tiền với lần rút tiền mặt ngày ${when} chưa khớp: đó là tiền rút về quỹ tiền mặt, không phải chi phí. Chọn “Rút tiền mặt” để khớp; khoản chi ghi khi tiêu tiền mặt.`, 409, { code: "WITHDRAWAL_LIKELY", depositId: moved.depositId });
+  }
   const account = (await tx.$queryRaw<any[]>`SELECT "name","bookTreatment","isActive" FROM "AccountingAccount" WHERE "id"=${line.accountId} AND "organizationId"=${actor.organizationId}`)[0];
   // A person's own account never becomes company income/expense by default: the SUPER_ADMIN decides how each account counts.
   if (!account || account.bookTreatment !== "COMPANY")
@@ -72,6 +85,7 @@ export async function createEntryFromLine(tx: DB, actor: Actor, lineId: string, 
   if (!inserted) throw new AccountingError("Mã yêu cầu đã được dùng cho một hồ sơ khác. Tải lại và thử lại.", 409, { code: "REQUEST_ID_USED" });
   await history(tx, actor, entryId, "CREATE", { kind: plan.kind, title, party: who.party, partyId: who.partyId, category, amount: String(amount), date, source: "BANK_LINE", bankTransactionId: line.id });
   await history(tx, actor, entryId, "POST_DIRECT", { from: "DRAFT", to: "APPROVED", reason: "Ghi nhận trực tiếp từ giao dịch ngân hàng đã xác minh (không cần người duyệt riêng)" });
+  if (notTransfer) await history(tx, actor, entryId, "NOT_CASH_TRANSFER", { transferId: moved.depositId, transferDate: moved.date, reason: notTransfer });
 
   // The movement. A reference is unique per organisation and method; the same bank reference on two accounts is possible, so disambiguate by account.
   let reference = line.reference as string;
