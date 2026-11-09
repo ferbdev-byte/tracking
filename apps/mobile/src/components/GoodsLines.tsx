@@ -8,7 +8,8 @@ import { digitsOf, getRecentGoods, groupDigits } from '../api/accountingEntry';
 import { GOODS_UNITS, MAX_GOODS_LINES, emptyRow, goodsProblems, goodsTotal, lastPrice, lineAmount, sideOf, tonnes, type GoodsRow, type RecentGoods } from '../accounting/goodsForm';
 
 const c = theme.colors, t = theme.typography, sp = theme.spacing;
-const money = (digits: string) => `${groupDigits(digits)} đ`;
+// a no-break space keeps "đ" on the line of its number
+const money = (digits: string) => `${groupDigits(digits)} đ`;
 
 /**
  * "Hàng hóa (số kg × đơn giá)" on a sale or a purchase, the app's version of the web's GoodsEditor (09/11/2026). Optional:
@@ -109,10 +110,11 @@ export default function GoodsLines({ kind, rows, onChange, disabled, showErrors 
         );
       })}
       <View style={s.between}>
-        <Button title="Thêm dòng hàng" variant="ghost" size="sm" icon={<Plus size={16} color={c.navy} />} disabled={disabled || rows.length >= MAX_GOODS_LINES}
-          onPress={() => onChange([...rows, emptyRow(rows[rows.length - 1]?.unit)])} />
-        <Text style={s.strong} accessibilityLiveRegion="polite">Tổng: {total ? money(total) : 'chưa đủ số'}</Text>
+        <Text style={s.strong}>Tổng</Text>
+        <Text style={s.money} accessibilityLiveRegion="polite" accessibilityLabel={`Tổng các dòng hàng: ${total ? `${groupDigits(total)} đồng` : 'chưa đủ số'}`}>{total ? money(total) : 'chưa đủ số'}</Text>
       </View>
+      <Button title="Thêm dòng hàng" variant="ghost" size="sm" icon={<Plus size={16} color={c.navy} />} disabled={disabled || rows.length >= MAX_GOODS_LINES}
+        onPress={() => onChange([...rows, emptyRow(rows[rows.length - 1]?.unit)])} style={{ alignSelf: 'flex-start' }} />
     </View>
   );
 }

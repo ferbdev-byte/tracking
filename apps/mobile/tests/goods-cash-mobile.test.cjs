@@ -259,7 +259,7 @@ const conflict = (code, error) => { const e = new Error(String(code)); e.respons
     const screen = fs.readFileSync(src('screens/CashMoveScreen.tsx'), 'utf8');
     assert.match(screen, /const \[form, setForm\] = useState<CashMoveForm>\(fresh\);/, 'the id is made once, when the form opens');
     assert.match(screen, /recordCashMove\(kind, cashMoveBody\(form, bank, dupAsk \? dupReason : undefined\)\)/);
-    assert.match(screen, /if \(isPossibleDuplicate\(e\)\) setDupAsk\(true\);/);
+    assert.match(screen, /const dup = isPossibleDuplicate\(e\);\s+if \(dup\) setDupAsk\(true\);/);
     assert.match(screen, /const lock = busy \|\| sent \|\| dupAsk;/, 'after a dropped connection or a duplicate question the sent values stay as they were');
     assert.equal((screen.match(/setForm\(fresh\(\)\)/g) || []).length, 1, 'a new id only for "Ghi lần … khác", after the server confirmed');
     ok('cash move screen: id once per form, values locked while a retry is pending, a new id only after success');

@@ -16,7 +16,8 @@ import { cashMoveWords, type CashMoveKind } from '../accounting/cashMove';
 import { Choice } from './QuickEntryScreen';
 
 const c = theme.colors, t = theme.typography, sp = theme.spacing;
-const money = (digits: string) => `${groupDigits(digits)} đ`;
+// a no-break space keeps "đ" on the line of its number (the button title wraps on a 360 dp phone)
+const money = (digits: string) => `${groupDigits(digits)} đ`;
 const fresh = (): CashMoveForm => ({ id: String(uuid.v4()), amount: '', date: vnToday(), accountId: '', reference: '' });
 
 /**
@@ -67,9 +68,11 @@ export default function CashMoveScreen({ navigation, route }: any) {
         text: `${w.done} ${money(form.amount)}${accountName ? ` ${w.preposition} ${accountName}` : ''}, ngày ${formatDay(form.date)}. Tiền mặt theo sổ: ${money(String(d?.balance ?? '0'))}. Khi ACB báo tiền ${kind === 'DEPOSIT' ? 'vào' : 'ra'}, dòng đó khớp với lần này (không tính là ${kind === 'DEPOSIT' ? 'doanh thu' : 'chi phí'}).`,
       });
     } catch (e: any) {
-      if (isPossibleDuplicate(e)) setDupAsk(true);
+      const dup = isPossibleDuplicate(e);
+      if (dup) setDupAsk(true);
       else if (!e?.response || e.response.status >= 500) setSent(true);
-      setError(sendError(e, `Chưa ghi được lần ${w.verb}`));
+      // with no answer at all sendError already says that pressing again records nothing twice
+      setError(sendError(e, `Chưa ghi được lần ${w.verb}`) + (e?.response && !dup ? ' Bấm lại để thử: lần này không bị ghi hai lần.' : ''));
     } finally { setBusy(false); }
   }, [problems.length, busy, dupAsk, dupReason, kind, form, bank, w, accountName]);
 
@@ -133,7 +136,7 @@ export default function CashMoveScreen({ navigation, route }: any) {
         ) : !lock ? <Button title="Thêm mã giao dịch / số phiếu" variant="ghost" size="sm" onPress={() => setMoreOpen(true)} style={{ alignSelf: 'flex-start' }} /> : null}
 
         {tried && problems.length ? <View style={s.problems} accessibilityRole="alert">{problems.map(p => <Text key={p} style={s.error}>• {p}</Text>)}</View> : null}
-        {error ? <Text style={s.error} accessibilityRole="alert">{error}{dupAsk ? '' : ' Bấm lại để thử: lần này không bị ghi hai lần.'}</Text> : null}
+        {error ? <Text style={s.error} accessibilityRole="alert">{error}</Text> : null}
         {sent && !dupAsk ? <Text style={s.warn}>Nội dung được giữ nguyên như lúc gửi để không ghi trùng. Bấm nút để hoàn tất.</Text> : null}
         {dupAsk ? (
           <View style={s.gap}>
