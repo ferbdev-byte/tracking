@@ -458,7 +458,7 @@ router.get(
         return { total: rows.length ? Number(rows[0].groupTotal) : 0, items: rows.map((r) => ({ id: r.id, title: `Hợp đồng ${r.code}`, party: r.party, amount: "", date: r.date, action: { label: "Xem", target: { type: "CONTRACT", id: r.id } } })) };
       }));
 
-    queue("DRAFT", "Bản nháp chưa gửi", "Hồ sơ bạn đã lưu nhưng chưa gửi đi.",
+    queue("DRAFT", "Bản nháp chưa ghi nhận", "Hồ sơ bạn đã lưu nháp, chưa đưa vào sổ (hồ sơ lương: chưa gửi duyệt).",
       entryGroup(org, Prisma.sql`"status"='DRAFT' AND "createdBy"=${me}`, Prisma.sql`"updatedAt" DESC,"id"`, "Tiếp tục"));
 
     const results = await Promise.all(pending.map((p) => p[3]));
