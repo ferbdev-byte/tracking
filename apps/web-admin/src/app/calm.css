@@ -10,36 +10,49 @@
 
 :root {
   /* ── Màu ── */
-  --calm-canvas: #F6F7F9;
+  /* Bảo Long Hub "Evergreen" (10/11/2026): cùng họ màu với app (teal #0F766E, nền bạc hà) và web công khai (xanh lá).
+     Tên biến `--calm-navy*` giữ nguyên vì hàng trăm chỗ đang đọc; giá trị nay là xanh teal đậm (màu chính của Hub). */
+  --calm-canvas: #F1F6F3;
   --calm-surface: #FFFFFF;
-  --calm-surface-sunken: #EEF0F4;
-  --calm-line: #E1E5EB;
-  --calm-border-control: #8A94A3;
-  --calm-ink: #121A2B;
-  --calm-ink-muted: #4A5568;
-  --calm-ink-subtle: #5B6779;
-  --calm-navy: #1B2F5B;
-  --calm-navy-hover: #13234A;
+  --calm-surface-sunken: #E7EFEB;
+  --calm-line: #D9E4DE;
+  --calm-border-control: #7A8B84;
+  --calm-ink: #0B1A16;
+  --calm-ink-muted: #3B4B45;
+  --calm-ink-subtle: #53645D;
+  --calm-navy: #0F766E;
+  --calm-navy-hover: #0B5C56;
   --calm-on-navy: #FFFFFF;
-  --calm-navy-tint: #E8EDF7;
-  --calm-focus: #2F5BD3;
+  --calm-navy-tint: #DAF3EE;
+  --calm-focus: #0C8F82;
   --calm-success-text: #0F6B45;
-  --calm-success-tint: #E3F4EC;
+  --calm-success-tint: #E0F5EA;
   --calm-warning-text: #8A4B00;
   --calm-warning-tint: #FFF1DC;
   --calm-danger-text: #A8261F;
   --calm-danger-tint: #FDE9E7;
-  --calm-overlay: rgba(18, 26, 43, 0.35);
+  --calm-overlay: rgba(6, 24, 20, 0.45);
 
-  /* ── Bo góc: một thang (06/11/2026, taste-skill "soft") ── */
-  --calm-radius-xs: 6px;   /* chip, dấu nhỏ */
-  --calm-radius-sm: 8px;   /* nút, ô nhập, mục menu */
-  --calm-radius-md: 12px;  /* thẻ, khối, bảng */
-  --calm-radius-lg: 16px;  /* hộp thoại, drawer, sheet */
+  /* Khung tối (rail) và điểm sáng bạc hà trên nền tối */
+  --calm-deep-1: #071E1A;
+  --calm-deep-2: #0C2F29;
+  --calm-deep-3: #134239;
+  --calm-mint: #5EEAD4;
+  --calm-mint-soft: rgba(94, 234, 212, 0.14);
+  --calm-on-deep: #E9F5F1;
+  --calm-on-deep-muted: #9DB8AF;
+  --calm-grad-brand: linear-gradient(135deg, #0B5C56 0%, #0F766E 45%, #14A08F 100%);
 
-  /* ── Bóng: drawer / sheet / menu; thẻ có liên kết chỉ khi rê chuột ── */
-  --calm-shadow-drawer: 0 8px 32px rgba(18, 26, 43, 0.16);
-  --calm-shadow-hover: 0 8px 24px rgba(18, 26, 43, 0.08);
+  /* ── Bo góc: một thang mềm hơn ── */
+  --calm-radius-xs: 8px;   /* chip, dấu nhỏ */
+  --calm-radius-sm: 10px;  /* nút, ô nhập, mục menu */
+  --calm-radius-md: 16px;  /* thẻ, khối, bảng */
+  --calm-radius-lg: 22px;  /* hộp thoại, drawer, sheet */
+
+  /* ── Bóng: thẻ nổi nhẹ; drawer / sheet / menu đậm hơn ── */
+  --calm-shadow-card: 0 1px 2px rgba(11, 26, 22, 0.04), 0 8px 24px -12px rgba(11, 26, 22, 0.12);
+  --calm-shadow-drawer: 0 24px 60px -12px rgba(6, 24, 20, 0.28), 0 4px 12px rgba(6, 24, 20, 0.08);
+  --calm-shadow-hover: 0 14px 34px -14px rgba(15, 118, 110, 0.32), 0 2px 6px rgba(11, 26, 22, 0.05);
 
   /* ── Khoảng cách: 4 · 8 · 12 · 16 · 24 · 32 · 48 · 64 ── */
   --calm-space-1: 4px;
@@ -53,6 +66,7 @@
 
   /* ── Chữ: không có chữ nào dưới 13 px; chữ thường, không in hoa giãn cách; số dùng chữ số đều cột ── */
   --calm-font-sans: var(--font-geist-sans, 'Geist', system-ui, -apple-system, 'Segoe UI', sans-serif);
+  --calm-font-display: var(--font-jakarta, 'Plus Jakarta Sans', var(--font-geist-sans, system-ui), sans-serif); /* tiêu đề, thương hiệu, số lớn: cùng chữ với app */
   --calm-font-mono: var(--font-geist-mono, 'Geist Mono', ui-monospace, 'Cascadia Mono', monospace);
   --calm-text-label: 13px;   /* nhãn, chú thích, tiêu đề cột */
   --calm-text-sm: 14px;      /* ô bảng, danh sách dày */
@@ -81,10 +95,23 @@
 }
 /* Tiêu đề trang của mọi khu: cùng cỡ, cùng nhịp */
 .fp-calm :is(.acct-title, .py-h1, .hr-title, .calm-org-h1, .sys-title) {
+  font-family: var(--calm-font-display);
   font-size: var(--calm-text-display);
-  line-height: 1.28;
-  font-weight: 600;
-  letter-spacing: -0.02em;
+  line-height: 1.24;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+/* Mọi tiêu đề trong khung dùng chữ thương hiệu */
+.fp-calm :is(h1, h2, h3) { font-family: var(--calm-font-display); letter-spacing: -0.015em; }
+
+/* Thẻ, khối: nổi nhẹ trên nền bạc hà (một bóng chung cho mọi khu) */
+.fp-calm :is(.acct-card, .py-card, .hr-card, .hr-tile, .hr-report-card, .calm-org-card, .sys-card, .web-panel, .calm-db-panel, .calm-db-map-card, .calm-tile, .kpi-card):not(.py-card--sunken):not(.sys-card--dashed):not(.py-card--dashed) {
+  box-shadow: var(--calm-shadow-card);
+}
+/* Nút chính: dải màu thương hiệu + ánh sáng nhẹ */
+.fp-calm :is(.calm-btn--primary, .acct-btn--primary, .calm-dlg-btn--primary, .calm-login-submit):not(:disabled):not([aria-disabled="true"]) {
+  background-image: var(--calm-grad-brand);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.18) inset, 0 6px 16px -6px rgba(15, 118, 110, 0.55);
 }
 
 /* ── Khung Calm: component cũ đọc var(--fp-*) / var(--ux-*) sẽ nhận giá trị sáng ── */
@@ -108,9 +135,9 @@
 
   --fp-accent: var(--calm-navy);
   --fp-accent-hover: var(--calm-navy-hover);
-  --fp-accent-glow: rgba(27, 47, 91, 0.18);
+  --fp-accent-glow: rgba(15, 118, 110, 0.20);
   --fp-accent-subtle: var(--calm-navy-tint);
-  --fp-accent-border: rgba(27, 47, 91, 0.28);
+  --fp-accent-border: rgba(15, 118, 110, 0.30);
 
   --fp-live: var(--calm-success-text);
   --fp-live-bg: var(--calm-success-tint);
@@ -128,8 +155,8 @@
 
   --fp-sidebar-bg: var(--calm-surface);
 
-  --fp-shadow-sm: 0 1px 2px rgba(18, 26, 43, 0.06);
-  --fp-shadow-md: 0 4px 12px rgba(18, 26, 43, 0.10);
+  --fp-shadow-sm: 0 1px 2px rgba(11, 26, 22, 0.06);
+  --fp-shadow-md: var(--calm-shadow-card);
   --fp-shadow-lg: var(--calm-shadow-drawer);
   --fp-shadow-float: var(--calm-shadow-drawer);
 
@@ -159,9 +186,12 @@
   --ux-glass-line: var(--calm-line);
   --ux-shadow: rgba(18, 26, 43, 0.12);
   --ux-shadow-strong: rgba(18, 26, 43, 0.22);
-  --ux-grad: var(--calm-navy);
+  --ux-grad: var(--calm-grad-brand);
 
-  background: var(--calm-canvas);
+  background:
+    radial-gradient(1100px 520px at 100% -8%, rgba(94, 234, 212, 0.20), transparent 62%),
+    radial-gradient(900px 480px at 18% 108%, rgba(15, 118, 110, 0.09), transparent 60%),
+    var(--calm-canvas);
   color: var(--calm-ink);
   font-size: var(--calm-text-body);
   line-height: 1.55;
@@ -206,7 +236,7 @@
 }
 .fp-calm :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select, textarea):focus-visible {
   border-color: var(--calm-focus);
-  box-shadow: 0 0 0 3px rgba(47, 91, 211, 0.18);
+  box-shadow: 0 0 0 3px rgba(12, 143, 130, 0.22);
 }
 /* Ô chọn tệp: nút "Chọn tệp" như nút phụ, căn giữa trong ô cao 40 px */
 .fp-calm input[type="file"] { font-size: 14px; color: var(--calm-ink-muted); }

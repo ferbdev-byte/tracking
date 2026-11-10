@@ -35,7 +35,7 @@ function WelcomeParticles() {
       </bufferGeometry>
       <pointsMaterial
         size={0.065}
-        color="#E8EDF7"
+        color="#DAF3EE"
         transparent
         opacity={0.6}
         sizeAttenuation

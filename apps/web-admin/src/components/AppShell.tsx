@@ -92,7 +92,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           className="pointer-events-none fixed inset-0 z-[1] transition-opacity duration-300"
           style={{
             background:
-              'radial-gradient(750px circle at var(--mouse-x, 50%) var(--mouse-y, 30%), rgba(27, 47, 91, 0.05), transparent 70%)',
+              'radial-gradient(750px circle at var(--mouse-x, 50%) var(--mouse-y, 30%), rgba(15, 118, 110, 0.05), transparent 70%)',
           }}
         />
       )}

@@ -354,7 +354,7 @@ export default function AnimatedLogo({
             ref={successRingRef}
             className="absolute rounded-2xl border-2 pointer-events-none opacity-0"
             style={{
-              borderColor: '#8FB0FF',
+              borderColor: '#5EEAD4',
               width: '100%',
               height: '100%',
               willChange: 'transform, opacity',
@@ -378,8 +378,8 @@ export default function AnimatedLogo({
         onMouseLeave={() => setIsHovered(false)}
         className="relative z-10 w-14 h-14 rounded-2xl flex items-center justify-center overflow-hidden cursor-pointer"
         style={{
-          background: 'linear-gradient(135deg, #2F5BD3 0%, #1B2F5B 100%)',
-          boxShadow: '0 10px 25px rgba(27, 47, 91, 0.45), inset 0 1px 1px rgba(255, 255, 255, 0.35)',
+          background: 'linear-gradient(135deg, #14A08F 0%, #0F766E 100%)',
+          boxShadow: '0 10px 25px rgba(15, 118, 110, 0.45), inset 0 1px 1px rgba(255, 255, 255, 0.35)',
           transformStyle: 'preserve-3d',
           willChange: 'transform, filter',
         }}

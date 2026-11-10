@@ -1,5 +1,5 @@
-/* Calm Enterprise · AppRail — rail điều hướng desktop (240 px / 76 px). Bố cục làm mới 06/11/2026: tìm kiếm dưới logo,
-   mục đang mở có vạch navy bên trái, thẻ tài khoản ở chân. Màu giữ nguyên. */
+/* Bảo Long Hub · AppRail — rail điều hướng desktop (240 px / 76 px). Giao diện "Evergreen" 10/11/2026: nền xanh rừng đậm,
+   mục đang mở sáng màu bạc hà với vạch phát sáng bên trái, tìm kiếm dưới logo, thẻ tài khoản ở chân. */
 
 .calm-rail {
   --calm-rail-expanded: 240px;
@@ -13,8 +13,27 @@
   gap: 2px;
   box-sizing: border-box;
   padding: 20px 14px 14px;
-  background: var(--fp-bg-panel);
-  border-right: 1px solid var(--fp-border);
+  /* Bên trong rail, các biến dùng chung nhận giá trị nền tối (cả ô chọn 3D lồng trong rail) */
+  color-scheme: dark;
+  --fp-bg-base: #0A2823;
+  --fp-bg-panel: #12423A;
+  --fp-bg-card: #12423A;
+  --fp-bg-elevated: #12423A;
+  --fp-surface: #12423A;
+  --fp-bg-hover: rgba(255, 255, 255, 0.07);
+  --fp-border: rgba(255, 255, 255, 0.10);
+  --fp-border-mid: rgba(255, 255, 255, 0.10);
+  --fp-border-strong: rgba(255, 255, 255, 0.24);
+  --fp-text-primary: var(--calm-on-deep);
+  --fp-text-secondary: var(--calm-on-deep-muted);
+  --fp-text-muted: #86A69C;
+  --calm-focus: var(--calm-mint);
+  background:
+    radial-gradient(260px 220px at 0% 100%, rgba(94, 234, 212, 0.16), transparent 70%),
+    radial-gradient(220px 180px at 100% 0%, rgba(20, 160, 143, 0.22), transparent 72%),
+    linear-gradient(180deg, var(--calm-deep-1) 0%, var(--calm-deep-2) 55%, var(--calm-deep-3) 100%);
+  border-right: 0;
+  box-shadow: 1px 0 0 rgba(255, 255, 255, 0.04) inset, 8px 0 30px -18px rgba(6, 24, 20, 0.55);
   color: var(--fp-text-primary);
   transition: width 0.2s ease;
   overflow: visible;
@@ -41,18 +60,20 @@
   border-radius: var(--calm-radius-sm);
   color: var(--fp-text-primary);
   text-decoration: none;
+  font-family: var(--calm-font-display);
   font-size: 17px;
   line-height: 24px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
+  font-weight: 700;
+  letter-spacing: -0.02em;
   white-space: nowrap;
 }
 .calm-rail-brand:hover { background: var(--fp-bg-hover); }
 .calm-rail-mono {
-  width: 32px;
-  height: 32px;
-  border-radius: var(--calm-radius-sm);
-  background: var(--calm-navy);
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  background: linear-gradient(140deg, #14A08F 0%, #0F766E 60%, #0B5C56 100%);
+  box-shadow: 0 0 0 1px rgba(94, 234, 212, 0.35) inset, 0 8px 20px -8px rgba(94, 234, 212, 0.65);
   color: var(--calm-on-navy);
   display: grid;
   place-items: center;
@@ -107,11 +128,12 @@
 }
 .calm-rail-item:hover { background: var(--fp-bg-hover); }
 .calm-rail-item[aria-current="page"] {
-  background: var(--calm-navy-tint);
-  color: var(--calm-navy);
+  background: linear-gradient(90deg, rgba(94, 234, 212, 0.20), rgba(94, 234, 212, 0.07));
+  box-shadow: 0 0 0 1px rgba(94, 234, 212, 0.16) inset;
+  color: #FFFFFF;
   font-weight: 600;
 }
-/* Vạch navy bên trái mục đang mở */
+/* Vạch bạc hà phát sáng bên trái mục đang mở */
 .calm-rail-item[aria-current="page"]::before {
   content: "";
   position: absolute;
@@ -120,7 +142,8 @@
   bottom: 9px;
   width: 3px;
   border-radius: 0 3px 3px 0;
-  background: var(--calm-navy);
+  background: var(--calm-mint);
+  box-shadow: 0 0 12px rgba(94, 234, 212, 0.9);
 }
 
 /* Tìm kiếm nhanh dưới logo */
@@ -173,7 +196,7 @@
   justify-content: center;
   color: var(--fp-text-secondary);
 }
-.calm-rail-item[aria-current="page"] .calm-rail-icon { color: var(--calm-navy); }
+.calm-rail-item[aria-current="page"] .calm-rail-icon { color: var(--calm-mint); }
 .calm-rail-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
 /* Thu gọn: chỉ còn icon; nhãn giữ trong DOM (sr-only) để không mất tên truy cập; tooltip qua title */
@@ -201,11 +224,11 @@
   display: inline-block;
   padding: 1px 8px;
   border-radius: 999px;
-  background: var(--calm-warning-tint);
-  color: var(--calm-warning-text);
+  background: #FFD27A;
+  color: #4A2A00;
   font-size: 13px;
   line-height: 18px;
-  font-weight: 500;
+  font-weight: 600;
   white-space: nowrap;
 }
 .calm-rail.collapsed .calm-rail-badge {
@@ -239,8 +262,9 @@
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  background: var(--calm-navy-tint);
-  color: var(--calm-navy);
+  background: var(--calm-mint-soft);
+  box-shadow: 0 0 0 1px rgba(94, 234, 212, 0.35) inset;
+  color: var(--calm-mint);
   font-size: 13px;
   line-height: 34px;
   font-weight: 600;
@@ -280,7 +304,7 @@
   font-weight: 500;
   cursor: pointer;
 }
-.calm-rail-logout:hover { background: var(--calm-danger-tint); color: var(--calm-danger-text); }
+.calm-rail-logout:hover { background: rgba(255, 120, 110, 0.16); color: #FFB4AC; }
 /* Nút đăng xuất chỉ còn biểu tượng; tên truy cập vẫn là aria-label "Đăng xuất" */
 .calm-rail-logout span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .calm-rail.collapsed .calm-rail-footer { justify-content: center; padding-inline: 0; }

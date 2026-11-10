@@ -1,4 +1,4 @@
-// Regenerates the Bảo Long Hub web icons from one mark (a hub with three points on a ring), white on the Calm navy #1B2F5B:
+// Regenerates the Bảo Long Hub web icons from one mark (a hub with three points on a ring), white on the Hub teal #0F766E:
 //   apps/web-admin/src/app/icon.svg (browser tab), apps/web-admin/src/app/apple-icon.png (180),
 //   apps/web-admin/public/icons/app-192.png and app-512.png (home-screen icons, full bleed so a phone may round or mask them).
 // Rasterised with headless Chrome/Edge, so it needs no image module. Run from the repo root: node scripts/generate-hub-brand.cjs
@@ -8,7 +8,7 @@ const os = require('os');
 const path = require('path');
 const { execFileSync } = require('child_process');
 
-const NAVY = '#1B2F5B';
+const NAVY = '#0F766E';
 const web = path.resolve('apps/web-admin');
 const glyph = (color) => `<g fill="${color}" stroke="${color}" stroke-linecap="round"><circle cx="32" cy="32" r="21" fill="none" stroke-width="1.6" opacity="0.45"/><path d="M32 32 32 11M32 32 50.19 42.5M32 32 13.81 42.5" fill="none" stroke-width="3.2"/><circle cx="32" cy="32" r="7.5" stroke="none"/><circle cx="32" cy="11" r="4.6" stroke="none"/><circle cx="50.19" cy="42.5" r="4.6" stroke="none"/><circle cx="13.81" cy="42.5" r="4.6" stroke="none"/></g>`;
 // rounded tile for the browser tab; full-bleed square for the PNG icons, with the mark in the middle 70% (safe for masks)

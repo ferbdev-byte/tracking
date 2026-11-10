@@ -11,7 +11,7 @@
   justify-content: center;
   overflow: hidden;
   box-sizing: border-box;
-  background: radial-gradient(circle at 70% 40%, #24427a 0, #152a55 35%, #0b1530 75%);
+  background: radial-gradient(circle at 70% 40%, #14564C 0, #0C3530 35%, #061A17 75%);
   color: #ffffff;
   font-family: var(--calm-font-sans);
   font-size: 14px;
@@ -24,7 +24,7 @@
 
 .calm-login-globe { position: absolute; inset: 0; pointer-events: none; z-index: 0; opacity: 0.95; transition: opacity 0.5s ease; }
 .calm-login-globe-fallback { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; opacity: 0.3; }
-.calm-login-globe-fallback span { width: 256px; height: 256px; border-radius: 50%; border: 1px solid rgba(143, 176, 255, 0.35); }
+.calm-login-globe-fallback span { width: 256px; height: 256px; border-radius: 50%; border: 1px solid rgba(94, 234, 212, 0.35); }
 .calm-login-grid {
   position: absolute;
   inset: 0;
@@ -42,7 +42,7 @@
   transform: translateX(-50%);
   width: 550px;
   height: 450px;
-  background: radial-gradient(ellipse at center, rgba(79, 124, 230, 0.18) 0%, transparent 70%);
+  background: radial-gradient(ellipse at center, rgba(94, 234, 212, 0.18) 0%, transparent 70%);
   filter: blur(50px);
 }
 .calm-login-flash {
@@ -50,7 +50,7 @@
   inset: 0;
   z-index: 50;
   pointer-events: none;
-  background: linear-gradient(to top, rgba(143, 176, 255, 0.25), transparent 50%, rgba(255, 255, 255, 0.1));
+  background: linear-gradient(to top, rgba(94, 234, 212, 0.25), transparent 50%, rgba(255, 255, 255, 0.1));
   animation: calm-login-pulse 1.4s ease-in-out infinite;
 }
 @keyframes calm-login-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
@@ -76,7 +76,7 @@
 
 /* Thương hiệu (SH-042, SH-043) */
 .calm-login-brand { display: flex; align-items: center; gap: 12px; }
-.calm-login-brand-name { font-size: 24px; line-height: 32px; font-weight: 600; letter-spacing: 0.02em; color: #ffffff; }
+.calm-login-brand-name { font-family: var(--calm-font-display); font-size: 26px; line-height: 32px; font-weight: 800; letter-spacing: -0.02em; color: #ffffff; }
 .calm-login-brand-sub { display: inline-flex; align-items: center; gap: 6px; font-family: var(--calm-font-mono); font-size: 13px; line-height: 18px; font-weight: 600;color: rgba(255, 255, 255, 0.7);}
 
 /* Thẻ form (SH-030) */
@@ -258,7 +258,7 @@
   color: var(--calm-ink);
 }
 .cl-mask-ch { display: inline-block; transition: transform 0.1s ease; }
-.cl-mask-ch.is-transient { color: var(--calm-navy); font-weight: 700; transform: scale(1.25); text-shadow: 0 0 8px rgba(47, 91, 211, 0.45); }
+.cl-mask-ch.is-transient { color: var(--calm-navy); font-weight: 700; transform: scale(1.25); text-shadow: 0 0 8px rgba(20, 160, 143, 0.45); }
 .cl-input {
   position: relative;
   z-index: 10;
@@ -312,7 +312,7 @@
 .cl-check { position: relative; display: inline-flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
 .cl-check-box-wrap { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; flex: none; }
 .cl-check-input { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
-.cl-check-glow { position: absolute; inset: 0; border-radius: 6px; pointer-events: none; opacity: 0; transition: opacity 0.3s ease; filter: blur(4px); background: rgba(27, 47, 91, 0.25); }
+.cl-check-glow { position: absolute; inset: 0; border-radius: 6px; pointer-events: none; opacity: 0; transition: opacity 0.3s ease; filter: blur(4px); background: rgba(15, 118, 110, 0.25); }
 .cl-check-glow.is-checked { opacity: 0.8; }
 .cl-check:hover .cl-check-glow { opacity: 1; }
 .cl-check-wave { position: absolute; inset: 0; border-radius: 6px; border: 1px solid var(--calm-focus); pointer-events: none; animation: calm-login-ping 350ms ease-out 1; }

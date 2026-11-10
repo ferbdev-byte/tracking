@@ -32,8 +32,8 @@ interface Spark {
 }
 
 const ENCRYPT_CHARS = ['ｶ', 'ﾀ', 'ﾅ', '7', 'X', 'Ø', '9', 'λ', '§', 'Ψ', 'Δ', '8', 'Z', '0'];
-const SPARK_COLORS = ['#1B2F5B', '#2F5BD3', '#8FB0FF', '#FFFFFF'];
-const BEAM_NORMAL = 'conic-gradient(from 0deg, transparent 0%, transparent 65%, rgba(47,91,211,0.4) 80%, #2F5BD3 94%, #ffffff 98%, transparent 100%)';
+const SPARK_COLORS = ['#0F766E', '#14A08F', '#5EEAD4', '#FFFFFF'];
+const BEAM_NORMAL = 'conic-gradient(from 0deg, transparent 0%, transparent 65%, rgba(20,160,143,0.4) 80%, #14A08F 94%, #ffffff 98%, transparent 100%)';
 const BEAM_ERROR = 'conic-gradient(from 0deg, transparent 0%, transparent 65%, rgba(168,38,31,0.4) 80%, #A8261F 94%, #ffffff 98%, transparent 100%)';
 
 /**
@@ -201,7 +201,7 @@ export default function SciFiInput({
             monospace={false}
             settledColor={isFocused ? 'var(--calm-navy)' : 'var(--calm-ink-muted)'}
             scrambleColor="#8A94A3"
-            flashColor="#2F5BD3"
+            flashColor="#14A08F"
           />
         )}
       </label>

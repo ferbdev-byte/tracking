@@ -107,7 +107,7 @@ export default function CommandCenterGlobe({
       pos[i * 3 + 1] = y;
       pos[i * 3 + 2] = z;
 
-      // Color: either heat orange (#fa5d19) or live green (#22c55e)
+      // Color: either heat orange (#FCD34D) or live green (#22c55e)
       const isOnline = Math.random() > 0.3;
       if (isOnline) {
         // Orange accent
@@ -242,8 +242,8 @@ export default function CommandCenterGlobe({
     <>
       <ambientLight intensity={0.5} />
       <directionalLight position={[6, 4, 8]} intensity={1.2} color="#ffffff" />
-      <pointLight position={[-4, -3, 3]} intensity={0.8} color="#fa5d19" />
-      <pointLight position={[3, 4, 2]} intensity={0.9} color="#3b82f6" />
+      <pointLight position={[-4, -3, 3]} intensity={0.8} color="#FCD34D" />
+      <pointLight position={[3, 4, 2]} intensity={0.9} color="#14A08F" />
 
       {/* Starfield particles */}
       <points>
@@ -267,7 +267,7 @@ export default function CommandCenterGlobe({
         {/* Core faint inner sphere */}
         <mesh>
           <sphereGeometry args={[radius * 0.985, 32, 32]} />
-          <meshBasicMaterial color="#09090b" opacity={0.92} transparent />
+          <meshBasicMaterial color="#061A17" opacity={0.92} transparent />
         </mesh>
 
         {/* Dot matrix sphere */}
@@ -280,7 +280,7 @@ export default function CommandCenterGlobe({
           </bufferGeometry>
           <pointsMaterial
             size={isLowTier ? 0.045 : 0.055}
-            color="#38bdf8"
+            color="#5EEAD4"
             transparent
             opacity={0.65}
             sizeAttenuation
@@ -317,7 +317,7 @@ export default function CommandCenterGlobe({
             return (
               <ThreeLine key={idx} geometry={lineGeo}>
                 <lineBasicMaterial
-                  color={isRedError ? '#ef4444' : '#fa5d19'}
+                  color={isRedError ? '#ef4444' : '#FCD34D'}
                   transparent
                   opacity={isRedError ? 0.95 : 0.45}
                 />
@@ -332,7 +332,7 @@ export default function CommandCenterGlobe({
           <mesh rotation={[Math.PI / 2.2, 0, 0]}>
             <ringGeometry args={[radius * 1.25, radius * 1.265, 64]} />
             <meshBasicMaterial
-              color={isPasswordFocused ? '#fa5d19' : '#38bdf8'}
+              color={isPasswordFocused ? '#FCD34D' : '#5EEAD4'}
               side={THREE.DoubleSide}
               transparent
               opacity={isPasswordFocused ? 0.85 : 0.35}
@@ -341,7 +341,7 @@ export default function CommandCenterGlobe({
           <mesh rotation={[Math.PI / 3, Math.PI / 6, 0]}>
             <ringGeometry args={[radius * 1.42, radius * 1.43, 48]} />
             <meshBasicMaterial
-              color="#fa5d19"
+              color="#FCD34D"
               side={THREE.DoubleSide}
               transparent
               opacity={0.25}

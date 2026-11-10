@@ -221,7 +221,7 @@ function LayerSegmentedToggle({
               userSelect: 'none',
               WebkitUserSelect: 'none',
               color: isActive ? '#ffffff' : 'rgba(240,244,255,0.55)',
-              background: isActive ? 'rgba(37,99,235,0.85)' : 'transparent',
+              background: isActive ? 'rgba(15,118,110,0.92)' : 'transparent',
               transition: 'background 0.15s, color 0.15s',
               whiteSpace: 'nowrap',
               fontFamily: 'inherit',
@@ -311,7 +311,7 @@ function MapOverlayControls({
               fontSize: 13,
               fontWeight: 800,
               letterSpacing: '0.02em',
-              background: homeHover ? 'rgba(30,64,130,0.95)' : 'rgba(10,18,38,0.90)',
+              background: homeHover ? 'rgba(15,118,110,0.95)' : 'rgba(7,30,26,0.90)',
               borderColor: homeHover ? 'rgba(96,165,250,0.55)' : 'rgba(255,255,255,0.14)',
               boxShadow: homeHover ? '0 4px 20px rgba(59,130,246,0.3)' : '0 2px 12px rgba(0,0,0,0.45)',
             }}
@@ -332,7 +332,7 @@ function MapOverlayControls({
                 padding: '8px 14px',
                 fontSize: 13,
                 fontWeight: 700,
-                background: fitHover ? 'rgba(20,40,80,0.90)' : 'rgba(10,18,38,0.78)',
+                background: fitHover ? 'rgba(15,118,110,0.90)' : 'rgba(7,30,26,0.78)',
                 borderColor: fitHover ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.10)',
               }}
               onClick={fitAll}

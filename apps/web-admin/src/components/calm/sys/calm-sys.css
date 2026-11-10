@@ -51,7 +51,7 @@
 .sys-note { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 14px; background: var(--calm-canvas); border: 1px solid var(--calm-line); border-radius: var(--calm-radius-md); color: var(--calm-ink-muted); }
 .sys-alert { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 12px 16px; border: 1px solid var(--calm-danger-text); border-radius: var(--calm-radius-md); background: var(--calm-danger-tint); color: var(--calm-danger-text); }
 .sys-alert--warn { border-color: var(--calm-warning-text); background: var(--calm-warning-tint); color: var(--calm-warning-text); }
-.sys-alert--info { border-color: rgba(27, 47, 91, 0.28); background: var(--calm-navy-tint); color: var(--calm-navy); }
+.sys-alert--info { border-color: rgba(15, 118, 110, 0.28); background: var(--calm-navy-tint); color: var(--calm-navy); }
 .sys-alert-title { font-weight: 600; }
 .sys-alert-body { flex: 1 1 240px; min-width: 0; }
 

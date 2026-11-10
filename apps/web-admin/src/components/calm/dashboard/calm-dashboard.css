@@ -126,7 +126,7 @@
 .calm-db-hero-row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; min-height: 32px; }
 .calm-db-hero-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--calm-success-text); flex: none; }
 .calm-db-hero-title { margin: 0; font-size: var(--calm-text-lead); line-height: 24px; font-weight: 600; color: var(--calm-ink-muted); }
-.calm-db-hero-band { position: relative; height: 72px; border-radius: 8px; overflow: hidden; background: var(--calm-navy); }
+.calm-db-hero-band { position: relative; height: 72px; border-radius: 14px; overflow: hidden; background: linear-gradient(100deg, var(--calm-deep-1), var(--calm-deep-3) 60%, #0F766E); }
 
 /* ── DB-KPI: 4 thẻ lọc giảm nhấn ── */
 .calm-db-kpis { flex: none; }

@@ -40,7 +40,7 @@ interface PeriodTrendsBarChartProps {
 }
 
 /** Màu token Calm (LR-109): navy cho giờ làm, warning-text cho OT; `fill` hex là fallback, CSS `.hr-trend-*` ghi đè bằng token. */
-const WORK_FILL = '#1B2F5B';
+const WORK_FILL = '#0F766E';
 const OT_FILL = '#8A4B00';
 
 /** LR-110: Recharts BarChart 2 cột theo ngày, tooltip ngày DD/MM/YYYY + 3 dòng, rỗng "Chưa có dữ liệu theo ngày". */

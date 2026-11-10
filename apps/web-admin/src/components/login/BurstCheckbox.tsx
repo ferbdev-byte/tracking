@@ -20,7 +20,7 @@ interface SparkParticle {
   color: string;
 }
 
-const SPARK_COLORS = ['#1B2F5B', '#2F5BD3', '#8FB0FF', '#FFFFFF'];
+const SPARK_COLORS = ['#0F766E', '#14A08F', '#5EEAD4', '#FFFFFF'];
 
 /**
  * Checkbox "Ghi nhớ đăng nhập" (SH-034) — trình bày Calm Enterprise; giữ hiệu ứng tia lửa / sóng khi tick

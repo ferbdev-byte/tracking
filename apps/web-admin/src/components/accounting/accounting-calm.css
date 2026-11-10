@@ -209,7 +209,7 @@
 .acct-alert { background: var(--calm-danger-tint); color: var(--calm-danger-text); border-color: rgba(168, 38, 31, 0.25); }
 .acct-notice { background: var(--calm-success-tint); color: var(--calm-success-text); border-color: rgba(15, 107, 69, 0.25); }
 .acct-warn { background: var(--calm-warning-tint); color: var(--calm-warning-text); border-color: rgba(138, 75, 0, 0.25); }
-.acct-info { background: var(--calm-navy-tint); color: var(--calm-navy); border-color: rgba(27, 47, 91, 0.2); }
+.acct-info { background: var(--calm-navy-tint); color: var(--calm-navy); border-color: rgba(15, 118, 110, 0.2); }
 .acct-alert strong, .acct-notice strong, .acct-warn strong, .acct-info strong { font-weight: 600; }
 
 /* ── Form ── */
