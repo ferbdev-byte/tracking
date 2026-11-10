@@ -250,6 +250,14 @@ for (const s of [
 assert.ok(page.includes("getUserInfo()?.role === 'ACCOUNTANT') router.replace('/accounting')"), 'page.tsx: ACCOUNTANT → router.replace(/accounting)');
 // DB-095: bộ lọc "Đang hoạt động / Trong ca" của tab Danh sách giữ người có ca đang mở dù điểm GPS đã cũ (trước đây chỉ nhận shift.status === 'WORKING')
 assert.ok(page.includes('const empIsWorking = isOpenShift(emp?.shift?.status) ||') && !page.includes("emp?.shift?.status === 'WORKING'"), 'page.tsx: bộ lọc Trong ca dùng isOpenShift');
+// DB-095: người đã kết thúc ca không còn điểm GPS trên bản đồ, nên lựa chọn "Đã kết thúc ca" phải lấy cả danh sách nhân viên và xét theo
+// trạng thái ca (trước đây xét marker.status, không bao giờ là ENDED). Số "(+N kết quả)" của gợi ý dùng cùng điều kiện; nhãn gợi ý là chữ, không phải mã.
+for (const s of [
+  "selectedStatusFilter === 'OFFLINE' || selectedStatusFilter === 'ENDED'", "statusF === 'OFFLINE' || statusF === 'ENDED'",
+  "selectedStatusFilter === 'ENDED' && (emp?.shift?.status || m.status) !== 'ENDED'", "statusF === 'ENDED' && (emp?.shift?.status || m.status) !== 'ENDED'",
+]) assert.ok(page.includes(s), `page.tsx thiếu: ${s}`);
+assert.ok(!page.includes("&& m.status !== 'ENDED'"), 'page.tsx: không còn xét marker.status cho Đã kết thúc ca');
+assert.ok(/selectedStatusFilter === 'ENDED'\s*\? 'Đã kết thúc ca'/.test(page), 'page.tsx: gợi ý bỏ lọc ghi "Đã kết thúc ca", không ghi mã ENDED');
 const hero = fs.readFileSync(path.resolve(__dirname, '../src/components/dashboard/NetworkTerrainHero.tsx'), 'utf-8');
 assert.ok(hero.includes("'fp_hero_collapsed'") && hero.includes('aria-expanded={!collapsed}') && hero.includes('innerHeight < 900') && hero.includes('Hiện không gian 3D') && hero.includes("new Event('resize')"));
 const modal = fs.readFileSync(path.resolve(__dirname, '../src/components/EmployeeDetailModal.tsx'), 'utf-8');

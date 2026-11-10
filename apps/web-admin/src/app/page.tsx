@@ -340,7 +340,8 @@ export default function DashboardPage() {
   }, [checkins, employees, geofences]);
 
   const baseMarkerList = useMemo(() => {
-    if (selectedTrackingFilter !== 'ALL' || selectedStatusFilter === 'OFFLINE') {
+    // Người chưa vào ca hoặc đã kết thúc ca không có điểm GPS đang hiển thị: các bộ lọc này phải lấy cả danh sách nhân viên
+    if (selectedTrackingFilter !== 'ALL' || selectedStatusFilter === 'OFFLINE' || selectedStatusFilter === 'ENDED') {
       return employees.map(emp => markers[emp.id] || createFallbackMarker(emp, now));
     }
     return markerArray;
@@ -370,7 +371,7 @@ export default function DashboardPage() {
           const empIsWorking = isOpenShift(emp?.shift?.status) || Boolean(emp?.allowTrackingWithoutShift) || Boolean(m.allowTrackingWithoutShift);
           if (!isWorkingStatus && !empIsWorking) return false;
         }
-        if (selectedStatusFilter === 'ENDED' && m.status !== 'ENDED') return false;
+        if (selectedStatusFilter === 'ENDED' && (emp?.shift?.status || m.status) !== 'ENDED') return false;
         if (selectedStatusFilter === 'OFFLINE') {
           const unified = getUnifiedEmployeeStatus(emp || m, now);
           if (unified.category !== 'OFFLINE') return false;
@@ -445,7 +446,7 @@ export default function DashboardPage() {
       const trackF = key === 'tracking' ? 'ALL' : selectedTrackingFilter;
 
       let list = markerArray;
-      if (trackF !== 'ALL' || statusF === 'OFFLINE') {
+      if (trackF !== 'ALL' || statusF === 'OFFLINE' || statusF === 'ENDED') {
         list = employees.map((emp) => markers[emp.id] || createFallbackMarker(emp, now));
       }
 
@@ -466,7 +467,7 @@ export default function DashboardPage() {
         }
         if (statusF !== 'ALL') {
           if (statusF === 'WORKING' && m.status !== 'WORKING') return false;
-          if (statusF === 'ENDED' && m.status !== 'ENDED') return false;
+          if (statusF === 'ENDED' && (emp?.shift?.status || m.status) !== 'ENDED') return false;
           if (statusF === 'OFFLINE') {
             const unified = getUnifiedEmployeeStatus(emp || m, now);
             if (unified.category !== 'OFFLINE') return false;
@@ -527,6 +528,8 @@ export default function DashboardPage() {
       const statusLabel =
         selectedStatusFilter === 'WORKING'
           ? 'Đang hoạt động / Trong ca'
+          : selectedStatusFilter === 'ENDED'
+          ? 'Đã kết thúc ca'
           : selectedStatusFilter === 'OFFLINE'
           ? 'Mất kết nối'
           : selectedStatusFilter === 'ATTENTION'
