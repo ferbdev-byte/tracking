@@ -56,7 +56,15 @@ assert.deepEqual(
     { label: 'KẾT THÚC', tone: 'mute' }, { label: 'CHƯA VÀO CA', tone: 'warn' }, { label: 'CHƯA VÀO CA', tone: 'warn' }, { label: 'CHƯA VÀO CA', tone: 'warn' },
   ],
 );
-console.log('✓ 1. dashboardLogic: 403 → không có quyền, 500 → không; toggle tab; 5 nhãn bộ lọc trạng thái; chip ca theo 6 trạng thái');
+// DB-113 / DB-222: ngoài các mức tín hiệu, nhãn nói đúng lý do theo ca (trước đây mọi trường hợp đều ghi "Chưa vào ca")
+assert.deepEqual(
+  [['ON_BREAK', 'ON_BREAK'], ['AFTERNOON_PENDING', 'ON_BREAK'], ['PRIVACY_PAUSED', 'ENDED'], ['GPS_PENDING', 'ACTIVE'], ['AFTERNOON_PENDING', 'ACTIVE'],
+    ['PRIVACY_PAUSED', 'OVERTIME'], ['PRIVACY_PAUSED', 'NOT_STARTED'], ['PRIVACY_PAUSED', undefined], [undefined, undefined]].map(([t, s]) => logic.idleTrackingLabel(t, s)),
+  ['Tạm rời ca', 'Tạm rời ca', 'Đã kết thúc ca', 'Chờ điểm GPS mới', 'Chưa xác nhận làm việc', 'Tạm dừng để bảo vệ riêng tư', 'Chưa vào ca', 'Chưa vào ca', 'Chưa vào ca'],
+);
+// BACKGROUND (app chạy nền, GPS trong 5 phút) và OVERTIME vẫn đang có tín hiệu: cùng tông và màu chấm với RECENT, không phải màu ngoại tuyến
+for (const s of ['BACKGROUND', 'OVERTIME']) { assert.equal(logic.trackingTone(s), 'info'); assert.equal(logic.trackingDotColor(s), logic.trackingDotColor('RECENT')); }
+console.log('✓ 1. dashboardLogic: 403 → không có quyền, 500 → không; toggle tab; 5 nhãn bộ lọc trạng thái; chip ca theo 6 trạng thái; nhãn khi không có tín hiệu');
 
 // 2. KPI (DB-040…046)
 let html = r(KpiStrip, { countCheckedIn: 5, countLive: 4, countStale: 2, countOffline: 1, currentFilter: 'STALE', onFilterChange: noop });
@@ -73,8 +81,8 @@ assert.ok(!html.includes('is-warn') && !html.includes('is-danger'));
 console.log('✓ 2. KpiStrip: 4 thẻ aria-pressed/title/nhãn số, viền nhấn >0, skeleton aria-busy');
 
 // 3. DashboardUI: nhãn trạng thái, lần cuối thấy, dòng nhân viên (DB-112…116)
-const labels = ['LIVE', 'RECENT', 'STALE', 'GPS_STALE_HEARTBEAT_RECENT', 'OFFLINE', 'NOT_TRACKING', 'BACKGROUND'].map((s) => ui.getTrackingBadge(s).label);
-assert.deepEqual(labels, ['Trực tuyến', 'Gần đây', 'Trễ tín hiệu', 'Đợi GPS', 'Ngoại tuyến', 'Mất GPS', 'Chưa vào ca']);
+const labels = ['LIVE', 'RECENT', 'STALE', 'GPS_STALE_HEARTBEAT_RECENT', 'OFFLINE', 'NOT_TRACKING', 'BACKGROUND', 'OVERTIME', 'ON_BREAK', 'GPS_PENDING', 'PRIVACY_PAUSED'].map((s) => ui.getTrackingBadge(s).label);
+assert.deepEqual(labels, ['Trực tuyến', 'Gần đây', 'Trễ tín hiệu', 'Đợi GPS', 'Ngoại tuyến', 'Mất GPS', 'Gần đây', 'Tăng ca', 'Tạm rời ca', 'Chờ điểm GPS mới', 'Chưa vào ca']);
 const nowMs = Date.now();
 assert.equal(ui.getLastSeenText(undefined), 'Chưa có tín hiệu');
 assert.equal(ui.getLastSeenText(new Date(nowMs - 30_000).toISOString()), 'Vừa xong');
@@ -87,7 +95,11 @@ assert.ok(html.includes('aria-pressed="true"') && html.includes('Trần Thị B'
 assert.ok(html.includes('18m'), 'chip chú ý = phút từ deviceTime');
 html = r(ui.EmployeeRow, { m: { ...marker, trackingStatus: 'LIVE' }, emp: { id: 'u1' }, isAttention: false, now: nowMs, isSelected: false, onSelectEmployee: noop, index: 0 });
 assert.ok(html.includes('aria-pressed="false"') && html.includes('>Trực tuyến<'));
-console.log('✓ 3. DashboardUI: 7 nhãn trạng thái, lần cuối thấy, dòng aria-pressed + chip chú ý "{n}m"');
+// DB-113: dòng của người không có tín hiệu nói theo ca của chính người đó
+const rowFor = (trackingStatus: string, shiftStatus?: string) => r(ui.EmployeeRow, { m: { ...marker, trackingStatus }, emp: { id: 'u1', shift: shiftStatus ? { status: shiftStatus } : undefined }, isAttention: false, now: nowMs, isSelected: false, onSelectEmployee: noop, index: 0 });
+assert.ok(rowFor('PRIVACY_PAUSED', 'ENDED').includes('>Đã kết thúc ca<') && rowFor('PRIVACY_PAUSED', 'NOT_STARTED').includes('>Chưa vào ca<') && rowFor('PRIVACY_PAUSED').includes('>Chưa vào ca<'));
+assert.ok(rowFor('BACKGROUND', 'ACTIVE').includes('>Gần đây<') && rowFor('OVERTIME', 'OVERTIME').includes('>Tăng ca<') && rowFor('ON_BREAK', 'ON_BREAK').includes('>Tạm rời ca<'), 'người đang trong ca không còn ghi "Chưa vào ca"');
+console.log('✓ 3. DashboardUI: nhãn trạng thái (6 mức tín hiệu + chạy nền, tăng ca, tạm rời ca, chờ GPS, kết thúc ca), lần cuối thấy, dòng aria-pressed + chip chú ý "{n}m"');
 
 // 4. EmployeeList (DB-098…100, 110, 111, 118, 119)
 const base = { attentionMarkers: [], normalMarkers: [], filteredMarkers: [], employees: [], now: nowMs, selectedEmployeeId: null, setSelectedEmployeeId: noop, isInitialLoading: false };
@@ -138,14 +150,20 @@ const emps = [
   { id: 'u1', fullName: 'Nguyễn Văn A', username: 'a', employeeCode: 'nv001', shift: { status: 'WORKING' }, lastCheckinTime: new Date().toISOString() },
   { id: 'u2', fullName: 'Võ F', username: 'f', shift: { status: 'ENDED' } },
   { id: 'u3', fullName: 'Lê C', username: 'c', shift: { status: 'ACTIVE' } },
+  { id: 'u4', fullName: 'Phạm D', username: 'd', shift: { status: 'ON_BREAK' } },
+  { id: 'u5', fullName: 'Hoàng E', username: 'e', shift: { status: 'OVERTIME' } },
+  { id: 'u6', fullName: 'Đỗ G', username: 'g', shift: { status: 'NOT_STARTED' } },
 ];
 html = r(LocationGroupList, { ...grpBase, employees: emps });
-assert.ok(html.includes('>Khác<') && html.includes('3 thành viên') && html.includes('aria-expanded="true"'));
-assert.ok(html.includes('>Đang làm<') && html.includes('>Đã check-out<') && html.includes('>Offline<'), 'ACTIVE → "Offline" (DB-132 giữ hiện trạng)');
+assert.ok(html.includes('>Khác<') && html.includes('6 thành viên') && html.includes('aria-expanded="true"'));
+assert.equal(count(html, '>Đang làm<'), 2, 'ca đang mở (WORKING, ACTIVE) → "Đang làm" dù GPS đã cũ (DB-132)');
+assert.ok(html.includes('>Tạm rời ca<') && html.includes('>Tăng ca<') && html.includes('>Đã check-out<') && count(html, '>Offline<') === 1, 'tạm rời ca, tăng ca, kết thúc ca có nhãn riêng; chỉ người chưa vào ca còn "Offline"');
+assert.ok(r(LocationGroupList, { ...grpBase, employees: emps, selectedStatusFilter: 'WORKING' }).includes('4 thành viên'), 'bộ lọc Trong ca của tab nhóm gồm mọi ca đang mở');
+assert.ok(r(LocationGroupList, { ...grpBase, employees: emps, selectedStatusFilter: 'OFFLINE' }).includes('1 thành viên'));
 assert.ok(html.includes('NV001') && html.includes('Chưa check-in'));
 assert.ok(r(LocationGroupList, { ...grpBase, employees: emps, searchQuery: 'zzz' }).includes('Không có nhân viên nào phù hợp bộ lọc đang chọn.'));
 assert.ok(r(LocationGroupList, { ...grpBase, employees: emps, selectedStatusFilter: 'ATTENTION' }).includes('Không tìm thấy nhân viên'), 'Cần chú ý rỗng ở tab nhóm (DB-134)');
-console.log('✓ 6. LocationGroupList: skeleton, rỗng, nhóm Khác + chip trạng thái, Chưa check-in, lọc');
+console.log('✓ 6. LocationGroupList: skeleton, rỗng, nhóm Khác + chip trạng thái theo ca, Chưa check-in, lọc');
 
 // 7. AlertAssistant (DB-060…080): 10:00 giờ VN → quy tắc 1 bắn cho nhân viên chưa vào ca, loại trừ ADMIN
 const realNow = Date.now;
@@ -194,7 +212,21 @@ assert.ok(html.includes('Nhật ký Hoạt động') && html.includes('Không c�
 assert.ok(/href="\/employees\/u2\?date=\d{4}-\d{2}-\d{2}"[^>]*>[\s\S]*Xem lộ trình \/ Chi tiết/.test(html), 'một nút chân → /employees/:id?date=hôm nay');
 html = r(EmployeeDetailModal, { employee: { ...employee, trackingStatus: 'LIVE', isLocationStale: false, attendanceMode: 'NORMAL', shift: { status: 'WORKING' } }, open: true, onClose: noop });
 assert.ok(html.includes('TRỰC TUYẾN') && html.includes('ĐANG LÀM') && html.includes('Vị trí Hiện tại') && !html.includes('Miễn chấm công'));
-console.log('✓ 8. EmployeeDetailModal: dialog aria, banner, EXEMPT + ngày nghỉ, phòng/nhóm, ca (ACTIVE→ĐANG LÀM), vị trí, nhật ký, chân drawer');
+// DB-222: ngoài các mức tín hiệu, banner nói theo ca của người đó thay vì luôn "CHƯA VÀO CA"
+const drawer = (over: any) => r(EmployeeDetailModal, { employee: { ...employee, isLocationStale: false, attendanceMode: 'NORMAL', ...over }, open: true, onClose: noop });
+html = drawer({ trackingStatus: 'ON_BREAK', shift: { ...employee.shift, status: 'ON_BREAK' } });
+assert.ok(count(html, 'TẠM RỜI CA') === 2 && !html.includes('CHƯA VÀO CA'), 'tạm rời ca: banner và chip cùng ghi TẠM RỜI CA');
+html = drawer({ trackingStatus: 'OVERTIME', shift: { ...employee.shift, status: 'OVERTIME' } });
+assert.ok(count(html, 'TĂNG CA') === 2 && html.includes('calm-drw-banner is-recent') && !html.includes('CHƯA VÀO CA'), 'tăng ca, GPS mới: banner TĂNG CA');
+html = drawer({ trackingStatus: 'BACKGROUND' });
+assert.ok(html.includes('GẦN ĐÂY') && html.includes('calm-drw-banner is-recent') && !html.includes('CHƯA VÀO CA'), 'app chạy nền, GPS mới: banner GẦN ĐÂY');
+html = drawer({ trackingStatus: 'PRIVACY_PAUSED', shift: { ...employee.shift, status: 'ENDED', endTime: '2026-11-03T10:30:00Z' } });
+assert.ok(html.includes('ĐÃ KẾT THÚC CA') && html.includes('>KẾT THÚC<') && !html.includes('CHƯA VÀO CA'), 'ca đã kết thúc: banner ĐÃ KẾT THÚC CA');
+html = drawer({ trackingStatus: 'PRIVACY_PAUSED', shift: { status: 'NOT_STARTED', startTime: null, endTime: null } });
+assert.equal(count(html, 'CHƯA VÀO CA'), 2, 'hôm nay chưa có ca: banner và chip vẫn ghi CHƯA VÀO CA');
+html = drawer({ trackingStatus: 'GPS_PENDING', trackingStatusLabel: 'Chờ điểm GPS mới', secondsSinceLastGps: null });
+assert.ok(html.includes('CHỜ ĐIỂM GPS MỚI') && !html.includes('Chờ điểm GPS mới'), 'dòng phụ không lặp lại đúng câu của banner');
+console.log('✓ 8. EmployeeDetailModal: dialog aria, banner (tín hiệu hoặc lý do theo ca), EXEMPT + ngày nghỉ, phòng/nhóm, ca (ACTIVE→ĐANG LÀM), vị trí, nhật ký, chân drawer');
 
 // 9. CheckinPhotoModal (DB-241)
 assert.equal(r(CheckinPhotoModal, { checkinId: 'c1', open: false, onClose: noop }), '');

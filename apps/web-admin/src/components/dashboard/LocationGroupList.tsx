@@ -74,9 +74,11 @@ export const LocationGroupList = memo(function LocationGroupList({
       let statusKey: 'WORKING' | 'ENDED' | 'OFFLINE' = 'OFFLINE';
       let statusLabel = 'Offline';
 
-      if (emp.shift?.status === 'WORKING' || emp.status === 'WORKING') {
+      // REST gửi trạng thái ca là ACTIVE / ON_BREAK / OVERTIME: ca đang mở thì vẫn là "trong ca" dù điểm GPS đã cũ (DB-132)
+      const shiftStatus = emp.shift?.status || '';
+      if (['WORKING', 'ACTIVE', 'ON_BREAK', 'OVERTIME'].includes(shiftStatus) || emp.status === 'WORKING') {
         statusKey = 'WORKING';
-        statusLabel = 'Đang làm';
+        statusLabel = shiftStatus === 'ON_BREAK' ? 'Tạm rời ca' : shiftStatus === 'OVERTIME' ? 'Tăng ca' : 'Đang làm';
       } else if (emp.shift?.status === 'ENDED') {
         statusKey = 'ENDED';
         statusLabel = 'Đã check-out';
@@ -260,7 +262,7 @@ export const LocationGroupList = memo(function LocationGroupList({
                           </span>
                         </span>
 
-                        <Chip tone={item.statusKey === 'WORKING' ? 'ok' : item.statusKey === 'ENDED' ? 'info' : 'mute'}>
+                        <Chip tone={item.emp.shift?.status === 'ON_BREAK' ? 'warn' : item.statusKey === 'WORKING' ? 'ok' : item.statusKey === 'ENDED' ? 'info' : 'mute'}>
                           {item.statusLabel}
                         </Chip>
                       </button>

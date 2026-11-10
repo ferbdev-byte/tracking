@@ -37,12 +37,27 @@ export type TrackingTone = 'ok' | 'info' | 'warn' | 'danger' | 'mute';
 export function trackingTone(status?: string | null): TrackingTone {
   switch (status) {
     case 'LIVE': return 'ok';
-    case 'RECENT': return 'info';
+    case 'RECENT':
+    case 'BACKGROUND':
+    case 'OVERTIME': return 'info';
     case 'STALE':
     case 'GPS_STALE_HEARTBEAT_RECENT': return 'warn';
     case 'OFFLINE': return 'danger';
     default: return 'mute';
   }
+}
+
+/**
+ * Nhãn khi trạng thái theo dõi không phải một mức tín hiệu (DB-113 dòng danh sách, DB-222 banner ngăn chi tiết):
+ * nói đúng lý do theo ca của người đó thay vì luôn ghi "Chưa vào ca". Chữ lấy từ lib/trackingStatusUtils.
+ */
+export function idleTrackingLabel(trackingStatus?: string | null, shiftStatus?: string | null): string {
+  if (trackingStatus === 'ON_BREAK' || shiftStatus === 'ON_BREAK') return 'Tạm rời ca';
+  if (shiftStatus === 'ENDED') return 'Đã kết thúc ca';
+  if (trackingStatus === 'GPS_PENDING') return 'Chờ điểm GPS mới';
+  if (trackingStatus === 'AFTERNOON_PENDING') return 'Chưa xác nhận làm việc';
+  if (trackingStatus === 'PRIVACY_PAUSED' && ['ACTIVE', 'WORKING', 'OVERTIME'].includes(shiftStatus || '')) return 'Tạm dừng để bảo vệ riêng tư';
+  return 'Chưa vào ca';
 }
 
 /**
@@ -60,11 +75,13 @@ export function shiftStatusChip(status?: string | null): { label: string; tone: 
   }
 }
 
-/** Màu chấm trạng thái (giữ ánh xạ hôm nay: LIVE / RECENT / STALE / còn lại = ngoại tuyến). */
+/** Màu chấm trạng thái: LIVE / RECENT (gồm app chạy nền và tăng ca còn GPS mới) / STALE / còn lại = ngoại tuyến. */
 export function trackingDotColor(status?: string | null): string {
   switch (status) {
     case 'LIVE': return 'var(--calm-success-text)';
-    case 'RECENT': return 'var(--calm-navy)';
+    case 'RECENT':
+    case 'BACKGROUND':
+    case 'OVERTIME': return 'var(--calm-navy)';
     case 'STALE': return 'var(--calm-warning-text)';
     default: return 'var(--calm-danger-text)';
   }

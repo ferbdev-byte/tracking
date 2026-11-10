@@ -3,7 +3,7 @@ import { AlertTriangle, WifiOff, RefreshCw, ChevronRight } from '@/icons';
 import { EmployeeDetail } from '../../hooks/useRealtimeTracking';
 import { Chip } from '../calm/Chip';
 import { StateBlock } from '../calm/StateBlock';
-import { trackingTone, trackingDotColor, type TrackingTone } from '../calm/dashboard/dashboardLogic';
+import { idleTrackingLabel, trackingTone, trackingDotColor, type TrackingTone } from '../calm/dashboard/dashboardLogic';
 import '../calm/dashboard/calm-dashboard.css';
 
 /* ────────────────────────────────────────────────────────
@@ -23,16 +23,18 @@ export function getLastSeenText(deviceTime?: string | null): string {
   return 'Mất tín hiệu';
 }
 
-export function getTrackingBadge(status?: string): { label: string; className: string; tone: TrackingTone } {
+export function getTrackingBadge(status?: string, shiftStatus?: string): { label: string; className: string; tone: TrackingTone } {
   const tone = trackingTone(status);
   switch (status) {
     case 'LIVE':               return { label: 'Trực tuyến',    className: 'badge-live', tone };
-    case 'RECENT':             return { label: 'Gần đây',  className: 'badge-recent', tone };
+    case 'RECENT':
+    case 'BACKGROUND':         return { label: 'Gần đây',  className: 'badge-recent', tone };
+    case 'OVERTIME':           return { label: 'Tăng ca',  className: 'badge-overtime', tone };
     case 'STALE':              return { label: 'Trễ tín hiệu',   className: 'badge-stale', tone };
     case 'GPS_STALE_HEARTBEAT_RECENT': return { label: 'Đợi GPS', className: 'badge-stale', tone };
     case 'OFFLINE':            return { label: 'Ngoại tuyến', className: 'badge-offline', tone };
     case 'NOT_TRACKING':       return { label: 'Mất GPS',  className: 'badge-nogps', tone };
-    default:                   return { label: 'Chưa vào ca',className: 'badge-nogps', tone };
+    default:                   return { label: idleTrackingLabel(status, shiftStatus), className: 'badge-nogps', tone };
   }
 }
 
@@ -95,7 +97,7 @@ export const EmployeeRow = memo(({
   onSelectEmployee: (emp: EmployeeDetail) => void;
   index: number;
 }) => {
-  const badge = getTrackingBadge(m.trackingStatus);
+  const badge = getTrackingBadge(m.trackingStatus, emp?.shift?.status);
   const staleMinutes = isAttention ? Math.floor((now - new Date(m.deviceTime).getTime()) / 60000) : 0;
 
   return (

@@ -9,7 +9,7 @@ import { authFetch } from '../lib/auth';
 import CheckinPhotoModal from './CheckinPhotoModal';
 import { useGSAP, animateFadeUp, animateStagger, gsap, isReducedMotion } from '../lib/motion';
 import { Chip } from './calm/Chip';
-import { shiftStatusChip } from './calm/dashboard/dashboardLogic';
+import { idleTrackingLabel, shiftStatusChip } from './calm/dashboard/dashboardLogic';
 import './calm/dashboard/calm-dashboard.css';
 
 interface EmployeeDetailModalProps {
@@ -18,13 +18,16 @@ interface EmployeeDetailModalProps {
   onClose: () => void;
 }
 
-/** DB-222 · nhãn banner theo trạng thái theo dõi (giữ ánh xạ hôm nay, kể cả mặc định "CHƯA VÀO CA"). */
-export function getTrackingBadge(status: string, _isStale: boolean): { label: string; tone: 'is-live' | 'is-recent' | 'is-stale' | 'is-offline' | 'is-mute' } {
+/** DB-222 · nhãn banner theo trạng thái theo dõi; ngoài các mức tín hiệu thì nói lý do theo ca (idleTrackingLabel). */
+export function getTrackingBadge(status: string, shiftStatus?: string): { label: string; tone: 'is-live' | 'is-recent' | 'is-stale' | 'is-offline' | 'is-mute' } {
   switch (status) {
     case 'LIVE':
       return { label: 'TRỰC TUYẾN', tone: 'is-live' };
     case 'RECENT':
+    case 'BACKGROUND':
       return { label: 'GẦN ĐÂY', tone: 'is-recent' };
+    case 'OVERTIME':
+      return { label: 'TĂNG CA', tone: 'is-recent' };
     case 'STALE':
       return { label: 'TRỄ TÍN HIỆU', tone: 'is-stale' };
     case 'GPS_STALE_HEARTBEAT_RECENT':
@@ -34,7 +37,7 @@ export function getTrackingBadge(status: string, _isStale: boolean): { label: st
     case 'NOT_TRACKING':
       return { label: 'MẤT GPS', tone: 'is-mute' };
     default:
-      return { label: 'CHƯA VÀO CA', tone: 'is-mute' };
+      return { label: idleTrackingLabel(status, shiftStatus).toUpperCase(), tone: 'is-mute' };
   }
 }
 
@@ -155,7 +158,7 @@ export default function EmployeeDetailModal({ employee, open, onClose }: Employe
   if (!open || !employee) return null;
 
   const todayStr = getTodayDateStringGMT7();
-  const badge = getTrackingBadge(employee.trackingStatus, employee.isLocationStale);
+  const badge = getTrackingBadge(employee.trackingStatus, employee.shift.status);
   const displayName = employee.fullName || employee.name || employee.username;
   const initials = (employee.fullName ? employee.fullName.substring(0, 2) : employee.username.substring(0, 2)).toUpperCase();
   const shiftChip = shiftStatusChip(employee.shift.status);
@@ -206,7 +209,7 @@ export default function EmployeeDetailModal({ employee, open, onClose }: Employe
           <span className="calm-small" style={{ color: 'inherit', opacity: 0.85 }}>
             {employee.secondsSinceLastGps != null
               ? `Cập nhật: ${employee.secondsSinceLastGps}s trước`
-              : employee.trackingStatusLabel}
+              : employee.trackingStatusLabel?.toUpperCase() === badge.label ? null : employee.trackingStatusLabel}
           </span>
           <span style={{ flex: 1 }} />
           {employee.isLocationStale && (
