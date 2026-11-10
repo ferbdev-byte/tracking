@@ -1,13 +1,15 @@
-import FieldPulseLogo from '../FieldPulseLogo';
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
+import LogoMotion from '../brand/LogoMotion';
 import { theme, fresh } from '../../theme';
 
 // MS-058 / MS-162: brand row, overline, page title "Chào ngày mới." and one supporting line.
-// Direction "B · Bạc hà tươi" (Claude Design canvas artboard B-DangNhap): dark type on the mint ground, a teal brand mark.
+// Direction "C · Giấy & Mực": dark type on the paper ground, the mark on an ink tile. The mark (owner 11/11/2026,
+// "B · Rồng ngậm ngọc") sweeps in, a light runs over it and the pearl appears, then one soft ring every 2.4 s; it stays
+// in the brand row, never over the title.
 export default function LoginHeader() {
   return <View style={s.hero}>
-    <View style={s.brandRow}><View style={s.mark}><FieldPulseLogo size={36} /></View><Text style={s.wordmark}>BLS HUB</Text></View>
+    <View style={s.brandRow}><View style={s.mark}><LogoMotion size={40} play="enter" /></View><Text style={s.wordmark}>BLS HUB</Text></View>
     <Text style={s.overline}>Không gian làm việc của bạn</Text>
     <Text accessibilityRole="header" style={s.title}>Chào ngày mới.</Text>
     <Text style={s.subtitle}>Một không gian cho mỗi ngày làm việc.</Text>

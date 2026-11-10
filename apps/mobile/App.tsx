@@ -23,7 +23,7 @@ import { getUnsyncedLocations } from './src/services/LocationQueue';
 import { getUnsyncedCheckins } from './src/services/CheckinQueue';
 import { getUnsyncedAttendances } from './src/services/AttendanceQueue';
 import { theme } from './src/theme';
-import FieldPulseLogo from './src/components/FieldPulseLogo';
+import LaunchIntro from './src/components/brand/LaunchIntro';
 import { checkDeviceSecurity } from './src/services/SecurityService';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { loadAppFonts } from './src/services/AppFonts';
@@ -64,6 +64,9 @@ export default function App() {
   const [bootStatus, setBootStatus] = React.useState<'loading' | 'error' | 'ready'>('loading');
   const [bootError, setBootError] = React.useState<Error | null>(null);
   const [initialRoute, setInitialRoute] = React.useState<'Main' | 'Login'>('Main');
+  // The launch picture (the moving mark) stays until boot is ready and its last move has played.
+  const [introDone, setIntroDone] = React.useState(false);
+  const hideSystemSplash = React.useCallback(() => { SplashScreen.hideAsync().catch(() => {}); }, []);
 
   const initializeApp = async () => {
     // App v2 font, loaded beside the migration; boot waits for it at most 3 s (services/AppFonts).
@@ -186,17 +189,6 @@ export default function App() {
     };
   }, []);
 
-  // If bootStatus is 'loading', show a basic loader behind the splash screen.
-  // The app's mark draws itself here (ticks rising), so if the splash screen fails to hide there is still a sign of life.
-  if (bootStatus === 'loading') {
-    return (
-      <View style={boot.screen} accessibilityLabel="Đang khởi động FieldPulse…">
-        <View style={boot.mark}><FieldPulseLogo size={64} /></View>
-        <StatusBar style="dark" />
-      </View>
-    );
-  }
-
   if (bootStatus === 'error') {
     return (
       <SafeAreaProvider>
@@ -210,24 +202,32 @@ export default function App() {
     );
   }
 
+  // While boot runs, the launch picture (LaunchIntro: the moving mark, which is also the loader) is the whole screen;
+  // it hides the system splash as soon as it is laid out, so the mark is seen moving and not a still picture.
+  // When boot is ready the first screen mounts under it and the picture fades away. It is the second child in both
+  // cases, so React keeps the same instance across the switch and the animation does not restart.
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <SafeAreaProvider>
-        <NavigationContainer ref={navigationRef}>
-          {/* Calm (owner 06/11/2026, taste-skill redesign): every signed-in screen opens on a white header like the web,
-              so status-bar content is dark. Login and the terms gate push the same style on top. */}
-          <StatusBar style="dark" />
-          <AppNavigator initialRouteName={initialRoute === 'Login' ? 'Login' : 'MainTabs'} />
-          <AppUpdateNotice />
-        </NavigationContainer>
-      </SafeAreaProvider>
+      {bootStatus === 'ready' ? (
+        <SafeAreaProvider>
+          <NavigationContainer ref={navigationRef}>
+            {/* Calm (owner 06/11/2026, taste-skill redesign): every signed-in screen opens on a white header like the web,
+                so status-bar content is dark. Login and the terms gate push the same style on top. */}
+            <StatusBar style="dark" />
+            <AppNavigator initialRouteName={initialRoute === 'Login' ? 'Login' : 'MainTabs'} />
+            <AppUpdateNotice />
+          </NavigationContainer>
+        </SafeAreaProvider>
+      ) : (
+        <View style={boot.screen}><StatusBar style="dark" /></View>
+      )}
+      {!introDone && <LaunchIntro ready={bootStatus === 'ready'} onShown={hideSystemSplash} onDone={() => setIntroDone(true)} />}
     </GestureHandlerRootView>
   );
 }
 
 const boot = StyleSheet.create({
   screen: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: theme.colors.canvas },
-  mark: { width: 104, height: 104, borderRadius: 26, backgroundColor: theme.colors.dock, alignItems: 'center', justifyContent: 'center' },
   title: { ...theme.typography.routeTitle, color: theme.colors.dangerText, textAlign: 'center' },
   detail: { ...theme.typography.mono, color: theme.colors.inkMuted, backgroundColor: theme.colors.surfaceSunken, padding: theme.spacing.sm, borderRadius: theme.radius.control, alignSelf: 'stretch' },
 });

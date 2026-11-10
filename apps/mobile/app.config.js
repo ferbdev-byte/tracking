@@ -44,6 +44,9 @@ module.exports = ({ config }) => ({
   plugins: [
       '@react-native-google-signin/google-signin',
     "./plugins/withGpsPrivacyDeadline",
+    // System splash (next APK): the mark on its ink disc, on the app's paper ground, the same width as the launch
+    // picture that takes over from it (LAUNCH_DISC_SIZE in src/components/brand/LaunchIntro.tsx).
+    ["expo-splash-screen", { backgroundColor: "#F4EFE4", image: "./assets/splash-icon.png", imageWidth: 112 }],
     ["expo-notifications", { icon: "./assets/notification-icon.png", color: "#2337D6", defaultChannel: "default" }],
     [
       "expo-location",

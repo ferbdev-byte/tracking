@@ -15,7 +15,8 @@ const original = Module._load;
 Module._load = function (id, parent, main) {
   if (id === 'react') return React;
   if (id === 'react-native') return RN;
-  if(id==='react-native-svg') return { __esModule: true, default: ({width,height,viewBox,children}) => React.createElement('svg',{width,height,viewBox},children), Path: props => React.createElement('path',props), Circle: props => React.createElement('circle',{ cx: props.cx, cy: props.cy, r: props.r }), G: ({ children }) => React.createElement('g',null,children) };
+  if(id==='react-native-svg') return { __esModule: true, default: ({width,height,viewBox,children}) => React.createElement('svg',{width,height,viewBox},children), Path: props => React.createElement('path',props), Circle: props => React.createElement('circle',{ cx: props.cx, cy: props.cy, r: props.r }), G: ({ children }) => React.createElement('g',null,children),
+    Defs: ({ children }) => React.createElement('defs',null,children), LinearGradient: ({ id, children }) => React.createElement('linearGradient',{ id },children), Stop: props => React.createElement('stop',{ offset: props.offset }) };
   if (id === 'expo-haptics') return {};
   if (id === 'expo-blur') return { BlurView: ({ children }) => children };
   if (id === 'react-native-safe-area-context') return { useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }), SafeAreaView: RN.View };
