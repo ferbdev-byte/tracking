@@ -5,7 +5,7 @@ Yêu cầu của chủ, theo thứ tự: "làm lại logo ứng dụng app, yêu
 **Trạng thái**
 
 - **Bản cập nhật qua mạng (OTA): đã phát** lúc 02:28 ngày 11/11/2026 lên nhánh production, runtime 1.0.6, nhóm `d5902717-16de-4e28-a479-ae9ae66989c5`, từ `main` 0479dd1c. Điện thoại đang cài APK 1.0.6 nhận được khi mở app.
-- **APK mới** (versionCode 13: icon con rồng, tên BLS HUB, màn chờ mới): xem mục "APK mới" ở cuối báo cáo.
+- **APK mới: đã có, và nút tải Android trên trang đăng nhập web đã trỏ sang nó** từ 03:16 ngày 11/11/2026 (bản 1.0.6, versionCode 13: icon con rồng, tên BLS HUB, màn chờ mới). Chi tiết ở mục "APK mới" cuối báo cáo.
 - Không đổi API hay database, không cần deploy Render.
 
 ## Logo
@@ -66,12 +66,18 @@ Một bản vẽ duy nhất (`apps/mobile/src/components/brand/logoMark.json`) d
   - tắt hiệu ứng động: logo đứng yên rồi vào Đăng nhập (ảnh 07);
   - đối chứng trước khi phát: bản đang chạy (dấu ba vạch) 20/20 lần mở nguội.
 - Gói cập nhật được kiểm trước khi phát: có địa chỉ API production, không có địa chỉ máy ảo hay cổng thử, có code mới, đủ các giá trị cấu hình của bản production.
+- **Máy ảo với APK mới** (versionCode 13, tải từ đúng link trên web rồi cài đè lên bản đang có):
+  - danh sách app hiện icon con rồng và tên "BLS HUB" (ảnh 09);
+  - chạm icon: icon nở ra thành nền giấy có đĩa rồng, nối liền sang hình mở app rồi vào Đăng nhập, không giật và không đổi cỡ giữa chừng (ảnh 10, 11);
+  - 35/35 lần mở nguội không lỗi, hệ thống không ghi thêm bản crash nào.
+- **Web:** `tests/app-download.test.ts` 3/3 đạt, typecheck web đạt. Trang thật `https://admin.baolongscrap.vn/login` đã chứa link APK mới (đọc lại HTML của trang lúc 03:25).
 
 **7. Phần chưa chạy hoặc chưa kiểm**
 
 - Chưa thử trên điện thoại thật.
 - Chưa thử mở app ở trạng thái đã đăng nhập trên bản thật, vì máy ảo không dùng tài khoản thật. Đường này mới thử trên công cụ thử với dữ liệu mẫu (vào màn điều khoản rồi Hôm nay, không lỗi).
 - Chưa xác nhận bản cập nhật đã về tới máy nhân viên nào.
+- Phần "Ghi nhanh" của phiên khác đi kèm bản cập nhật (commit `969858dc`) chưa được thử tay trên app. Phiên đó đề nghị thử ba câu ở Kế toán › Ghi nhanh: "chi 500k xăng xã Vĩnh Bình" không được tự gán cho đối tượng khác có chữ "Bình"; hai đối tượng trùng tên ngắn thì app hỏi chọn ai; "nộp 20tr vào tài khoản" và "rút 5tr" chỉ sang nút Nộp / Rút chứ không tạo hồ sơ.
 - iPhone: chưa có app (đang chờ tài khoản Apple Developer).
 - Lỗi tự thoát hiếm gặp của thư viện điều hướng (mục "Phát hiện ngoài lề"): đã tìm ra nguyên nhân, chưa sửa.
 
@@ -79,8 +85,9 @@ Một bản vẽ duy nhất (`apps/mobile/src/components/brand/logoMark.json`) d
 
 - `8e6d9375`: logo rồng, hình mở app, logo ở Đăng nhập, các file icon, test.
 - `0479dd1c`: chốt an toàn 5 giây cho hình mở app.
-- Commit versionCode 13 và link APK: xem mục "APK mới".
-- Commit báo cáo này.
+- `de149327`: versionCode 13 cho APK mới.
+- `d603a892`: nút tải Android trên trang đăng nhập web trỏ sang APK mới.
+- `b55f754b` và commit cập nhật sau đó: báo cáo này.
 
 **9. Đã tự nghiệm thu được chưa:** được, trên máy ảo với bản thật (APK 1.0.6 + bản cập nhật vừa phát).
 
@@ -98,8 +105,11 @@ Một bản vẽ duy nhất (`apps/mobile/src/components/brand/logoMark.json`) d
 | Bản thật: máy tắt hiệu ứng động, logo đứng yên | `07-giam-chuyen-dong-tung-khung.png` |
 | Bản thật: bấm "Cập nhật ngay" trong app, từng khung | `08-cap-nhat-trong-app-tung-khung.png` |
 | Video mở app trên bản thật | `mo-app.mp4` |
+| APK mới: icon và tên trong danh sách app | `09-apk-moi-icon-va-ten.png` |
+| APK mới: chạm icon để mở app, từng khung (cách nhau 0,15 giây) | `10-apk-moi-mo-app-tung-khung.png` |
+| APK mới: khoảnh khắc icon nở ra thành màn chờ (cách nhau 0,03 giây) | `11-apk-moi-cham-icon-can-canh.png` |
 
-Trong các ảnh 03, 07 và video, icon chữ F trên nền trắng lúc đầu là màn chờ của APK cũ. APK mới thay nó bằng con rồng.
+Trong các ảnh 03, 07, 08 và video, icon chữ F trên nền trắng lúc đầu là màn chờ của APK cũ. APK mới thay nó bằng con rồng (ảnh 10).
 
 ## Cách tự thử
 
@@ -144,7 +154,12 @@ Trong lúc thử logo, app trên máy ảo tự thoát 2 lần ngay lúc mở. T
 
 ## APK mới
 
-- Build EAS `e867c1c1-3545-482d-9a78-a880428464a2` (profile production, bản 1.0.6, versionCode 13) đã gửi lên lúc 02:09 ngày 11/11/2026. **Lúc viết báo cáo này build vẫn đang xếp hàng trên EAS** (hơn 28 phút chưa tới lượt), nên APK mới chưa có và chưa được thử.
-- Khi build xong sẽ làm tiếp, theo thứ tự: cài lên máy ảo để xem icon, tên app và màn chờ mới; đổi link tải ở trang đăng nhập web; đưa commit versionCode 13 lên `main`; cập nhật mục này.
-- Cho tới lúc đó link tải trên web vẫn là APK 1.0.6 cũ (versionCode 11). APK cũ vẫn dùng được và đã nhận bản cập nhật logo.
-- Không ai phải cài lại gấp: APK mới chỉ đổi icon, tên và màn chờ của máy.
+- **Build:** EAS `e867c1c1-3545-482d-9a78-a880428464a2`, profile production, bản 1.0.6, versionCode 13. Gửi lúc 02:09, xếp hàng 44 phút, xong lúc 03:12 ngày 11/11/2026.
+- **Link** (cũng là link của nút Android trên trang đăng nhập web): `https://expo.dev/artifacts/eas/45YfPW92mdTTMBXaH2IRCTkysxdX2KG6i8tdxn3ogNQ.apk`, 181 MB.
+  - EAS xóa file này ngày 10/12/2026. Trước ngày đó phải thay link trong `appLinks.ts` (build mới, hoặc bản sao đặt trên Drive công ty).
+  - Bản sao trên máy này: `C:\Android\apk\FieldPulse-1.0.6-vc13-production.apk`.
+- **Đổi gì so với APK đang dùng:** icon con rồng, tên "BLS HUB", màn chờ của máy cùng nền giấy với app, icon thông báo. Không thêm module native nào; vẫn runtime 1.0.6, nên máy cài APK cũ và máy cài APK mới nhận cùng các bản cập nhật.
+- **Không ai phải cài lại gấp.** APK cũ đã có logo mới bên trong app; cài APK mới chỉ để đổi icon, tên và màn chờ.
+- **Cài đè:** cài thẳng lên bản đang dùng (cùng chữ ký, versionCode cao hơn), Android giữ nguyên dữ liệu của app. Trên máy ảo tôi đã cài đè thành công; riêng việc "vẫn còn đăng nhập sau khi cài đè" chưa kiểm được vì máy ảo không có phiên đăng nhập thật.
+- **Code đóng sẵn trong APK** là bản logo trước commit `969858dc`. Lần mở đầu có mạng, app tự tải bản cập nhật mới nhất như mọi máy khác.
+- **Đã thử trên máy ảo:** xem câu 6. Ghi thêm cho trung thực: trong 4 lần quay cảnh mở app bằng lệnh (không chạm icon), có 1 lần thấy một nháy đen khoảng 0,1 giây trước màn chờ; 2 lần quay mở bằng cách chạm icon thì không thấy. Chưa biết trên máy thật có gặp không.
