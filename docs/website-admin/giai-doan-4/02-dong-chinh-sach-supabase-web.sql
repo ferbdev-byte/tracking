@@ -1,5 +1,5 @@
 -- 032 · Phase 4 of "tracking is the admin of this site": close what no longer needs to be open.
--- Date: 2026-11-10. STATUS: NOT RUN YET (waiting for the owner's yes). Run in the Supabase SQL editor of THIS site's project.
+-- Date: 2026-11-10. STATUS: RUN on 2026-11-10 after the owner said "Chạy SQL đóng chính sách" (Success; afterwards the anon role reads 0 rows from the closed tables). Run in the Supabase SQL editor of THIS site's project.
 -- Safe to run twice (drop ... if exists).
 --
 -- Why: the public site now reads and writes the database only from its own server with the service key (that key bypasses RLS),
