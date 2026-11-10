@@ -14,6 +14,18 @@ Ngày 10/11/2026. Thuộc đề xuất [DE-XUAT-TRACKING-LAM-ADMIN-CHO-WEB-BAOLO
 | Tài liệu | `docs/guides/API.md` cập nhật. Chú thích "purge khi xuất bản" ở 4 trang đã sửa thành "làm mới trong 5 phút". |
 | Quay lại | `git revert e05e88d` rồi triển khai: khu quản trị và bình luận trở lại như cũ. |
 
+## 1b. Bằng chứng (10/11/2026)
+
+| Kiểm | Kết quả | Cách kiểm |
+|---|---|---|
+| Web: kiểm thử, lint, build | jest **35/35**, lint **0 lỗi**, `next build` đạt | trong repo web |
+| Đã gỡ thật trên web đang chạy | `/admin`, `/admin/login`, `/admin/blogs`, `/api/admin/blogs`, `/api/admin/prices`, `/api/admin/gemini-generate`, `/api/contacts`, `/api/notifications`, `/api/blogs/.../comments`, `/api/tracking/admin` đều trả **404** | `curl` vào tên miền thật |
+| Còn chạy | `/blog` 200; một trang bài 200 và **không còn ô bình luận**; chỉ mục tìm kiếm 40 bài; `/sitemap.xml` 40 đường dẫn; `/api/prices` `[]`; tra cứu mã lạ 404 (đi qua tracking); API lượt xem và lượt thích 200 | `curl` vào tên miền thật |
+| Form liên hệ (đường quan trọng nhất) | Gửi một yêu cầu thử có chữ "TEST ... (bỏ qua)": trả 200; **tới tracking** (hộp thư Yêu cầu tư vấn, đã đánh dấu Spam, có lịch sử và nhật ký); **và lưu một dòng dự phòng ở Supabase của web** | SQL trên cả hai cơ sở dữ liệu |
+| Việc thử để lại | một dòng ở bảng `contacts` của web, một thông báo Telegram và một thông báo đẩy có chữ TEST | không xóa được ngoài việc đánh dấu |
+
+**Chưa kiểm:** bản triển khai dựng sẵn thứ hai của web (GitHub Actions); đường chờ khi Render ngủ cho form (đã kiểm ở giai đoạn 1).
+
 ## 2. Chưa làm, và lý do
 
 | # | Việc | Trạng thái | Cần gì |
