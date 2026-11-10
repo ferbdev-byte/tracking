@@ -60,6 +60,85 @@ export function describeHistory(h: Pick<LeadHistory, "action" | "detail" | "acto
   return `${who}cập nhật ghi chú`;
 }
 
+// ---- Phase 2: blog posts and the market-price list the public site shows ----
+
+export type PostStatus = "DRAFT" | "PUBLISHED" | "ARCHIVED";
+export const POST_STATUS_ORDER: PostStatus[] = ["DRAFT", "PUBLISHED", "ARCHIVED"];
+export const POST_STATUS_LABEL: Record<PostStatus, string> = { DRAFT: "Bản nháp", PUBLISHED: "Đang hiển thị", ARCHIVED: "Đã ẩn" };
+export const POST_STATUS_TONE: Record<PostStatus, ChipTone> = { DRAFT: "warn", PUBLISHED: "ok", ARCHIVED: "mute" };
+
+export interface PostRow {
+  id: string; slug: string; title: string; description: string; image: string | null; author: string; tags: string[]; status: PostStatus;
+  publishedAt: string | null; version: number; createdAt: string; updatedAt: string; content?: string;
+}
+export interface PostList { rows: PostRow[]; hasMore: boolean; counts: Record<PostStatus, number> }
+
+export function postsPath(status: PostStatus | "ALL", page: number): string {
+  const safePage = Number.isSafeInteger(page) && page > 0 ? page : 0;
+  return `/posts?status=${status}&page=${safePage}`;
+}
+
+/** "Hướng dẫn tiêu hủy hồ sơ" → "huong-dan-tieu-huy-ho-so": the address a post gets from its title (the screen shows it and lets it be edited). */
+export function slugify(title: string): string {
+  return title
+    .normalize("NFD").replace(/[̀-ͯ]/g, "")
+    .replace(/đ/g, "d").replace(/Đ/g, "D")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 120)
+    .replace(/-+$/g, "");
+}
+export const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+
+/** "tiêu hủy, tài liệu" → ["tiêu hủy", "tài liệu"]: blanks dropped, repeats dropped (any letter case), at most 12, each at most 40 characters. */
+export function parseTags(text: string): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const raw of text.split(/[,\n]/)) {
+    const tag = raw.replace(/\s+/g, " ").trim().slice(0, 40);
+    if (!tag || seen.has(tag.toLowerCase())) continue;
+    seen.add(tag.toLowerCase());
+    out.push(tag);
+    if (out.length === 12) break;
+  }
+  return out;
+}
+export const tagsText = (tags: string[]): string => tags.join(", ");
+
+/** Where a post lives on the public site (the owner opens it from the screen to see it). */
+export function postUrl(siteUrl: string, slug: string): string {
+  return `${siteUrl.replace(/\/+$/, "")}/blogs/${slug}`;
+}
+
+export type Trend = "up" | "down" | "stable";
+export const TREND_ORDER: Trend[] = ["up", "stable", "down"];
+export const TREND_LABEL: Record<Trend, string> = { up: "Tăng", stable: "Ổn định", down: "Giảm" };
+export interface PriceRow { id: string; category: string; material: string; priceMin: number; priceMax: number; unit: string; trend: Trend; isActive: boolean; version: number; createdAt: string; updatedAt: string }
+export interface PriceHistory { id: string; action: "CREATED" | "PRICE" | "TREND" | "ACTIVE" | "TEXT"; detail: Record<string, any>; createdAt: string; actorId: string | null; actorName: string | null }
+
+/** 6000 → "6.000" (thousands with a dot, the Vietnamese way). */
+export const vnd = (n: number): string => String(Math.trunc(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+export const priceRange = (min: number, max: number): string => (min === max ? vnd(min) : `${vnd(min)} – ${vnd(max)}`);
+
+/** What a person typed in a money box ("6.000", "6 000", "6000") → a whole number, or null when it is not one. */
+export function parseMoney(text: string): number | null {
+  const digits = text.replace(/[.\s,]/g, "");
+  if (!/^\d{1,10}$/.test(digits)) return null;
+  const n = Number(digits);
+  return n <= 2_000_000_000 ? n : null;
+}
+
+export function describePriceHistory(h: Pick<PriceHistory, "action" | "detail" | "actorName">): string {
+  const who = h.actorName ? `${h.actorName}: ` : "";
+  const d = h.detail ?? {};
+  if (h.action === "CREATED") return `${who}thêm dòng giá ${priceRange(d.priceMin ?? 0, d.priceMax ?? 0)}`;
+  if (h.action === "PRICE") return `${who}${priceRange(d.from?.priceMin ?? 0, d.from?.priceMax ?? 0)} → ${priceRange(d.to?.priceMin ?? 0, d.to?.priceMax ?? 0)}`;
+  if (h.action === "TREND") return `${who}xu hướng ${TREND_LABEL[d.from as Trend] ?? d.from} → ${TREND_LABEL[d.to as Trend] ?? d.to}`;
+  if (h.action === "ACTIVE") return `${who}${d.to ? "bật hiển thị trên web" : "ẩn khỏi web"}`;
+  return `${who}đổi tên hoặc đơn vị`;
+}
+
 /** Shown once, with the key; it tells the owner exactly what to do with it. */
 export const KEY_INSTRUCTIONS = [
   "Sao chép khóa này ngay: chỉ hiện một lần, hệ thống không lưu bản đọc được.",

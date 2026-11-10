@@ -3,6 +3,8 @@ import { useEffect, useState } from "react";
 import { getUserInfo } from "@/lib/auth";
 import { StateBlock } from "@/components/calm/StateBlock";
 import WebsiteLeads from "@/components/website/WebsiteLeads";
+import WebsitePosts from "@/components/website/WebsitePosts";
+import WebsitePrices from "@/components/website/WebsitePrices";
 import WebsiteSites from "@/components/website/WebsiteSites";
 import "@/components/calm/calm-primitives.css";
 import "@/components/website/website.css";
@@ -10,7 +12,7 @@ import "@/components/website/website.css";
 /** Website admin (phase 1). SUPER_ADMIN only; the server answers 403 to everyone else as well. */
 export default function WebsitePage() {
   const [role, setRole] = useState<string | null | undefined>(undefined);
-  const [tab, setTab] = useState<"leads" | "sites">("leads");
+  const [tab, setTab] = useState<"leads" | "posts" | "prices" | "sites">("leads");
   useEffect(() => { setRole(getUserInfo()?.role ?? null); }, []);
 
   if (role === undefined) return <StateBlock kind="loading" lines={3} />;
@@ -21,10 +23,12 @@ export default function WebsitePage() {
       <nav className="calm-subtabs" aria-label="Website">
         <ul className="calm-subtabs-list">
           <li className="calm-subtabs-li"><button type="button" className="calm-subtab" aria-current={tab === "leads" ? "page" : undefined} onClick={() => setTab("leads")}>Yêu cầu tư vấn</button></li>
+          <li className="calm-subtabs-li"><button type="button" className="calm-subtab" aria-current={tab === "posts" ? "page" : undefined} onClick={() => setTab("posts")}>Bài viết</button></li>
+          <li className="calm-subtabs-li"><button type="button" className="calm-subtab" aria-current={tab === "prices" ? "page" : undefined} onClick={() => setTab("prices")}>Bảng giá</button></li>
           <li className="calm-subtabs-li"><button type="button" className="calm-subtab" aria-current={tab === "sites" ? "page" : undefined} onClick={() => setTab("sites")}>Kết nối web</button></li>
         </ul>
       </nav>
-      {tab === "leads" ? <WebsiteLeads /> : <WebsiteSites />}
+      {tab === "leads" ? <WebsiteLeads /> : tab === "posts" ? <WebsitePosts /> : tab === "prices" ? <WebsitePrices /> : <WebsiteSites />}
     </div>
   );
 }

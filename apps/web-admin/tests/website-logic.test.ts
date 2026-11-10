@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
-import { STATUS_ORDER, STATUS_LABEL, STATUS_TONE, leadsPath, phoneLabel, contactLine, sinceLabel, nextStatus, describeHistory } from "../src/components/website/websiteLogic";
+import {
+  STATUS_ORDER, STATUS_LABEL, STATUS_TONE, leadsPath, phoneLabel, contactLine, sinceLabel, nextStatus, describeHistory,
+  POST_STATUS_ORDER, POST_STATUS_LABEL, POST_STATUS_TONE, postsPath, slugify, SLUG_PATTERN, parseTags, tagsText, postUrl,
+  TREND_ORDER, TREND_LABEL, vnd, priceRange, parseMoney, describePriceHistory,
+} from "../src/components/website/websiteLogic";
 
 // every status the API knows has a Vietnamese label and a tone; the order starts with the one that needs action
 assert.deepEqual(STATUS_ORDER, ["NEW", "CONTACTED", "QUOTED", "WON", "LOST", "SPAM"]);
@@ -42,3 +46,43 @@ assert.equal(describeHistory({ action: "NOTE", detail: { length: 5 }, actorName:
 assert.ok(!describeHistory({ action: "NOTE", detail: { length: 5 }, actorName: null }).includes("NOTE"));
 
 console.log("PASS: website logic (labels, list path, phone and time wording, next step, history wording)");
+
+// ---- phase 2: posts and prices ----
+assert.deepEqual(POST_STATUS_ORDER, ["DRAFT", "PUBLISHED", "ARCHIVED"]);
+for (const s of POST_STATUS_ORDER) { assert.ok(POST_STATUS_LABEL[s].length > 0); assert.ok(POST_STATUS_TONE[s]); }
+assert.equal(POST_STATUS_LABEL.ARCHIVED, "Đã ẩn");
+assert.equal(postsPath("ALL", 0), "/posts?status=ALL&page=0");
+assert.equal(postsPath("DRAFT", 2), "/posts?status=DRAFT&page=2");
+for (const bad of [-1, 1.5, NaN]) assert.equal(postsPath("PUBLISHED", bad), "/posts?status=PUBLISHED&page=0");
+
+// an address made from a Vietnamese title is always one the API accepts
+assert.equal(slugify("Hướng dẫn tiêu hủy hồ sơ, tài liệu!"), "huong-dan-tieu-huy-ho-so-tai-lieu");
+assert.equal(slugify("Đồng & Nhôm: giá 2026"), "dong-nhom-gia-2026");
+assert.equal(slugify("   ---  "), "");
+for (const title of ["Mẫu biên bản tiêu hủy tài liệu hết giá trị mới nhất 2025", "Quy trình tiêu hủy hồ sơ bệnh án (theo Bộ Y tế)", "x".repeat(300) + " đuôi dài"]) {
+  const s = slugify(title);
+  assert.ok(s.length <= 120 && SLUG_PATTERN.test(s), s);
+}
+assert.ok(SLUG_PATTERN.test("a") && SLUG_PATTERN.test("a-b-1") && !SLUG_PATTERN.test("A") && !SLUG_PATTERN.test("a--b") && !SLUG_PATTERN.test("-a") && !SLUG_PATTERN.test("a b"));
+
+// tags: blanks and repeats dropped, at most 12, each at most 40 characters
+assert.deepEqual(parseTags("tiêu hủy, tài liệu,  ,Tiêu Hủy\nhồ sơ"), ["tiêu hủy", "tài liệu", "hồ sơ"]);
+assert.equal(parseTags(Array.from({ length: 20 }, (_, i) => "t" + i).join(",")).length, 12);
+assert.equal(parseTags("x".repeat(60))[0].length, 40);
+assert.equal(tagsText(["a", "b"]), "a, b");
+assert.equal(postUrl("https://baolongscrap.vn/", "bai-1"), "https://baolongscrap.vn/blogs/bai-1");
+
+// money: shown with dots, read from what a person types
+assert.equal(vnd(6000), "6.000"); assert.equal(vnd(1234567), "1.234.567"); assert.equal(vnd(0), "0");
+assert.equal(priceRange(6000, 7500), "6.000 – 7.500"); assert.equal(priceRange(500, 500), "500");
+assert.equal(parseMoney("6.000"), 6000); assert.equal(parseMoney("6 000"), 6000); assert.equal(parseMoney("6000"), 6000);
+for (const bad of ["", "abc", "-5", "1.5e3", "3000000000", "12345678901"]) assert.equal(parseMoney(bad), null, bad);
+for (const t of TREND_ORDER) assert.ok(TREND_LABEL[t].length > 0);
+
+// price history reads in words
+assert.equal(describePriceHistory({ action: "PRICE", detail: { from: { priceMin: 6000, priceMax: 7500 }, to: { priceMin: 6500, priceMax: 8000 } }, actorName: "Chủ" }), "Chủ: 6.000 – 7.500 → 6.500 – 8.000");
+assert.equal(describePriceHistory({ action: "TREND", detail: { from: "up", to: "down" }, actorName: null }), "xu hướng Tăng → Giảm");
+assert.equal(describePriceHistory({ action: "ACTIVE", detail: { to: false }, actorName: "Chủ" }), "Chủ: ẩn khỏi web");
+assert.equal(describePriceHistory({ action: "CREATED", detail: { priceMin: 100, priceMax: 200 }, actorName: null }), "thêm dòng giá 100 – 200");
+assert.ok(!describePriceHistory({ action: "TEXT", detail: {}, actorName: null }).includes("TEXT"));
+console.log("PASS: website logic, phase 2 (post statuses, address from a Vietnamese title, tags, money, price history)");
