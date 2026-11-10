@@ -41,6 +41,8 @@ export interface LineDraft {
   amount: string | null;
   title: string;
   party: LineParty | null;
+  /** Two or more partners fit the name the line says equally well: none is picked, these are offered. Empty otherwise. */
+  partyChoices: LineParty[];
   person: LinePerson | null;
   method: LineMethod | null;
   /** Money already moved (đã chi / đã thu / đã đưa). Debts are never paid by the parser. */
@@ -171,12 +173,28 @@ function dayOf(word: string, base: string): string | null {
 }
 
 // ── who ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+// Words that stand right before a name without being part of one: the line's verbs, address words, the generic start of a
+// company name, units and ways of paying. Any other plain word right before a ONE-word shortened name means a longer,
+// different name is being said ("xã Vĩnh Bình" is not Bình of "Khách hàng Hòa Bình").
+const LEADS_TO_NAME = new Set([
+  "cho", "cua", "tu", "voi", "ben", "o", "tai", "va", "khach",
+  "anh", "chi", "em", "co", "chu", "ong", "ba", "ban", "bac",
+  "cong", "ty", "hang", "nha", "xe",
+  "thu", "mua", "nop", "nhan", "tra", "no", "dong", "tien", "toan", "ung", "luong", "ghi",
+  "k", "nghin", "ngan", "tr", "trieu", "cu", "m", "ti", "d", "vnd",
+  "tm", "ck", "mat", "khoan", "acb", "qr", "qua", "nay", "kia",
+]);
+
+type Hit<T> = { item: T; start: number; end: number };
 /**
  * Longest run of tokens that names a known party/person: full name, alias, or a distinctive tail ("Minh Phát", "Bình").
  * A short given name ("An") only counts right after "cho" / "ứng" / an address word, so "tiền ăn" never means Mr An.
+ * Two different people fitting equally well (same length; the word before the name belongs to neither or to both) come back
+ * as `tied`: nobody is picked for them.
  */
-function whoIn<T extends { id: string; name: string; aliases?: string[] }>(toks: Tok[], list: T[]): { item: T; start: number; end: number } | null {
-  let best: { item: T; start: number; end: number } | null = null;
+function whoIn<T extends { id: string; name: string; aliases?: string[] }>(toks: Tok[], list: T[]): { best: Hit<T> | null; tied: T[] } {
+  let best: (Hit<T> & { own: boolean }) | null = null;
+  let tied: T[] = [];
   const generic = new Set(["cong", "ty", "khach", "hang", "nha", "xe", "cua", "anh", "chi", "em", "co", "chu", "ong", "ba"]);
   const before = new Set(["cho", "ung", "luong", "anh", "chi", "em", "co", "chu", "ong", "ba", "ban"]);
   for (const item of list) {
@@ -191,14 +209,21 @@ function whoIn<T extends { id: string; name: string; aliases?: string[] }>(toks:
         const short = tail.length === 1 && tail[0].length < 3;
         if (tail.length === 1 && generic.has(tail[0])) continue;
         for (let at = find(toks, tail.join(" ")); at >= 0; at = find(toks, tail.join(" "), at + 1)) {
-          if (short && !(at > 0 && before.has(toks[at - 1].f))) continue;
-          if (!best || tail.length > best.end - best.start) best = { item, start: at, end: at + tail.length };
+          const prev = at > 0 ? toks[at - 1].f : "";
+          if (short && !before.has(prev)) continue;
+          // the word before the name is one of this name's own words ("vựa Tân Hiệp" for "Vựa phế liệu Tân Hiệp")
+          const own = prev !== "" && full.includes(prev);
+          if (cut > 0 && tail.length === 1 && /^[a-z]+$/.test(prev) && !own && !LEADS_TO_NAME.has(prev)) continue;
+          const size = tail.length;
+          const had: number = best ? best.end - best.start : 0;
+          if (!best || size > had || (size === had && own && !best.own)) { best = { item, start: at, end: at + size, own }; tied = []; }
+          else if (size === had && own === best.own && item.id !== best.item.id && !tied.some((t) => t.id === item.id)) tied.push(item);
           break;
         }
       }
     }
   }
-  return best;
+  return { best, tied: best && tied.length ? [best.item, ...tied] : [] };
 }
 
 // ── main ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -210,16 +235,28 @@ export function parseQuickLine(text: string, ctx: LineContext = {}): LineDraft {
   // "trả nợ …" / "thu nợ …" settle a debt that is already on the books: a new khoản chi/thu would count it twice.
   if (find(toks, "tra no") === 0 || find(toks, "thu no") === 0) {
     return {
-      kind: null, amount: null, title: text.trim(), party: null, person: null, method: null, paid: false, date: base, dueDate: null, category: null,
+      kind: null, amount: null, title: text.trim(), party: null, partyChoices: [], person: null, method: null, paid: false, date: base, dueDate: null, category: null,
       missing: ["Tiền này trả hoặc thu cho một khoản nợ đã ghi. Mở khoản nợ đó trong Công nợ để ghi tiền, tránh ghi hai lần."],
     };
   }
+  // "nộp 20tr vào tài khoản" / "rút 5tr tiền mặt": cash moving between the cash box and the company's bank account is ONE
+  // internal transfer with its own buttons. As a khoản chi or thu it would count the same money twice.
+  const toBank = ["tai khoan", "ngan hang", "acb", "tk"].some((p) => find(toks, p) >= 0);
+  if ((toks[0]?.f === "nop" && toBank && find(toks, "vao") >= 0) || toks[0]?.f === "rut") {
+    return {
+      kind: null, amount: null, title: text.trim(), party: null, partyChoices: [], person: null, method: null, paid: false, date: base, dueDate: null, category: null,
+      missing: ["Nộp hoặc rút tiền mặt qua tài khoản công ty là chuyển nội bộ, không phải khoản chi hay thu. Vào mục Thu chi, bấm “Nộp tiền mặt vào tài khoản” hoặc “Rút tiền mặt từ tài khoản”. Nếu đây là một khoản chi (nộp thuế, nộp bảo hiểm), gõ “chi …”."],
+    };
+  }
 
-  const partyHit = whoIn(toks, ctx.parties ?? []);
-  const personHit = whoIn(toks, ctx.people ?? []);
+  const partyFound = whoIn(toks, ctx.parties ?? []);
+  const personFound = whoIn(toks, ctx.people ?? []);
+  const partyHit = partyFound.best, personHit = personFound.best;
   const kind = kindOf(toks, partyHit && (!personHit || partyHit.start <= personHit.start) ? partyHit : null) ?? ctx.kind ?? null;
   const isAdvance = kind === "WORK_ADVANCE" || kind === "SALARY_ADVANCE";
-  const who = isAdvance ? personHit : partyHit;
+  // the name fits two partners (or two employees) equally: nobody is picked, and the words stay in the content
+  const named = isAdvance ? personFound : partyFound;
+  const who = named.tied.length ? null : named.best;
   if (who) take(toks, who.start, who.end - who.start);
 
   // method
@@ -307,6 +344,7 @@ export function parseQuickLine(text: string, ctx: LineContext = {}): LineDraft {
     amount,
     title: title || (who ? who.item.name : ""),
     party: !isAdvance && who ? (who.item as LineParty) : null,
+    partyChoices: isAdvance ? [] : (partyFound.tied as LineParty[]),
     person: isAdvance && who ? (who.item as LinePerson) : null,
     method: paid ? method : null,
     paid,
