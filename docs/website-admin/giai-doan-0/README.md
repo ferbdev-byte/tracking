@@ -18,7 +18,7 @@ Ngày 10/11/2026. Thuộc đề xuất [DE-XUAT-TRACKING-LAM-ADMIN-CHO-WEB-BAOLO
 
 ## 2. Việc của chủ
 
-### A. Chạy bộ SQL kiểm kê (khoảng 10 phút)
+### A. Chạy bộ SQL kiểm kê (ĐÃ XONG 10/11/2026, kết quả ở mục 3; Claude chạy sau khi chủ đăng nhập)
 1. Mở Supabase **của web** (không phải của tracking), vào **SQL Editor**.
 2. Mở [01-kiem-ke-supabase-cua-web.sql](01-kiem-ke-supabase-cua-web.sql). File chỉ có `SELECT`, không có họ tên, số điện thoại, email hay nội dung khách gửi, chỉ có tên bảng, số dòng và ngày. Mình đã chạy thử cả 9 câu trên một cơ sở dữ liệu giả lập.
 3. Dán **từng câu** (câu 1 đến 9), bấm Run, chụp hoặc sao chép bảng kết quả rồi dán vào chat. Câu nào báo "column … does not exist" thì bỏ qua và cho mình biết.
@@ -38,18 +38,38 @@ Ngày 10/11/2026. Thuộc đề xuất [DE-XUAT-TRACKING-LAM-ADMIN-CHO-WEB-BAOLO
 - [ ] Supabase của web: Authentication → Users. Có tài khoản lạ không? Project Settings → API: khóa `service_role` hiện nằm trên Vercel của web; sẽ bỏ ở giai đoạn 4, **không cần đổi ngay**.
 - [ ] Bot Telegram: nếu từng dán token vào nơi công khai hoặc chat, hãy tạo token mới (BotFather).
 
-## 3. Bảng kiểm kê (Claude điền khi có kết quả câu 1 và 2)
+## 3. Bảng kiểm kê (số liệu thật, chạy 10/11/2026)
+
+Nguồn: 9 câu chỉ đọc trong [01-kiem-ke-supabase-cua-web.sql](01-kiem-ke-supabase-cua-web.sql), chạy trên Supabase của web (dự án `dbbls`, vùng ap-southeast-1, gói Free). Claude chạy trong SQL Editor sau khi chủ đăng nhập; không có câu nào ghi hay đổi dữ liệu. Không lấy họ tên, email, số điện thoại hay nội dung khách gửi.
 
 | Bảng của web | Số dòng | Ghi gần nhất | 30 ngày | Quyết định đề xuất | Chốt |
 |---|---|---|---|---|---|
-| `contacts` | | | | Chuyển sang tracking (GĐ 1) | |
-| `blogs` | | | | Chuyển (GĐ 2) | |
-| `scrap_prices` | | | | Chuyển, giữ lịch sử đổi giá (GĐ 2) | |
-| `destruction_tracking` | | | | Chuyển (GĐ 3) | |
-| `blog_comments`, `comment_likes`, `blog_likes`, `blog_views_log`, `blog_analytics` | | | | Theo quyết định 4 ở mục 4 | |
-| `user_roles`, `admin_devices`, `admin_notifications` | | | | Bỏ ở GĐ 4 (tracking đã có đăng nhập và thông báo) | |
-| `attendance_logs`, `attendance_proofs`, `leave_requests` | | | | **Bỏ nếu 365 ngày không có dòng mới**; nếu còn dùng thì phải bàn riêng | |
-| `trips`, `driver_locations`, `location_waypoints` | | | | Như trên | |
+| `contacts` | 3 | 09/11/2026 | 3 | Chuyển sang tracking (GĐ 1). **Cả 3 dòng là 3 yêu cầu thử của chính Claude (09/11)**: trước đó bảng trống, chưa từng có yêu cầu thật nào | |
+| `blogs` | 40 | 06/07/2026 | 0 | Chuyển (GĐ 2). Cột: tiêu đề, slug, mô tả, nội dung, ảnh (đường dẫn), tác giả, thẻ, đã xuất bản, ngày xuất bản | |
+| `scrap_prices` | **0** | không có | 0 | Bảng **trống**: chưa ai nhập giá. Trang giá của web (API `/api/prices`) chỉ đọc bảng này và cố ý không trả `price_min`/`price_max`. Không có gì để chuyển; thiết kế lại ở GĐ 2 | |
+| `destruction_tracking` | **0** | không có | 0 | Bảng **trống**, tính năng chưa từng dùng. GĐ 3 làm mới trong tracking, không có dữ liệu cũ phải chuyển | |
+| `blog_comments` | 1 | 14/08/2026 | 0 | Không chuyển (quyết định 4) | |
+| `blog_likes`, `comment_likes` | 0, 0 | không có | 0 | Không chuyển | |
+| `blog_views_log` | 3259 | **10/11/2026** | 238 | Còn được ghi: web đang có người đọc blog (khoảng 8 lượt/ngày). Không chuyển nhật ký; giữ ở Supabase của web hoặc chỉ giữ tổng | |
+| `blog_analytics` | 44 | cập nhật 10/11/2026 | 39 cập nhật | Như trên | |
+| `view` | 71 | 18/07/2025 | 0 | Bộ đếm cũ, không còn ghi: bỏ ở GĐ 4 | |
+| `user_roles` | 2 (cả 2 là `admin`) | 29/06/2026 | 0 | Bỏ ở GĐ 4 (tracking đã có đăng nhập) | |
+| `admin_notifications` | 5 | 09/11/2026 | 3 (do các lần thử) | Bỏ ở GĐ 4 (tracking đã có thông báo) | |
+| `admin_devices` | 0 | không có | 0 | Bỏ ở GĐ 4 | |
+| `company_settings` | 1 | 28/06/2026 | 0 | Dòng cấu hình chấm công (IP văn phòng, giờ vào/ra chuẩn), không còn giao diện dùng: bỏ ở GĐ 4 | |
+| `attendance_logs`, `leave_requests` | 0, 0 | không có | 0 | **Chưa từng có dòng nào**: bỏ ở GĐ 4. Giao diện của chúng trên web đã gỡ ngày 10/11 | |
+| `trips`, `driver_locations`, `location_waypoints` | 0, 0, 0 | không có | 0 | Như trên | |
+| `post_analytics` | 0 | không có | 0 | Bỏ ở GĐ 4 | |
+
+**Kho tệp (câu 5):** chỉ có một kho `attendance_proofs`, **đang để công khai**, 13 tệp, 4,3 MB, tệp mới nhất 03/07/2026 (ảnh minh chứng chấm công thử). Ảnh blog **không** nằm trong kho này (cột `blogs.image` là đường dẫn chữ), nên quyết định 6 (ảnh blog lưu ở đâu) vẫn để GĐ 2.
+
+**Tài khoản (câu 6, 7):** 2 tài khoản đăng nhập, cả hai quyền `admin`; lần đăng nhập gần nhất 02/08/2026; **không ai đăng nhập trong 30 ngày qua**. Nghĩa là khu admin của web gần như không được dùng.
+
+**Bảo mật theo dòng (câu 4):** cả 20 bảng đều đã bật RLS, mỗi bảng có 1 đến 5 chính sách. Mình chưa đọc nội dung từng chính sách.
+
+**Yêu cầu tư vấn (câu 8, 9):** chỉ có 3 dòng trạng thái `new`, ngày 09/11/2026, chính là 3 yêu cầu thử. Trước ngày đó không có yêu cầu nào.
+
+**Cảnh báo của Supabase (không thuộc 9 câu):** đầu trang dự án có dòng "Grace period is over · Your projects will not be able to serve requests when you use up your quota". Mức dùng chu kỳ hiện tại còn trong hạn (egress 1,83 / 5 GB, cơ sở dữ liệu 32 / 500 MB, 0 người dùng hoạt động). Nếu vượt hạn mức egress, dự án sẽ ngừng phục vụ và web mất blog và form. Cần chủ xem mục Billing.
 
 ## 4. Phiếu quyết định (trả lời ngay trong chat, ghi "đồng ý" hoặc ý khác)
 
