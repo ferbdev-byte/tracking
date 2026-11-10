@@ -483,3 +483,31 @@ textarea.py-inp { resize: vertical; min-height: 80px; }
   background: var(--step-tint); color: var(--step-color); font-size: 13px; line-height: 18px; font-weight: 600; white-space: nowrap;
 }
 .py-stage-n { font-weight: 500; }
+
+/* ── Bố cục "Evergreen" 10/11/2026 (chỉ trình bày, DOM không đổi) ──
+   Trang Công & Lương mở bằng dải đầu trang màu xanh rừng (tên trang, ô chọn kỳ, nút hướng dẫn);
+   hai thẻ khu nằm đè lên mép dưới của dải. Chỉ áp dụng cho trang có hai thẻ khu ngay sau phần đầu. */
+.py-ws > .py-head:has(+ div > .py-nav) {
+  position: relative;
+  padding: 22px 20px;
+  border-radius: 22px;
+  background:
+    radial-gradient(520px 240px at 100% 0%, rgba(94, 234, 212, 0.22), transparent 70%),
+    linear-gradient(120deg, var(--calm-deep-1) 0%, var(--calm-deep-2) 55%, var(--calm-deep-3) 100%);
+  box-shadow: 0 22px 46px -26px rgba(6, 24, 20, 0.75);
+  color: var(--calm-on-deep);
+  --calm-focus: var(--calm-mint);
+}
+.py-ws > .py-head:has(+ div > .py-nav) .py-h1 { color: #FFFFFF; }
+.py-ws > .py-head:has(+ div > .py-nav) :is(.py-eyebrow, .py-intro, .py-lbl) { color: var(--calm-on-deep-muted); }
+.py-ws > .py-head:has(+ div > .py-nav) .py-head-side > button {
+  background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.24); color: #FFFFFF;
+}
+.py-ws > .py-head:has(+ div > .py-nav) .py-head-side > button:hover { background: rgba(255, 255, 255, 0.16); }
+@media (min-width: 768px) {
+  .py-ws > .py-head:has(+ div > .py-nav) { padding: 30px 32px 92px; border-radius: 26px; }
+  .py-ws > .py-head:has(+ div > .py-nav) .py-h1 { font-size: 32px; line-height: 40px; }
+  .py-ws > .py-head + div:has(> .py-nav) { position: relative; margin-top: -72px; padding: 0 20px; }
+  .py-ws > .py-head + div:has(> .py-nav) .py-nav-tab { box-shadow: 0 16px 34px -18px rgba(6, 24, 20, 0.45); }
+  .py-ws > .py-head + div:has(> .py-nav) .py-nav-tab[aria-current="page"] { box-shadow: 0 16px 34px -18px rgba(6, 24, 20, 0.45), inset 0 -3px 0 var(--tab-color); }
+}

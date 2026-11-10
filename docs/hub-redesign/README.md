@@ -34,6 +34,11 @@ Chủ yêu cầu thiết kế lại hub, toàn quyền sáng tạo. Hướng ch�
 - Số tiền lớn dùng chữ thương hiệu.
 - Chỉ CSS ở cuối `accounting-calm.css`; DOM, chức năng và quyền không đổi. Ảnh: `sau-ke-toan.jpg`, `sau-ke-toan-thu-chi.jpg`.
 
+## Công & Lương (đợt 5, cùng ngày)
+
+- Trang mở bằng **dải đầu trang màu xanh rừng** chứa tên trang, ô chọn kỳ và nút hướng dẫn; hai thẻ khu (Kiểm tra chấm công, Lập & gửi lương) nằm đè lên mép dưới của dải (từ 768px). Điện thoại: dải gọn, hai thẻ xếp bên dưới.
+- Chỉ CSS ở cuối `calm-payroll.css`, chỉ áp dụng cho trang có hai thẻ khu ngay sau phần đầu (`:has()`); các trang lương khác không đổi. Ảnh: `sau-cong-luong.jpg`.
+
 ## Cách làm
 
 Phần lớn giao diện đọc màu từ token trong `apps/web-admin/src/app/calm.css`, nên đổi token là đổi toàn bộ các khu. Tên biến `--calm-navy*` giữ nguyên (hàng trăm chỗ đang dùng), chỉ đổi giá trị. Không đổi bố cục, chức năng, quyền, API hay dữ liệu.
