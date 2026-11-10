@@ -13,6 +13,13 @@ Chủ yêu cầu thiết kế lại hub, toàn quyền sáng tạo. Hướng ch�
 - **Bảng điều khiển:** dải "Nhịp GPS" và nút bản đồ theo màu mới.
 - **Biểu tượng:** favicon và icon cài đặt đổi sang teal (`scripts/generate-hub-brand.cjs`).
 
+## Bố cục khung (đợt 2, cùng ngày)
+
+- Trên máy tính, phần nội dung là **một tấm nổi bo góc 24px** đặt trên nền xanh rừng chạy liền với thanh bên (lớp `calm-shell` và `calm-main-sheet` trong `AppShell.tsx`, CSS trong `calm.css`). Trên điện thoại giữ nguyên toàn màn hình.
+- Thẻ tài khoản ở chân thanh bên thành một thẻ kính.
+- Số liệu lớn (ô KPI bảng điều khiển, phòng ban, nhân sự) dùng chữ thương hiệu, cỡ 30px.
+- Ảnh: `sau-ke-toan.jpg`.
+
 ## Cách làm
 
 Phần lớn giao diện đọc màu từ token trong `apps/web-admin/src/app/calm.css`, nên đổi token là đổi toàn bộ các khu. Tên biến `--calm-navy*` giữ nguyên (hàng trăm chỗ đang dùng), chỉ đổi giá trị. Không đổi bố cục, chức năng, quyền, API hay dữ liệu.

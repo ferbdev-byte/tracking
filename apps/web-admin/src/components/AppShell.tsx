@@ -82,8 +82,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     <div
       ref={shellRef}
       onMouseMove={handleMouseMove}
-      className="fp-calm flex flex-col md:flex-row w-full h-full overflow-hidden relative"
-      style={{ background: 'var(--fp-bg-base)' }}
+      className="fp-calm calm-shell flex flex-col md:flex-row w-full h-full overflow-hidden relative"
     >
       {/* Ambient Mouse Follower Light (Disabled on Low/Off tier) */}
       {tier !== 'low' && tier !== 'off' && (
@@ -99,7 +98,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
       <WelcomeOverlay />
       <CalmRail />
-      <main className="flex-1 flex flex-col h-full overflow-hidden relative min-w-0 min-h-0 bg-[var(--fp-bg-base)] z-[2]">
+      <main className="calm-main-sheet flex-1 flex flex-col h-full overflow-hidden relative min-w-0 min-h-0 z-[2]">
         <CalmHeader />
         {/* Page Warp Transition Container */}
         <div

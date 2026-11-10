@@ -28,12 +28,11 @@
   --fp-text-secondary: var(--calm-on-deep-muted);
   --fp-text-muted: #86A69C;
   --calm-focus: var(--calm-mint);
+  /* Nền xanh rừng là của khung (.calm-shell); rail chỉ thêm hai quầng sáng */
   background:
     radial-gradient(260px 220px at 0% 100%, rgba(94, 234, 212, 0.16), transparent 70%),
-    radial-gradient(220px 180px at 100% 0%, rgba(20, 160, 143, 0.22), transparent 72%),
-    linear-gradient(180deg, var(--calm-deep-1) 0%, var(--calm-deep-2) 55%, var(--calm-deep-3) 100%);
+    radial-gradient(220px 180px at 100% 0%, rgba(20, 160, 143, 0.22), transparent 72%);
   border-right: 0;
-  box-shadow: 1px 0 0 rgba(255, 255, 255, 0.04) inset, 8px 0 30px -18px rgba(6, 24, 20, 0.55);
   color: var(--fp-text-primary);
   transition: width 0.2s ease;
   overflow: visible;
@@ -254,9 +253,11 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-top: 6px;
-  padding: 12px 4px 0;
-  border-top: 1px solid var(--fp-border);
+  margin-top: 8px;
+  padding: 10px;
+  border: 1px solid var(--fp-border);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.05);
 }
 .calm-rail-avatar {
   width: 34px;
@@ -307,7 +308,7 @@
 .calm-rail-logout:hover { background: rgba(255, 120, 110, 0.16); color: #FFB4AC; }
 /* Nút đăng xuất chỉ còn biểu tượng; tên truy cập vẫn là aria-label "Đăng xuất" */
 .calm-rail-logout span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.calm-rail.collapsed .calm-rail-footer { justify-content: center; padding-inline: 0; }
+.calm-rail.collapsed .calm-rail-footer { justify-content: center; padding: 6px 0; border-color: transparent; background: transparent; }
 .calm-rail.collapsed .calm-rail-user,
 .calm-rail.collapsed .calm-rail-logout { display: none; }
 

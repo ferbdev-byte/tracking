@@ -101,6 +101,31 @@
   font-weight: 700;
   letter-spacing: -0.025em;
 }
+/* ── Bố cục khung (10/11/2026): nội dung là một tấm nổi bo góc đặt trên nền xanh rừng của thanh bên ── */
+.calm-main-sheet {
+  background:
+    radial-gradient(1100px 520px at 100% -8%, rgba(94, 234, 212, 0.20), transparent 62%),
+    radial-gradient(900px 480px at 18% 108%, rgba(15, 118, 110, 0.09), transparent 60%),
+    var(--calm-canvas);
+}
+@media (min-width: 768px) {
+  .fp-calm.calm-shell { background: linear-gradient(180deg, var(--calm-deep-1) 0%, var(--calm-deep-2) 55%, var(--calm-deep-3) 100%); }
+  .fp-calm .calm-main-sheet {
+    margin: 10px 10px 10px 0;
+    height: auto;
+    align-self: stretch;
+    border-radius: 24px;
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.07), 0 24px 60px -24px rgba(0, 0, 0, 0.65);
+  }
+}
+/* Số liệu lớn dùng chữ thương hiệu */
+.fp-calm :is(.calm-tile-num, .calm-org-num, .hr-kpi-value, .hr-tile-value, .calm-set-metric-value) {
+  font-family: var(--calm-font-display);
+  font-weight: 700;
+  font-size: 30px;
+  line-height: 36px;
+  letter-spacing: -0.03em;
+}
 /* Mọi tiêu đề trong khung dùng chữ thương hiệu */
 .fp-calm :is(h1, h2, h3) { font-family: var(--calm-font-display); letter-spacing: -0.015em; }
 
@@ -188,10 +213,7 @@
   --ux-shadow-strong: rgba(18, 26, 43, 0.22);
   --ux-grad: var(--calm-grad-brand);
 
-  background:
-    radial-gradient(1100px 520px at 100% -8%, rgba(94, 234, 212, 0.20), transparent 62%),
-    radial-gradient(900px 480px at 18% 108%, rgba(15, 118, 110, 0.09), transparent 60%),
-    var(--calm-canvas);
+  background: var(--calm-canvas);
   color: var(--calm-ink);
   font-size: var(--calm-text-body);
   line-height: 1.55;
