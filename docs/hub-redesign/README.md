@@ -20,6 +20,13 @@ Chủ yêu cầu thiết kế lại hub, toàn quyền sáng tạo. Hướng ch�
 - Số liệu lớn (ô KPI bảng điều khiển, phòng ban, nhân sự) dùng chữ thương hiệu, cỡ 30px.
 - Ảnh: `sau-ke-toan.jpg`.
 
+## Bảng điều khiển (đợt 3, cùng ngày)
+
+- Khối "Nhịp GPS" thành thẻ tối màu xanh rừng, các ô bên trong dạng kính (mọi cỡ màn hình).
+- Từ 1280px: **bản đồ là trung tâm bên trái**, chiếm hết chiều cao; cột phải 400px xếp 4 ô số liệu (2×2), danh sách nhân viên, rồi Trợ lý cảnh báo. Trước đây danh sách ở bên trái và bản đồ chia chiều cao với Trợ lý.
+- 1024 đến 1279px và điện thoại: giữ bố cục cũ, chỉ đổi thẻ "Nhịp GPS".
+- Chỉ CSS trong `calm-dashboard.css` (grid areas, `display: contents`); thứ tự trong DOM và mọi chức năng không đổi.
+
 ## Cách làm
 
 Phần lớn giao diện đọc màu từ token trong `apps/web-admin/src/app/calm.css`, nên đổi token là đổi toàn bộ các khu. Tên biến `--calm-navy*` giữ nguyên (hàng trăm chỗ đang dùng), chỉ đổi giá trị. Không đổi bố cục, chức năng, quyền, API hay dữ liệu.

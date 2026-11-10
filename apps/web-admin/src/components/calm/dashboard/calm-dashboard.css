@@ -514,3 +514,49 @@
 
 /* Công cụ vẽ vùng chấm công (Leaflet, góc trên trái) nằm dưới dải nút Vệ tinh / Hybrid / Phố, không đè lên nhau. */
 .calm-db-map-card .leaflet-top.leaflet-left { top: 68px; }
+
+/* ── Bố cục "Evergreen" 10/11/2026 ──
+   Khối "Nhịp GPS" là thẻ tối màu xanh rừng (mọi cỡ màn hình). Từ 1280px: bản đồ là trung tâm bên trái, cột phải 400px
+   xếp 4 ô số liệu (2×2), danh sách nhân viên, rồi Trợ lý cảnh báo. Thứ tự đọc trong DOM không đổi. */
+.calm-db-hero.calm-card {
+  background:
+    radial-gradient(420px 200px at 100% 0%, rgba(94, 234, 212, 0.18), transparent 70%),
+    linear-gradient(120deg, var(--calm-deep-1) 0%, var(--calm-deep-2) 55%, var(--calm-deep-3) 100%);
+  border-color: rgba(255, 255, 255, 0.08);
+  box-shadow: 0 18px 40px -22px rgba(6, 24, 20, 0.7);
+  color: var(--calm-on-deep);
+  --calm-focus: var(--calm-mint);
+}
+.calm-db-hero .calm-db-hero-dot { background: var(--calm-mint); box-shadow: 0 0 10px rgba(94, 234, 212, 0.9); }
+.calm-db-hero .calm-db-hero-title { color: #FFFFFF; font-family: var(--calm-font-display); font-weight: 700; letter-spacing: -0.015em; }
+.calm-db-hero .calm-btn { background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.22); color: #FFFFFF; }
+.calm-db-hero .calm-btn:hover { background: rgba(255, 255, 255, 0.16); }
+.calm-db-hero .calm-db-pulse-item { background: rgba(255, 255, 255, 0.06); border-color: rgba(255, 255, 255, 0.12); }
+.calm-db-hero .calm-db-pulse-item[data-tone="ok"]     { --p: #6EE7B7; }
+.calm-db-hero .calm-db-pulse-item[data-tone="warn"]   { --p: #FCD34D; }
+.calm-db-hero .calm-db-pulse-item[data-tone="danger"] { --p: #FCA5A5; }
+.calm-db-hero .calm-db-pulse-item[data-tone="info"]   { --p: #93C5FD; }
+.calm-db-hero .calm-db-pulse-item[data-tone="mute"]   { --p: #D5E3DE; }
+.calm-db-hero :is(.calm-db-pulse-k, .calm-db-pulse-n) { color: var(--calm-on-deep-muted); }
+.calm-db-hero .calm-db-pulse-bar { background: rgba(255, 255, 255, 0.14); }
+.calm-db-hero .calm-db-hero-band { background: rgba(0, 0, 0, 0.22); border: 1px solid rgba(255, 255, 255, 0.08); }
+
+@media (min-width: 1280px) {
+  .calm-db {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 400px;
+    grid-template-rows: auto minmax(0, 1.5fr) minmax(0, 1fr);
+    grid-template-areas: "hero kpis" "map panel" "map alerts";
+    gap: 14px;
+    padding: 18px 22px;
+  }
+  .calm-db-main, .calm-db-right { display: contents; }
+  .calm-db-hero { grid-area: hero; }
+  .calm-db-kpis, .calm-db-forbidden { grid-area: kpis; }
+  .calm-db-kpis.calm-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .calm-db-map-card { grid-area: map; height: auto; min-height: 0; border-radius: 20px; }
+  .calm-db-panel { grid-area: panel; }
+  .calm-alert-card { grid-area: alerts; min-height: 0; }
+  /* Không có Trợ lý cảnh báo: danh sách chiếm cả hai hàng */
+  .calm-db:not(:has(.calm-alert-card)) .calm-db-panel { grid-row: 2 / 4; }
+}
