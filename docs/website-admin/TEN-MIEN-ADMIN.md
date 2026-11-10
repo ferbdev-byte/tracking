@@ -12,6 +12,24 @@ Ngày 10/11/2026. Chủ có tên miền `baolongscrap.vn` (DNS đặt ở **Tent
 | 4. Kiểm tên miền mới: phân giải DNS, chứng chỉ HTTPS, mở trang đăng nhập, API trả CORS đúng | Claude | Sau bước 3 |
 | 5. Bật chuyển hướng từ `fieldpulse-baolong.vercel.app` sang `admin.baolongscrap.vn` (cấu hình tên miền trên Vercel, **tạm thời 307**, không phải vĩnh viễn) | Claude | Chỉ sau bước 4 đạt: bật sớm hơn thì nhân viên vào trang lỗi |
 
+## Cập nhật 10/11 chiều: đã thêm bản ghi ở Tenten, và phát hiện tên miền đang trỏ về HAI nơi quản lý DNS
+
+- **Đã làm (Claude, trong Chrome của chủ, sau khi chủ tự đăng nhập và nhập mã xác thực email):** thêm ở Tenten bản ghi `CNAME admin → 9671f9674ada7176.vercel-dns-017.com`. Tenten báo đã thêm. Không sửa hay xóa bản ghi nào khác.
+- **Phát hiện (hỏi thẳng máy chủ tên miền của .vn):** `baolongscrap.vn` được trỏ về **5 nameserver**: `ns-b1/b2/b3.tenten.vn` **và** `ns1/ns2.vercel-dns.com`. Hai bên có dữ liệu **khác nhau**:
+
+  | Bản ghi | Vùng ở Tenten | Vùng ở Vercel (nằm ở một tài khoản Vercel mà mình không vào được) |
+  |---|---|---|
+  | `@` A | 76.76.21.21 | 66.33.60.194, 76.76.21.241 |
+  | `www` | CNAME cname.vercel-dns.com | **không có** |
+  | `@` MX (thư Google, `info@baolongscrap.vn`) | smtp.google.com | **không có** |
+  | `@` TXT (xác minh Google) | có | **không có** |
+  | `mail` | CNAME ghs.googlehosted.com | **không có** |
+  | `admin` (mới) | CNAME… | **không có** |
+
+  Bộ phân giải nào hỏi nhầm nameserver Vercel thì nhận "không có dữ liệu". Đo lúc 15:4x: Google (8.8.8.8) và Cloudflare (1.1.1.1) **không thấy `www` lẫn bản ghi thư MX**; OpenDNS thấy `admin` nhưng không thấy `www`; máy này (NextDNS) thấy `www` và MX nhưng chưa thấy `admin`. Nghĩa là **sự cố này có từ trước** và đang ảnh hưởng cả `www.baolongscrap.vn` lẫn việc nhận thư gửi tới `@baolongscrap.vn` ở một phần người gửi, không chỉ tên miền mới.
+- **Cách sửa gọn nhất (cần chủ đồng ý vì đụng DNS của cả công ty):** ở Tenten › Quản lý tên miền › **Cài đặt NS**, bỏ hai nameserver `ns1.vercel-dns.com` và `ns2.vercel-dns.com`, chỉ giữ ba nameserver Tenten. Vùng Tenten đã đủ mọi bản ghi đang dùng (A, `www`, MX, TXT, `mail`, `admin`); vùng Vercel chỉ có hai địa chỉ A của tên miền gốc, nên không mất gì. Hiệu lực dần trong vài giờ đến 24 giờ theo bộ nhớ đệm. Quay lại: thêm lại hai nameserver Vercel.
+- **Chuyển hướng địa chỉ cũ chưa bật** và sẽ chưa bật cho tới khi `admin.baolongscrap.vn` phân giải ổn ở Google, Cloudflare và Quad9 (không chỉ trên máy này).
+
 ## Điều chủ cần biết
 
 - **Đăng nhập lại một lần**: phiên đăng nhập của web nằm trong trình duyệt theo từng tên miền, nên ở tên miền mới mọi người phải đăng nhập lại. App điện thoại không bị ảnh hưởng (gọi thẳng API).
