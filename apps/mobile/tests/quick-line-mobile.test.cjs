@@ -105,6 +105,20 @@ const plan = (text, answers = {}, bank = one) => P.planQuickLine(text, ctx, answ
   ok('a transfer goes through a company account: the only one, one tap among several, never one that does not exist');
 }
 {
+  // two partners share a short name: one question, the tapped one is saved; a commune that only shares a word is nobody
+  const two = P.lineContext([...parties, { id: 'p4', name: 'UBND xã Tân Hiệp', lastMethod: null, lastCategory: null }, { id: 'p5', name: 'Hợp tác xã Tân Hiệp', lastMethod: null, lastCategory: null }], people);
+  const q = P.planQuickLine('thu 5tr Tân Hiệp tiền mặt', two, {}, one, TODAY);
+  assert.equal(q.question.text, 'Có nhiều đối tượng trùng tên này. Chọn đúng người:');
+  assert.deepEqual(q.question.choices.map(c => c.label).sort(), ['Hợp tác xã Tân Hiệp', 'UBND xã Tân Hiệp']);
+  const picked = P.planQuickLine('thu 5tr Tân Hiệp tiền mặt', two, q.question.choices[0].answer, one, TODAY);
+  assert.equal(picked.state, 'ready');
+  assert.equal(picked.record.partyId, q.question.choices[0].answer.party.id);
+  const none = plan('chi 500k xăng xã Vĩnh Bình tiền mặt');
+  assert.deepEqual([none.state, none.record.partyId, none.record.noParty], ['ready', '', true]);
+  for (const t of ['nộp 20tr vào tài khoản', 'rút 5tr']) assert.notEqual(plan(t).state, 'ready', `${t}: pointed to the Nộp / Rút buttons, nothing recorded`);
+  ok('same short name on two partners asks which one; a shared word is not a partner; nộp / rút are not recorded here');
+}
+{
   const a = plan('nợ 5tr4 vật tư hạn 30/11');
   assert.equal(a.question.text, 'Công ty nợ ai?');
   const b = plan('nợ Minh Phát 5tr4 vật tư');
