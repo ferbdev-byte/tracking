@@ -6,9 +6,9 @@ Từ [FULL-AUDIT-REPORT.md](FULL-AUDIT-REPORT.md). Phần lớn việc sửa n�
 
 1. **Rút 25 tiêu đề bài blog về tối đa 44 ký tự** (web tự thêm " | Bảo Long Scrap", 16 ký tự, để tổng không quá 60). Ví dụ: "Tiêu Hủy Tài Liệu Giấy Trong Chuyển Đổi Số" thay cho bản 91 ký tự. **ĐÃ LÀM 10/11/2026** (xem `docs/website-admin/giai-doan-5-seo/`).
 2. **Viết lại mô tả:** 3 bài đang trống (`phu-pham-xo-dua`, `phu-pham-nong-nghiep`, `thu-mua-tai-san-thanh-ly-tai-san-ngan-hang`), 1 bài quá ngắn, và 26 bài rút còn 110 đến 155 ký tự, có từ khóa chính và lời kêu gọi gọi điện. **ĐÃ LÀM 10/11/2026** (33 mô tả).
-3. **Trang `/ecolong`:** thêm `noindex` hoặc canonical về trang chủ, hoặc viết thành trang có nội dung riêng và H1.
-4. **Sửa H1:** `hotel-anhdao` (4 H1) và `bao-long-scrap-tuyen-dung` (2 H1) còn đúng 1 H1. **CHƯA LÀM** (nằm trong nội dung bài, ngoài phạm vi sửa tiêu đề và mô tả).
-5. **Dọn nhỏ:** tiêu đề 404 lặp thương hiệu; `robots.txt` bỏ dòng `/admin` cũ.
+3. **Trang `/ecolong`:** thêm `noindex` hoặc canonical về trang chủ, hoặc viết thành trang có nội dung riêng và H1. **ĐÃ LÀM 10/11/2026** (xóa route, nay trả 404 thật).
+4. **Sửa H1:** `hotel-anhdao` (4 H1) và `bao-long-scrap-tuyen-dung` (2 H1) còn đúng 1 H1. **ĐÃ LÀM 10/11/2026** (đợt 2: `# ` trong bài thành H2 ở code web).
+5. **Dọn nhỏ:** tiêu đề 404 lặp thương hiệu; `robots.txt` bỏ dòng `/admin` cũ. **ĐÃ LÀM 10/11/2026**, cùng với thẻ meta bị in hai lần trên mọi bài blog.
 
 ## Tuần 2 đến 3: tác động cao
 

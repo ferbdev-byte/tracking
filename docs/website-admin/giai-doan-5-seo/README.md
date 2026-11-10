@@ -23,7 +23,7 @@ Ngày 10/11/2026. Từ bản kiểm tra SEO thử (`BAO-CAO-KIEM-TRA-SEO.md`, đ
 | Mô tả trống | 3 | 0 |
 | Mô tả quá ngắn (dưới 70) | 1 | 0 |
 | Tiêu đề trùng nhau | 0 | 0 |
-| Còn bài sai số H1 (khác 1) | 2 | 2 (chưa sửa) |
+| Còn bài sai số H1 (khác 1) | 2 | 0 (sau đợt 2, xem dưới) |
 
 Trang chủ, sitemap (46 địa chỉ), canonical và `BlogPosting` của 40 bài không đổi.
 
@@ -40,10 +40,19 @@ Trang chủ, sitemap (46 địa chỉ), canonical và `BlogPosting` của 40 bà
 - Chữ cũ của cả 40 bài nằm trong migration `20261124100000_website_posts_import`. Muốn trả một bài: `PATCH` cùng đường dẫn với chữ cũ và `version` hiện tại, hoặc sửa tay trong Website › Bài viết.
 - Chữ mới: `tieu-de-mo-ta-moi.json` (theo đường dẫn bài).
 
+## Đợt 2: sửa nhanh code web công khai (repo `baolongscrap.vn`, commit `0034708`, đã lên web)
+
+- Mỗi bài blog trước đây in **mọi thẻ meta hai lần** (hai `<title>`, hai `description`, hai canonical, hai bộ Open Graph/Twitter, hai khối `BlogPosting`) vì component `DynamicSEO` chạy song song với `generateMetadata`. Đã bỏ `DynamicSEO` (xóa file, không còn ai dùng); phần `article:section` và `article:tag` chuyển vào `generateMetadata`.
+- `/ecolong` chỉ gọi `notFound()` nhưng trả **HTTP 200** kèm cả `index` lẫn `noindex` (soft 404). Đã xóa route nên trả 404 thật. Thư mục `sections` của EcoLong vẫn nằm đó như cũ (mã chết, chưa xóa).
+- Trong bài, dòng `# tiêu đề` giờ thành H2 (trước là H1 ẩn bằng CSS). Hai bài `hotel-anhdao`, `bao-long-scrap-tuyen-dung` về đúng 1 H1; hai tiêu đề mục của bài khách sạn trước bị ẩn nay hiện ra.
+- Tiêu đề trang 404 không lặp thương hiệu; `robots.txt` bỏ các dòng `/admin` cũ.
+- Kiểm trên web thật (40 bài): mỗi bài đúng 1 `<title>`, 1 `description`, 1 canonical, 1 `og:title`, 1 `BlogPosting`, 1 H1; không tiêu đề nào quá 60 ký tự; `/ecolong` 404; sitemap vẫn 46 địa chỉ.
+
+## Menu Website (web quản trị, commit `f9f7616b`, đã lên admin.baolongscrap.vn)
+
+Giai đoạn 1 chỉ thêm mục Website vào `Sidebar.tsx` (bản cũ, không còn được vẽ), còn thanh điều hướng thật đọc `src/config/navItems.ts`, nên màn hình chỉ mở được bằng cách gõ `/website`. Đã thêm vào `NAV_ITEMS` (nhóm Tổ chức, chỉ SUPER_ADMIN), tiêu đề trang ở `CalmHeader`, và sửa hai test điều hướng.
+
 ## Chưa làm (còn trong `KE-HOACH-HANH-DONG.md`)
 
-- Trang `/ecolong` (trùng trang chủ, không H1, không canonical): cần sửa code web công khai.
-- Hai bài sai số H1 (`hotel-anhdao`, `bao-long-scrap-tuyen-dung`): nằm trong nội dung bài.
-- Trang dịch vụ theo địa phương, gộp bài trùng chủ đề, thay 4 ảnh AI ngoài, kích thước ảnh ở `/blog`, dọn `robots.txt`, tiêu đề trang 404.
-- Mới thấy: mỗi trang bài blog có **hai thẻ `<title>`** giống nhau trong `<head>` (cả bài không sửa cũng vậy). Vô hại nhưng nên bỏ một thẻ.
+- Trang dịch vụ theo địa phương, gộp bài trùng chủ đề, thay 4 ảnh AI ngoài, kích thước ảnh ở `/blog`.
 - Chưa đo tốc độ thật (Google PageSpeed hết hạn mức), chưa có dữ liệu Search Console.
