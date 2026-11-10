@@ -43,7 +43,7 @@ Chủ yêu cầu thiết kế lại hub, toàn quyền sáng tạo. Hướng ch�
 
 - Đơn nghỉ phép, Báo cáo, Phòng ban & Đội nhóm, Tài khoản, Website, Nhật ký, Hướng dẫn và các trang Hệ thống khác: phần đầu trang thành **dải màu xanh rừng** như Kế toán và Công & Lương. Nút phụ trong dải dạng kính, nút chính giữ dải màu thương hiệu.
 - Một quy tắc dùng chung ở cuối `calm.css` cho `.hr-head`, `.calm-org-head`, `.sys-head`, `.web-head`. Chỉ CSS. Ảnh: `sau-don-nghi-phep.jpg`, `sau-bao-cao.jpg`, `sau-tai-khoan.jpg`.
-- Thư viện ảnh và các trang cũ bọc `.fp-legacy` chưa có dải này.
+- Thư viện ảnh dùng chung `SysHead` nên cũng có dải này (kiểm trên web thật 10/11/2026). Không còn trang nào bọc `.fp-legacy`.
 
 ## Bộ icon mới (đợt 7, cùng ngày)
 
@@ -54,6 +54,7 @@ Chủ yêu cầu thiết kế lại hub, toàn quyền sáng tạo. Hướng ch�
 - Thêm icon: thêm một dòng vào bảng trong script rồi chạy lại (cần tải `@phosphor-icons/core` về một thư mục tạm, không phải dependency của app).
 - Ảnh: `icon-moi-ke-toan.jpg`, `icon-moi-tai-khoan.jpg`, `icon-moi-phong-ban.jpg`.
 - Chưa đổi: hình vẽ SVG riêng (logo, nút Android/iPhone ở trang đăng nhập), ký hiệu trên bản đồ, icon app di động.
+- Đã lên web thật 10/11/2026 (commit `f7580ad3`): trang Kế toán có 48 icon bộ mới, không còn icon cũ, không lỗi console.
 
 ## Cách làm
 
