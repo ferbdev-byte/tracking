@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { getUserInfo } from '@/lib/auth';
 import { devFetch as authFetch } from '@/components/providers/DeveloperAccessProvider';
 import { useVisibilityInterval } from '@/hooks/useVisibilityInterval';
-import { RotateCcw, CheckCircle2 } from 'lucide-react';
+import { RotateCcw, CheckCircle2 } from '@/icons';
 import SystemHealthCharts from '@/components/system-health/SystemHealthCharts';
 import { StateBlock } from '@/components/calm/StateBlock';
 import { Chip } from '@/components/calm/Chip';

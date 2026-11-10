@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import dynamic from 'next/dynamic';
 import { getUserInfo } from '../../lib/auth';
-import { Radar } from 'lucide-react';
+import { Radar } from '@/icons';
 import '@/components/calm/dialogs/calm-dialogs.css';
 
 const SceneCanvas = dynamic(() => import('./SceneCanvas'), { ssr: false });

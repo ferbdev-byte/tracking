@@ -11,7 +11,7 @@ const originalRequire = Module.prototype.require;
 let pathname = '/leaves';
 Module.prototype.require = function (id: string) {
   if (id.endsWith('.css')) return {};
-  if (id === 'lucide-react') return new Proxy({}, { get: (_t, name) => (props: any) => React.createElement('svg', { 'data-icon': String(name), className: props?.className, 'aria-hidden': 'true' }) });
+  if (id === '@/icons') return new Proxy({}, { get: (_t, name) => (props: any) => React.createElement('svg', { 'data-icon': String(name), className: props?.className, 'aria-hidden': 'true' }) });
   if (id === 'next/navigation') return { usePathname: () => pathname, useRouter: () => ({ push() {} }) };
   if (id === '@/components/NotificationCenter') return { __esModule: true, default: () => React.createElement('div', { 'data-stub': 'notification-center' }) };
   if (id === '@/components/MySessionsDialog' || id === '@/components/SettingsModal' || id === '@/components/SupportModal') return { __esModule: true, default: () => null };

@@ -25,7 +25,7 @@ const nextConfig = {
     ignoreBuildErrors: true,
   },
   experimental: {
-    optimizePackageImports: ['lucide-react', 'three', '@react-three/fiber', 'gsap'],
+    optimizePackageImports: ['three', '@react-three/fiber', 'gsap'],
   },
 };
 

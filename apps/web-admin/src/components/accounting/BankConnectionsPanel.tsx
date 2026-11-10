@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useId, useState } from "react";
-import { Plus, RefreshCw } from "lucide-react";
+import { Plus, RefreshCw } from "@/icons";
 import { authFetch, getToken, getUserInfo } from "@/lib/auth";
 import { inputStyle, buttonStyle, primaryStyle, dangerStyle } from "./types";
 import { errorWithFix } from "../guide/errorCatalog";

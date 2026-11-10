@@ -45,6 +45,16 @@ Chủ yêu cầu thiết kế lại hub, toàn quyền sáng tạo. Hướng ch�
 - Một quy tắc dùng chung ở cuối `calm.css` cho `.hr-head`, `.calm-org-head`, `.sys-head`, `.web-head`. Chỉ CSS. Ảnh: `sau-don-nghi-phep.jpg`, `sau-bao-cao.jpg`, `sau-tai-khoan.jpg`.
 - Thư viện ảnh và các trang cũ bọc `.fp-legacy` chưa có dải này.
 
+## Bộ icon mới (đợt 7, cùng ngày)
+
+- Toàn bộ 140 icon của hub được vẽ lại theo một bộ riêng: `apps/web-admin/src/icons` (import `@/icons`). Hình lấy từ Phosphor Icons (giấy phép MIT), sinh bằng `scripts/generate-hub-icons.cjs`.
+- Hai kiểu vẽ cho mỗi icon: **hai tông** (nét + mảng màu nhạt) cho icon từ 17px, **nét đậm** cho icon nhỏ để vẫn rõ. Tự chọn theo `size` hoặc lớp Tailwind (`size-4`, `w-5`...).
+- 94 file đổi dòng import từ `lucide-react` sang `@/icons`; tên icon trong code giữ nguyên nên không đổi logic. Gỡ `lucide-react` khỏi `package.json` và lock.
+- Test mới `tests/hub-icons.test.ts` (trong chuỗi `npm test`): mọi icon vẽ được, chọn đúng kiểu theo cỡ, và mọi tên icon màn hình import đều có trong bộ.
+- Thêm icon: thêm một dòng vào bảng trong script rồi chạy lại (cần tải `@phosphor-icons/core` về một thư mục tạm, không phải dependency của app).
+- Ảnh: `icon-moi-ke-toan.jpg`, `icon-moi-tai-khoan.jpg`, `icon-moi-phong-ban.jpg`.
+- Chưa đổi: hình vẽ SVG riêng (logo, nút Android/iPhone ở trang đăng nhập), ký hiệu trên bản đồ, icon app di động.
+
 ## Cách làm
 
 Phần lớn giao diện đọc màu từ token trong `apps/web-admin/src/app/calm.css`, nên đổi token là đổi toàn bộ các khu. Tên biến `--calm-navy*` giữ nguyên (hàng trăm chỗ đang dùng), chỉ đổi giá trị. Không đổi bố cục, chức năng, quyền, API hay dữ liệu.

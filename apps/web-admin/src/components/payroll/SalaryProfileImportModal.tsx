@@ -19,7 +19,7 @@ import {
   User,
   SlidersHorizontal,
   Table as TableIcon
-} from 'lucide-react';
+} from '@/icons';
 import {
   getSalaryProfilesApi,
   bulkUpsertSalaryProfilesApi,

@@ -3,7 +3,7 @@
 import React, { useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { LogOut, MoreHorizontal, X } from 'lucide-react';
+import { LogOut, MoreHorizontal, X } from '@/icons';
 import { useDeveloperAccess } from '@/components/providers/DeveloperAccessProvider';
 import { getUserInfo, removeToken } from '@/lib/auth';
 import { NAV_ITEMS, filterNavItems, isTabItemActive, type NavItemConfig } from '@/config/navItems';

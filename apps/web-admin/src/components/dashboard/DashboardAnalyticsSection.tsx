@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { Activity, Disc, Gauge } from 'lucide-react';
+import { Activity, Disc, Gauge } from '@/icons';
 import { operationalFetch } from '@/lib/operationalCache';
 import { isAdminRole, getUnifiedEmployeeStatus } from '@/lib/trackingStatusUtils';
 import { EmployeeDetail } from '@/hooks/useRealtimeTracking';

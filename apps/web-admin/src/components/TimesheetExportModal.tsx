@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useId } from 'react';
-import { X, Calendar, Users, Building, Download, Loader2, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { X, Calendar, Users, Building, Download, Loader2, AlertCircle, CheckCircle2 } from '@/icons';
 import { authFetch } from '../lib/auth';
 import { downloadTimesheetExcel, TimesheetExportData } from '../lib/timesheetExporter';
 import { getTodayDateStringGMT7 } from '../lib/dateUtils';

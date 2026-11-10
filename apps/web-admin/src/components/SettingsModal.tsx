@@ -1,7 +1,7 @@
 'use client';
 import { useDeveloperAccess, devFetch } from './providers/DeveloperAccessProvider';
 
-import { X, Globe, Map, Shield, Server, Bell, Activity, Database, CheckCircle, RefreshCw } from 'lucide-react';
+import { X, Globe, Map, Shield, Server, Bell, Activity, Database, CheckCircle, RefreshCw } from '@/icons';
 import { useState, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { authFetch } from '@/lib/auth';

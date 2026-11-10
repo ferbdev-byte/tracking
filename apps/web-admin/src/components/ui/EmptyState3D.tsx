@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import dynamic from 'next/dynamic';
 import { useIllustrationMotion } from '@/hooks/useIllustrationMotion';
 import { useGfxQuality } from '../three/hooks/useGfxQuality';
-import { Box } from 'lucide-react';
+import { Box } from '@/icons';
 
 import { getIsBannerCanvasActive, subscribeBannerCanvas } from '../dashboard/NetworkTerrainHero';
 

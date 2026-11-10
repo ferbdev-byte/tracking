@@ -6,7 +6,7 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import Image from 'next/image';
 import { authFetch, getToken, getUserInfo } from '../../../lib/auth';
-import { ChevronLeft, ChevronRight, Calendar as CalendarIcon, Map as MapIcon, Edit, Upload, Phone, Mail, Briefcase, Building, Camera, Copy } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Calendar as CalendarIcon, Map as MapIcon, Edit, Upload, Phone, Mail, Briefcase, Building, Camera, Copy } from '@/icons';
 import { io, Socket } from 'socket.io-client';
 import styles from './RouteWorkspace.module.css';
 import { normalizeRoute, splitRoute, routeTimeLabel } from '../../../lib/routeTimeline';

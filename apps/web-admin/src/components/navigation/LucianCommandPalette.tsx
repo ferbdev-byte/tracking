@@ -10,7 +10,7 @@ import {
   RefreshCw,
   Bell,
   LogOut,
-} from 'lucide-react';
+} from '@/icons';
 import { getUserInfo, removeToken } from '@/lib/auth';
 import { operationalFetch, invalidateOperationalCache } from '@/lib/operationalCache';
 import { useToast } from '@/components/providers/ToastProvider';

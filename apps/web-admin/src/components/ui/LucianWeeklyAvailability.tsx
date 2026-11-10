@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { Calendar, Clock, RotateCcw, Save, Loader2, CheckCircle2, AlertCircle } from 'lucide-react';
+import { Calendar, Clock, RotateCcw, Save, Loader2, CheckCircle2, AlertCircle } from '@/icons';
 import { authFetch } from '@/lib/auth';
 import { useToast } from '@/components/providers/ToastProvider';
 import './lucian-109-avail.css';

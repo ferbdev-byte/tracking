@@ -9,7 +9,7 @@ import {
   Minus,
   Search,
   Info,
-} from 'lucide-react';
+} from '@/icons';
 import './lucian-184.css';
 
 export type PermissionLevel = 'FULL' | 'SCOPED' | 'VIEW' | 'NONE';

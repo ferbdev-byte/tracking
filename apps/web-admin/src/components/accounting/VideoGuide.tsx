@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Download, PlayCircle } from "lucide-react";
+import { Download, PlayCircle } from "@/icons";
 import { activeStep, clockLabel, groupsFor, lessonFromHash, lessonsFor, type VideoLesson } from "./videoGuideLogic";
 
 /**

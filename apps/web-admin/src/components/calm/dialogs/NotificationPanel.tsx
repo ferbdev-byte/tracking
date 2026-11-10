@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { RefreshCw, X } from 'lucide-react';
+import { RefreshCw, X } from '@/icons';
 import type { ChangelogItem } from '@/content/changelog';
 import { noticeAction, noticeGroup, type NoticeGroup } from '@/lib/notificationFeed';
 import './calm-dialogs.css';

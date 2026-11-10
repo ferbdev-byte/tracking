@@ -1,6 +1,6 @@
 'use client';
 
-import { Search, User, Activity, Settings, HelpCircle, LogOut, Home, MonitorSmartphone } from 'lucide-react';
+import { Search, User, Activity, Settings, HelpCircle, LogOut, Home, MonitorSmartphone } from '@/icons';
 import { useState, useRef, useEffect } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { getUserInfo, logoutCurrentSession } from '@/lib/auth';

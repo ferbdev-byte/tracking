@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Banknote, CalendarClock, ClipboardCheck, FilePen, FileText, HandCoins, Landmark, RefreshCw, Undo2, type LucideIcon } from "lucide-react";
+import { Banknote, CalendarClock, ClipboardCheck, FilePen, FileText, HandCoins, Landmark, RefreshCw, Undo2, type HubIcon } from "@/icons";
 import { buttonStyle, dateLabel, kinds, money, statuses } from "./types";
 import { payrollHref } from "./worklistLogic";
 import GuidePanel from "../guide/GuidePanel";
@@ -52,7 +52,7 @@ interface TaskResponse {
 }
 
 /** Visual accent per task group (colour family + icon) so each kind of work is recognisable at a glance. Purely presentational. */
-const GROUP_ACCENT: Record<string, [string, LucideIcon]> = {
+const GROUP_ACCENT: Record<string, [string, HubIcon]> = {
   REVIEW: ["blue", ClipboardCheck],
   ENTRY_ADJUSTMENT: ["violet", FilePen],
   PAYROLL_ADJUSTMENT_REVIEW: ["violet", FilePen],

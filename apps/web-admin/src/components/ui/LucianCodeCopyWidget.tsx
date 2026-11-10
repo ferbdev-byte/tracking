@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Copy, Check } from 'lucide-react';
+import { Copy, Check } from '@/icons';
 import { useToast } from '@/components/providers/ToastProvider';
 import { LucianCopyButton } from './LucianCopyButton';
 import './lucian-109.css';

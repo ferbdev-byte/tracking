@@ -29,7 +29,7 @@ import {
   FileCheck2,
   Clock3,
   CalendarX2,
-} from 'lucide-react';
+} from '@/icons';
 import { getUserInfo, canViewPayroll, canPreparePayroll } from '@/lib/auth';
 import {
   getPayrollPeriodDetail,

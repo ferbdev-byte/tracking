@@ -7,7 +7,7 @@ import dynamic from 'next/dynamic';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useRealtimeTracking, EmployeeDetail, LocationData } from '../hooks/useRealtimeTracking';
 import { useState, useEffect, useMemo, useCallback, memo, useRef } from 'react';
-import { Search, X, Users, MapPin, RefreshCw, Activity } from 'lucide-react';
+import { Search, X, Users, MapPin, RefreshCw, Activity } from '@/icons';
 import { useTrackingPrivacyClock } from '../hooks/useTrackingPrivacyClock';
 import { useGSAP, animateStagger } from '../lib/motion';
 import { getUserInfo } from '../lib/auth';

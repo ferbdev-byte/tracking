@@ -6,7 +6,7 @@ import { useFrame } from '@react-three/fiber';
 import { OrbitControls, Html } from '@react-three/drei';
 import SceneCanvas from '../three/SceneCanvas';
 import { Department, Team } from '../../lib/organizationApi';
-import { Building2, Users, Plus, Eye } from 'lucide-react';
+import { Building2, Users, Plus, Eye } from '@/icons';
 
 interface Organization3DGraphProps {
   organizationName?: string;

@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { AlertTriangle, Info, X } from 'lucide-react';
+import { AlertTriangle, Info, X } from '@/icons';
 import '@/components/calm/dialogs/calm-dialogs.css';
 
 interface ConfirmModalProps {

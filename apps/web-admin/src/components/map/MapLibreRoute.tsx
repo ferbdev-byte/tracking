@@ -24,7 +24,7 @@ import { getCompanyLocation } from '@/config/mapConfig';
 import { useRouteReplay } from '../../hooks/useRouteReplay';
 import { normalizeRoute, splitRoute } from '../../lib/routeTimeline';
 import RouteReplayControl from '../RouteReplayControl';
-import { Camera, AlertTriangle, RefreshCw } from 'lucide-react';
+import { Camera, AlertTriangle, RefreshCw } from '@/icons';
 import OfficeMarker from './OfficeMarker';
 
 export interface LocationRecord {

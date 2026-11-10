@@ -35,7 +35,7 @@ import {
   takeRequestedEntry,
   isAccountingOwner,
 } from "./AccountingShell";
-import { ArrowLeft, Check, FileText, Plus, RefreshCw, ShieldCheck, ArrowDownLeft, ArrowUpRight, HandCoins, Receipt, Wallet } from "lucide-react";
+import { ArrowLeft, Check, FileText, Plus, RefreshCw, ShieldCheck, ArrowDownLeft, ArrowUpRight, HandCoins, Receipt, Wallet } from "@/icons";
 import ContractLine from "./ContractLine";
 import {
   Entry,

@@ -11,7 +11,7 @@ const Module = require('module');
 const originalRequire = Module.prototype.require;
 Module.prototype.require = function (id: string) {
   if (id.endsWith('.css')) return {};
-  if (id === 'lucide-react') return new Proxy({}, { get: (_t, name) => (props: any) => React.createElement('svg', { 'data-icon': String(name), className: props?.className, 'aria-hidden': 'true' }) });
+  if (id === '@/icons') return new Proxy({}, { get: (_t, name) => (props: any) => React.createElement('svg', { 'data-icon': String(name), className: props?.className, 'aria-hidden': 'true' }) });
   if (id === 'next/link') return { __esModule: true, default: ({ href, children, ...rest }: any) => React.createElement('a', { href: typeof href === 'string' ? href : String(href), ...rest }, children) };
   if (id === 'next/image') return { __esModule: true, default: ({ src, alt, fill: _f, sizes: _s, ...rest }: any) => React.createElement('img', { src, alt, ...rest }) };
   if (id === 'next/navigation') return { usePathname: () => '/', useRouter: () => ({ push() {}, replace() {} }), useParams: () => ({ id: 'u1' }), useSearchParams: () => ({ get: () => null }) };

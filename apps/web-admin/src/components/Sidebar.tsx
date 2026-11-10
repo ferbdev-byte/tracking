@@ -7,7 +7,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { getUserInfo, authFetch, canViewHelp } from '../lib/auth';
 import { operationalFetch } from '../lib/operationalCache';
 import { useVisibilityInterval } from '../hooks/useVisibilityInterval';
-import { LayoutDashboard, ClipboardList, Users, Building2, LogOut, Radar, Image as ImageIcon, CalendarDays, BarChart2, BookOpen, History, Wallet, Globe, Activity, ShieldAlert } from 'lucide-react';
+import { LayoutDashboard, ClipboardList, Users, Building2, LogOut, Radar, Image as ImageIcon, CalendarDays, BarChart2, BookOpen, History, Wallet, Globe, Activity, ShieldAlert } from '@/icons';
 import { BRANDING } from '@/config/branding';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';

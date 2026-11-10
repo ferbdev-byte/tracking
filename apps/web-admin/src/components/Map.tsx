@@ -5,7 +5,7 @@ import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
 import { useEffect, useState, useCallback, memo } from 'react';
 import { getCompanyLocation } from '../config/mapConfig';
-import { Building2, Maximize2, MapPin, Layers, Satellite, Map as MapIcon } from 'lucide-react';
+import { Building2, Maximize2, MapPin, Layers, Satellite, Map as MapIcon } from '@/icons';
 import AnimatedEmployeeMarker from './AnimatedEmployeeMarker';
 import GeofenceLayer from './GeofenceLayer';
 

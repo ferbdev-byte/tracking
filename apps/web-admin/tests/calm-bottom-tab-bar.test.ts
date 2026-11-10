@@ -11,7 +11,7 @@ const Module = require('module');
 const originalRequire = Module.prototype.require;
 Module.prototype.require = function (id: string) {
   if (id.endsWith('.css')) return {};
-  if (id === 'lucide-react') return new Proxy({}, { get: (_t, name) => (props: any) => React.createElement('svg', { 'data-icon': String(name), className: props?.className, 'aria-hidden': 'true' }) });
+  if (id === '@/icons') return new Proxy({}, { get: (_t, name) => (props: any) => React.createElement('svg', { 'data-icon': String(name), className: props?.className, 'aria-hidden': 'true' }) });
   if (id === 'next/link') {
     return {
       __esModule: true,
@@ -24,7 +24,7 @@ Module.prototype.require = function (id: string) {
   if (id === '@/hooks/useVisibilityInterval') return { useVisibilityInterval: () => {} };
   return originalRequire.apply(this, arguments as any);
 };
-// navItems phải nạp SAU khi cài hook để icon trong NAV_ITEMS là stub (không phải lucide thật)
+// navItems phải nạp SAU khi cài hook để icon trong NAV_ITEMS là stub (không phải icon thật)
 const { NAV_ITEMS, filterNavItems } = require('../src/config/navItems') as {
   NAV_ITEMS: NavItemConfig[];
   filterNavItems: (items: NavItemConfig[], role: string | null, dev: boolean) => NavItemConfig[];

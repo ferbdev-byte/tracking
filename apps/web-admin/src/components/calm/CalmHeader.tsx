@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { roleLabel } from './roleLabel';
 import { usePathname, useRouter } from 'next/navigation';
-import { Activity, HelpCircle, Home, LogOut, MonitorSmartphone, Search, Settings } from 'lucide-react';
+import { Activity, HelpCircle, Home, LogOut, MonitorSmartphone, Search, Settings } from '@/icons';
 import { getUserInfo, logoutCurrentSession } from '@/lib/auth';
 import NotificationCenter from '@/components/NotificationCenter';
 import MySessionsDialog from '@/components/MySessionsDialog';

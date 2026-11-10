@@ -1,6 +1,6 @@
 'use client';
 
-import { X, BookOpen, Mail, ShieldCheck } from 'lucide-react';
+import { X, BookOpen, Mail, ShieldCheck } from '@/icons';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';

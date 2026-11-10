@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { AlertCircle, CheckCircle2, ArrowRight, Undo2, CalendarClock, ShieldAlert, Loader2, Clock } from 'lucide-react';
+import { AlertCircle, CheckCircle2, ArrowRight, Undo2, CalendarClock, ShieldAlert, Loader2, Clock } from '@/icons';
 import { authFetch } from '@/lib/auth';
 import { useToast } from '@/components/providers/ToastProvider';
 import './lucian-110-conflict.css';

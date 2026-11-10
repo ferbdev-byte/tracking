@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { X, MapPin, Clock, Briefcase, Users, CheckCircle2, AlertTriangle, Camera, Play, Calendar, Info } from 'lucide-react';
+import { X, MapPin, Clock, Briefcase, Users, CheckCircle2, AlertTriangle, Camera, Play, Calendar, Info } from '@/icons';
 import Link from 'next/link';
 import { EmployeeDetail } from '../hooks/useRealtimeTracking';
 import { getTodayDateStringGMT7 } from '../lib/dateUtils';

@@ -1,7 +1,7 @@
 import React from 'react';
 import './calm-hr.css';
 import '../accent';
-import { Timer, BadgeCheck, Moon, CalendarOff } from 'lucide-react';
+import { Timer, BadgeCheck, Moon, CalendarOff } from '@/icons';
 
 export interface ReportOverview {
   totalWorkHours: number;

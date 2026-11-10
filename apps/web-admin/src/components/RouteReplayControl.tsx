@@ -1,5 +1,5 @@
 'use client';
-import { Play, Pause, RotateCcw, Maximize2 } from 'lucide-react';
+import { Play, Pause, RotateCcw, Maximize2 } from '@/icons';
 import { RoutePoint, routeTimeLabel } from '../lib/routeTimeline';
 import './calm/dashboard/calm-dashboard.css';
 export interface RouteReplayControlProps {

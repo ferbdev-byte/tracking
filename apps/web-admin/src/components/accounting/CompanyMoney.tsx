@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { ChevronRight, Landmark, RefreshCw } from "lucide-react";
+import { ChevronRight, Landmark, RefreshCw } from "@/icons";
 import { authFetch, getToken } from "@/lib/auth";
 import { buttonStyle, inputStyle, primaryStyle, today } from "./types";
 import { errorWithFix } from "../guide/errorCatalog";

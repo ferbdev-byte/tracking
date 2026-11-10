@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useId } from 'react';
-import { ShieldCheck, MapPin, Clock, Camera, ExternalLink, X } from 'lucide-react';
+import { ShieldCheck, MapPin, Clock, Camera, ExternalLink, X } from '@/icons';
 import { Chip } from '../calm/Chip';
 import './lucian-187.css';
 

@@ -2,7 +2,7 @@
 
 import React, { type RefObject } from 'react';
 import Link from 'next/link';
-import { Building2, Check, Database, KeyRound, Lock, Power, Search, ShieldAlert, Trash2, UserPlus, Users } from 'lucide-react';
+import { Building2, Check, Database, KeyRound, Lock, Power, Search, ShieldAlert, Trash2, UserPlus, Users } from '@/icons';
 import { ASSIGNABLE_ROLE_OPTIONS, ROLE_FILTER_OPTIONS, STATUS_FILTER_OPTIONS, accountDepartmentTeam, accountInitials, formatViDate, isAdminLikeRole, resolveAvatarUrl, roleDisplayText, roleHint, type Account, type AccountsTab } from './accountsLogic';
 import { ButtonTabs, tabPanelProps } from './ButtonTabs';
 import { FormDrawer } from './FormDrawer';

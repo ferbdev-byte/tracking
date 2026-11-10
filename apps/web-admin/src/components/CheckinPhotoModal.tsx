@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
-import { Image as ImageIcon, AlertCircle, RefreshCw, Loader2 } from 'lucide-react';
+import { Image as ImageIcon, AlertCircle, RefreshCw, Loader2 } from '@/icons';
 import { authFetch } from '../lib/auth';
 import Image from 'next/image';
 import { useGSAP, animateModalEnter, gsap, isReducedMotion } from '../lib/motion';

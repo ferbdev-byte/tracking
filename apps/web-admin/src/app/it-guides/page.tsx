@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { Download } from 'lucide-react';
+import { Download } from '@/icons';
 import { authFetch, getUserInfo } from '@/lib/auth';
 import { StateBlock } from '@/components/calm/StateBlock';
 import { SysHead } from '@/components/calm/sys/SysHead';

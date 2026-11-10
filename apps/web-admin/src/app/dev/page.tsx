@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { RotateCcw } from 'lucide-react';
+import { RotateCcw } from '@/icons';
 import { devFetch, useDeveloperAccess } from '@/components/providers/DeveloperAccessProvider';
 import { Chip } from '@/components/calm/Chip';
 import { Drawer } from '@/components/calm/Drawer';

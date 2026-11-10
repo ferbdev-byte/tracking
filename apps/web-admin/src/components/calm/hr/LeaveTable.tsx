@@ -1,5 +1,5 @@
 import React from 'react';
-import { Check, X } from 'lucide-react';
+import { Check, X } from '@/icons';
 import { Chip } from '../Chip';
 import { isoDay, leaveStatusLabel, leaveStatusTone, leaveTypeLabel, type LeaveRequest } from './hrShared';
 import './calm-hr.css';

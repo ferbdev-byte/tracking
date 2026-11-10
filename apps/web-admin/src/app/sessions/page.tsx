@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { getUserInfo } from '@/lib/auth';
 import { devFetch as authFetch } from '@/components/providers/DeveloperAccessProvider';
 import { useToast } from '@/components/providers/ToastProvider';
-import { LogOut, RefreshCw, Search, Clock, MapPin, X, Shield } from 'lucide-react';
+import { LogOut, RefreshCw, Search, Clock, MapPin, X, Shield } from '@/icons';
 import { StateBlock } from '@/components/calm/StateBlock';
 import { Chip } from '@/components/calm/Chip';
 import { SysHead } from '@/components/calm/sys/SysHead';

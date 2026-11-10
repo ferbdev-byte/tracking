@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';
 import gsap from 'gsap';
 import { setToken } from '../../lib/auth';
-import { Lock, User, AlertCircle, ShieldCheck } from 'lucide-react';
+import { Lock, User, AlertCircle, ShieldCheck } from '@/icons';
 import ScrambleText from '../../components/fx/ScrambleText';
 import AnimatedLogo from '../../components/login/AnimatedLogo';
 import SciFiInput from '../../components/login/SciFiInput';

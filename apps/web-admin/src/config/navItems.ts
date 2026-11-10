@@ -14,7 +14,7 @@ import {
   Activity,
   ShieldAlert,
   Globe,
-} from 'lucide-react';
+} from '@/icons';
 import { canUseWebAdmin, canViewHelp } from '@/lib/auth';
 
 /**

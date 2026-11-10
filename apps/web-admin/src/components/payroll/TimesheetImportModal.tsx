@@ -15,7 +15,7 @@ import {
   Check,
   RefreshCw,
   HelpCircle
-} from 'lucide-react';
+} from '@/icons';
 import { parseTimesheetFile, ParsedTimesheetResult, ParsedTimesheetRow } from '@/lib/timesheetParser';
 import {
   importTimesheetApi,

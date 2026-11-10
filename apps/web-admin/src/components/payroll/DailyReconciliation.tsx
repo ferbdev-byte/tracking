@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
-import { Search, ChevronLeft, ChevronRight, Calendar as CalendarIcon, Filter, ChevronRight as ArrowRight, FileSpreadsheet } from 'lucide-react';
+import { Search, ChevronLeft, ChevronRight, Calendar as CalendarIcon, Filter, ChevronRight as ArrowRight, FileSpreadsheet } from '@/icons';
 import { authFetch } from '@/lib/auth';
 import { getTodayDateStringGMT7 } from '@/lib/dateUtils';
 import TimesheetExportModal from '@/components/TimesheetExportModal';

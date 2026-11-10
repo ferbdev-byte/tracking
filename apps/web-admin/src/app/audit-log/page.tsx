@@ -4,7 +4,7 @@ import { useSurfaceMotion } from '@/hooks/useSurfaceMotion';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { authFetch, getUserInfo } from '@/lib/auth';
-import { RotateCcw, ChevronRight, Loader2 } from 'lucide-react';
+import { RotateCcw, ChevronRight, Loader2 } from '@/icons';
 import AuditLogDetailDrawer from '@/components/AuditLogDetailDrawer';
 import { LucianAuditTableSkeleton } from '@/components/ui/LucianBloomSkeleton';
 import LucianEmptySearchState from '@/components/ui/LucianEmptySearchState';

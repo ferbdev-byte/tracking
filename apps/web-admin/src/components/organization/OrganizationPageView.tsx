@@ -2,7 +2,7 @@
 
 import React, { type RefObject } from 'react';
 import Link from 'next/link';
-import { Building2, ChevronRight, Edit2, FolderTree, Layers, Plus, RefreshCw, Search, ShieldCheck, Trash2, UserPlus, Users, UserCheck, History } from 'lucide-react';
+import { Building2, ChevronRight, Edit2, FolderTree, Layers, Plus, RefreshCw, Search, ShieldCheck, Trash2, UserPlus, Users, UserCheck, History } from '@/icons';
 import { ORG_SOURCES, ORG_SOURCE_LABEL, assigneeInitials, candidateOptionLabel, departmentInitials, describeAssignment, filterDepartments, formatViDate, getTeamsForDepartment, getUsersForDepartment, getUsersForTeam, isDepartmentExpanded, managerNamesForDepartment, managerNamesForTeam, sourceStateLabel, sourceStateTone, userTeamLabel, type OrgSourceStatus } from './organizationLogic';
 import { Chip } from '@/components/calm/Chip';
 import { ButtonTabs, tabPanelProps } from '@/components/calm/org/ButtonTabs';

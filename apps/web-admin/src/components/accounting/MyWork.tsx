@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import React, { useCallback, useEffect, useState } from "react";
-import { ArrowDownLeft, ArrowUpRight, HandCoins, Receipt, FileUp, Banknote, RefreshCw, Wallet, ArrowLeftRight, FileWarning, CalendarClock } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, HandCoins, Receipt, FileUp, Banknote, RefreshCw, Wallet, ArrowLeftRight, FileWarning, CalendarClock } from "@/icons";
 import { authFetch, getToken, getUserInfo } from "@/lib/auth";
 import { money, dateLabel, today, buttonStyle, primaryStyle, kinds, type Entry, type Summary, type Module } from "./types";
 import { errorWithFix } from "../guide/errorCatalog";

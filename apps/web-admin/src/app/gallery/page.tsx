@@ -2,7 +2,7 @@
 import { useSurfaceMotion } from '@/hooks/useSurfaceMotion';
 
 import { useState, useEffect, useRef } from 'react';
-import { Camera, User, Calendar, Clock, ChevronRight, ChevronLeft, Search } from 'lucide-react';
+import { Camera, User, Calendar, Clock, ChevronRight, ChevronLeft, Search } from '@/icons';
 import { useRouter } from 'next/navigation';
 import { authFetch, getUserInfo } from '@/lib/auth';
 import Image from 'next/image';

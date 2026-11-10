@@ -20,7 +20,7 @@ import {
   isValidLongitude,
   LngLatTuple,
 } from '../../lib/geoUtils';
-import { Building2, Maximize2, MapPin, AlertTriangle, Layers, Satellite, Map as MapIcon } from 'lucide-react';
+import { Building2, Maximize2, MapPin, AlertTriangle, Layers, Satellite, Map as MapIcon } from '@/icons';
 import OfficeMarker from './OfficeMarker';
 import type { StyleSpecification } from 'maplibre-gl';
 

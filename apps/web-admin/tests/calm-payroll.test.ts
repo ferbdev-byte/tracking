@@ -17,7 +17,7 @@ const Module = require('module');
 const originalRequire = Module.prototype.require;
 Module.prototype.require = function (id: string) {
   if (id.endsWith('.css')) return {};
-  if (id === 'lucide-react') return new Proxy({}, { get: (_t, name) => (props: any) => React.createElement('svg', { 'data-icon': String(name), 'aria-hidden': 'true', className: props?.className }) });
+  if (id === '@/icons') return new Proxy({}, { get: (_t, name) => (props: any) => React.createElement('svg', { 'data-icon': String(name), 'aria-hidden': 'true', className: props?.className }) });
   if (id === 'next/link') return { __esModule: true, default: ({ href, children, ...rest }: any) => React.createElement('a', { href: String(href), ...rest }, children) };
   if (id === 'next/navigation') return { usePathname: () => '/timesheets', useRouter: () => ({ push() {}, replace() {} }), useSearchParams: () => search, useParams: () => ({ id: 'p1' }) };
   if (id === 'next/dynamic') return { __esModule: true, default: (_loader: any, opts?: any) => () => React.createElement('div', { 'data-dynamic': '1' }, opts?.loading ? opts.loading() : null) };

@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import { BookOpen, X } from "lucide-react";
+import { BookOpen, X } from "@/icons";
 import { getUserInfo } from "@/lib/auth";
 import { topicById } from "./guideContent";
 import { guideKey, hasNewerVersion, shouldAutoOpen, writeRecord, StorageLike } from "./guideState";

@@ -1,5 +1,5 @@
 import { memo, useMemo, useState } from 'react';
-import { MapPin, Clock, ChevronDown, ChevronRight } from 'lucide-react';
+import { MapPin, Clock, ChevronDown, ChevronRight } from '@/icons';
 import { EmployeeDetail } from '../../hooks/useRealtimeTracking';
 import { Geofence, findGeofenceForPoint } from '../../lib/geoUtils';
 import { EmployeeAvatar } from './DashboardUI';

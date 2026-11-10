@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { AlertTriangle, ShieldAlert, History, Loader2 } from 'lucide-react';
+import { AlertTriangle, ShieldAlert, History, Loader2 } from '@/icons';
 import './lucian-110.css';
 
 interface LucianAuditConfirmModalProps {

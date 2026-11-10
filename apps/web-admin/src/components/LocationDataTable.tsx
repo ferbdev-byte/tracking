@@ -10,7 +10,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { Loader2 } from 'lucide-react';
+import { Loader2 } from '@/icons';
 import { Chip, type ChipTone } from './calm/Chip';
 import { StateBlock } from './calm/StateBlock';
 import './calm/dashboard/calm-dashboard.css';

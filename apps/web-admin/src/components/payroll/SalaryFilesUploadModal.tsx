@@ -14,7 +14,7 @@ import {
   RefreshCw,
   Trash2,
   Check
-} from 'lucide-react';
+} from '@/icons';
 import {
   PayrollSlipItem,
   UploadSalaryFilesResult,

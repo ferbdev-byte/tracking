@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useId, useRef } from 'react';
-import { X } from 'lucide-react';
+import { X } from '@/icons';
 import './calm-hr.css';
 
 export interface HrDialogProps {

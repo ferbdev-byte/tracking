@@ -14,7 +14,7 @@ import {
   Radio,
   Navigation,
   ExternalLink
-} from 'lucide-react';
+} from '@/icons';
 import { EmployeeDetail } from '../../hooks/useRealtimeTracking';
 import { Geofence, findGeofenceForPoint } from '../../lib/geoUtils';
 import { authFetch } from '../../lib/auth';

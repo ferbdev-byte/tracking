@@ -1,5 +1,5 @@
 import React from 'react';
-import { Clock3, CheckCircle2, Layers } from 'lucide-react';
+import { Clock3, CheckCircle2, Layers } from '@/icons';
 import './calm-hr.css';
 import '../accent';
 

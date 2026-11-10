@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { Camera, MapPin } from 'lucide-react';
+import { Camera, MapPin } from '@/icons';
 import { StatusDot } from './DashboardUI';
 import { EmployeeDetail } from '../../hooks/useRealtimeTracking';
 import { Geofence, findGeofenceForPoint } from '../../lib/geoUtils';

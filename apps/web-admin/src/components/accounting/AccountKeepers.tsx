@@ -1,6 +1,6 @@
 "use client";
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { KeyRound, Landmark, UserRound } from "lucide-react";
+import { KeyRound, Landmark, UserRound } from "@/icons";
 import { authFetch, getToken, getUserInfo } from "@/lib/auth";
 import { getCandidateUsers } from "@/lib/organizationApi";
 import { dateLabel, today, inputStyle, buttonStyle, primaryStyle, dangerStyle } from "./types";

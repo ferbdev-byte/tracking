@@ -5,7 +5,7 @@ import React, { useEffect, useMemo, useState, useSyncExternalStore, useRef } fro
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { CalendarDays, Banknote, ArrowRight, Download, RefreshCw, Users, AlertTriangle } from 'lucide-react';
+import { CalendarDays, Banknote, ArrowRight, Download, RefreshCw, Users, AlertTriangle } from '@/icons';
 import { authFetch, getUserInfo, canViewPayroll } from '@/lib/auth';
 import { getTodayDateStringGMT7 } from '@/lib/dateUtils';
 import type { TimesheetExportData, TimesheetDetailItem } from '@/lib/timesheetExporter';

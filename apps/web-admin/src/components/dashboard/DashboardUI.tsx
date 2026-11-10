@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { AlertTriangle, WifiOff, RefreshCw, ChevronRight } from 'lucide-react';
+import { AlertTriangle, WifiOff, RefreshCw, ChevronRight } from '@/icons';
 import { EmployeeDetail } from '../../hooks/useRealtimeTracking';
 import { Chip } from '../calm/Chip';
 import { StateBlock } from '../calm/StateBlock';

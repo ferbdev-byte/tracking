@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Search } from 'lucide-react';
+import { Search } from '@/icons';
 import { filterReportRows, needsReportReview, ReportRow, ReportSort, ReviewFilter } from '../../lib/reportReview';
 import '../calm/hr/calm-hr.css';
 

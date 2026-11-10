@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { Eye, EyeOff } from 'lucide-react';
+import { Eye, EyeOff } from '@/icons';
 import ScrambleText from '../fx/ScrambleText';
 import { useGfxQuality } from '../three/hooks/useGfxQuality';
 import { useReducedMotion } from '../three/hooks/useReducedMotion';

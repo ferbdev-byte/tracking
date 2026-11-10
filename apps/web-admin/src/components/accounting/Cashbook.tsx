@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
-import { AlertTriangle, ArrowLeftRight, Landmark, Scale } from "lucide-react";
+import { AlertTriangle, ArrowLeftRight, Landmark, Scale } from "@/icons";
 import { authFetch, getToken, getUserInfo } from "@/lib/auth";
 import { useSocket } from "@/components/providers/SocketProvider";
 import { StateBlock } from "../calm/StateBlock";

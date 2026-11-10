@@ -6,7 +6,7 @@ import { useState, useEffect, useMemo, useRef } from 'react';
 import { authFetch, getUserInfo } from '../../lib/auth';
 import { operationalFetch, peekOperationalCache } from '../../lib/operationalCache';
 import { useVisibilityInterval } from '../../hooks/useVisibilityInterval';
-import { Search, AlertTriangle, X } from 'lucide-react';
+import { Search, AlertTriangle, X } from '@/icons';
 import ConfirmModal from '../../components/ConfirmModal';
 import { useToast } from '../../components/providers/ToastProvider';
 import LeaveCalendar from '@/components/LeaveCalendar';

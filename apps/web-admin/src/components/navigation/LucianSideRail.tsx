@@ -21,7 +21,7 @@ import {
   LogOut,
   Banknote,
   FileSpreadsheet,
-} from 'lucide-react';
+} from '@/icons';
 import { getUserInfo, canViewHelp, removeToken } from '@/lib/auth';
 import { operationalFetch } from '@/lib/operationalCache';
 import { useVisibilityInterval } from '@/hooks/useVisibilityInterval';

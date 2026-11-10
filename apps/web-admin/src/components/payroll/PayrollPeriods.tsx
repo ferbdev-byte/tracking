@@ -3,7 +3,7 @@ import { useSurfaceMotion } from '@/hooks/useSurfaceMotion';
 
 import React, { useState, useEffect, useMemo, useSyncExternalStore, useRef, useId } from 'react';
 import { useRouter } from 'next/navigation';
-import { Plus, Search, Filter, ChevronRight, ChevronDown, AlertCircle, X, FileSpreadsheet } from 'lucide-react';
+import { Plus, Search, Filter, ChevronRight, ChevronDown, AlertCircle, X, FileSpreadsheet } from '@/icons';
 import { getUserInfo } from '@/lib/auth';
 import {
   getPayrollPeriods,

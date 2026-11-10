@@ -13,7 +13,7 @@ const originalRequire = Module.prototype.require;
 const authCalls: any[] = [];
 Module.prototype.require = function (id: string) {
   if (id.endsWith('.css')) return {};
-  if (id === 'lucide-react') return new Proxy({}, { get: (_t, name) => (props: any) => React.createElement('svg', { 'data-icon': String(name), className: props?.className, 'aria-hidden': 'true' }) });
+  if (id === '@/icons') return new Proxy({}, { get: (_t, name) => (props: any) => React.createElement('svg', { 'data-icon': String(name), className: props?.className, 'aria-hidden': 'true' }) });
   if (id === 'next/link') {
     return { __esModule: true, default: ({ href, children, ...rest }: any) => React.createElement('a', { href: typeof href === 'string' ? href : String(href), ...rest }, children) };
   }

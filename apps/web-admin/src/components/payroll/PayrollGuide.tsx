@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from 'react';
-import { BookOpen, ChevronLeft, ChevronRight, X, ZoomIn, ZoomOut } from 'lucide-react';
+import { BookOpen, ChevronLeft, ChevronRight, X, ZoomIn, ZoomOut } from '@/icons';
 import { getUserInfo } from '@/lib/auth';
 import { useGSAP, animateModalEnter } from '@/lib/motion';
 import rawGuides from './payrollGuideContent.json';

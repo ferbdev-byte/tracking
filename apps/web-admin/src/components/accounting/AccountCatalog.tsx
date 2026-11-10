@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useCallback, useEffect, useId, useState } from "react";
-import { BookOpen, Plus } from "lucide-react";
+import { BookOpen, Plus } from "@/icons";
 import { authFetch, getToken, getUserInfo } from "@/lib/auth";
 import { money, inputStyle, buttonStyle, primaryStyle, dateLabel } from "./types";
 import { errorWithFix } from "../guide/errorCatalog";

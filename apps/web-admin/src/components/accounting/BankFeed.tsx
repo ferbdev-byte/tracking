@@ -3,7 +3,7 @@ import Link from "next/link";
 import React, { useCallback, useEffect, useId, useRef, useState } from "react";
 import {
   ArrowDownLeft, ArrowLeftRight, Banknote, HandCoins, Landmark, Paperclip, PiggyBank, Receipt, RefreshCw, ShoppingCart, Sparkles, Undo2,
-} from "lucide-react";
+} from "@/icons";
 import { authFetch, getToken } from "@/lib/auth";
 import { dateLabel, buttonStyle, primaryStyle, inputStyle } from "./types";
 import { ACCEPT, prepareForUpload } from "./phonePhoto";

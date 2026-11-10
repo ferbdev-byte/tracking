@@ -11,7 +11,7 @@ import {
   NotebookPen,
   PlayCircle,
   Settings,
-} from "lucide-react";
+} from "@/icons";
 import { Chip } from "../calm/Chip";
 import { StateBlock } from "../calm/StateBlock";
 import { getUserInfo } from "@/lib/auth";

@@ -10,7 +10,7 @@ import {
   CheckCircle2,
   Sparkles,
   Info
-} from 'lucide-react';
+} from '@/icons';
 import {
   PayrollSlipItem,
   PayrollItemDetail,

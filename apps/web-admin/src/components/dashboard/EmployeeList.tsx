@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { AlertTriangle, Users } from 'lucide-react';
+import { AlertTriangle, Users } from '@/icons';
 import { EmployeeDetail, LocationData } from '../../hooks/useRealtimeTracking';
 import { EmployeeRow, EmptyState } from './DashboardUI';
 import { LucianEmployeeListSkeleton } from '../ui/LucianBloomSkeleton';

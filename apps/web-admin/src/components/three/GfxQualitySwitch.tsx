@@ -3,7 +3,7 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useGfxQuality } from './hooks/useGfxQuality';
 import { GfxSetting } from '@/lib/gfx';
-import { Sparkles, EyeOff, Zap, Sliders, Check, ChevronUp } from 'lucide-react';
+import { Sparkles, EyeOff, Zap, Sliders, Check, ChevronUp } from '@/icons';
 import '@/components/calm/dialogs/calm-dialogs.css';
 
 interface GfxQualitySwitchProps {

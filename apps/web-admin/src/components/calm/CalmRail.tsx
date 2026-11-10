@@ -3,7 +3,7 @@
 import React, { useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { ChevronLeft, LogOut, Search } from 'lucide-react';
+import { ChevronLeft, LogOut, Search } from '@/icons';
 import { useDeveloperAccess } from '@/components/providers/DeveloperAccessProvider';
 import { getUserInfo, removeToken } from '@/lib/auth';
 import { BRANDING } from '@/config/branding';

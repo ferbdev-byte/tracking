@@ -1,6 +1,6 @@
 "use client";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Check, RefreshCw, Search } from "lucide-react";
+import { Check, RefreshCw, Search } from "@/icons";
 import { authFetch, getToken } from "@/lib/auth";
 import { Chip } from "../calm/Chip";
 import { StateBlock } from "../calm/StateBlock";

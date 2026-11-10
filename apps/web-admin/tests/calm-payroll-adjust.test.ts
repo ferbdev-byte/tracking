@@ -30,7 +30,7 @@ const originalRequire = Module.prototype.require;
 Module.prototype.require = function (id: string) {
   if (id.endsWith('.css')) return {};
   if (id === 'react' && (useShim || /WorkPayWorkspace/.test(this.filename || ''))) return useShim ? shim : { ...React, default: { ...React, useSyncExternalStore: (_s: any, get: any) => get() }, useSyncExternalStore: (_s: any, get: any) => get() };
-  if (id === 'lucide-react') return new Proxy({}, { get: (_t, name) => () => React.createElement('svg', { 'data-icon': String(name), 'aria-hidden': 'true' }) });
+  if (id === '@/icons') return new Proxy({}, { get: (_t, name) => () => React.createElement('svg', { 'data-icon': String(name), 'aria-hidden': 'true' }) });
   if (id === 'next/link') return { __esModule: true, default: ({ href, children, ...rest }: any) => React.createElement('a', { href: String(href), ...rest }, children) };
   if (id === 'next/navigation') return { usePathname: () => '/timesheets', useRouter: () => ({ push() {}, replace() {} }), useSearchParams: () => search };
   if (id === 'next/dynamic') return { __esModule: true, default: () => () => React.createElement('div', { 'data-dynamic': '1' }) };

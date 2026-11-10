@@ -32,7 +32,7 @@ import {
   Info,
   X,
   Menu,
-} from 'lucide-react';
+} from '@/icons';
 import { getUserInfo, canViewHelp } from '@/lib/auth';
 import { reportSearchText } from '@/lib/reportReview';
 import { WORKSPACE_HELP } from '@/content/workspaceHelp';

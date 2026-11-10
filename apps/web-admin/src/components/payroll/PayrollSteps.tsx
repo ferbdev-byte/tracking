@@ -1,6 +1,6 @@
 'use client';
 import React from 'react';
-import { Check, FileSpreadsheet, FileCheck2, ShieldCheck, Banknote, RotateCcw } from 'lucide-react';
+import { Check, FileSpreadsheet, FileCheck2, ShieldCheck, Banknote, RotateCcw } from '@/icons';
 import { periodSteps, REVOKED_COLOUR, STEPS, STEP_ORDER, type PeriodFacts, type StepId } from './workPayTabs';
 
 const ICON: Record<StepId, React.ElementType> = { import: FileSpreadsheet, prepare: FileCheck2, publish: ShieldCheck, pay: Banknote };

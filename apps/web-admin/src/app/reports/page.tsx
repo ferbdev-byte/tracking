@@ -19,7 +19,7 @@ import {
   Building2,
   Layers,
   FileText,
-} from 'lucide-react';
+} from '@/icons';
 import dynamic from 'next/dynamic';
 import { useToast } from '../../components/providers/ToastProvider';
 import { LucianPeriodSegmented } from '../../components/ui/LucianPeriodSegmented';

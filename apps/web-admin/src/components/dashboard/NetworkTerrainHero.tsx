@@ -7,7 +7,7 @@ import SceneCanvas from '../three/SceneCanvas';
 import { useGfxQuality } from '../three/hooks/useGfxQuality';
 import { useReducedMotion } from '../three/hooks/useReducedMotion';
 import ScrambleText from '../fx/ScrambleText';
-import { ChevronUp, ChevronDown } from 'lucide-react';
+import { ChevronUp, ChevronDown } from '@/icons';
 import '../calm/dashboard/calm-dashboard.css';
 import VisualGuide from '../guide/VisualGuide';
 

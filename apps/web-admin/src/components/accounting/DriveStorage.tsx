@@ -1,6 +1,6 @@
 "use client";
 import React, { useCallback, useEffect, useState } from "react";
-import { Cloud, HardDrive } from "lucide-react";
+import { Cloud, HardDrive } from "@/icons";
 import { authFetch, getToken, getUserInfo } from "@/lib/auth";
 import { buttonStyle, primaryStyle, dangerStyle } from "./types";
 import { Chip } from "../calm/Chip";
