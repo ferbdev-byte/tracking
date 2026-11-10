@@ -1,4 +1,4 @@
-// Regenerates the Bảo Long Hub web icons from one mark (a hub with three points on a ring), white on the Hub teal #0F766E:
+// Regenerates the Bảo Long Scrap Hub web icons from one mark (a hub with three points on a ring), white on the Hub teal #0F766E:
 //   apps/web-admin/src/app/icon.svg (browser tab), apps/web-admin/src/app/apple-icon.png (180),
 //   apps/web-admin/public/icons/app-192.png and app-512.png (home-screen icons, full bleed so a phone may round or mask them).
 // Rasterised with headless Chrome/Edge, so it needs no image module. Run from the repo root: node scripts/generate-hub-brand.cjs

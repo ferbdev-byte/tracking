@@ -29,7 +29,7 @@ export default function AppDownload() {
     <section className="calm-login-apps" aria-labelledby="login-apps-h">
       <h2 id="login-apps-h" className="calm-login-apps-h">Ứng dụng điện thoại cho nhân viên</h2>
       <div className="calm-login-apps-row">
-        <a className="calm-login-app" href={ANDROID_APK.url} aria-label={`Tải app Bảo Long Hub cho Android, bản ${ANDROID_APK.version}, ${ANDROID_APK.size}`}>
+        <a className="calm-login-app" href={ANDROID_APK.url} aria-label={`Tải app Bảo Long Scrap Hub cho Android, bản ${ANDROID_APK.version}, ${ANDROID_APK.size}`}>
           <AndroidMark />
           <span className="calm-login-app-text">
             <span className="calm-login-app-small">Tải cho</span>
@@ -37,7 +37,7 @@ export default function AppDownload() {
           </span>
         </a>
         {IOS_TESTFLIGHT_URL ? (
-          <a className="calm-login-app" href={IOS_TESTFLIGHT_URL} target="_blank" rel="noopener noreferrer" aria-label="Cài app Bảo Long Hub cho iPhone qua TestFlight">
+          <a className="calm-login-app" href={IOS_TESTFLIGHT_URL} target="_blank" rel="noopener noreferrer" aria-label="Cài app Bảo Long Scrap Hub cho iPhone qua TestFlight">
             <AppleMark />
             <span className="calm-login-app-text">
               <span className="calm-login-app-small">Cài cho</span>

@@ -142,7 +142,7 @@ export default function WelcomeOverlay() {
         </h2>
 
         <p className="calm-welcome-sub">
-          Khởi tạo Bảo Long Hub · Sẵn sàng
+          Khởi tạo Bảo Long Scrap Hub · Sẵn sàng
         </p>
 
         <span className="calm-welcome-hint">

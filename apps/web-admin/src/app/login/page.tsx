@@ -28,7 +28,7 @@ const CommandCenterGlobeCanvas = dynamic(
 );
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
-const ROLE_DENIED_MESSAGE = 'Bạn không có quyền truy cập Bảo Long Hub';
+const ROLE_DENIED_MESSAGE = 'Bạn không có quyền truy cập Bảo Long Scrap Hub';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -166,7 +166,7 @@ export default function LoginPage() {
             <div>
               <div className="calm-login-brand-name">
                 <ScrambleText
-                  text="Bảo Long Hub"
+                  text="Bảo Long Scrap Hub"
                   loop={false}
                   duration={1200}
                   monospace={false}
@@ -280,7 +280,7 @@ export default function LoginPage() {
           <AppDownload />
 
           {/* Footer (SH-044) */}
-          <p className="calm-login-footer">Bảo Long Hub · Chỉ dành cho Quản trị viên</p>
+          <p className="calm-login-footer">Bảo Long Scrap Hub · Chỉ dành cho Quản trị viên</p>
         </div>
 
         {/* Right: Mission status readout (Desktop only, SH-043) */}

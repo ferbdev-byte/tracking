@@ -1,6 +1,6 @@
 module.exports = ({ config }) => ({
   ...config,
-  name: "FieldPulse",
+  name: "BLS HUB",
   slug: "mobile",
   version: "1.0.6",
   orientation: "portrait",

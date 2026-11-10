@@ -352,7 +352,7 @@ export function SettingsModalView({
                 <div className="calm-dlg-row">
                   <div className="calm-dlg-row-main">
                     <div className="calm-dlg-row-title">Push Notifications (Expo Mobile)</div>
-                    <div className="calm-dlg-row-desc">Gửi thông báo tới thiết bị đã cài đặt ứng dụng di động Bảo Long Hub.</div>
+                    <div className="calm-dlg-row-desc">Gửi thông báo tới thiết bị đã cài đặt ứng dụng di động Bảo Long Scrap Hub.</div>
                   </div>
                   <span className="calm-dlg-chip calm-dlg-chip--ok">Tự động</span>
                   <span className="calm-dlg-chip calm-dlg-chip--mute">Theo quyền thiết bị</span>

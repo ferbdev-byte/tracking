@@ -181,7 +181,7 @@ export function CommandPaletteView({
             <span><span className="u046-kbd u046-hint-key" aria-hidden="true">↵</span> Mở</span>
             <span><span className="u046-kbd u046-hint-key" aria-hidden="true">Esc</span> Đóng</span>
           </div>
-          <span className="u046-footer-brand">Bảo Long Hub Quick Command</span>
+          <span className="u046-footer-brand">Bảo Long Scrap Hub Quick Command</span>
         </div>
       </div>
     </div>

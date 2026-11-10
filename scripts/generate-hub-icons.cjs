@@ -1,4 +1,4 @@
-// Regenerates the Bảo Long Hub icon set (apps/web-admin/src/icons/generated.tsx) from the Phosphor Icons SVG assets (MIT licence).
+// Regenerates the Bảo Long Scrap Hub icon set (apps/web-admin/src/icons/generated.tsx) from the Phosphor Icons SVG assets (MIT licence).
 // The hub keeps its own icon names (the ones the code already used); this table says which Phosphor glyph each name draws.
 // Two weights are kept per icon: "duotone" (outline plus a soft tinted area, used from 17px up) and "bold" (used for small icons).
 //

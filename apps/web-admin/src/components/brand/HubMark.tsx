@@ -1,5 +1,5 @@
 /**
- * The mark of Bảo Long Hub: one point in the middle and three around it on a ring. It stands for what the system now is, one place
+ * The mark of Bảo Long Scrap Hub: one point in the middle and three around it on a ring. It stands for what the system now is, one place
  * that the field app, the accounting, the payroll and the website all connect to, rather than a single app.
  * Drawn with currentColor so it takes the colour of the place it sits in (white on the navy tile, navy on white).
  * The same shape is in public/icons and src/app/icon.svg (made by scripts/generate-hub-brand.cjs).

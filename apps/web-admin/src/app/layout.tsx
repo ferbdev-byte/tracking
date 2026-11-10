@@ -30,7 +30,7 @@ export const viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "Bảo Long Hub - Chấm công, kế toán, lương và website của Bảo Long Scrap",
+  title: "Bảo Long Scrap Hub - Chấm công, kế toán, lương và website của Bảo Long Scrap",
   description: "Hệ thống quản lý nhân sự ngoài hiện trường, chấm công thời gian thực và theo dõi vị trí GPS cho doanh nghiệp.",
   robots: {
     index: false,

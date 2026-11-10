@@ -317,7 +317,7 @@ export default function AnimatedLogo({
       className={`relative flex items-center justify-center w-14 h-14 mb-3 select-none ${className}`}
       style={{ perspective: '600px' }}
       role="img"
-      aria-label="Bảo Long Hub Logo"
+      aria-label="Bảo Long Scrap Hub Logo"
     >
       {/* Sóng xung (Pulse Rings) - Đặt phía sau, tan trước khi chạm chữ bên dưới */}
       {canPulse && (

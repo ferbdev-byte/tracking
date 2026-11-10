@@ -10,7 +10,7 @@
 
 :root {
   /* ── Màu ── */
-  /* Bảo Long Hub "Evergreen" (10/11/2026): cùng họ màu với app (teal #0F766E, nền bạc hà) và web công khai (xanh lá).
+  /* Bảo Long Scrap Hub "Evergreen" (10/11/2026): cùng họ màu với app (teal #0F766E, nền bạc hà) và web công khai (xanh lá).
      Tên biến `--calm-navy*` giữ nguyên vì hàng trăm chỗ đang đọc; giá trị nay là xanh teal đậm (màu chính của Hub). */
   --calm-canvas: #F1F6F3;
   --calm-surface: #FFFFFF;

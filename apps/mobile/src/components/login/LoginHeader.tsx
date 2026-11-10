@@ -7,7 +7,7 @@ import { theme, fresh } from '../../theme';
 // Direction "B · Bạc hà tươi" (Claude Design canvas artboard B-DangNhap): dark type on the mint ground, a teal brand mark.
 export default function LoginHeader() {
   return <View style={s.hero}>
-    <View style={s.brandRow}><View style={s.mark}><FieldPulseLogo size={36} /></View><Text style={s.wordmark}>FieldPulse</Text></View>
+    <View style={s.brandRow}><View style={s.mark}><FieldPulseLogo size={36} /></View><Text style={s.wordmark}>BLS HUB</Text></View>
     <Text style={s.overline}>Không gian làm việc của bạn</Text>
     <Text accessibilityRole="header" style={s.title}>Chào ngày mới.</Text>
     <Text style={s.subtitle}>Một không gian cho mỗi ngày làm việc.</Text>
