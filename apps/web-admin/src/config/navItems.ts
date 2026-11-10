@@ -13,6 +13,7 @@ import {
   Clapperboard,
   Activity,
   ShieldAlert,
+  Globe,
 } from 'lucide-react';
 import { canUseWebAdmin, canViewHelp } from '@/lib/auth';
 
@@ -55,6 +56,7 @@ export const NAV_ITEMS: NavItemConfig[] = [
   { name: 'Báo cáo', href: '/reports', icon: BarChart2, group: 'Nhân sự', roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER'], palette: { id: 'nav-reports', title: 'Báo cáo', subtitle: 'Thống kê tổng hợp chấm công và chuyên cần', order: 4 } },
   { name: 'Phòng ban & Đội nhóm', href: '/organization', icon: Building2, group: 'Tổ chức', roles: ['SUPER_ADMIN', 'ADMIN'], palette: { id: 'nav-org', title: 'Phòng ban & Đội nhóm', subtitle: 'Cơ cấu phòng ban và đội nhóm', order: 5 } },
   { name: 'Tài khoản', href: '/accounts', icon: Users, group: 'Tổ chức', roles: ['SUPER_ADMIN', 'ADMIN'], palette: { id: 'nav-accounts', title: 'Tài khoản', subtitle: 'Quản trị danh sách tài khoản nhân sự', order: 6 } },
+  { name: 'Website', href: '/website', icon: Globe, group: 'Tổ chức', roles: ['SUPER_ADMIN'], palette: { id: 'nav-website', title: 'Website', subtitle: 'Yêu cầu tư vấn, bài viết, bảng giá và tra cứu tiêu hủy', order: 14 } },
   { name: 'Nhật ký', href: '/audit-log', icon: History, group: 'Hệ thống', roles: ['IT', 'SUPER_ADMIN', 'ADMIN'], palette: { id: 'nav-audit', title: 'Nhật ký hệ thống', subtitle: 'Audit log kiểm toán toàn bộ thao tác', order: 7 } },
   { name: 'Thư viện ảnh', href: '/gallery', icon: ImageIcon, group: 'Hiện trường', roles: ['SUPER_ADMIN', 'ADMIN', 'IT', 'MANAGER'], palette: { id: 'nav-gallery', title: 'Thư viện ảnh', subtitle: 'Kho ảnh check-in hiện trường thực tế', order: 11 } },
   { name: 'Hướng dẫn', href: '/help', icon: BookOpen, group: 'Hệ thống', roles: ['SUPER_ADMIN', 'IT'], palette: { id: 'nav-help', title: 'Hướng dẫn sử dụng', subtitle: 'Tài liệu hướng dẫn vận hành chuẩn', order: 12 } },

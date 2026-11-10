@@ -25,6 +25,7 @@ export const ROUTE_TITLES: Record<string, string> = {
   '/accounts': 'Tài khoản',
   '/employees': 'Nhân viên',
   '/audit-log': 'Nhật ký',
+  '/website': 'Website',
   '/gallery': 'Thư viện ảnh',
   '/help': 'Hướng dẫn',
   '/it-guides': 'Hướng dẫn kỹ thuật',
