@@ -139,6 +139,45 @@ export function describePriceHistory(h: Pick<PriceHistory, "action" | "detail" |
   return `${who}đổi tên hoặc đơn vị`;
 }
 
+// ---- Phase 3: document-destruction jobs a customer looks up by code ----
+
+export type JobStatus = "RECEIVED" | "PROCESSING" | "DESTROYED" | "COMPLETED";
+export const JOB_STATUS_ORDER: JobStatus[] = ["RECEIVED", "PROCESSING", "DESTROYED", "COMPLETED"];
+export const JOB_STATUS_LABEL: Record<JobStatus, string> = {
+  RECEIVED: "Đã tiếp nhận", PROCESSING: "Đang tiêu hủy", DESTROYED: "Đã tiêu hủy, chờ giấy chứng nhận", COMPLETED: "Hoàn tất",
+};
+export const JOB_STATUS_TONE: Record<JobStatus, ChipTone> = { RECEIVED: "mute", PROCESSING: "info", DESTROYED: "warn", COMPLETED: "ok" };
+/** The two services the old screen offered; any other name may still be typed. */
+export const SERVICE_SUGGESTIONS = ["Tiêu hủy giấy", "Xử lý chất thải nguy hại"];
+
+export interface JobRow {
+  id: string; code: string; clientName: string; serviceType: string; status: JobStatus; videoUrl: string | null; certificateUrl: string | null;
+  version: number; createdAt: string; updatedAt: string;
+}
+export interface JobList { rows: JobRow[]; hasMore: boolean; counts: Record<JobStatus, number> }
+
+export function jobsPath(status: JobStatus | "ALL", page: number, q: string): string {
+  const safePage = Number.isSafeInteger(page) && page > 0 ? page : 0;
+  const search = q.trim() ? `&q=${encodeURIComponent(q.trim().slice(0, 60))}` : "";
+  return `/destruction?status=${status}&page=${safePage}${search}`;
+}
+
+/** The usual next step, offered as the main button. */
+export function nextJobStatus(status: JobStatus): JobStatus | null {
+  return ({ RECEIVED: "PROCESSING", PROCESSING: "DESTROYED", DESTROYED: "COMPLETED", COMPLETED: null } as Record<JobStatus, JobStatus | null>)[status];
+}
+
+/** A link the customer will be sent to: https only, no spaces. Empty is fine (no link). */
+export function httpsLinkProblem(text: string): string | null {
+  const t = text.trim();
+  if (!t) return null;
+  if (t.length > 600 || /\s/.test(t) || !/^https:\/\/[^/\s]+/i.test(t)) return "Đường dẫn phải bắt đầu bằng https:// và không có khoảng trắng.";
+  return null;
+}
+
+/** "Hoàn tất" is only offered once the certificate link is there. */
+export const canComplete = (certificateUrl: string): boolean => certificateUrl.trim() !== "" && httpsLinkProblem(certificateUrl) === null;
+
 /** Shown once, with the key; it tells the owner exactly what to do with it. */
 export const KEY_INSTRUCTIONS = [
   "Sao chép khóa này ngay: chỉ hiện một lần, hệ thống không lưu bản đọc được.",

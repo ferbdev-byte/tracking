@@ -3,6 +3,7 @@ import {
   STATUS_ORDER, STATUS_LABEL, STATUS_TONE, leadsPath, phoneLabel, contactLine, sinceLabel, nextStatus, describeHistory,
   POST_STATUS_ORDER, POST_STATUS_LABEL, POST_STATUS_TONE, postsPath, slugify, SLUG_PATTERN, parseTags, tagsText, postUrl,
   TREND_ORDER, TREND_LABEL, vnd, priceRange, parseMoney, describePriceHistory,
+  JOB_STATUS_ORDER, JOB_STATUS_LABEL, JOB_STATUS_TONE, SERVICE_SUGGESTIONS, jobsPath, nextJobStatus, httpsLinkProblem, canComplete,
 } from "../src/components/website/websiteLogic";
 
 // every status the API knows has a Vietnamese label and a tone; the order starts with the one that needs action
@@ -86,3 +87,17 @@ assert.equal(describePriceHistory({ action: "ACTIVE", detail: { to: false }, act
 assert.equal(describePriceHistory({ action: "CREATED", detail: { priceMin: 100, priceMax: 200 }, actorName: null }), "thêm dòng giá 100 – 200");
 assert.ok(!describePriceHistory({ action: "TEXT", detail: {}, actorName: null }).includes("TEXT"));
 console.log("PASS: website logic, phase 2 (post statuses, address from a Vietnamese title, tags, money, price history)");
+
+// ---- phase 3: destruction jobs ----
+assert.deepEqual(JOB_STATUS_ORDER, ["RECEIVED", "PROCESSING", "DESTROYED", "COMPLETED"]);
+for (const s of JOB_STATUS_ORDER) { assert.ok(JOB_STATUS_LABEL[s].length > 0); assert.ok(JOB_STATUS_TONE[s]); }
+assert.equal(jobsPath("ALL", 0, ""), "/destruction?status=ALL&page=0");
+assert.equal(jobsPath("DESTROYED", 2, "  bệnh viện "), "/destruction?status=DESTROYED&page=2&q=b%E1%BB%87nh%20vi%E1%BB%87n");
+for (const bad of [-1, 1.5, NaN]) assert.equal(jobsPath("RECEIVED", bad, ""), "/destruction?status=RECEIVED&page=0");
+assert.equal(jobsPath("ALL", 0, "x".repeat(200)).length, "/destruction?status=ALL&page=0&q=".length + 60);
+assert.equal(nextJobStatus("RECEIVED"), "PROCESSING"); assert.equal(nextJobStatus("PROCESSING"), "DESTROYED"); assert.equal(nextJobStatus("DESTROYED"), "COMPLETED"); assert.equal(nextJobStatus("COMPLETED"), null);
+assert.equal(httpsLinkProblem(""), null); assert.equal(httpsLinkProblem("   "), null); assert.equal(httpsLinkProblem("https://drive.example.com/x"), null);
+for (const bad of ["http://x.example", "javascript:alert(1)", "//evil.example", "https://", "https://a b.example", "drive.example.com", "https://" + "a".repeat(600)]) assert.ok(httpsLinkProblem(bad), bad.slice(0, 30));
+assert.equal(canComplete(""), false); assert.equal(canComplete("http://x.example"), false); assert.equal(canComplete(" https://drive.example.com/c "), true);
+assert.ok(SERVICE_SUGGESTIONS.includes("Tiêu hủy giấy"));
+console.log("PASS: website logic, phase 3 (job statuses, list path, next step, https links, completion needs the certificate)");
