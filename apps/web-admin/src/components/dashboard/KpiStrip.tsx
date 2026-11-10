@@ -25,6 +25,11 @@ const TILES: ReadonlyArray<TileDef> = [
   { key: 'OFFLINE', name: 'Ngoại tuyến', title: 'Lọc nhân viên ngoại tuyến', label: 'Số nhân viên ngoại tuyến', dot: 'var(--calm-danger-text)', alertClass: 'is-danger' },
 ];
 
+/** Tên thẻ số theo mã bộ lọc (chip gợi ý bỏ lọc dùng lại, để không hiện mã CHECKED_IN / STALE). */
+export function kpiTileName(key: string): string | undefined {
+  return TILES.find((tile) => tile.key === key)?.name;
+}
+
 /**
  * DB-KPI · 4 thẻ lọc giảm nhấn (Calm): cùng aria-pressed / title / nhãn số / hover → banner 3D như hôm nay.
  */

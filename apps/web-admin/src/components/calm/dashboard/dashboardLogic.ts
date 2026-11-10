@@ -53,6 +53,14 @@ export function isOpenShift(shiftStatus?: string | null): boolean {
 }
 
 /**
+ * Điều kiện của lựa chọn "Đang hoạt động / Trong ca" ở tab Danh sách (DB-095), dùng chung cho danh sách và cho số
+ * "(+N kết quả)" của gợi ý bỏ lọc: điểm GPS còn hoạt động, hoặc ca đang mở, hoặc người được theo dõi không cần ca.
+ */
+export function matchesWorkingFilter(markerStatus?: string | null, shiftStatus?: string | null, allowTrackingWithoutShift?: boolean | null): boolean {
+  return markerStatus === 'WORKING' || markerStatus === 'BACKGROUND' || markerStatus === 'ONLINE' || isOpenShift(shiftStatus) || Boolean(allowTrackingWithoutShift);
+}
+
+/**
  * Nhãn khi trạng thái theo dõi không phải một mức tín hiệu (DB-113 dòng danh sách, DB-222 banner ngăn chi tiết):
  * nói đúng lý do theo ca của người đó thay vì luôn ghi "Chưa vào ca". Chữ lấy từ lib/trackingStatusUtils.
  */

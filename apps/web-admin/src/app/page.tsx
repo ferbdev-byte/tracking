@@ -18,7 +18,7 @@ import {
   ACTIVITY_PANEL_STORAGE_KEY,
   STATUS_FILTER_OPTIONS,
   isForbiddenTrackingError,
-  isOpenShift,
+  matchesWorkingFilter,
   toggleActivityTab,
   type DashboardTab,
 } from '../components/calm/dashboard/dashboardLogic';
@@ -94,7 +94,7 @@ const NetworkTerrainHero = dynamic(() => import('../components/dashboard/Network
    Utility helpers — NO business logic changes
    ──────────────────────────────────────────────────────── */
 
-import { KpiStrip, type KpiCategory } from '../components/dashboard/KpiStrip';
+import { KpiStrip, kpiTileName, type KpiCategory } from '../components/dashboard/KpiStrip';
 import { EmployeeList } from '../components/dashboard/EmployeeList';
 import {
   getUnifiedEmployeeStatus,
@@ -366,11 +366,7 @@ export default function DashboardPage() {
         if (!matchesUnifiedFilter(emp || m, selectedTrackingFilter, now)) return false;
       }
       if (selectedStatusFilter !== 'ALL') {
-        if (selectedStatusFilter === 'WORKING') {
-          const isWorkingStatus = m.status === 'WORKING' || m.status === 'BACKGROUND' || m.status === 'ONLINE';
-          const empIsWorking = isOpenShift(emp?.shift?.status) || Boolean(emp?.allowTrackingWithoutShift) || Boolean(m.allowTrackingWithoutShift);
-          if (!isWorkingStatus && !empIsWorking) return false;
-        }
+        if (selectedStatusFilter === 'WORKING' && !matchesWorkingFilter(m.status, emp?.shift?.status, emp?.allowTrackingWithoutShift || m.allowTrackingWithoutShift)) return false;
         if (selectedStatusFilter === 'ENDED' && (emp?.shift?.status || m.status) !== 'ENDED') return false;
         if (selectedStatusFilter === 'OFFLINE') {
           const unified = getUnifiedEmployeeStatus(emp || m, now);
@@ -466,7 +462,7 @@ export default function DashboardPage() {
           if (!matchesUnifiedFilter(emp || m, trackF, now)) return false;
         }
         if (statusF !== 'ALL') {
-          if (statusF === 'WORKING' && m.status !== 'WORKING') return false;
+          if (statusF === 'WORKING' && !matchesWorkingFilter(m.status, emp?.shift?.status, emp?.allowTrackingWithoutShift || m.allowTrackingWithoutShift)) return false;
           if (statusF === 'ENDED' && (emp?.shift?.status || m.status) !== 'ENDED') return false;
           if (statusF === 'OFFLINE') {
             const unified = getUnifiedEmployeeStatus(emp || m, now);
@@ -547,7 +543,7 @@ export default function DashboardPage() {
     if (selectedPointFilter !== 'ALL') {
       list.push({
         filterKey: 'point',
-        label: `Vị trí: ${selectedPointFilter}`,
+        label: `Vị trí: ${selectedPointFilter === 'OTHER' ? 'Khác (ngoài điểm)' : geofences.find((gf) => gf.id === selectedPointFilter)?.name || selectedPointFilter}`,
         gainCount: computeCountWithout('point'),
         onRemove: () => setSelectedPointFilter('ALL'),
       });
@@ -556,7 +552,7 @@ export default function DashboardPage() {
     if (selectedTrackingFilter !== 'ALL') {
       list.push({
         filterKey: 'tracking',
-        label: `Theo dõi: ${selectedTrackingFilter}`,
+        label: `Theo dõi: ${kpiTileName(selectedTrackingFilter) || selectedTrackingFilter}`,
         gainCount: computeCountWithout('tracking'),
         onRemove: () => setSelectedTrackingFilter('ALL'),
       });
@@ -570,6 +566,7 @@ export default function DashboardPage() {
     selectedPointFilter,
     selectedTrackingFilter,
     computeCountWithout,
+    geofences,
   ]);
 
   const handleResetFilters = useCallback(() => {

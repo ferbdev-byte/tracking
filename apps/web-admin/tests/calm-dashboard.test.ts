@@ -22,7 +22,7 @@ Module.prototype.require = function (id: string) {
   if (id.endsWith('hooks/useVisibilityInterval')) return { useVisibilityInterval: () => {} };
   return originalRequire.apply(this, arguments as any);
 };
-const { KpiStrip } = require('../src/components/dashboard/KpiStrip');
+const { KpiStrip, kpiTileName } = require('../src/components/dashboard/KpiStrip');
 const ui = require('../src/components/dashboard/DashboardUI');
 const { EmployeeList } = require('../src/components/dashboard/EmployeeList');
 const { ActivityFeed } = require('../src/components/dashboard/ActivityFeed');
@@ -66,6 +66,12 @@ assert.deepEqual(
 for (const s of ['BACKGROUND', 'OVERTIME']) { assert.equal(logic.trackingTone(s), 'info'); assert.equal(logic.trackingDotColor(s), logic.trackingDotColor('RECENT')); }
 // DB-095: "trong ca" = ca đang mở theo đúng các giá trị REST và socket gửi, không chỉ riêng WORKING
 assert.deepEqual(['WORKING', 'ACTIVE', 'ON_BREAK', 'OVERTIME', 'ENDED', 'NOT_STARTED', 'PRIVACY_PAUSED', '', undefined].map((s) => logic.isOpenShift(s)), [true, true, true, true, false, false, false, false, false]);
+// DB-095: một điều kiện "Đang hoạt động / Trong ca" cho cả danh sách và số "(+N kết quả)" của gợi ý: [trạng thái marker, trạng thái ca, theo dõi không cần ca]
+assert.deepEqual(
+  [['IDLE', 'ACTIVE', false], ['OFFLINE', 'ON_BREAK', false], ['ONLINE', 'NOT_STARTED', false], ['BACKGROUND', undefined, false], ['WORKING', 'ENDED', false],
+    ['IDLE', 'NOT_STARTED', true], ['IDLE', 'NOT_STARTED', false], ['OFFLINE', 'ENDED', undefined]].map(([m, s, a]) => logic.matchesWorkingFilter(m, s, a)),
+  [true, true, true, true, true, true, false, false],
+);
 console.log('✓ 1. dashboardLogic: 403 → không có quyền, 500 → không; toggle tab; 5 nhãn bộ lọc trạng thái; chip ca theo 6 trạng thái; nhãn khi không có tín hiệu; ca đang mở');
 
 // 2. KPI (DB-040…046)
@@ -80,7 +86,8 @@ assert.ok(html.includes('>Vào ca<') && html.includes('>Trực tuyến<') && htm
 html = r(KpiStrip, { countCheckedIn: 0, countLive: 0, countStale: 0, countOffline: 0, currentFilter: 'ALL', onFilterChange: noop, loading: true });
 assert.ok(html.includes('aria-busy="true"') && !html.includes('aria-live'), 'đang tải: skeleton, không số');
 assert.ok(!html.includes('is-warn') && !html.includes('is-danger'));
-console.log('✓ 2. KpiStrip: 4 thẻ aria-pressed/title/nhãn số, viền nhấn >0, skeleton aria-busy');
+assert.deepEqual(['CHECKED_IN', 'LIVE', 'STALE', 'OFFLINE', 'ALL'].map((k) => kpiTileName(k)), ['Vào ca', 'Trực tuyến', 'Trễ tín hiệu', 'Ngoại tuyến', undefined], 'tên thẻ số dùng lại cho chip gợi ý bỏ lọc');
+console.log('✓ 2. KpiStrip: 4 thẻ aria-pressed/title/nhãn số, viền nhấn >0, skeleton aria-busy, tên thẻ theo mã');
 
 // 3. DashboardUI: nhãn trạng thái, lần cuối thấy, dòng nhân viên (DB-112…116)
 const labels = ['LIVE', 'RECENT', 'STALE', 'GPS_STALE_HEARTBEAT_RECENT', 'OFFLINE', 'NOT_TRACKING', 'BACKGROUND', 'OVERTIME', 'ON_BREAK', 'GPS_PENDING', 'PRIVACY_PAUSED'].map((s) => ui.getTrackingBadge(s).label);
@@ -249,7 +256,12 @@ for (const s of [
 // DECISIONS-2026-11-03 §2: ACCOUNTANT vào `/` (đăng nhập, logo, URL) → thay bằng /accounting
 assert.ok(page.includes("getUserInfo()?.role === 'ACCOUNTANT') router.replace('/accounting')"), 'page.tsx: ACCOUNTANT → router.replace(/accounting)');
 // DB-095: bộ lọc "Đang hoạt động / Trong ca" của tab Danh sách giữ người có ca đang mở dù điểm GPS đã cũ (trước đây chỉ nhận shift.status === 'WORKING')
-assert.ok(page.includes('const empIsWorking = isOpenShift(emp?.shift?.status) ||') && !page.includes("emp?.shift?.status === 'WORKING'"), 'page.tsx: bộ lọc Trong ca dùng isOpenShift');
+// (danh sách và số "(+N kết quả)" của gợi ý gọi cùng một hàm, để hai nơi không lệch nhau nữa)
+assert.equal(count(page, '!matchesWorkingFilter(m.status, emp?.shift?.status, emp?.allowTrackingWithoutShift || m.allowTrackingWithoutShift)'), 2, 'page.tsx: bộ lọc Trong ca và số gợi ý dùng chung matchesWorkingFilter');
+assert.ok(!page.includes("emp?.shift?.status === 'WORKING'") && !page.includes("m.status !== 'WORKING'"), 'page.tsx: không còn bản sao riêng của điều kiện Trong ca');
+// Chip gợi ý bỏ lọc ghi tên thẻ số và tên điểm như trên màn hình, không ghi mã (CHECKED_IN, id điểm, OTHER)
+assert.ok(page.includes('kpiTileName(selectedTrackingFilter)') && !page.includes('`Theo dõi: ${selectedTrackingFilter}`'), 'page.tsx: gợi ý thẻ số ghi tên thẻ');
+assert.ok(page.includes("selectedPointFilter === 'OTHER' ? 'Khác (ngoài điểm)'") && page.includes('geofences.find((gf) => gf.id === selectedPointFilter)?.name') && !page.includes('`Vị trí: ${selectedPointFilter}`'), 'page.tsx: gợi ý điểm ghi tên điểm');
 // DB-095: người đã kết thúc ca không còn điểm GPS trên bản đồ, nên lựa chọn "Đã kết thúc ca" phải lấy cả danh sách nhân viên và xét theo
 // trạng thái ca (trước đây xét marker.status, không bao giờ là ENDED). Số "(+N kết quả)" của gợi ý dùng cùng điều kiện; nhãn gợi ý là chữ, không phải mã.
 for (const s of [
