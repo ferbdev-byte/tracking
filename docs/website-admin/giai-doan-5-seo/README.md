@@ -58,7 +58,7 @@ Giai đoạn 1 chỉ thêm mục Website vào `Sidebar.tsx` (bản cũ, không c
 - Dẫn vào từ: chân trang, khung cuối mọi bài blog, sitemap (46 thành 49 địa chỉ). Địa chỉ không có thật trả 404 thật.
 - **Cố ý làm 3 trang theo dịch vụ, không nhân bản theo từng thị xã** (Long Xuyên, Châu Đốc, Hà Tiên...). Trang chỉ đổi tên địa phương bị Google coi là trang rác. Muốn thêm trang cho một địa phương cần dữ kiện thật từ công ty: có phục vụ không, lịch thu gom, thông tin riêng của nơi đó.
 - Chỉ dùng điều web đã nói sẵn (địa chỉ, hotline, thu gom tận nơi miễn phí, thanh toán nhanh, tiêu hủy có biên bản, quy trình trong blog). Không có giá, giờ làm việc, chứng chỉ, tên khách hàng. Test `src/data/__tests__/localPages.test.js` giữ các quy tắc này.
-- Theo yêu cầu chủ, đã bỏ phần thu mua tài sản ngân hàng khỏi trang thứ ba. Bài blog `thu-mua-tai-san-thanh-ly-tai-san-ngan-hang` vẫn còn trong tracking.
+- Theo yêu cầu chủ (10/11/2026), đã bỏ phần thu mua tài sản ngân hàng khỏi trang thứ ba và **xóa vĩnh viễn** mọi thứ liên quan: bài blog `thu-mua-tai-san-thanh-ly-tai-san-ngan-hang` (dòng `WebsitePost` trong database tracking, vì API chỉ có lưu trữ nên xóa bằng SQL, để lại dòng nhật ký `WEBSITE_POST_DELETE`), bản sao cũ của bài trong bảng `blogs` của Supabase web, và lựa chọn "Thu mua tài sản thanh lý" ở hai form liên hệ (commit `44d3a2f`). Còn 39 bài. Không khôi phục được; chữ của bài chỉ còn trong lịch sử git và migration `20261124100000_website_posts_import`. Địa chỉ cũ của bài nay hiện trang "không tồn tại" kèm noindex (HTTP vẫn 200, lỗi chung ghi bên dưới).
 - Nội dung ba trang nằm trong code (`src/data/localPages.js`), sửa chữ phải deploy lại web công khai; chưa quản lý được trong Website › Bài viết.
 
 ## Phát hiện cần chủ quyết
