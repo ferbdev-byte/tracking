@@ -9,6 +9,7 @@ import { authFetch } from '../lib/auth';
 import CheckinPhotoModal from './CheckinPhotoModal';
 import { useGSAP, animateFadeUp, animateStagger, gsap, isReducedMotion } from '../lib/motion';
 import { Chip } from './calm/Chip';
+import { shiftStatusChip } from './calm/dashboard/dashboardLogic';
 import './calm/dashboard/calm-dashboard.css';
 
 interface EmployeeDetailModalProps {
@@ -157,12 +158,7 @@ export default function EmployeeDetailModal({ employee, open, onClose }: Employe
   const badge = getTrackingBadge(employee.trackingStatus, employee.isLocationStale);
   const displayName = employee.fullName || employee.name || employee.username;
   const initials = (employee.fullName ? employee.fullName.substring(0, 2) : employee.username.substring(0, 2)).toUpperCase();
-  const shiftStatus = employee.shift.status;
-  const shiftChip = shiftStatus === 'WORKING'
-    ? { label: 'ĐANG LÀM', tone: 'ok' as const }
-    : shiftStatus === 'ENDED'
-      ? { label: 'KẾT THÚC', tone: 'mute' as const }
-      : { label: 'CHƯA VÀO CA', tone: 'warn' as const };
+  const shiftChip = shiftStatusChip(employee.shift.status);
 
   return (
     <div

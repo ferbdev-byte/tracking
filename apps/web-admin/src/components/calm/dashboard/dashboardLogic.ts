@@ -45,6 +45,21 @@ export function trackingTone(status?: string | null): TrackingTone {
   }
 }
 
+/**
+ * Chip trạng thái ca ở thẻ "Ca làm việc hôm nay" (DB-230). REST gửi trạng thái của bảng Attendance
+ * (ACTIVE / ON_BREAK / OVERTIME / ENDED); WORKING đến từ socket START_SHIFT và từ người được theo dõi không cần ca.
+ */
+export function shiftStatusChip(status?: string | null): { label: string; tone: TrackingTone } {
+  switch (status) {
+    case 'ACTIVE':
+    case 'WORKING': return { label: 'ĐANG LÀM', tone: 'ok' };
+    case 'OVERTIME': return { label: 'TĂNG CA', tone: 'info' };
+    case 'ON_BREAK': return { label: 'TẠM RỜI CA', tone: 'warn' };
+    case 'ENDED': return { label: 'KẾT THÚC', tone: 'mute' };
+    default: return { label: 'CHƯA VÀO CA', tone: 'warn' };
+  }
+}
+
 /** Màu chấm trạng thái (giữ ánh xạ hôm nay: LIVE / RECENT / STALE / còn lại = ngoại tuyến). */
 export function trackingDotColor(status?: string | null): string {
   switch (status) {

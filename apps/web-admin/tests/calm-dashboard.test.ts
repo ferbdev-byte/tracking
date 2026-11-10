@@ -47,7 +47,16 @@ assert.equal(logic.toggleActivityTab('FEED'), 'LIST');
 assert.equal(logic.ACTIVITY_PANEL_STORAGE_KEY, 'fp.dashboard.activityPanel.v2');
 assert.deepEqual(logic.STATUS_FILTER_OPTIONS.map((o: any) => o.label), ['Tất cả trạng thái', 'Đang hoạt động / Trong ca', 'Đã kết thúc ca', 'Mất kết nối', 'Cần chú ý']);
 assert.equal(logic.trackingTone('LIVE'), 'ok'); assert.equal(logic.trackingTone('OFFLINE'), 'danger'); assert.equal(logic.trackingTone(undefined), 'mute');
-console.log('✓ 1. dashboardLogic: 403 → không có quyền, 500 → không; toggle tab; 5 nhãn bộ lọc trạng thái');
+// DB-230: REST gửi trạng thái ca của bảng Attendance (ACTIVE / ON_BREAK / OVERTIME / ENDED); WORKING đến từ socket START_SHIFT
+// và từ người được theo dõi không cần ca; NOT_STARTED khi hôm nay chưa có ca. Trạng thái riêng tư nằm ở trackingStatus, không vào đây.
+assert.deepEqual(
+  ['ACTIVE', 'WORKING', 'OVERTIME', 'ON_BREAK', 'ENDED', 'NOT_STARTED', 'PRIVACY_PAUSED', undefined].map((s) => logic.shiftStatusChip(s)),
+  [
+    { label: 'ĐANG LÀM', tone: 'ok' }, { label: 'ĐANG LÀM', tone: 'ok' }, { label: 'TĂNG CA', tone: 'info' }, { label: 'TẠM RỜI CA', tone: 'warn' },
+    { label: 'KẾT THÚC', tone: 'mute' }, { label: 'CHƯA VÀO CA', tone: 'warn' }, { label: 'CHƯA VÀO CA', tone: 'warn' }, { label: 'CHƯA VÀO CA', tone: 'warn' },
+  ],
+);
+console.log('✓ 1. dashboardLogic: 403 → không có quyền, 500 → không; toggle tab; 5 nhãn bộ lọc trạng thái; chip ca theo 6 trạng thái');
 
 // 2. KPI (DB-040…046)
 let html = r(KpiStrip, { countCheckedIn: 5, countLive: 4, countStale: 2, countOffline: 1, currentFilter: 'STALE', onFilterChange: noop });
@@ -178,14 +187,14 @@ assert.ok(html.includes('TRỄ TÍN HIỆU') && html.includes('Cập nhật: 108
 assert.ok(html.includes('Chế độ: Miễn chấm công') && html.includes('Founder duyệt - Làm việc linh hoạt') && html.includes('>EXEMPT<') && html.includes('>Ngày nghỉ<') && html.includes('Tháng:'));
 assert.ok(!html.includes('Thêm ngày nghỉ') && !html.includes('Xóa ngày nghỉ'), 'EXEMPT: không còn chọn/xóa ngày nghỉ (nghỉ cố định 4 Chủ nhật từ 11/2026)');
 assert.ok(html.includes('Phòng ban') && html.includes('>Kho<') && html.includes('>Nhóm<') && html.includes('Kho Bình Tân'));
-assert.ok(html.includes('Ca làm việc hôm nay') && html.includes('CHƯA VÀO CA'), 'ACTIVE → CHƯA VÀO CA (DB-230 giữ hiện trạng)');
+assert.ok(html.includes('Ca làm việc hôm nay') && html.includes('>ĐANG LÀM<') && !html.includes('CHƯA VÀO CA'), 'ca đang mở (ACTIVE) → ĐANG LÀM (DB-230)');
 assert.ok(html.includes('Check-in') && html.includes('Check-out') && html.includes('Heartbeat:'));
 assert.ok(html.includes('Vị trí Check-in') && html.includes('Chưa có vị trí check-in') && html.includes('Vị trí Lần cuối') && html.includes('9.976120, 105.108840') && html.includes('±35m') && html.includes('0 km/h'));
 assert.ok(html.includes('Nhật ký Hoạt động') && html.includes('Không có hoạt động nào hôm nay'));
 assert.ok(/href="\/employees\/u2\?date=\d{4}-\d{2}-\d{2}"[^>]*>[\s\S]*Xem lộ trình \/ Chi tiết/.test(html), 'một nút chân → /employees/:id?date=hôm nay');
 html = r(EmployeeDetailModal, { employee: { ...employee, trackingStatus: 'LIVE', isLocationStale: false, attendanceMode: 'NORMAL', shift: { status: 'WORKING' } }, open: true, onClose: noop });
 assert.ok(html.includes('TRỰC TUYẾN') && html.includes('ĐANG LÀM') && html.includes('Vị trí Hiện tại') && !html.includes('Miễn chấm công'));
-console.log('✓ 8. EmployeeDetailModal: dialog aria, banner, EXEMPT + ngày nghỉ, phòng/nhóm, ca (ACTIVE→CHƯA VÀO CA), vị trí, nhật ký, chân drawer');
+console.log('✓ 8. EmployeeDetailModal: dialog aria, banner, EXEMPT + ngày nghỉ, phòng/nhóm, ca (ACTIVE→ĐANG LÀM), vị trí, nhật ký, chân drawer');
 
 // 9. CheckinPhotoModal (DB-241)
 assert.equal(r(CheckinPhotoModal, { checkinId: 'c1', open: false, onClose: noop }), '');
