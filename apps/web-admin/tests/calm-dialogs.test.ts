@@ -44,7 +44,7 @@ const noop = () => {};
 const h = React.createElement;
 
 // ── 1. SettingsModal (SH-170…183) ─────────────────────────────────────────────────────────────
-const baseSettings = { 'company.name': 'FieldPulse', 'system.timezone': 'Asia/Ho_Chi_Minh', 'maps.geofenceAlerts': true, 'maps.provider': 'ArcGIS Hybrid & OSM' };
+const baseSettings = { 'company.name': 'Bảo Long Hub', 'system.timezone': 'Asia/Ho_Chi_Minh', 'maps.geofenceAlerts': true, 'maps.provider': 'ArcGIS Hybrid & OSM' };
 const renderSettings = (props: Record<string, unknown>) =>
   renderToStaticMarkup(h(SettingsModalView, { isDeveloper: false, activeTab: 'general', onTabChange: noop, settings: baseSettings, onChange: noop, isSaving: false, onSave: noop, onClose: noop, healthData: null, healthLoading: false, healthError: null, onRefreshHealth: noop, ...props }));
 
@@ -55,7 +55,7 @@ assert.ok(html.includes('role="tablist"') && html.includes('aria-label="Nhóm c�
 assert.equal(count(html, 'role="tab"'), 4, 'không phải developer → 4 tab, không có Máy chủ');
 assert.ok(!html.includes('Máy chủ'));
 assert.ok(html.includes('aria-label="Đóng cài đặt"'));
-assert.ok(html.includes('Tên Công Ty / Tổ Chức') && html.includes('value="FieldPulse"'));
+assert.ok(html.includes('Tên Công Ty / Tổ Chức') && html.includes('value="Bảo Long Hub"'));
 assert.ok(html.includes('Múi giờ hệ thống') && html.includes('Việt Nam (GMT+7 - Asia/Ho_Chi_Minh)') && html.includes('Cố định nghiệp vụ'));
 assert.ok(html.includes('08:00 - 11:30, 13:00 - 17:30, ngưỡng trễ 08:15'));
 assert.ok(html.includes('role="radiogroup"') && html.includes('aria-label="Chất lượng hiệu ứng 3D"'), 'tab Cơ bản nhúng bộ chọn 3D (SH-176)');
@@ -97,10 +97,10 @@ console.log('✓ 1d. Hợp đồng: GET/PUT, socket, poll 10 s, tab Máy chủ l
 
 // ── 2. SupportModal (SH-200…203) ──────────────────────────────────────────────────────────────
 html = renderToStaticMarkup(h(SupportModalView, { onClose: noop, supportEmail: '' }));
-assert.ok(/<h2[^>]*>Hỗ trợ &amp; Tài liệu<\/h2>/.test(html) && html.includes('Trung tâm trợ giúp FieldPulse'));
+assert.ok(/<h2[^>]*>Hỗ trợ &amp; Tài liệu<\/h2>/.test(html) && html.includes('Trung tâm trợ giúp Bảo Long Hub'));
 assert.ok(html.includes('aria-label="Đóng hỗ trợ"'));
 assert.ok(/<a[^>]*href="\/help"[^>]*>/.test(html) && html.includes('Tài liệu hướng dẫn nội bộ'), 'thẻ /help (không gate vai trò — SH-201 giữ nguyên)');
-assert.ok(html.includes('Hệ thống FieldPulse') && html.includes('v2.4.0') && html.includes('Asia/Ho_Chi_Minh'));
+assert.ok(html.includes('Hệ thống Bảo Long Hub') && html.includes('v2.4.0') && html.includes('Asia/Ho_Chi_Minh'));
 assert.ok(!html.includes('mailto:'), 'không có email → ẩn thẻ hỗ trợ');
 html = renderToStaticMarkup(h(SupportModalView, { onClose: noop, supportEmail: 'it@example.test' }));
 assert.ok(html.includes('href="mailto:it@example.test"') && html.includes('Kênh Hỗ trợ Kỹ thuật'));
@@ -201,7 +201,7 @@ assert.ok(html.includes('Điều hướng trang') && html.includes('Nhân viên 
 assert.equal(count(html, 'role="option"'), 16, '2 nav + 10 nhân viên + 4 hành động');
 assert.equal(count(html, 'aria-selected="true"'), 1);
 assert.ok(/aria-selected="true"[^>]*>[^]*?Bảng điều khiển/.test(html), 'mục đầu được chọn');
-assert.ok(html.includes('Chọn mục') && html.includes('>Mở<') === false && html.includes(' Mở</span>') && html.includes(' Đóng</span>') && html.includes('FieldPulse Quick Command'));
+assert.ok(html.includes('Chọn mục') && html.includes('>Mở<') === false && html.includes(' Mở</span>') && html.includes(' Đóng</span>') && html.includes('Bảo Long Hub Quick Command'));
 html = renderPalette({ selectedIndex: 2 });
 assert.ok(/aria-selected="true"[^>]*>[^]*?Nhân viên 0 \(NV000\)/.test(html), 'chỉ số chọn chạy liên tục qua các nhóm');
 html = renderPalette({ searchQuery: 'abc', grouped: { nav: [], emp: [], act: [] }, resultCount: 0 });

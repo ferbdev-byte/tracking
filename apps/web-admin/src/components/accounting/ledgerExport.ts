@@ -23,7 +23,7 @@ export async function downloadLedgerExcel(month: string, rows: LedgerRow[]) {
   const imported = await import("exceljs");
   const Excel = ((imported as { default?: typeof import("exceljs") }).default || imported) as typeof import("exceljs");
   const book = new Excel.Workbook();
-  book.creator = "FieldPulse";
+  book.creator = "Bảo Long Hub";
   book.created = new Date();
   const header: Partial<ExcelJS.Style> = {
     font: { bold: true, color: { argb: "FFFFFF" } },

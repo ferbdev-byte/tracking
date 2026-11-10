@@ -300,7 +300,7 @@ export function NotificationPanel({
             <span className="calm-dlg-caption">{visible.length}/{feed.length} mục đã tải</span>
           </>
         ) : (
-          <span className="calm-dlg-caption calm-noti-foot-center">Lịch sử cập nhật hệ thống FieldPulse</span>
+          <span className="calm-dlg-caption calm-noti-foot-center">Lịch sử cập nhật hệ thống Bảo Long Hub</span>
         )}
       </div>
     </div>

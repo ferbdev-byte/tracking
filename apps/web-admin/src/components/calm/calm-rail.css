@@ -54,10 +54,8 @@
   border-radius: var(--calm-radius-sm);
   background: var(--calm-navy);
   color: var(--calm-on-navy);
-  font-size: 13px;
-  line-height: 32px;
-  font-weight: 600;
-  text-align: center;
+  display: grid;
+  place-items: center;
   flex: none;
 }
 .calm-rail-brand-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; }

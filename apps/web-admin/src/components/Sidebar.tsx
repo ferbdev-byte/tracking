@@ -91,7 +91,7 @@ export default function Sidebar() {
               boxShadow: '0 4px 14px var(--fp-accent-glow), 0 0 0 1px rgba(255,255,255,0.1)',
             }}
           >
-            <img src="/logo.jpg" alt={`${BRANDING.name} Logo`} className="w-full h-full object-cover" />
+            <img src="/icons/app-192.png" alt={`${BRANDING.name} Logo`} className="w-full h-full object-cover" />
           </div>
           <span className="font-bold text-lg text-white tracking-tight">{BRANDING.name}</span>
         </div>

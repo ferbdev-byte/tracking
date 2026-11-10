@@ -7,6 +7,7 @@ import { ChevronLeft, LogOut, Search } from 'lucide-react';
 import { useDeveloperAccess } from '@/components/providers/DeveloperAccessProvider';
 import { getUserInfo, removeToken } from '@/lib/auth';
 import { BRANDING } from '@/config/branding';
+import HubMark from '@/components/brand/HubMark';
 import GfxQualitySwitch from '@/components/three/GfxQualitySwitch';
 import { NAV_ITEMS, filterNavItems, groupNavItems, isRailItemActive, type NavItemConfig } from '@/config/navItems';
 import { getServerSideRailExpanded, readSideRailExpanded, subscribeSideRail, toggleSideRailExpanded } from './railState';
@@ -51,7 +52,7 @@ export function CalmRailView({ items, pathname, isWide, pendingLeaveCount, user,
       {/* Logo / thương hiệu → Bảng điều khiển (ACCOUNTANT → Kế toán) */}
       <div className="calm-rail-head">
         <Link href={isAccountant ? '/accounting' : '/'} className="calm-rail-brand" title={BRANDING.name} aria-label={`${BRANDING.name}, về ${isAccountant ? 'Kế toán' : 'Bảng điều khiển'}`}>
-          <span className="calm-rail-mono" aria-hidden="true">FP</span>
+          <span className="calm-rail-mono" aria-hidden="true"><HubMark size={20} /></span>
           <span className="calm-rail-brand-title">{BRANDING.name}</span>
         </Link>
       </div>

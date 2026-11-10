@@ -215,7 +215,7 @@ export function LucianSideRail() {
       <div className="u040-head">
         <Link href="/" className="u040-brand" title={BRANDING.name}>
           <div className="u040-logo-box">
-            <img src="/logo.jpg" alt={`${BRANDING.name} Logo`} className="u040-logo-img" />
+            <img src="/icons/app-192.png" alt={`${BRANDING.name} Logo`} className="u040-logo-img" />
           </div>
           <span className="u040-brand-title">{BRANDING.name}</span>
         </Link>

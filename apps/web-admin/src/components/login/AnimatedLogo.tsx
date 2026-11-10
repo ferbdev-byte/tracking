@@ -2,7 +2,7 @@
 
 import React, { useRef, useEffect, useState } from 'react';
 import gsap from 'gsap';
-import { Radar } from 'lucide-react';
+import HubMark from '../brand/HubMark';
 import { useGfxQuality } from '../three/hooks/useGfxQuality';
 import { useReducedMotion } from '../three/hooks/useReducedMotion';
 
@@ -317,7 +317,7 @@ export default function AnimatedLogo({
       className={`relative flex items-center justify-center w-14 h-14 mb-3 select-none ${className}`}
       style={{ perspective: '600px' }}
       role="img"
-      aria-label="FieldPulse Logo"
+      aria-label="Bảo Long Hub Logo"
     >
       {/* Sóng xung (Pulse Rings) - Đặt phía sau, tan trước khi chạm chữ bên dưới */}
       {canPulse && (
@@ -421,12 +421,7 @@ export default function AnimatedLogo({
             willChange: 'transform',
           }}
         >
-          <Radar
-            size={28}
-            className="text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.3)] animate-spin-slow"
-            strokeWidth={2.4}
-            aria-hidden="true"
-          />
+          <HubMark size={30} className="text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.3)] animate-spin-slow" />
         </div>
 
         {/* Subtle Inner Highlight Border */}

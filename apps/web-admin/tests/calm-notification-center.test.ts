@@ -126,7 +126,7 @@ const { CHANGELOG_TYPE_LABEL } = panel;
 assert.deepEqual(CHANGELOG_TYPE_LABEL, { feature: 'Tính năng mới', fix: 'Sửa lỗi', improvement: 'Cải tiến', security: 'Bảo mật' });
 for (const item of SYSTEM_CHANGELOG as Array<{ type: keyof typeof CHANGELOG_TYPE_LABEL }>) assert.ok(html.includes(`>${CHANGELOG_TYPE_LABEL[item.type]}<`), `nhãn loại ${item.type}`);
 assert.ok(html.includes('>v2.5.0<') && html.includes('2026-10-29') && html.includes(SYSTEM_CHANGELOG[0].title.replace(/&/g, '&amp;')));
-assert.ok(html.includes('Lịch sử cập nhật hệ thống FieldPulse') && !html.includes('mục đã tải') && !html.includes('calm-noti-tile'));
+assert.ok(html.includes('Lịch sử cập nhật hệ thống Bảo Long Hub') && !html.includes('mục đã tải') && !html.includes('calm-noti-tile'));
 console.log('✓ 6. Changelog: 9 mục từ SYSTEM_CHANGELOG, Mới nhất một lần, 4 loại, footer');
 
 // 7. Chuông (SH-130) — container render SSR: chưa hydrate → 0 chưa đọc, ngăn đóng

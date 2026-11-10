@@ -28,7 +28,7 @@ const CommandCenterGlobeCanvas = dynamic(
 );
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
-const ROLE_DENIED_MESSAGE = 'Bạn không có quyền truy cập FieldPulse Admin';
+const ROLE_DENIED_MESSAGE = 'Bạn không có quyền truy cập Bảo Long Hub';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -166,7 +166,7 @@ export default function LoginPage() {
             <div>
               <div className="calm-login-brand-name">
                 <ScrambleText
-                  text="FieldPulse"
+                  text="Bảo Long Hub"
                   loop={false}
                   duration={1200}
                   monospace={false}
@@ -178,7 +178,7 @@ export default function LoginPage() {
               <div className="calm-login-brand-sub">
                 <ShieldCheck size={13} aria-hidden="true" />
                 <ScrambleText
-                  text="ADMIN COMMAND CENTER"
+                  text="TRUNG TÂM QUẢN TRỊ"
                   loop={true}
                   loopDelay={7000}
                   duration={1400}
@@ -280,7 +280,7 @@ export default function LoginPage() {
           <AppDownload />
 
           {/* Footer (SH-044) */}
-          <p className="calm-login-footer">FieldPulse Admin · Chỉ dành cho Quản trị viên</p>
+          <p className="calm-login-footer">Bảo Long Hub · Chỉ dành cho Quản trị viên</p>
         </div>
 
         {/* Right: Mission status readout (Desktop only, SH-043) */}
@@ -288,7 +288,7 @@ export default function LoginPage() {
           <span className="calm-login-pill">
             <i aria-hidden="true" />
             <ScrambleText
-              text="VỆ TINH ĐỊA CẦU HOẠT ĐỘNG"
+              text="HỆ THỐNG ĐANG HOẠT ĐỘNG"
               loop={false}
               duration={1300}
               settledColor="#ffffff"
@@ -296,7 +296,7 @@ export default function LoginPage() {
               flashColor="#ffffff"
             />
           </span>
-          <p>Hệ thống giám sát nhân sự &amp; ca làm việc thời gian thực.</p>
+          <p>Chấm công, kế toán, lương và website của Bảo Long Scrap, trong một hệ thống.</p>
         </div>
       </div>
     </div>

@@ -27,7 +27,7 @@ interface NodeData {
 }
 
 function GraphScene({
-  organizationName = 'FieldPulse Inc.',
+  organizationName = 'Bảo Long Scrap',
   departments,
   teams,
   onSelectDepartment,
@@ -203,7 +203,7 @@ function GraphScene({
 }
 
 export default function Organization3DGraph({
-  organizationName = 'FieldPulse Inc.',
+  organizationName = 'Bảo Long Scrap',
   departments,
   teams,
   onSelectDepartment,

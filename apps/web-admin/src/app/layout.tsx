@@ -22,7 +22,7 @@ export const viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "FieldPulse - Nền tảng quản lý nhân sự & theo dõi thời gian thực",
+  title: "Bảo Long Hub - Chấm công, kế toán, lương và website của Bảo Long Scrap",
   description: "Hệ thống quản lý nhân sự ngoài hiện trường, chấm công thời gian thực và theo dõi vị trí GPS cho doanh nghiệp.",
   robots: {
     index: false,
