@@ -142,6 +142,6 @@ const styles = StyleSheet.create({
     paddingBottom: theme.spacing.sm,
   },
   headerTitle: { flex: 1, ...theme.typography.sectionTitle, fontSize: 20, lineHeight: 28, color: c.ink },
-  closeButton: { width: 44, height: 44, borderRadius: 22, backgroundColor: c.surfaceSunken, alignItems: 'center', justifyContent: 'center' },
+  closeButton: { width: 44, height: 44, borderRadius: 16, backgroundColor: c.surfaceSunken, alignItems: 'center', justifyContent: 'center' },
   body: { paddingHorizontal: theme.spacing.xl, paddingTop: theme.spacing.sm },
 });

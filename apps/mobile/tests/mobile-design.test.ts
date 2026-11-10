@@ -21,8 +21,9 @@ assert.deepEqual(calm, fromSystem, 'mobile Calm tokens must equal designs/fieldp
 const allowed = new Set<string>([...(Object.values(calm) as string[]), ...(Object.values(fresh) as string[]), 'transparent', palette.overlay, palette.overlayLight]);
 for (const [key, value] of Object.entries(palette)) assert.ok(allowed.has(value), `palette.${key}=${value} is not a Calm or fresh token`);
 assert.equal(palette.navy, fresh.teal, 'the one action colour is the deep teal');
-assert.equal(palette.canvas, fresh.ground, 'the ground is the fresh mint');
-assert.ok(/^rgba\(15, 42, 38, /.test(palette.overlay), 'scrim is ink-based');
+assert.equal(palette.canvas, fresh.ground, 'the ground is the warm paper');
+assert.equal(palette.surface, fresh.card, 'cards are cream sheets');
+assert.ok(/^rgba\(23, 20, 15, /.test(palette.overlay), 'scrim is ink-based');
 assert.deepEqual(lightColors, palette, 'theme colours expose the Calm palette');
 assert.equal(darkColors, lightColors, 'dark theme is deferred: dark-mode devices keep readable Calm values');
 
@@ -58,6 +59,7 @@ const glass = blend(fresh.glassDark, fresh.teal);
 pairs.push([fresh.onTeal, fresh.teal], [fresh.onTealMuted, fresh.teal], [fresh.onTeal, glass], [fresh.onTealMuted, glass], [fresh.sun, glass],
   [fresh.teal, fresh.tealTint], [fresh.teal, fresh.tealSoft], [fresh.teal, calm.surface], [fresh.onTint, fresh.tealSoft],
   [fresh.ink, fresh.ground], [fresh.inkMuted, fresh.ground], [fresh.inkMuted, fresh.sunken], [fresh.inkMuted, calm.surface], [fresh.inkMuted, fresh.tealSoft],
+  [fresh.onDock, fresh.dock], [fresh.onDockMuted, fresh.dock], [fresh.glow, fresh.dock], [fresh.ink, fresh.glow], [fresh.ink, fresh.card], [fresh.inkMuted, fresh.card], [fresh.teal, fresh.card], [fresh.teal, fresh.ground],
   [fresh.sky, fresh.skyTint], [fresh.violet, fresh.violetTint], [fresh.amber, fresh.amberTint], [fresh.rose, fresh.roseTint], [fresh.red, calm.surface],
   [calm.onNavy, fresh.badge], [calm.warningText, calm.warningTint], [calm.warningText, fresh.ground]);
 assert.ok(!JSON.stringify(fresh).toUpperCase().match(/#(C2410C|EA580C|F97316|FB923C)/), 'no orange in the fresh palette');
@@ -105,13 +107,13 @@ assert.ok(roles.length >= 18, 'every role but mono is set through f(FONT.…)');
 assert.ok(roles.every(r => r.weight in FONT && r.size >= 13 && r.size < 48 && r.line >= r.size * 1.2), `type sizes 13..47 with room for Vietnamese marks: ${roles.map(r => `${r.key} ${r.size}/${r.line}`).join(', ')}`);
 assert.deepEqual([appFontStyle({ fontWeight: '700' }, false), appFontStyle({}, false), appFontStyle({}, true), appFontStyle({ fontFamily: 'monospace', fontWeight: '600' }, false)],
   [{ fontFamily: FONT.bold, fontWeight: 'normal' }, { fontFamily: FONT.regular }, null, null], 'weight picks the family; nested text inherits; monospace is left alone');
-for (const file of ['Regular', 'Medium', 'SemiBold', 'Bold', 'ExtraBold']) assert.ok(fs.statSync(path.join(__dirname, `../assets/fonts/PlusJakartaSans-${file}.ttf`)).size > 100000, `${file} font file shipped`);
-assert.deepEqual(Object.values(FONT), ['PlusJakartaSans-Regular', 'PlusJakartaSans-Medium', 'PlusJakartaSans-SemiBold', 'PlusJakartaSans-Bold', 'PlusJakartaSans-ExtraBold'], 'the app font');
-assert.match(fs.readFileSync(path.join(__dirname, '../assets/fonts/OFL.txt'), 'utf8'), /Plus Jakarta Sans Project Authors[\s\S]*SIL Open Font License/, 'the licence shipped is the font licence');
+for (const file of ['Manrope-Regular', 'Manrope-Medium', 'Manrope-SemiBold', 'BricolageGrotesque-Bold', 'BricolageGrotesque-ExtraBold']) assert.ok(fs.statSync(path.join(__dirname, `../assets/fonts/${file}.ttf`)).size > 80000, `${file} font file shipped`);
+assert.deepEqual(Object.values(FONT), ['Manrope-Regular', 'Manrope-Medium', 'Manrope-SemiBold', 'BricolageGrotesque-Bold', 'BricolageGrotesque-ExtraBold'], 'the app fonts: Manrope for text, Bricolage Grotesque for titles and bold');
+assert.match(fs.readFileSync(path.join(__dirname, '../assets/fonts/OFL.txt'), 'utf8'), /Bricolage Grotesque Project Authors[\s\S]*SIL Open Font License[\s\S]*Manrope Project Authors[\s\S]*SIL Open Font License/, 'the licences shipped are the two fonts\' licences');
 assert.equal(appFontStyle({ fontWeight: '800' }, false)!.fontFamily, FONT.heavy, '800 is the ExtraBold file, never a faked bold');
 // Direction B shapes: pill buttons and chips, cards 24, sheets 28 (radius.ts imports nothing, so it loads here).
 const { radius } = require('../src/theme/radius');
-assert.deepEqual([radius.pill, radius.card, radius.sheet, radius.control], [9999, 24, 28, 16], 'direction B radii');
+assert.deepEqual([radius.pill, radius.card, radius.sheet, radius.control], [12, 16, 22, 12], 'direction C radii: ticket corners, no pills');
 
 // 4. Foundation files use tokens only: no raw hex colours.
 const foundation = ['src/navigation/AppNavigator.tsx', 'src/navigation/TabBar.tsx', 'src/components/FieldHeader.tsx', 'src/components/FieldButton.tsx', 'src/components/FieldCard.tsx',

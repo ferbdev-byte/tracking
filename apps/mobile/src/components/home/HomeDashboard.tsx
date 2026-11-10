@@ -155,7 +155,7 @@ export default function HomeDashboard(p: HomeDashboardProps) {
     <ScreenReveal fill={false} delay={0}><View style={s.punch}>
       <DayRing model={ring} elapsed={p.elapsed} active={active}>
         {active ? <>
-          <View style={s.ringStatus}><LivePulse live={live} color={fresh.ring} size={8} /><Text style={s.ringStatusText}>{label}</Text></View>
+          <View style={s.ringStatus}><LivePulse live={live} color={fresh.glow} size={8} /><Text style={s.ringStatusText}>{label}</Text></View>
           {p.loading ? <Skeleton width={120} height={44} borderRadius={12} /> : <Text style={s.clock} numberOfLines={1} adjustsFontSizeToFit>{p.elapsed}</Text>}
           <Text style={s.ringSub}>đã làm hôm nay</Text>
         </> : <>
@@ -200,7 +200,7 @@ export default function HomeDashboard(p: HomeDashboardProps) {
       </View>
 
       <Pressable onPress={() => setRulesOpen(v => !v)} accessibilityRole="button" accessibilityState={{ expanded: rulesOpen }} accessibilityLabel="Giờ làm và GPS" style={s.rulesToggle}>
-        <Text style={s.link}>Giờ làm và GPS</Text>{rulesOpen ? <ChevronUp size={16} color={fresh.teal} /> : <ChevronDown size={16} color={fresh.teal} />}
+        <Text style={s.link}>Giờ làm và GPS</Text>{rulesOpen ? <ChevronUp size={16} color={fresh.glow} /> : <ChevronDown size={16} color={fresh.glow} />}
       </Pressable>
       {rulesOpen && <Text style={s.rulesNote}>Vào ca {SHIFT_HOURS.admission} · GPS ghi {SHIFT_HOURS.morning} và {SHIFT_HOURS.afternoon} · ca tự kết thúc {SHIFT_HOURS.end} · tăng ca (đăng ký {SHIFT_HOURS.overtime}) GPS tới {SHIFT_HOURS.overtimeEnd}. Giờ làm tính từ lúc vào ca, chặn ở {SHIFT_HOURS.end} (tăng ca: {SHIFT_HOURS.overtimeEnd}), trừ thời gian tạm rời ca.</Text>}
     </View></ScreenReveal>
@@ -304,49 +304,49 @@ const s = StyleSheet.create({
   page: { paddingHorizontal: 18, paddingTop: sp.s4, gap: 20 },
   top: { flexDirection: 'row', alignItems: 'flex-start', gap: sp.s3 },
   date: { ...t.caption, color: c.inkMuted },
-  greeting: { ...t.pageTitle, fontSize: 28, lineHeight: 34, color: c.ink },
-  iconButton: { width: 46, height: 46, borderRadius: 16, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center', ...theme.shadows.card },
+  greeting: { ...t.pageTitle, fontSize: 30, lineHeight: 36, color: c.ink },
+  iconButton: { width: 46, height: 46, borderRadius: 12, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center', ...theme.shadows.card },
   count: { position: 'absolute', top: -5, right: -5, minWidth: 20, height: 20, paddingHorizontal: 5, borderRadius: 10, backgroundColor: fresh.badge, borderWidth: 2, borderColor: c.canvas, alignItems: 'center', justifyContent: 'center' },
   countText: { fontSize: 12, lineHeight: 14, fontWeight: '800', color: c.onNavy, fontVariant: ['tabular-nums'] },
-  offline: { flexDirection: 'row', alignItems: 'center', gap: sp.s2, paddingHorizontal: sp.s4, paddingVertical: sp.s3, borderRadius: 16, backgroundColor: c.warningTint },
+  offline: { flexDirection: 'row', alignItems: 'center', gap: sp.s2, paddingHorizontal: sp.s4, paddingVertical: sp.s3, borderRadius: 12, backgroundColor: c.warningTint },
   offlineText: { ...t.dense, fontWeight: '700', color: c.warningText, flex: 1 },
-  // The attendance card: white on the mint ground, lifted on a soft teal shadow
-  punch: { backgroundColor: c.surface, borderRadius: 28, padding: 20, gap: 14, alignItems: 'stretch', ...theme.shadows.elevated },
+  // The attendance card (direction C): an ink ticket on the paper ground — paper-white words, lime for what is live
+  punch: { backgroundColor: fresh.dock, borderRadius: 20, padding: 20, gap: 14, alignItems: 'stretch', ...theme.shadows.elevated },
   ringStatus: { flexDirection: 'row', alignItems: 'center', gap: 2 },
-  ringStatusText: { ...t.captionBold, color: fresh.teal },
-  ringSub: { ...t.caption, color: c.inkMuted, textAlign: 'center' },
-  ringShift: { ...t.captionBold, color: fresh.teal, textAlign: 'center' },
-  clock: { ...t.display, color: c.ink, textAlign: 'center' },
-  clockSeconds: { fontSize: 22, lineHeight: 56, color: c.inkMuted },
-  since: { ...t.caption, color: c.inkMuted, textAlign: 'center' },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: c.canvas },
-  chipOn: { backgroundColor: fresh.tealTint },
+  ringStatusText: { ...t.captionBold, color: fresh.glow },
+  ringSub: { ...t.caption, color: fresh.onDockMuted },
+  ringShift: { ...t.captionBold, color: fresh.glow },
+  clock: { ...t.display, color: fresh.onDock },
+  clockSeconds: { fontSize: 22, lineHeight: 56, color: fresh.onDockMuted },
+  since: { ...t.caption, color: fresh.onDockMuted },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, backgroundColor: 'rgba(255, 253, 248, 0.1)' },
+  chipOn: { backgroundColor: fresh.glowSoft },
   chipWarn: { backgroundColor: c.warningTint },
-  chipDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: fresh.ring },
-  chipText: { ...t.caption, color: c.inkMuted, fontVariant: ['tabular-nums'] },
-  chipTextOn: { color: fresh.teal, fontWeight: '700' },
+  chipDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: fresh.glow },
+  chipText: { ...t.caption, color: fresh.onDockMuted, fontVariant: ['tabular-nums'] },
+  chipTextOn: { color: fresh.glow, fontWeight: '700' },
   chipTextWarn: { color: c.warningText, fontWeight: '700' },
   actions: { gap: sp.s2 },
   // check-in first, Ca làm under it: full width each, so neither label is cut on a 360 dp phone
   pair: { gap: 10 },
-  warn: { ...t.dense, color: c.warningText, backgroundColor: c.warningTint, padding: sp.s3, borderRadius: 16 },
-  nudge: { flexDirection: 'row', alignItems: 'center', gap: sp.s2, paddingHorizontal: sp.s3, paddingVertical: 10, borderRadius: 16, backgroundColor: fresh.tealSoft },
+  warn: { ...t.dense, color: c.warningText, backgroundColor: c.warningTint, padding: sp.s3, borderRadius: 12 },
+  nudge: { flexDirection: 'row', alignItems: 'center', gap: sp.s2, paddingHorizontal: sp.s3, paddingVertical: 10, borderRadius: 12, backgroundColor: fresh.tealSoft },
   nudgeWarn: { backgroundColor: c.warningTint },
   nudgeText: { flex: 1, ...t.dense, fontWeight: '600', color: fresh.onTint },
-  rulesToggle: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'center', minHeight: 44 },
-  link: { ...t.captionBold, color: fresh.teal },
-  rulesNote: { ...t.caption, color: c.inkMuted },
+  rulesToggle: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', minHeight: 44 },
+  link: { ...t.captionBold, color: fresh.glow },
+  rulesNote: { ...t.caption, color: fresh.onDockMuted },
   row: { flexDirection: 'row', alignItems: 'center', gap: sp.s2 },
   stack: { gap: sp.s3 },
   section: { gap: sp.s3 },
   h2: { ...t.sectionTitle, color: c.ink },
   sub: { ...t.dense, color: c.inkMuted }, note: { ...t.caption, color: c.inkMuted }, bodyStrong: { ...t.bodyStrong, color: c.ink },
   doneRow: { flexDirection: 'row', alignItems: 'center', gap: sp.s3 },
-  doneDot: { width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  doneDot: { width: 40, height: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   teamNum: { ...t.figureLg, color: c.ink },
   teamOf: { ...t.dense, color: c.inkMuted },
-  teamBar: { flexDirection: 'row', height: 10, borderRadius: 5, overflow: 'hidden', gap: 3 },
+  teamBar: { flexDirection: 'row', height: 12, borderRadius: 3, overflow: 'hidden', gap: 3 },
   teamKey: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   teamDot: { width: 8, height: 8, borderRadius: 4 },
   // One white panel for lists, floating on a soft shadow.
@@ -354,11 +354,11 @@ const s = StyleSheet.create({
   tileRow: { flexDirection: 'row', gap: 10 },
   tileCell: { flex: 1 },
   countChip: { alignSelf: 'center' },
-  // Shortcuts: white pills with a round tinted icon
+  // Shortcuts (direction C): cream tags with an ink hairline and a square tinted icon
   pillsScroll: { marginHorizontal: -18 },
   pills: { gap: 8, paddingHorizontal: 18, paddingVertical: 4 },
-  pill: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48, paddingLeft: 8, paddingRight: 16, borderRadius: 999, backgroundColor: c.surface, ...theme.shadows.card },
-  pillIcon: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48, paddingLeft: 8, paddingRight: 16, borderRadius: 12, backgroundColor: c.surface, ...theme.shadows.card, borderColor: c.ink },
+  pillIcon: { width: 32, height: 32, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   pillText: { ...t.bodyStrong, fontSize: 14, color: c.ink },
   unread: { width: 10, height: 10, borderRadius: 5, backgroundColor: fresh.badge, borderWidth: 2, borderColor: c.surface, position: 'absolute', top: 6, right: 8 },
 });

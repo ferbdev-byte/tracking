@@ -109,7 +109,7 @@ const s = StyleSheet.create({
   step: { flexDirection: 'row', alignItems: 'flex-start', gap: theme.spacing.s3, minHeight: 48, padding: theme.spacing.s3, borderRadius: theme.radius.control, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface },
   stepOn: { borderColor: c.navy, backgroundColor: c.navyTint },
   pressed: { opacity: 0.85 },
-  no: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: c.navyTint },
+  no: { width: 28, height: 28, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: c.navyTint },
   noOn: { backgroundColor: c.navy },
   noText: { ...theme.typography.captionBold, color: c.navy },
   noTextOn: { color: c.onNavy },

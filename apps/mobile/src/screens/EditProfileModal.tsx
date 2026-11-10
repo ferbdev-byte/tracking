@@ -179,7 +179,7 @@ const c = theme.colors;
 const styles = StyleSheet.create({
   body: { gap: theme.spacing.s3, paddingBottom: theme.spacing.md },
   avatarRow: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.s3 },
-  avatar: { width: 56, height: 56, borderRadius: 28, backgroundColor: c.navyTint, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  avatar: { width: 56, height: 56, borderRadius: 20, backgroundColor: c.navyTint, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   avatarPreview: { width: '100%', height: '100%' },
   avatarText: { fontSize: 20, fontWeight: '600', color: c.navy },
   grow: { flex: 1, gap: 2 },

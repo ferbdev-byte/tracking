@@ -1,7 +1,8 @@
-// Type (owner 09/11/2026, direction "B · Bạc hà tươi" on the Claude Design canvas): Plus Jakarta Sans, heavy and friendly —
-// 30 page titles and 18 block titles in ExtraBold, 15 reading text, 13 labels, the 46 px attendance clock. Nothing under
-// 13 px (tab labels 12), sentence case, money, times and counts in tabular figures. Each weight is its own family on Android,
-// so styles name the family and never set fontWeight on top (that would fake-bold an already bold face).
+// Type (owner 10/11/2026, direction "C · Giấy & Mực"): an editorial pair. Bricolage Grotesque sets what is read first —
+// 32 page titles, 19 block titles, figures and the 46 px attendance clock, tight and heavy like a headline; Manrope sets
+// what is read through — 15 reading text, 13 labels. Nothing under 13 px (tab labels 12), sentence case, money, times and
+// counts in tabular figures. Each weight is its own family on Android, so styles name the family and never set fontWeight
+// on top (that would fake-bold an already bold face).
 import { TextStyle, Platform } from 'react-native';
 import { FONT } from './fonts';
 
@@ -11,18 +12,18 @@ const f = (family: string, fontSize: number, lineHeight: number, extra: TextStyl
 
 export const typography = {
   // roles
-  display: f(FONT.heavy, 46, 56, { fontVariant: tabular, letterSpacing: -1 }),
-  pageTitle: f(FONT.heavy, 30, 38, { letterSpacing: -0.5 }),
-  routeTitle: f(FONT.heavy, 18, 24),
-  sectionTitle: f(FONT.heavy, 18, 24),
+  display: f(FONT.heavy, 46, 56, { fontVariant: tabular, letterSpacing: -1.5 }),
+  pageTitle: f(FONT.heavy, 32, 40, { letterSpacing: -0.8 }),
+  routeTitle: f(FONT.heavy, 19, 26, { letterSpacing: -0.2 }),
+  sectionTitle: f(FONT.heavy, 19, 26, { letterSpacing: -0.2 }),
   bodyStrong: f(FONT.bold, 15, 22),
-  overline: f(FONT.semibold, 13, 18),
-  figureLg: f(FONT.heavy, 26, 32, { fontVariant: tabular, letterSpacing: -0.3 }),
-  figure: f(FONT.heavy, 22, 28, { fontVariant: tabular }),
+  overline: f(FONT.semibold, 13, 18, { letterSpacing: 0.4 }),
+  figureLg: f(FONT.heavy, 28, 34, { fontVariant: tabular, letterSpacing: -0.6 }),
+  figure: f(FONT.heavy, 22, 28, { fontVariant: tabular, letterSpacing: -0.3 }),
   amount: f(FONT.bold, 16, 24, { fontVariant: tabular }),
   // Legacy keys on the same scale
-  h1: f(FONT.heavy, 24, 30),
-  h2: f(FONT.heavy, 18, 24),
+  h1: f(FONT.heavy, 24, 30, { letterSpacing: -0.4 }),
+  h2: f(FONT.heavy, 19, 26, { letterSpacing: -0.2 }),
   h3: f(FONT.bold, 16, 22),
   subtitle: f(FONT.bold, 14, 20),
   bodyLg: f(FONT.semibold, 16, 24),

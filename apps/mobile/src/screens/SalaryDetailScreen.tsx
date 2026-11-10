@@ -476,7 +476,7 @@ const styles = StyleSheet.create({
   money: { ...theme.typography.amount, fontWeight: '500', color: c.ink },
   moneyStrong: { ...theme.typography.amount, fontWeight: '700', color: c.ink },
   userRow: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.s3, paddingTop: theme.spacing.s3, borderTopWidth: 1, borderTopColor: c.line },
-  avatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: c.navyTint, alignItems: 'center', justifyContent: 'center' },
+  avatar: { width: 40, height: 40, borderRadius: 16, backgroundColor: c.navyTint, alignItems: 'center', justifyContent: 'center' },
   avatarText: { ...theme.typography.bodyStrong, color: c.navy },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm },
   emptyItems: { ...theme.typography.body, color: c.inkMuted, textAlign: 'center', paddingVertical: theme.spacing.md, backgroundColor: c.surfaceSunken, borderRadius: theme.radius.sm },

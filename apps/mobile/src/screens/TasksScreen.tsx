@@ -455,7 +455,7 @@ export default function TasksScreen({ navigation, route }: any) {
 const c = theme.colors;
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: c.canvas },
-  iconBtn: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface, justifyContent: 'center', alignItems: 'center' },
+  iconBtn: { width: 44, height: 44, borderRadius: 16, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface, justifyContent: 'center', alignItems: 'center' },
   scrollContent: { paddingHorizontal: theme.spacing.md, paddingTop: theme.spacing.xs, paddingBottom: TAB_BAR_HEIGHT + theme.spacing.xl, gap: theme.spacing.s3 },
   hint: { ...theme.typography.caption, color: c.inkMuted },
   filters: { gap: theme.spacing.sm, paddingVertical: theme.spacing.xxs },
@@ -489,7 +489,7 @@ const styles = StyleSheet.create({
   segTextOn: { color: c.onNavy },
   aRow: { flexDirection: 'row', alignItems: 'flex-start', gap: theme.spacing.s3, paddingHorizontal: theme.spacing.s3, paddingVertical: theme.spacing.s3, minHeight: 64 },
   aRowLine: { borderTopWidth: 1, borderTopColor: c.line },
-  aAv: { width: 40, height: 40, borderRadius: 20, backgroundColor: c.navyTint, alignItems: 'center', justifyContent: 'center' },
+  aAv: { width: 40, height: 40, borderRadius: 16, backgroundColor: c.navyTint, alignItems: 'center', justifyContent: 'center' },
   aAvText: { ...theme.typography.bodyStrong, color: c.navy },
   aName: { ...theme.typography.bodyStrong, color: c.ink },
   aNote: { ...theme.typography.caption, color: c.ink },

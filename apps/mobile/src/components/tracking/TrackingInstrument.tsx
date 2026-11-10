@@ -95,12 +95,12 @@ export default function TrackingInstrument({ elapsed, status, location, collecti
 }
 const c = theme.colors, t = theme.typography, sp = theme.spacing;
 const s = StyleSheet.create({
-  card: { backgroundColor: fresh.teal, borderRadius: 28, padding: 20, gap: sp.s3, overflow: 'hidden', ...theme.shadows.elevated },
+  card: { backgroundColor: fresh.teal, borderRadius: 20, padding: 20, gap: sp.s3, overflow: 'hidden', ...theme.shadows.elevated },
   radar: { position: 'absolute', right: -40, top: -40, width: 180, height: 180, borderRadius: 90, borderWidth: 2, borderColor: fresh.glassLine },
   row: { flexDirection: 'row', alignItems: 'center', gap: sp.s2 },
   note: { ...t.caption, color: fresh.onTealMuted }, h2: { ...t.sectionTitle, fontSize: 22, lineHeight: 28, color: fresh.onTeal }, k: { ...t.caption, color: fresh.onTealMuted },
   sync: { width: 46, height: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 23, backgroundColor: fresh.glassDark },
-  alert: { ...t.dense, color: c.ink, padding: sp.s3, borderRadius: 16, backgroundColor: c.surface },
+  alert: { ...t.dense, color: c.ink, padding: sp.s3, borderRadius: 12, backgroundColor: c.surface },
   alertWarn: { color: c.warningText, backgroundColor: c.warningTint },
   elapsed: { ...t.display, fontSize: 52, lineHeight: 60, color: fresh.onTeal },
   seconds: { fontSize: 28, color: fresh.onTealMuted },
@@ -110,7 +110,7 @@ const s = StyleSheet.create({
   fill: { position: 'absolute', left: 0, top: 0, bottom: 0, borderRadius: 5, backgroundColor: fresh.glow },
   dayLabels: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
   cells: { flexDirection: 'row', gap: 8 },
-  cell: { flex: 1, minWidth: 0, borderRadius: 16, backgroundColor: fresh.glassDark, paddingHorizontal: 12, paddingVertical: 10, gap: 2 },
+  cell: { flex: 1, minWidth: 0, borderRadius: 12, backgroundColor: fresh.glassDark, paddingHorizontal: 12, paddingVertical: 10, gap: 2 },
   signalRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 2 },
   cellVal: { ...t.bodyStrong, color: fresh.onTeal, flexShrink: 1 },
   fix: { ...t.captionBold, color: fresh.onTeal, fontVariant: ['tabular-nums'] },

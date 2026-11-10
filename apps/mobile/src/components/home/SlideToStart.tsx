@@ -9,7 +9,7 @@ import { theme, fresh } from '../../theme';
 const KNOB = 52, PAD = 6;
 
 /**
- * "Trượt để vào ca" (direction "B · Bạc hà tươi", Claude Design canvas): the shift starts only when the knob is dragged to the
+ * "Trượt để vào ca" (direction "C · Giấy & Mực": a glass track on the ink attendance card, a lime knob with an ink arrow): the shift starts only when the knob is dragged to the
  * end, so a pocket tap never clocks anyone in. The knob nudges right and the words breathe while it waits; released early it
  * springs back. Screen readers get one button ("Bắt đầu ca") whose activate action starts the shift. Disabled: pale and still.
  */
@@ -57,16 +57,16 @@ export default function SlideToStart({ label, onComplete, disabled = false, acce
     accessibilityState={{ disabled }} aria-disabled={disabled} accessibilityActions={[{ name: 'activate' }]} onAccessibilityAction={() => { if (!disabled) onComplete(); }}>
     <Animated.Text style={[s.label, disabled && s.labelOff, { opacity: idle.interpolate({ inputRange: [0, 1], outputRange: [1, 0.55] }) }]} numberOfLines={1}>{label}</Animated.Text>
     <Animated.View style={[s.knob, disabled && s.knobOff, { transform: [{ translateX: x }] }]}>
-      <ArrowRight size={24} color={disabled ? fresh.inkMuted : fresh.onTeal} strokeWidth={2.4} />
+      <ArrowRight size={24} color={disabled ? fresh.onDockMuted : fresh.ink} strokeWidth={2.6} />
     </Animated.View>
   </View>;
 }
 
 const s = StyleSheet.create({
-  track: { height: KNOB + PAD * 2, borderRadius: (KNOB + PAD * 2) / 2, backgroundColor: fresh.tealSoft, padding: PAD, justifyContent: 'center', alignSelf: 'stretch' },
-  trackOff: { backgroundColor: fresh.sunken },
-  label: { ...theme.typography.bodyStrong, fontSize: 17, color: fresh.teal, textAlign: 'center', paddingLeft: KNOB },
-  labelOff: { color: fresh.inkMuted },
-  knob: { position: 'absolute', left: PAD, width: KNOB, height: KNOB, borderRadius: KNOB / 2, backgroundColor: fresh.teal, alignItems: 'center', justifyContent: 'center', ...theme.shadows.elevated },
-  knobOff: { backgroundColor: fresh.line, ...theme.shadows.none },
+  track: { height: KNOB + PAD * 2, borderRadius: 18, backgroundColor: 'rgba(255, 253, 248, 0.12)', borderWidth: 1, borderColor: 'rgba(255, 253, 248, 0.22)', padding: PAD, justifyContent: 'center', alignSelf: 'stretch' },
+  trackOff: { backgroundColor: 'rgba(255, 253, 248, 0.06)', borderColor: 'rgba(255, 253, 248, 0.1)' },
+  label: { ...theme.typography.bodyStrong, fontSize: 17, color: fresh.onDock, textAlign: 'center', paddingLeft: KNOB },
+  labelOff: { color: fresh.onDockMuted },
+  knob: { position: 'absolute', left: PAD, width: KNOB, height: KNOB, borderRadius: 13, backgroundColor: fresh.glow, alignItems: 'center', justifyContent: 'center' },
+  knobOff: { backgroundColor: '#3A352C' },
 });

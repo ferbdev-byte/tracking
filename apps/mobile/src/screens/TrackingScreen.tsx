@@ -1939,7 +1939,7 @@ const styles = StyleSheet.create({
   cameraOverlay: { flex: 1, justifyContent: "space-between" },
   cameraHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: sp.s4, paddingVertical: sp.s3, backgroundColor: c.overlay },
   cameraTitle: { ...t.sectionTitle, color: c.onNavy, flex: 1, textAlign: "center" },
-  iconBtnOnDark: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: c.overlay },
+  iconBtnOnDark: { width: 44, height: 44, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: c.overlay },
   finder: { alignSelf: "center", width: 280, height: 200, borderRadius: theme.radius.card, borderWidth: 2, borderColor: c.onNavy },
   cameraPanel: { marginHorizontal: sp.s4, padding: sp.s4, gap: sp.s3, borderRadius: theme.radius.sheet, backgroundColor: c.surface },
   previewImage: { flex: 1 },

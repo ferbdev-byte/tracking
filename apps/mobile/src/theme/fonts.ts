@@ -1,14 +1,15 @@
-// App font (owner 09/11/2026, direction "B · Bạc hà tươi" chosen on the Claude Design canvas designs/fieldpulse-app-tre-trung):
-// Plus Jakarta Sans (tokotype/PlusJakartaSans, SIL Open Font License, assets/fonts/OFL.txt; it covers every Vietnamese
-// letter and ₫). Five weights, each registered as its own family because Android maps one file per family.
+// App fonts (owner 10/11/2026, direction "C · Giấy & Mực"): two families. Titles, figures and every bold word are set in
+// Bricolage Grotesque (700, 800); reading text in Manrope (400, 500, 600). Both SIL Open Font License (assets/fonts/OFL.txt),
+// both cover every Vietnamese letter and ₫ and have tabular figures. Each weight is registered as its own family because
+// Android maps one file per family.
 // No react-native import at the top: Node tests import the theme, and the preview bundle wraps react-native-web itself.
 
 export const FONT = {
-  regular: 'PlusJakartaSans-Regular',
-  medium: 'PlusJakartaSans-Medium',
-  semibold: 'PlusJakartaSans-SemiBold',
-  bold: 'PlusJakartaSans-Bold',
-  heavy: 'PlusJakartaSans-ExtraBold',
+  regular: 'Manrope-Regular',
+  medium: 'Manrope-Medium',
+  semibold: 'Manrope-SemiBold',
+  bold: 'BricolageGrotesque-Bold',
+  heavy: 'BricolageGrotesque-ExtraBold',
 } as const;
 const OURS = new Set<string>(Object.values(FONT));
 
@@ -17,7 +18,7 @@ const FAMILY_FOR_WEIGHT: Record<string, string> = {
   '500': FONT.medium, '600': FONT.semibold, bold: FONT.bold, '700': FONT.bold, '800': FONT.heavy, '900': FONT.heavy,
 };
 
-/** The family that draws `weight` (a style's fontWeight) in Plus Jakarta Sans. */
+/** The family that draws `weight` (a style's fontWeight) in the app fonts. */
 export function fontFamilyFor(weight?: string | number | null) {
   return FAMILY_FOR_WEIGHT[String(weight ?? '400')] || FONT.regular;
 }
@@ -65,10 +66,10 @@ export function installAppFont() {
 /** The files for expo-font's loadAsync, keyed by family (a function, so Node tests that import the theme never load a .ttf). */
 export function fontFiles() {
   return {
-    [FONT.regular]: require('../../assets/fonts/PlusJakartaSans-Regular.ttf'),
-    [FONT.medium]: require('../../assets/fonts/PlusJakartaSans-Medium.ttf'),
-    [FONT.semibold]: require('../../assets/fonts/PlusJakartaSans-SemiBold.ttf'),
-    [FONT.bold]: require('../../assets/fonts/PlusJakartaSans-Bold.ttf'),
-    [FONT.heavy]: require('../../assets/fonts/PlusJakartaSans-ExtraBold.ttf'),
+    [FONT.regular]: require('../../assets/fonts/Manrope-Regular.ttf'),
+    [FONT.medium]: require('../../assets/fonts/Manrope-Medium.ttf'),
+    [FONT.semibold]: require('../../assets/fonts/Manrope-SemiBold.ttf'),
+    [FONT.bold]: require('../../assets/fonts/BricolageGrotesque-Bold.ttf'),
+    [FONT.heavy]: require('../../assets/fonts/BricolageGrotesque-ExtraBold.ttf'),
   };
 }

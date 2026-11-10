@@ -14,8 +14,8 @@ import { theme, motionSpec } from '../../theme';
 import { isReduceMotionEnabled } from '../../theme/motion';
 import { hapticFeedback } from '../../utils/haptics';
 
-// Buttons (direction B · Bạc hà tươi, owner 09/11/2026): pills; primary = deep teal fill on a soft teal shadow, white text;
-// secondary = the light mint with teal text;
+// Buttons (direction C · Giấy & Mực, owner 10/11/2026): 12 px corners; primary = cobalt fill on a short ink shadow, white
+// text; secondary = cream with an ink outline and ink text;
 // ghost = navy text only; danger = outlined in danger-text (status colours are never large fills). `accent` and
 // `outline` are kept for existing callers and render as primary / navy-outlined.
 // On the navy band: `inverse` = white fill with navy text (the band's main action), `onDark` = white outline and text.
@@ -120,20 +120,20 @@ const styles = StyleSheet.create({
   // Variants: one filled navy button (the web's primary), one white secondary with a control border, text-only ghost
   primary: { backgroundColor: b.coral, borderColor: b.coral, ...theme.shadows.elevated },
   accent: { backgroundColor: b.coral, borderColor: b.coral, ...theme.shadows.elevated },
-  secondary: { backgroundColor: b.coralTint, borderColor: b.coralTint },
+  secondary: { backgroundColor: c.surface, borderColor: c.ink, borderWidth: 1.5 },
   outline: { backgroundColor: c.surface, borderColor: c.navy },
   danger: { backgroundColor: c.surface, borderColor: c.dangerText },
   ghost: { backgroundColor: 'transparent' },
   inverse: { backgroundColor: c.surface, borderColor: c.surface, ...theme.shadows.float },
   onDark: { backgroundColor: 'transparent', borderColor: theme.hero.inkMuted },
   // Text
-  textBase: { fontWeight: '800', textAlign: 'center' },
+  textBase: { fontWeight: '800', textAlign: 'center', letterSpacing: -0.2 },
   textSize_sm: { fontSize: 14, lineHeight: 20 },
   textSize_md: { fontSize: 15, lineHeight: 22 },
   textSize_lg: { fontSize: 17, lineHeight: 24 },
   text_primary: { color: b.onCoral },
   text_accent: { color: b.onCoral },
-  text_secondary: { color: c.navy },
+  text_secondary: { color: c.ink },
   text_outline: { color: c.navy },
   text_danger: { color: c.dangerText },
   text_ghost: { color: c.navy },

@@ -5,7 +5,7 @@ import { theme } from '../../theme';
 import { isReduceMotionEnabled } from '../../theme/motion';
 import { hapticFeedback } from '../../utils/haptics';
 
-// Panel (direction B · Bạc hà tươi): white, radius 24, floating on a soft teal shadow, no line. `outlined` marks a selected card (navy border); `subtle`
+// Panel (direction C · Giấy & Mực): a cream sheet with 16 px corners lying flat on the paper ground, drawn with a sand hairline. `outlined` marks a selected card (navy border); `subtle`
 // sits on surface-sunken. `elevated`/`glass` are legacy aliases of surface.
 export interface CardProps {
   children: React.ReactNode;
@@ -65,6 +65,6 @@ const styles = StyleSheet.create({
   surface: { backgroundColor: c.surface, ...theme.shadows.card },
   glass: { backgroundColor: c.surface, ...theme.shadows.card },
   elevated: { backgroundColor: c.surface, ...theme.shadows.elevated },
-  outlined: { backgroundColor: c.surface, borderColor: c.navy, ...theme.shadows.card },
+  outlined: { backgroundColor: c.surface, ...theme.shadows.card, borderColor: c.navy, borderWidth: 1.5 },
   subtle: { backgroundColor: c.surfaceSunken },
 });

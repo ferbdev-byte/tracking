@@ -53,13 +53,13 @@ const c = theme.colors, t = theme.typography, sp = theme.spacing;
 const s = StyleSheet.create({
   page: { paddingHorizontal: sp.s4, gap: sp.s4 }, stack: { gap: sp.s3 }, row: { flexDirection: 'row', alignItems: 'center', gap: sp.s2 },
   left: { alignSelf: 'flex-start', paddingHorizontal: 0 },
-  // the start card (direction B · Bạc hà tươi): white, lifted, the time now ticking and "Trượt để vào ca"
-  start: { backgroundColor: c.surface, borderRadius: 28, padding: 20, gap: 14, ...theme.shadows.elevated },
-  startHead: { alignItems: 'center', gap: 2 },
-  startNote: { ...t.caption, color: c.inkMuted, textAlign: 'center' },
-  clock: { ...t.display, color: c.ink },
-  clockSeconds: { fontSize: 22, lineHeight: 56, color: c.inkMuted },
-  title: { ...t.bodyStrong, color: fresh.teal, textAlign: 'center' },
+  // the start card (direction C · Giấy & Mực): the same ink ticket as on Hôm nay — the time now ticking, "Trượt để vào ca"
+  start: { backgroundColor: fresh.dock, borderRadius: 20, padding: 20, gap: 14, ...theme.shadows.elevated },
+  startHead: { alignItems: 'flex-start', gap: 2 },
+  startNote: { ...t.caption, color: fresh.onDockMuted },
+  clock: { ...t.display, color: fresh.onDock },
+  clockSeconds: { fontSize: 22, lineHeight: 56, color: fresh.onDockMuted },
+  title: { ...t.bodyStrong, color: fresh.glow },
   h2: { ...t.sectionTitle, color: c.ink }, sub: { ...t.dense, color: c.inkMuted }, bodyStrong: { ...t.bodyStrong, color: c.ink },
   warn: { ...t.dense, color: c.warningText, backgroundColor: c.warningTint, padding: sp.s3, borderRadius: 12 },
   kv: { flexDirection: 'row', alignItems: 'flex-start', gap: sp.s3 },

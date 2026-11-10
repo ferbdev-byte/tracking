@@ -116,7 +116,7 @@ const s = StyleSheet.create({
   sub: { ...theme.typography.body, color: theme.colors.inkMuted, textAlign: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.s3, minHeight: 64, paddingHorizontal: theme.spacing.md, paddingVertical: theme.spacing.sm },
   // the same 40 px tinted circle as the other Tôi rows, so the titles line up
-  icon: { width: 40, height: 40, borderRadius: 20, backgroundColor: theme.colors.navyTint, alignItems: 'center', justifyContent: 'center' },
+  icon: { width: 40, height: 40, borderRadius: 16, backgroundColor: theme.colors.navyTint, alignItems: 'center', justifyContent: 'center' },
   rowTitle: { ...theme.typography.bodyStrong, color: theme.colors.ink },
   rowSub: { ...theme.typography.caption, color: theme.colors.inkMuted },
 });

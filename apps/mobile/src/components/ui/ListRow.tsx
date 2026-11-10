@@ -55,7 +55,7 @@ const s = StyleSheet.create({
   line: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line },
   pressed: { backgroundColor: c.surfaceSunken },
   disabled: { opacity: 0.5 },
-  icon: { width: 42, height: 42, borderRadius: 14, backgroundColor: c.navyTint, alignItems: 'center', justifyContent: 'center' },
+  icon: { width: 42, height: 42, borderRadius: theme.radius.sm, backgroundColor: c.navyTint, alignItems: 'center', justifyContent: 'center' },
   text: { flex: 1, minWidth: 0, gap: 2 },
   title: { ...theme.typography.bodyStrong, color: c.ink },
   subtitle: { ...theme.typography.dense, color: c.inkMuted },

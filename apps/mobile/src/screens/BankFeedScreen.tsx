@@ -415,7 +415,7 @@ const s = StyleSheet.create({
   status: { flexDirection: 'row', alignItems: 'center', gap: sp.xs },
   statusText: { ...t.captionBold },
   headRow: { flexDirection: 'row', alignItems: 'center', gap: sp.sm },
-  arrow: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  arrow: { width: 32, height: 32, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   amount: { ...t.figure, flex: 1 },
   when: { ...t.caption, color: c.inkMuted, fontVariant: ['tabular-nums'] },
   question: { ...t.bodyStrong, color: c.ink },

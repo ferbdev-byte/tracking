@@ -174,7 +174,7 @@ const noticeTone = {
 /** Shared Calm form styles for the login and registration panels. */
 export const form = StyleSheet.create({
   // Direction B: a white card floating on the mint ground (the one resting shadow on this screen).
-  card: { backgroundColor: c.surface, borderRadius: 28, padding: 20, gap: 14, ...theme.shadows.float },
+  card: { backgroundColor: c.surface, borderRadius: 20, padding: 20, gap: 14, ...theme.shadows.float },
   h2: { ...theme.typography.sectionTitle, fontSize: 22, lineHeight: 30, color: c.ink },
   field: { gap: 6 },
   label: { ...theme.typography.bodyStrong, color: c.ink },
@@ -182,7 +182,7 @@ export const form = StyleSheet.create({
   inputFocused: { borderColor: c.navy, borderWidth: 2 },
   inline: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.xs },
   grow: { flex: 1 },
-  iconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22 },
+  iconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 16 },
   note: { ...theme.typography.caption, color: c.inkMuted },
   checkRow: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.s3, minHeight: 44 },
   checkbox: { width: 24, height: 24, borderRadius: 8, borderWidth: 1.5, borderColor: c.borderControl, alignItems: 'center', justifyContent: 'center', backgroundColor: c.surface },

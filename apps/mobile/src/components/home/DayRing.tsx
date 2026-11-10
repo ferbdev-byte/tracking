@@ -1,22 +1,19 @@
 import React, { useEffect, useRef } from 'react';
-import { Animated, Easing, StyleSheet, View } from 'react-native';
+import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
 import type { RingModel } from '../../utils/homeToday';
 import { useReduceMotion } from '../../theme/motion';
 import { theme, fresh } from '../../theme';
 
-/**
- * The working day as a ring (direction "B · Bạc hà tươi", Claude Design canvas designs/fieldpulse-app-tre-trung): 07:30 at the
- * top, clockwise to 17:30 (22:00 with overtime); the worked span in bright teal, lunch 11:30–13:00 as a pale gap; the clock or
- * the time worked sits in the middle (children). It grows into place when the screen opens. Same model and spoken label as the
- * old rail (utils/homeToday ringModel). react-native-svg is loaded lazily, so Node tests that render Hôm nay need no stub.
- */
-let Svg: any;
-function svg() {
-  if (Svg === undefined) { try { Svg = require('react-native-svg'); } catch { Svg = null; } }
-  return Svg;
-}
+const TICKS = 40;
 
-export default function DayRing({ model, elapsed, active, size = 196, stroke = 12, children }: {
+/**
+ * The working day as a ruler (direction "C · Giấy & Mực", owner 10/11/2026; it replaces B's ring and keeps its name, model
+ * and spoken label — utils/homeToday ringModel): the clock or the time worked stands on top (children), and under it 40
+ * ticks run from 07:30 on the left to 17:30 on the right (22:00 with overtime). Worked ticks are lime and tall, lunch
+ * 11:30–13:00 is a row of short faint ticks, the rest wait in a quiet grey. The ticks rise one after another when the screen
+ * opens. Drawn with plain views on the ink attendance card: no SVG.
+ */
+export default function DayRing({ model, elapsed, active, children }: {
   model: RingModel; elapsed: string; active: boolean; size?: number; stroke?: number; children?: React.ReactNode;
 }) {
   const reduceMotion = useReduceMotion();
@@ -24,26 +21,36 @@ export default function DayRing({ model, elapsed, active, size = 196, stroke = 1
   useEffect(() => {
     if (reduceMotion) { grow.setValue(1); return; }
     grow.setValue(0);
-    const animation = Animated.timing(grow, { toValue: 1, duration: 700, easing: Easing.out(Easing.back(1.4)), useNativeDriver: true, isInteraction: false });
+    const animation = Animated.timing(grow, { toValue: 1, duration: 620, easing: Easing.out(Easing.cubic), useNativeDriver: true, isInteraction: false });
     animation.start(); return () => animation.stop();
   }, [grow, reduceMotion, model.from, model.to]);
   const label = `Ca hôm nay: ${active ? `đã làm ${elapsed}, ${model.caption}` : model.caption}. Vòng tính từ 07:30 tới ${model.endLabel}, nghỉ trưa 11:30–13:00.`;
-  const r = (size - stroke) / 2, C = 2 * Math.PI * r, mid = size / 2;
-  const arc = (from: number, to: number) => ({ strokeDasharray: `${Math.max(0, (to - from) / 100) * C} ${C}`, rotation: -90 + from * 3.6 });
-  const worked = arc(model.from, Math.max(model.from, model.to)), lunch = arc(model.lunchFrom, model.lunchTo);
-  const S = svg();
-  return <Animated.View accessible accessibilityRole="progressbar" accessibilityLabel={label}
-    style={[s.root, { width: size, height: size, opacity: grow, transform: [{ scale: grow.interpolate({ inputRange: [0, 1], outputRange: [0.86, 1] }) }] }]}>
-    {S ? <S.default width={size} height={size} style={StyleSheet.absoluteFill}>
-      <S.Circle cx={mid} cy={mid} r={r} stroke={fresh.tealTint} strokeWidth={stroke} fill="none" />
-      <S.Circle cx={mid} cy={mid} r={r} stroke={fresh.sunken} strokeWidth={stroke} fill="none" strokeDasharray={lunch.strokeDasharray} rotation={lunch.rotation} origin={`${mid}, ${mid}`} />
-      {model.to > model.from && <S.Circle cx={mid} cy={mid} r={r} stroke={fresh.ring} strokeWidth={stroke} fill="none" strokeLinecap="round" strokeDasharray={worked.strokeDasharray} rotation={worked.rotation} origin={`${mid}, ${mid}`} />}
-    </S.default> : <View style={[StyleSheet.absoluteFill, { borderRadius: size / 2, borderWidth: stroke, borderColor: fresh.tealTint }]} />}
+  const ticks = Array.from({ length: TICKS }, (_, i) => {
+    const at = ((i + 0.5) / TICKS) * 100;
+    const lunch = at >= model.lunchFrom && at < model.lunchTo;
+    const worked = !lunch && model.to > model.from && at >= model.from && at <= model.to;
+    return { key: i, lunch, worked };
+  });
+  return <View accessible accessibilityRole="progressbar" accessibilityLabel={label} style={s.root}>
     <View style={s.center}>{children}</View>
-  </Animated.View>;
+    <Animated.View style={[s.ruler, { opacity: grow, transform: [{ scaleY: grow.interpolate({ inputRange: [0, 1], outputRange: [0.3, 1] }) }] }]}>
+      {ticks.map(tick => <View key={tick.key} style={[s.tick, tick.lunch && s.tickLunch, tick.worked && s.tickWorked]} />)}
+    </Animated.View>
+    <View style={s.ends}>
+      <Text style={s.end}>07:30</Text>
+      <Text style={s.end}>nghỉ trưa</Text>
+      <Text style={s.end}>{model.endLabel}</Text>
+    </View>
+  </View>;
 }
 
 const s = StyleSheet.create({
-  root: { alignItems: 'center', justifyContent: 'center', alignSelf: 'center' },
-  center: { alignItems: 'center', justifyContent: 'center', gap: 2, paddingHorizontal: theme.spacing.md },
+  root: { alignSelf: 'stretch', gap: 10 },
+  center: { alignItems: 'flex-start', justifyContent: 'center', gap: 2 },
+  ruler: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', height: 34 },
+  tick: { width: 3, height: 20, borderRadius: 2, backgroundColor: 'rgba(255, 253, 248, 0.22)' },
+  tickLunch: { height: 10, backgroundColor: 'rgba(255, 253, 248, 0.12)' },
+  tickWorked: { height: 34, backgroundColor: fresh.glow },
+  ends: { flexDirection: 'row', justifyContent: 'space-between' },
+  end: { ...theme.typography.caption, color: fresh.onDockMuted, fontVariant: ['tabular-nums'] },
 });

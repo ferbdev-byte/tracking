@@ -152,7 +152,18 @@ Neutral `canvas` behind every screen; cards, sheets and inputs sit on white `sur
 
 Text: `ink` primary, `inkMuted` secondary, `inkSubtle` captions and timestamps — all at least 4.5:1 on canvas, surface and surfaceSunken. White (`onNavy`) only on navy. Legacy mapping: `primary`→navy, `primaryDark`→navyHover, `primaryGlow`/`accentSubtle`/`infoLight`→navyTint, `textPrimary/Secondary/Tertiary/Muted`→ink/inkMuted/inkSubtle/inkSubtle, `textInverted`→onNavy, `success/warning/danger`→*Text, `*Light`→*Tint, `border`/`divider`→line, `borderStrong`→borderControl, `background`→canvas, `backgroundSubtle`/`surfaceElevated`→surfaceSunken, `work*`→surface/line/ink.
 
-## Direction B · Bạc hà tươi (owner 09/11/2026) — this section wins over everything below
+## Direction C · Giấy & Mực (owner 10/11/2026) — this section wins over everything below
+
+"Tạo lại toàn bộ giao diện app: thật đẹp mắt, không lặp lại bất kỳ thiết kế nào, toàn quyền sáng tạo." The fourth look of the app, and unlike the three before it (navy Calm, the navy band, the mint of direction B): a printed page. Same screens, data, actions and words; only the look changed.
+
+- **Colour.** A warm paper ground (`fresh.ground` #F4EFE4), cream cards #FFFDF8, near-black ink #17140F and muted #5A5346. One action colour, cobalt #2337D6 (buttons, links, the open-shift and newest-slip cards); the token keys keep their old names (`teal*`, `navy*`) and hold the cobalt. A lime marker #D4F03C shows what is live or current, only on ink or cobalt. Status colours and the tints by meaning are unchanged. Never orange.
+- **Type.** Two families (SIL OFL, `assets/fonts/`): Bricolage Grotesque 700/800 for titles, figures, buttons and every bold word; Manrope 400/500/600 for reading text. Page titles 32, sections 19, the clock 46, body 15, labels 13.
+- **Shapes and depth.** No pills: buttons, chips and filters have 12 px corners (status tags 8), cards 16, the attendance card 20, sheets 22. Cards lie flat with a sand hairline (`shadows.card` is that hairline); only the main button, the attendance card, the dock, sheets and toasts cast a short ink shadow. The secondary button is cream with an ink outline.
+- **Hôm nay and Ca làm.** Starting a shift is an ink ticket on both screens: paper-white clock, lime status line, and the working day as a ruler of 40 ticks from 07:30 to 17:30 (`components/home/DayRing.tsx`: worked ticks lime and tall, lunch short and faint). "Trượt để vào ca" is a glass track with a lime knob. Shortcuts are cream tags with an ink outline and a square tinted icon.
+- **Tab bar.** An ink dock floating above the bottom edge; the current tab's icon stands on a lime tile that pops in, its label paper-white; the others are a quiet sand.
+- Checked on the emulator (411 dp) on 10/11/2026: sign-in, Hôm nay, Ca làm before and during a shift, Công việc, Lương, Tôi, Đội, a sheet. Pictures: `docs/mobile-redesign/giai-doan-3/`.
+
+## Direction B · Bạc hà tươi (owner 09/11/2026) — replaced by the section above where they differ
 
 "Làm lại hoàn toàn toàn bộ giao diện app mobile, thêm animation, style trẻ trung hiện đại không cần dựa theo bảng web." Drawn first on the Claude Design canvas `designs/fieldpulse-app-tre-trung/` (three directions; the owner chose B) and then built from its B screens (B-TrongCa, B-CaLam, B-CongViec, B-Luong, B-Toi, B-DangNhap). The colours in the YAML above stay the web's reference; the app draws from `fresh` in `theme/designTokens.ts`, and the legacy keys (`palette`, `theme.colors`) map onto it.
 

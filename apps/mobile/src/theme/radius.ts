@@ -1,20 +1,20 @@
-// Radii (owner 09/11/2026, direction "B · Bạc hà tươi" on the Claude Design canvas): soft and friendly — buttons, chips and
-// filters are pills, inputs and icon squares 14–16, cards 24, figure tiles 20, sheets 28. `full` is for what is truly round
-// (avatar, dot, badge). Legacy keys map onto these steps.
+// Radii (owner 10/11/2026, direction "C · Giấy & Mực"): squarer, like a printed ticket — buttons, chips and filters have
+// 12 px corners (no pills), inputs and icon squares 10–12, cards 16, figure tiles 14, sheets 22. `full` is for what is truly
+// round (avatar, dot, badge). `pill` keeps its name because screens use it; it is the chip/button corner now.
 
 export const radius = {
-  xs: 10,
-  sm: 14,
-  md: 16,
-  lg: 24,
-  xl: 24,
-  xxl: 28,
+  xs: 6,
+  sm: 10,
+  md: 12,
+  lg: 16,
+  xl: 16,
+  xxl: 22,
   full: 9999,
-  control: 16,
-  card: 24,
-  tile: 20,
-  pill: 9999,
-  sheet: 28,
+  control: 12,
+  card: 16,
+  tile: 14,
+  pill: 12,
+  sheet: 22,
 } as const;
 
 export type Radius = typeof radius;

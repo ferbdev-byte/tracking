@@ -16,7 +16,7 @@ export default function LoginHeader() {
 const s = StyleSheet.create({
   hero: { gap: theme.spacing.sm, marginBottom: theme.spacing.xl, paddingTop: 120 },
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.s3, marginBottom: theme.spacing.md },
-  mark: { width: 52, height: 52, borderRadius: 18, backgroundColor: fresh.teal, alignItems: 'center', justifyContent: 'center', ...theme.shadows.elevated },
+  mark: { width: 52, height: 52, borderRadius: 14, backgroundColor: fresh.teal, alignItems: 'center', justifyContent: 'center', ...theme.shadows.elevated },
   wordmark: { ...theme.typography.routeTitle, fontSize: 18, color: fresh.teal },
   overline: { ...theme.typography.caption, color: fresh.inkMuted },
   title: { ...theme.typography.pageTitle, fontSize: 36, lineHeight: 44, color: fresh.ink },

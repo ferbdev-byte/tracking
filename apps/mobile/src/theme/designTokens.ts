@@ -13,22 +13,29 @@ export const calm = {
 // đại không cần dựa theo bảng web"; direction chosen on the Claude Design canvas designs/fieldpulse-app-tre-trung): a fresh
 // mint ground, a deep teal as the one action colour, a bright teal ring for progress, light tints by meaning (sky, violet,
 // amber, rose) for icons and chips. Never orange (owner 06/11/2026). Every text pair 4.5:1 (tests/mobile-design.test.ts).
+//
+// "C · Giấy & Mực" (owner 10/11/2026: "tạo lại toàn bộ giao diện app, thật đẹp mắt, không lặp lại bất kỳ thiết kế nào, toàn
+// quyền sáng tạo") replaces B's values under the same key names, because every screen reads these keys: a warm paper
+// ground, near-black ink, ONE cobalt for actions (the `teal*` keys now hold it), a lime marker for what is live or current
+// (`glow`), cream cards drawn with an ink hairline instead of a shadow, squarer "ticket" shapes. Never orange.
 export const fresh = {
-  ground: '#F1FBF7', ink: '#0F2A26', inkMuted: '#3F5F59', line: '#E3F1EC', sunken: '#EEF5F2',
-  teal: '#0F766E', tealDeep: '#115E59', tealTint: '#DDF5EC', tealSoft: '#E6F7F1', ring: '#14B8A6', glow: '#5EEAD4', glowSoft: 'rgba(94, 234, 212, 0.22)',
-  onTeal: '#FFFFFF', onTealMuted: '#CCFBF1', onTint: '#134E4A',
-  // boxes with words on the teal card: a darker glass, so white text holds 4.5:1 (tested on the blend)
-  glassDark: 'rgba(4, 47, 46, 0.35)', glassLine: 'rgba(204, 251, 241, 0.5)', sun: '#FCD34D',
+  ground: '#F4EFE4', ink: '#17140F', inkMuted: '#5A5346', line: '#E0D7C4', sunken: '#ECE5D6', card: '#FFFDF8', edge: '#8E8573',
+  teal: '#2337D6', tealDeep: '#1A2AA8', tealTint: '#E1E6FF', tealSoft: '#ECEFFF', ring: '#4A63FF', glow: '#D4F03C', glowSoft: 'rgba(212, 240, 60, 0.3)',
+  onTeal: '#FFFFFF', onTealMuted: '#D7DDFF', onTint: '#16238C',
+  // boxes with words on the cobalt card: a darker glass, so white text holds 4.5:1 (tested on the blend)
+  glassDark: 'rgba(10, 16, 84, 0.42)', glassLine: 'rgba(215, 221, 255, 0.5)', sun: '#FCD34D',
+  // the ink dock (tab bar) and ink bands: paper-white words, a quieter sand for what is not current
+  dock: '#17140F', onDock: '#FFFDF8', onDockMuted: '#B5AC9A',
   sky: '#0369A1', skyTint: '#E0F2FE', violet: '#6D28D9', violetTint: '#F1EAFF',
   amber: '#92400E', amberTint: '#FFF0D6', rose: '#9D174D', roseTint: '#FCE7F3', red: '#B91C1C', badge: '#DC2626',
-  // decorative blobs drifting behind Đăng nhập (no text on them)
-  blobMint: '#99F6E4', blobSky: '#BAE6FD', blobLilac: '#DDD6FE',
+  // decorative shapes drifting behind Đăng nhập (no text on them)
+  blobMint: '#E3F49A', blobSky: '#C9D2FF', blobLilac: '#DDD6FE',
 } as const;
 
-// The app's colours: the Calm names (every screen reads them) resolved onto the fresh palette.
+// The app's colours: the Calm names (every screen reads them) resolved onto the paper palette.
 const app = {
   ...calm,
-  canvas: fresh.ground, surfaceSunken: fresh.sunken, line: fresh.line, ink: fresh.ink, inkMuted: fresh.inkMuted, inkSubtle: fresh.inkMuted,
+  canvas: fresh.ground, surface: fresh.card, surfaceSunken: fresh.sunken, line: fresh.line, borderControl: fresh.edge, ink: fresh.ink, inkMuted: fresh.inkMuted, inkSubtle: fresh.inkMuted,
   navy: fresh.teal, navyHover: fresh.tealDeep, navyTint: fresh.tealTint, focus: fresh.tealDeep,
 } as const;
 
@@ -46,8 +53,10 @@ export const palette = {
   info: app.navy, infoLight: app.navyTint,
   textPrimary: app.ink, textSecondary: app.inkMuted, textTertiary: app.inkSubtle, textMuted: app.inkSubtle, textInverted: app.onNavy,
   border: app.line, borderStrong: app.borderControl, borderActive: app.navy, divider: app.line,
-  transparent: 'transparent', overlay: 'rgba(15, 42, 38, 0.45)', overlayLight: 'rgba(255, 255, 255, 0.92)',
+  transparent: 'transparent', overlay: 'rgba(23, 20, 15, 0.5)', overlayLight: 'rgba(255, 253, 248, 0.94)',
   skeletonBase: app.surfaceSunken, skeletonHighlight: app.canvas,
+  // The ink dock (tab bar) and the lime marker of direction C.
+  dock: fresh.dock, onDock: fresh.onDock, onDockMuted: fresh.onDockMuted, glow: fresh.glow,
   // Calm names, for new code.
   ...app,
 } as const;
@@ -62,7 +71,7 @@ export const brand = {
 } as const;
 
 // Layout (direction B): pill controls 52 px, 24 px cards, 28 px sheets, 18 px screen gutter.
-export const layout = { screenInset: 18, editorialInset: 24, compactInset: 12, controlHeight: 52, minTouch: 44, cardRadius: 24, controlRadius: 16, sheetRadius: 28 } as const;
+export const layout = { screenInset: 18, editorialInset: 24, compactInset: 12, controlHeight: 52, minTouch: 44, cardRadius: 16, controlRadius: 12, sheetRadius: 22 } as const;
 // Motion v2: a press sinks to .96 and springs back; blocks rise 14 px in a 50 ms stagger when a screen opens; the tab pill
 // slides between tabs. Everything rests under the OS "reduce motion" setting.
 export const motionSpec = { pressScale: 0.96, pressDuration: 90, revealOffset: 14, revealDuration: 320, revealStagger: 50, tabDuration: 260 } as const;

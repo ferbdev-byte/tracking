@@ -1,5 +1,6 @@
-// Shadows (direction "B · Bạc hà tươi", owner 09/11/2026): cards float on the mint ground on a soft teal shadow instead of a
-// line; what floats higher (sheet, toast, the main teal button) casts a stronger one.
+// Shadows (direction "C · Giấy & Mực", owner 10/11/2026): paper does not float. Cards and rows lie flat on the ground and are
+// drawn with a hairline (see ui/Card); only what truly sits above the page casts a shadow: the main action, the ink dock,
+// sheets and toasts — a short, warm, ink-coloured one.
 
 const none = {
   shadowColor: 'transparent',
@@ -9,31 +10,25 @@ const none = {
   elevation: 0,
 };
 
-// cards and rows: 0 6px 16px rgba(15, 118, 110, 0.08)
-const card = {
-  shadowColor: '#0F766E',
-  shadowOffset: { width: 0, height: 6 },
-  shadowOpacity: 0.1,
-  shadowRadius: 12,
-  elevation: 3,
-};
+// cards, rows and round buttons: no shadow, a sand hairline (spread into a style like the shadow it replaces)
+const card = { ...none, borderWidth: 1, borderColor: '#D3C9B4' };
 
-// the attendance card and the main teal buttons: 0 14px 34px rgba(15, 118, 110, 0.2)
+// the attendance card, the main buttons and the ink dock
 const lifted = {
-  shadowColor: '#0F766E',
-  shadowOffset: { width: 0, height: 10 },
-  shadowOpacity: 0.18,
-  shadowRadius: 20,
-  elevation: 8,
+  shadowColor: '#17140F',
+  shadowOffset: { width: 0, height: 8 },
+  shadowOpacity: 0.16,
+  shadowRadius: 14,
+  elevation: 6,
 };
 
 // sheet and toast
 const drawer = {
-  shadowColor: '#0F2A26',
-  shadowOffset: { width: 0, height: 8 },
-  shadowOpacity: 0.16,
-  shadowRadius: 16,
-  elevation: 10,
+  shadowColor: '#17140F',
+  shadowOffset: { width: 0, height: 10 },
+  shadowOpacity: 0.22,
+  shadowRadius: 18,
+  elevation: 12,
 };
 
 export const shadows = {

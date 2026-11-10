@@ -272,7 +272,7 @@ const styles = StyleSheet.create({
   sectionTitle: { ...theme.typography.sectionTitle, color: c.ink, marginTop: theme.spacing.sm },
   pointRow: { flexDirection: 'row', minHeight: 76 },
   timelineCol: { width: 36, alignItems: 'center' },
-  mark: { width: 28, height: 28, borderRadius: 14, borderWidth: 1, borderColor: c.borderControl, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center' },
+  mark: { width: 28, height: 28, borderRadius: 10, borderWidth: 1, borderColor: c.borderControl, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center' },
   markDone: { backgroundColor: c.successText, borderColor: c.successText },
   markText: { ...theme.typography.caption, color: c.inkMuted },
   timelineLine: { flex: 1, width: 2, backgroundColor: c.line, marginVertical: theme.spacing.xs },
@@ -283,7 +283,7 @@ const styles = StyleSheet.create({
   photos: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm },
   photo: { width: 96, height: 96, borderRadius: theme.radius.control, backgroundColor: c.surfaceSunken },
   photoAdd: { alignItems: 'center', justifyContent: 'center', gap: 4, borderWidth: 1, borderStyle: 'dashed', borderColor: c.borderControl },
-  photoX: { position: 'absolute', top: 4, right: 4, width: 28, height: 28, borderRadius: 14, backgroundColor: c.navy, alignItems: 'center', justifyContent: 'center' },
+  photoX: { position: 'absolute', top: 4, right: 4, width: 28, height: 28, borderRadius: 10, backgroundColor: c.navy, alignItems: 'center', justifyContent: 'center' },
   noteInput: { ...theme.typography.body, color: c.ink, minHeight: 84, textAlignVertical: 'top', borderWidth: 1, borderColor: c.borderControl, borderRadius: theme.radius.control, padding: theme.spacing.s3, backgroundColor: c.surface },
   error: { ...theme.typography.bodyStrong, color: c.dangerText },
 });

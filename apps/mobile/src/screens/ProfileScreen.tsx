@@ -381,7 +381,7 @@ const st = StyleSheet.create({
   block: { marginBottom: 0 },
   // The person (direction B · Bạc hà tươi, Claude Design canvas B-Toi): a white card, the avatar centred in a turning halo,
   // name, code and role chips below.
-  card: { backgroundColor: c.surface, borderRadius: 28, ...theme.shadows.elevated },
+  card: { backgroundColor: c.surface, borderRadius: 20, ...theme.shadows.elevated },
   profile: { alignItems: 'center', gap: 12, padding: 20 },
   avatar: { width: 76, height: 76, borderRadius: 38, backgroundColor: c.navyTint, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   avatarImage: { width: '100%', height: '100%' },
@@ -396,7 +396,7 @@ const st = StyleSheet.create({
   sep: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line },
   row: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.s3, minHeight: 64, paddingVertical: theme.spacing.s3, paddingHorizontal: theme.spacing.md },
   rowAction: { paddingHorizontal: theme.spacing.md, paddingBottom: theme.spacing.s3 },
-  ri: { width: 40, height: 40, borderRadius: 20, backgroundColor: c.navyTint, alignItems: 'center', justifyContent: 'center' },
+  ri: { width: 40, height: 40, borderRadius: 16, backgroundColor: c.navyTint, alignItems: 'center', justifyContent: 'center' },
   rt: { flex: 1, minWidth: 0, gap: 2 },
   who: { alignItems: 'center', gap: 4 },
   rowTitle: { ...theme.typography.bodyStrong, color: c.ink },
