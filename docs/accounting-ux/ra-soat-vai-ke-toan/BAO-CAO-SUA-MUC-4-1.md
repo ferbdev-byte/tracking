@@ -37,8 +37,27 @@ Giả định đã dùng:
    - Các bộ HTTP liên quan chạy lại trên cùng database: library 9/9, parties 21/21, tasks 9/9, wave1 23/23, release-fixes 6/6, privacy-compat 4/4, contracts 8/8, expiry 4/4, bundle 5/5.
    - Lỗi cũ, không do đợt này: `accounting-m2-http` 13/14. Ca "Payroll is untouched" hỏng ngay ở lệnh INSERT của chính test (dòng 256): nó chèn một hồ sơ lương không có `payrollSlipId`, database dựng từ migration từ chối bằng ràng buộc `AccountingEntry_check2`. File test đó không nằm trong thay đổi này.
 7. **Phần nào chưa chạy.** App điện thoại. Điện thoại thật (ảnh 03 là trình duyệt máy tính thu về 390 px). Các bộ test API không liên quan (lương, chấm công).
-8. **Commit nào.** `81585047` (API: tìm kiếm), `7c530131` (web: tám mục còn lại và danh sách chứng từ thiếu), cùng commit tài liệu này.
-9. **Đã tự nghiệm thu được chưa.** Được trên bản chạy thử ở máy, bằng tài khoản thử vai Kế toán và vai chủ. Kết quả trên bản thật ghi ở cuối file.
+8. **Commit nào.** `20deecea` (API: tìm kiếm), `a0e0a49e` (web: tám mục còn lại và danh sách chứng từ thiếu), cùng hai commit tài liệu.
+9. **Đã tự nghiệm thu được chưa.** Được trên bản chạy thử ở máy, bằng tài khoản thử vai Kế toán và vai chủ. Trên bản thật đã kiểm các phần chỉ đọc; xem mục "Trên bản thật".
+
+## Trên bản thật (11/11/2026, khoảng 01:13 đến 01:35)
+
+Triển khai: API trước, web sau.
+- API: Render, deploy tay commit `20deece`, "Deploy succeeded | Live" sau 4 phút 36 giây. Không có migration. Trước đó bản đang chạy là `7c10755`; giữa hai bản chỉ có đúng commit tìm kiếm này.
+- Web: Vercel tự build commit `a0e0a49e`, trạng thái READY, gắn vào admin.baolongscrap.vn.
+
+Đã kiểm bằng phiên đăng nhập của chủ, chỉ đọc, không ghi gì:
+- `/health` trả 200; gọi danh sách không có token trả 401.
+- Tìm kiếm: bản thật có 1 khoản trong tháng. Gõ hai chữ đầu nội dung của nó không dấu: ra. Gõ số tiền của nó có dấu chấm: ra. Gõ chuỗi không có: 0 dòng. Gõ "%": 0 dòng.
+- Địa chỉ: bấm Thu chi thành `/accounting?muc=thu-chi`; mở lại đúng địa chỉ đó vẫn là Thu chi; từ Ứng tiền bấm Back về Thu chi, Back lần nữa về Hôm nay.
+- Giấy tờ: hiện "1 khoản chi còn thiếu chứng từ", một dòng, một nút.
+- Tiền công ty: câu mới.
+- Ghi nhanh: gõ "nop 20tr vao tai khoan" hiện lời chỉ sang nút Nộp, Rút, nút Ghi bị khóa; đã xóa ô, không lưu.
+- Không có lỗi trong console ở các trang trên.
+
+Chưa kiểm trên bản thật, vì phải ghi dữ liệu mới thấy: ô tiền mặt đổi ngay sau khi ghi, số phiếu PT- của tiền hoàn ứng, phương thức mở đầu của form ghi tiền sau, câu "người khác làm" sau khi gửi yêu cầu điều chỉnh. Bốn phần này đã kiểm trên bản chạy thử ở máy.
+
+Quay lại nếu cần: web promote `tracking-bipu8o7g4-cuongvongocfes-projects.vercel.app` (commit `3fb5174a`); API deploy lại `7c10755` trên Render.
 
 ## Ảnh (bản chạy thử ở máy, dữ liệu thử)
 
@@ -59,4 +78,4 @@ Giả định đã dùng:
 
 - Mục 7: quy tắc mới thà không gán còn hơn gán nhầm. Câu kiểu "thu tiền sắt Bình" (tên một chữ đứng ngay sau một chữ nội dung) sẽ không tự gán "Bình"; người gõ thấy "Không có người cụ thể" ở phần xem trước.
 - Mục 4: địa chỉ chỉ ghi tên mục. Bộ lọc, tháng và tab con "Ứng lương / Ứng tiền công việc" vẫn chưa nằm trong địa chỉ.
-- Quay lại bản trước: web promote deployment trước đó trên Vercel; API deploy lại commit `0092b9e8` trên Render. Không có migration nên không có gì phải hoàn tác ở database.
+- Quay lại bản trước: xem cuối mục "Trên bản thật". Không có migration nên không có gì phải hoàn tác ở database.
