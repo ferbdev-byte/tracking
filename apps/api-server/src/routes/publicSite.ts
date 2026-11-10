@@ -4,6 +4,8 @@ import { prisma } from "../db";
 import { AccountingError } from "../services/accounting/rules";
 import * as sites from "../services/website/sites";
 import * as leads from "../services/website/leads";
+import * as posts from "../services/website/posts";
+import * as prices from "../services/website/prices";
 import { notifyNewLead } from "../services/website/notify";
 import { logUnexpected, requestLine } from "../utils/safeErrorLog";
 
@@ -62,6 +64,27 @@ router.use(
 router.use(express.json({ limit: "8kb" }));
 
 router.get("/ping", (_req, res) => res.json({ ok: true }));
+
+/**
+ * Phase 2: what the site shows. Published posts and the market list (without its numbers) of the site's own organisation, in one
+ * answer with an ETag, so the site's cache can ask "changed?" and get a short 304. Read-only; nothing here is personal data.
+ */
+router.get("/content", async (req: SiteRequest, res: Response) => {
+  const site = req.site!;
+  try {
+    const [postRows, priceRows] = await Promise.all([posts.published(prisma, site.organizationId), prices.publicList(prisma, site.organizationId)]);
+    const body = JSON.stringify({ posts: postRows, prices: priceRows });
+    const etag = `"${sites.sha256(body).slice(0, 32)}"`;
+    res.setHeader("ETag", etag);
+    // the site's own server may keep it and revalidate; nobody else is meant to cache an answer that needs a key
+    res.setHeader("Cache-Control", "private, max-age=0, must-revalidate");
+    if (req.header("if-none-match") === etag) return res.status(304).end();
+    return res.type("application/json").send(body);
+  } catch (error) {
+    logUnexpected("website", req, error);
+    return res.status(503).json({ error: "Chưa xác nhận xử lý. Vui lòng thử lại." });
+  }
+});
 
 router.post("/leads", async (req: SiteRequest, res: Response) => {
   const site = req.site!;

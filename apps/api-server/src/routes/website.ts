@@ -5,6 +5,8 @@ import type { AuthorizedRequest } from "../middleware/authorization";
 import { AccountingError } from "../services/accounting/rules";
 import * as sites from "../services/website/sites";
 import * as leads from "../services/website/leads";
+import * as posts from "../services/website/posts";
+import * as prices from "../services/website/prices";
 import { logUnexpected } from "../utils/safeErrorLog";
 
 /**
@@ -49,6 +51,23 @@ const actor = (req: AuthorizedRequest) => req.authUser!;
 router.get("/leads", safe(async (req, res) => res.json(await leads.list(prisma, actor(req), req.query))));
 router.get("/leads/:id", safe(async (req, res) => res.json(await leads.get(prisma, actor(req), req.params.id))));
 router.patch("/leads/:id", safe(async (req, res) => res.json(await prisma.$transaction((tx) => leads.update(tx, actor(req), req.params.id, req.body)))));
+
+// content the public site reads (phase 2): blog posts and the market-price list
+router.get("/posts", safe(async (req, res) => res.json(await posts.list(prisma, actor(req), req.query))));
+router.get("/posts/:id", safe(async (req, res) => res.json(await posts.get(prisma, actor(req), req.params.id))));
+router.post("/posts", safe(async (req, res) => {
+  const result = await prisma.$transaction((tx) => posts.create(tx, actor(req), req.body));
+  res.status(result.created ? 201 : 200).json(result.created ? { id: result.id } : { id: result.id, duplicate: true });
+}));
+router.patch("/posts/:id", safe(async (req, res) => res.json(await prisma.$transaction((tx) => posts.update(tx, actor(req), req.params.id, req.body)))));
+
+router.get("/prices", safe(async (req, res) => res.json(await prices.list(prisma, actor(req)))));
+router.get("/prices/:id", safe(async (req, res) => res.json(await prices.get(prisma, actor(req), req.params.id))));
+router.post("/prices", safe(async (req, res) => {
+  const result = await prisma.$transaction((tx) => prices.create(tx, actor(req), req.body));
+  res.status(result.created ? 201 : 200).json(result.created ? { id: result.id } : { id: result.id, duplicate: true });
+}));
+router.patch("/prices/:id", safe(async (req, res) => res.json(await prisma.$transaction((tx) => prices.update(tx, actor(req), req.params.id, req.body)))));
 
 router.get("/sites", safe(async (req, res) => res.json({ data: await sites.list(prisma, actor(req).organizationId) })));
 router.post("/sites", safe(async (req, res) => res.status(201).json(await prisma.$transaction((tx) => sites.create(tx, actor(req), req.body)))));
