@@ -11,7 +11,9 @@ Ngày 10/11/2026. Người quyết định: chủ dự án.
 | Giai đoạn 1, phía web: chuyển tiếp `/api/contact` sang tracking | **Đã bật và kiểm 10/11** (3 yêu cầu thử đều tới tracking). Chi tiết trong [giai-doan-0/README.md](giai-doan-0/README.md) và bộ nhớ dự án. |
 | Giai đoạn 0 (kiểm kê Supabase của web, 2FA, phiếu quyết định) | **Kiểm kê xong 10/11** (Claude chạy 9 câu chỉ đọc sau khi chủ đăng nhập). Còn chờ chủ: bật xác thực hai bước, 5 câu hỏi dùng thật, phiếu quyết định. Xem [giai-doan-0/README.md](giai-doan-0/README.md). |
 | Giai đoạn 2 (bài blog, bảng giá) | **Xong phía tracking và đã lên production 10/11**: 40 bài đã nhập và khớp từng bài, màn hình Website › Bài viết và Bảng giá, API đọc cho web. Web đọc từ tracking khi bật `TRACKING_CONTENT=1`. Xem [giai-doan-2/README.md](giai-doan-2/README.md). |
-| Giai đoạn 3, 4 (tiêu hủy tài liệu, dọn nốt) | Chưa làm. |
+| Giai đoạn 3 (theo dõi tiêu hủy tài liệu) | **Xong và đã lên production 10/11**: bảng, màn hình Website › Tiêu hủy, mã tra cứu do máy chủ tạo, tra cứu công khai không lộ tên khách; web tra cứu qua tracking; màn hình "Mã Tra Cứu" cũ của web đã gỡ. Xem [giai-doan-3/README.md](giai-doan-3/README.md). |
+| Tên miền `admin.baolongscrap.vn` cho web quản trị tracking | **Chờ chủ thêm bản ghi DNS ở Tenten**; phần việc của Claude (Vercel, CORS) đã xong. Sau đó địa chỉ `fieldpulse-baolong.vercel.app` tự chuyển sang địa chỉ mới. Xem [TEN-MIEN-ADMIN.md](TEN-MIEN-ADMIN.md). |
+| Giai đoạn 4 (dọn nốt) | Chưa làm. |
 
 **Chủ bật hộp thư bằng 3 bước:** (1) trong tracking, mở **Website › Kết nối web**, bấm **Tạo kết nối và khóa**, sao chép khóa (chỉ hiện một lần); (2) trong Vercel của web `baolongscrap.vn`, thêm hai biến môi trường `TRACKING_SITE_KEY` (khóa vừa sao chép) và `TRACKING_API_URL` (địa chỉ API của tracking), rồi triển khai lại; (3) gửi thử một yêu cầu từ form trên web và mở **Website › Yêu cầu tư vấn** để thấy nó. **Đừng dán khóa vào chat.** Web vẫn lưu và báo Telegram như cũ; tracking chỉ nhận thêm một bản.
 
