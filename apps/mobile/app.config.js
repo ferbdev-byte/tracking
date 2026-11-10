@@ -18,7 +18,7 @@ module.exports = ({ config }) => ({
   },
   android: {
     package: "com.tracking.mobile",
-    versionCode: 11,
+    versionCode: 13,
     googleServicesFile: "./google-services.json",
     adaptiveIcon: {
       backgroundColor: "#17140F",
