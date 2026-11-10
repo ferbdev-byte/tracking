@@ -52,7 +52,21 @@ Trang chủ, sitemap (46 địa chỉ), canonical và `BlogPosting` của 40 bà
 
 Giai đoạn 1 chỉ thêm mục Website vào `Sidebar.tsx` (bản cũ, không còn được vẽ), còn thanh điều hướng thật đọc `src/config/navItems.ts`, nên màn hình chỉ mở được bằng cách gõ `/website`. Đã thêm vào `NAV_ITEMS` (nhóm Tổ chức, chỉ SUPER_ADMIN), tiêu đề trang ở `CalmHeader`, và sửa hai test điều hướng.
 
+## Đợt 3: ba trang dịch vụ theo địa phương (repo `baolongscrap.vn`, commit `79cb9ac` và `8f402fa`, đã lên web)
+
+- `/thu-mua-phe-lieu-rach-gia`, `/tieu-huy-tai-lieu-an-giang`, `/thu-mua-pha-do-thanh-ly-an-giang`. Mỗi trang: tiêu đề và mô tả ngắn đúng chuẩn, nút gọi và Zalo, danh sách việc nhận hoặc đối tượng cần, các bước, khu vực phục vụ và văn phòng (có chỉ đường), câu hỏi thường gặp (hiện thấy được), dữ liệu `Service`, `FAQPage`, `BreadcrumbList`, liên kết tới bài viết và hai trang kia. Khoảng 540 đến 680 chữ mỗi trang.
+- Dẫn vào từ: chân trang, khung cuối mọi bài blog, sitemap (46 thành 49 địa chỉ). Địa chỉ không có thật trả 404 thật.
+- **Cố ý làm 3 trang theo dịch vụ, không nhân bản theo từng thị xã** (Long Xuyên, Châu Đốc, Hà Tiên...). Trang chỉ đổi tên địa phương bị Google coi là trang rác. Muốn thêm trang cho một địa phương cần dữ kiện thật từ công ty: có phục vụ không, lịch thu gom, thông tin riêng của nơi đó.
+- Chỉ dùng điều web đã nói sẵn (địa chỉ, hotline, thu gom tận nơi miễn phí, thanh toán nhanh, tiêu hủy có biên bản, quy trình trong blog). Không có giá, giờ làm việc, chứng chỉ, tên khách hàng. Test `src/data/__tests__/localPages.test.js` giữ các quy tắc này.
+- Theo yêu cầu chủ, đã bỏ phần thu mua tài sản ngân hàng khỏi trang thứ ba. Bài blog `thu-mua-tai-san-thanh-ly-tai-san-ngan-hang` vẫn còn trong tracking.
+- Nội dung ba trang nằm trong code (`src/data/localPages.js`), sửa chữ phải deploy lại web công khai; chưa quản lý được trong Website › Bài viết.
+
+## Phát hiện cần chủ quyết
+
+- **Giờ làm việc đang ba kiểu trên cùng một web:** dữ liệu cho Google ghi Thứ 2 đến Chủ nhật 8:00 đến 18:00; mục liên hệ ghi Thứ 2 đến Thứ 6 8:00 đến 17:00; chân trang ghi Thứ 2 đến Thứ 7 8:00 đến 17:00; ngoài ra có chữ "Hotline 24/7". Giờ lệch nhau làm yếu tín hiệu địa phương trên Google. Cần chủ chọn một bản đúng, rồi sửa cả ba chỗ.
+- Địa chỉ `/blogs/<không có>` và `/categories/<không có>` trả HTTP 200 (kèm noindex) thay vì 404, giống lỗi cũ của `/ecolong`. Chưa sửa vì hai route này cần `dynamicParams` để bài mới từ tracking lên được.
+
 ## Chưa làm (còn trong `KE-HOACH-HANH-DONG.md`)
 
-- Trang dịch vụ theo địa phương, gộp bài trùng chủ đề, thay 4 ảnh AI ngoài, kích thước ảnh ở `/blog`.
+- Gộp bài trùng chủ đề, thay 4 ảnh AI ngoài, kích thước ảnh ở `/blog`, thêm trang địa phương khi có dữ kiện thật.
 - Chưa đo tốc độ thật (Google PageSpeed hết hạn mức), chưa có dữ liệu Search Console.
