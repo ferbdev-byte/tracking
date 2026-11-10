@@ -77,7 +77,7 @@ Một bản vẽ duy nhất (`apps/mobile/src/components/brand/logoMark.json`) d
 - Chưa thử trên điện thoại thật.
 - Chưa thử mở app ở trạng thái đã đăng nhập trên bản thật, vì máy ảo không dùng tài khoản thật. Đường này mới thử trên công cụ thử với dữ liệu mẫu (vào màn điều khoản rồi Hôm nay, không lỗi).
 - Chưa xác nhận bản cập nhật đã về tới máy nhân viên nào.
-- Phần "Ghi nhanh" của phiên khác đi kèm bản cập nhật (commit `969858dc`) chưa được thử tay trên app. Phiên đó đề nghị thử ba câu ở Kế toán › Ghi nhanh: "chi 500k xăng xã Vĩnh Bình" không được tự gán cho đối tượng khác có chữ "Bình"; hai đối tượng trùng tên ngắn thì app hỏi chọn ai; "nộp 20tr vào tài khoản" và "rút 5tr" chỉ sang nút Nộp / Rút chứ không tạo hồ sơ.
+- Phần "Ghi nhanh" của phiên khác đi kèm bản cập nhật (commit `969858dc`) chưa được nhìn bằng mắt trên app. Ba tình huống phiên đó nêu đã có test tự động chạy đúng hàm lập kế hoạch của app (commit `1fe8902e`, `quick-line-mobile` 13/13 đạt, tôi đã chạy lại): "chi 500k xăng xã Vĩnh Bình" không bị gán cho đối tượng khác có chữ "Bình"; hai đối tượng trùng tên "Tân Hiệp" thì app hỏi chọn ai và lưu đúng người được bấm; "nộp 20tr vào tài khoản" và "rút 5tr" không tạo hồ sơ. Còn lại là xem câu hỏi hiện ra thế nào trên thẻ Ghi nhanh.
 - iPhone: chưa có app (đang chờ tài khoản Apple Developer).
 - Lỗi tự thoát hiếm gặp của thư viện điều hướng (mục "Phát hiện ngoài lề"): đã tìm ra nguyên nhân, chưa sửa.
 
