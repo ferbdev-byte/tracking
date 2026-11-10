@@ -21,7 +21,7 @@ module.exports = ({ config }) => ({
     versionCode: 11,
     googleServicesFile: "./google-services.json",
     adaptiveIcon: {
-      backgroundColor: "#1B2F5B",
+      backgroundColor: "#17140F",
       foregroundImage: "./assets/android-icon-foreground.png",
       backgroundImage: "./assets/android-icon-background.png",
       monochromeImage: "./assets/android-icon-monochrome.png"
@@ -44,7 +44,7 @@ module.exports = ({ config }) => ({
   plugins: [
       '@react-native-google-signin/google-signin',
     "./plugins/withGpsPrivacyDeadline",
-    ["expo-notifications", { icon: "./assets/notification-icon.png", color: "#1B2F5B", defaultChannel: "default" }],
+    ["expo-notifications", { icon: "./assets/notification-icon.png", color: "#2337D6", defaultChannel: "default" }],
     [
       "expo-location",
       {

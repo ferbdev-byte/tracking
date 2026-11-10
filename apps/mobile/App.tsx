@@ -9,7 +9,7 @@ import { prefetchUpdate } from './src/services/UpdateService';
 import AppUpdateNotice from './src/components/AppUpdateNotice';
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { AppState, AppStateStatus, View, Text, ActivityIndicator, Alert, StyleSheet } from 'react-native';
+import { AppState, AppStateStatus, View, Text, Alert, StyleSheet } from 'react-native';
 import UiButton from './src/components/ui/Button';
 import * as SplashScreen from 'expo-splash-screen';
 import { ensureMigrated } from './src/services/StorageMigration';
@@ -23,6 +23,7 @@ import { getUnsyncedLocations } from './src/services/LocationQueue';
 import { getUnsyncedCheckins } from './src/services/CheckinQueue';
 import { getUnsyncedAttendances } from './src/services/AttendanceQueue';
 import { theme } from './src/theme';
+import FieldPulseLogo from './src/components/FieldPulseLogo';
 import { checkDeviceSecurity } from './src/services/SecurityService';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { loadAppFonts } from './src/services/AppFonts';
@@ -186,11 +187,11 @@ export default function App() {
   }, []);
 
   // If bootStatus is 'loading', show a basic loader behind the splash screen.
-  // We use ActivityIndicator so if the splash screen fails to hide, there's a fallback indicator.
+  // The app's mark draws itself here (ticks rising), so if the splash screen fails to hide there is still a sign of life.
   if (bootStatus === 'loading') {
     return (
       <View style={boot.screen} accessibilityLabel="Đang khởi động FieldPulse…">
-        <ActivityIndicator size="large" color={theme.colors.navy} />
+        <View style={boot.mark}><FieldPulseLogo size={64} /></View>
         <StatusBar style="dark" />
       </View>
     );
@@ -226,6 +227,7 @@ export default function App() {
 
 const boot = StyleSheet.create({
   screen: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: theme.colors.canvas },
+  mark: { width: 104, height: 104, borderRadius: 26, backgroundColor: theme.colors.dock, alignItems: 'center', justifyContent: 'center' },
   title: { ...theme.typography.routeTitle, color: theme.colors.dangerText, textAlign: 'center' },
   detail: { ...theme.typography.mono, color: theme.colors.inkMuted, backgroundColor: theme.colors.surfaceSunken, padding: theme.spacing.sm, borderRadius: theme.radius.control, alignSelf: 'stretch' },
 });
