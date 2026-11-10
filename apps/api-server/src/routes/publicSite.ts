@@ -6,6 +6,7 @@ import * as sites from "../services/website/sites";
 import * as leads from "../services/website/leads";
 import * as posts from "../services/website/posts";
 import * as prices from "../services/website/prices";
+import * as destruction from "../services/website/destruction";
 import { notifyNewLead } from "../services/website/notify";
 import { logUnexpected, requestLine } from "../utils/safeErrorLog";
 
@@ -85,6 +86,34 @@ router.get("/content", async (req: SiteRequest, res: Response) => {
     return res.status(503).json({ error: "Chưa xác nhận xử lý. Vui lòng thử lại." });
   }
 });
+
+/**
+ * Phase 3: a customer looks up a document-destruction job by its code. Every code that is not a live job of this site's organisation
+ * (malformed, unknown, another organisation's) gets the same 200 { found:false }: a guess is not a "failed request", so guessing
+ * cannot use up the failed-attempt allowance that the site's real traffic shares. Guessing is held back by the size of the code
+ * (about 50 bits) and by a small allowance of its own, so it cannot crowd out the site's requests for advice.
+ */
+router.get(
+  "/destruction/:code",
+  rateLimit({
+    windowMs: 10 * 60 * 1000,
+    limit: 120,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: (req) => `lookup:${(req as SiteRequest).site?.id ?? "none"}`,
+    message: { error: "Đang tra cứu quá nhiều. Vui lòng thử lại sau.", code: "RATE_LIMIT" },
+  }),
+  async (req: SiteRequest, res: Response) => {
+    try {
+      const code = destruction.normalizeCode(req.params.code);
+      const job = code ? await destruction.publicLookup(prisma, req.site!.organizationId, code) : null;
+      return res.json(job ? { found: true, job } : { found: false });
+    } catch (error) {
+      logUnexpected("website", req, error);
+      return res.status(503).json({ error: "Chưa xác nhận xử lý. Vui lòng thử lại." });
+    }
+  },
+);
 
 router.post("/leads", async (req: SiteRequest, res: Response) => {
   const site = req.site!;

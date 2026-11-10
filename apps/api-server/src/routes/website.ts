@@ -7,6 +7,7 @@ import * as sites from "../services/website/sites";
 import * as leads from "../services/website/leads";
 import * as posts from "../services/website/posts";
 import * as prices from "../services/website/prices";
+import * as destruction from "../services/website/destruction";
 import { logUnexpected } from "../utils/safeErrorLog";
 
 /**
@@ -68,6 +69,15 @@ router.post("/prices", safe(async (req, res) => {
   res.status(result.created ? 201 : 200).json(result.created ? { id: result.id } : { id: result.id, duplicate: true });
 }));
 router.patch("/prices/:id", safe(async (req, res) => res.json(await prisma.$transaction((tx) => prices.update(tx, actor(req), req.params.id, req.body)))));
+
+// document-destruction jobs a customer looks up on the public site by code (phase 3)
+router.get("/destruction", safe(async (req, res) => res.json(await destruction.list(prisma, actor(req), req.query))));
+router.get("/destruction/:id", safe(async (req, res) => res.json(await destruction.get(prisma, actor(req), req.params.id))));
+router.post("/destruction", safe(async (req, res) => {
+  const result = await prisma.$transaction((tx) => destruction.create(tx, actor(req), req.body));
+  res.status(result.created ? 201 : 200).json(result.created ? { id: result.id, code: result.code } : { id: result.id, code: result.code, duplicate: true });
+}));
+router.patch("/destruction/:id", safe(async (req, res) => res.json(await prisma.$transaction((tx) => destruction.update(tx, actor(req), req.params.id, req.body)))));
 
 router.get("/sites", safe(async (req, res) => res.json({ data: await sites.list(prisma, actor(req).organizationId) })));
 router.post("/sites", safe(async (req, res) => res.status(201).json(await prisma.$transaction((tx) => sites.create(tx, actor(req), req.body)))));
