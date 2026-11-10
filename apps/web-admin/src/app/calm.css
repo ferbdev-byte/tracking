@@ -383,3 +383,30 @@
 }
 .fp-legacy ::selection { background: rgba(250, 93, 25, 0.25); }
 .fp-legacy ::-webkit-scrollbar-thumb { background: #3f3f46; }
+
+/* ── Dải đầu trang "Evergreen" cho các khu còn lại (10/11/2026): Nhân sự, Tổ chức, Website, Hệ thống.
+   Cùng kiểu với Kế toán › Hôm nay và Công & Lương. Chỉ trình bày, DOM không đổi. ── */
+.fp-calm :is(.hr-head, .calm-org-head, .sys-head, .web-head) {
+  position: relative;
+  padding: 22px 20px;
+  border-radius: 22px;
+  background:
+    radial-gradient(520px 240px at 100% 0%, rgba(94, 234, 212, 0.22), transparent 70%),
+    linear-gradient(120deg, var(--calm-deep-1) 0%, var(--calm-deep-2) 55%, var(--calm-deep-3) 100%);
+  box-shadow: 0 22px 46px -26px rgba(6, 24, 20, 0.75);
+  color: var(--calm-on-deep);
+  --calm-focus: var(--calm-mint);
+}
+.fp-calm :is(.hr-head, .calm-org-head, .sys-head, .web-head) :is(.hr-title, .calm-org-h1, .sys-title, .web-title) { color: #FFFFFF; }
+.fp-calm :is(.hr-head, .calm-org-head, .sys-head, .web-head) p { color: var(--calm-on-deep-muted); }
+.fp-calm :is(.hr-head-text, .calm-org-head-text, .sys-head-main) > :not(h1):not(.sys-head-row) { color: var(--calm-on-deep-muted); }
+.fp-calm :is(.hr-head, .calm-org-head, .sys-head, .web-head) :is(.hr-btn, .calm-org-btn, .sys-btn, .calm-btn, .acct-btn):not([class*="primary"]):not([class*="danger"]) {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.24);
+  color: #FFFFFF;
+}
+.fp-calm :is(.hr-head, .calm-org-head, .sys-head, .web-head) :is(.hr-btn, .calm-org-btn, .sys-btn, .calm-btn, .acct-btn):not([class*="primary"]):not([class*="danger"]):hover { background: rgba(255, 255, 255, 0.16); }
+@media (min-width: 768px) {
+  .fp-calm :is(.hr-head, .calm-org-head, .sys-head, .web-head) { padding: 28px 32px; border-radius: 26px; }
+  .fp-calm :is(.hr-head, .calm-org-head, .sys-head, .web-head) :is(.hr-title, .calm-org-h1, .sys-title, .web-title) { font-size: 32px; line-height: 40px; }
+}

@@ -39,6 +39,12 @@ Chủ yêu cầu thiết kế lại hub, toàn quyền sáng tạo. Hướng ch�
 - Trang mở bằng **dải đầu trang màu xanh rừng** chứa tên trang, ô chọn kỳ và nút hướng dẫn; hai thẻ khu (Kiểm tra chấm công, Lập & gửi lương) nằm đè lên mép dưới của dải (từ 768px). Điện thoại: dải gọn, hai thẻ xếp bên dưới.
 - Chỉ CSS ở cuối `calm-payroll.css`, chỉ áp dụng cho trang có hai thẻ khu ngay sau phần đầu (`:has()`); các trang lương khác không đổi. Ảnh: `sau-cong-luong.jpg`.
 
+## Các khu còn lại (đợt 6, cùng ngày)
+
+- Đơn nghỉ phép, Báo cáo, Phòng ban & Đội nhóm, Tài khoản, Website, Nhật ký, Hướng dẫn và các trang Hệ thống khác: phần đầu trang thành **dải màu xanh rừng** như Kế toán và Công & Lương. Nút phụ trong dải dạng kính, nút chính giữ dải màu thương hiệu.
+- Một quy tắc dùng chung ở cuối `calm.css` cho `.hr-head`, `.calm-org-head`, `.sys-head`, `.web-head`. Chỉ CSS. Ảnh: `sau-don-nghi-phep.jpg`, `sau-bao-cao.jpg`, `sau-tai-khoan.jpg`.
+- Thư viện ảnh và các trang cũ bọc `.fp-legacy` chưa có dải này.
+
 ## Cách làm
 
 Phần lớn giao diện đọc màu từ token trong `apps/web-admin/src/app/calm.css`, nên đổi token là đổi toàn bộ các khu. Tên biến `--calm-navy*` giữ nguyên (hàng trăm chỗ đang dùng), chỉ đổi giá trị. Không đổi bố cục, chức năng, quyền, API hay dữ liệu.
