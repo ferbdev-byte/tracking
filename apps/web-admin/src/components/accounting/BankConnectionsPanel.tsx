@@ -95,7 +95,7 @@ export default function BankConnectionsPanel() {
         {admin ? (
           <button type="button" className={primaryStyle} disabled={busy || free.length === 0} onClick={() => { setForm(blankConnection()); setFormErr({}); }}><Plus size={16} aria-hidden="true" />Thêm kết nối</button>
         ) : (
-          <p className="acct-caption">Chỉ SUPER_ADMIN thêm, kích hoạt, tạm dừng hay ngắt kết nối.</p>
+          <p className="acct-caption">Chỉ chủ công ty thêm, kích hoạt, tạm dừng hay ngắt kết nối.</p>
         )}
         </div>
       </header>

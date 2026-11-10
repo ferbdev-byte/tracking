@@ -355,7 +355,7 @@ export default function DocumentInbox() {
           </div>
         )}
       {hasMore && <button type="button" className={buttonStyle} onClick={() => { const p = page + 1; setPage(p); void load(filters, p); }}>Xem thêm</button>}
-      <p className="acct-caption">Tệp lưu riêng tư trong database của công ty; chỉ Kế toán và SUPER_ADMIN xem được. Mỗi lần mở tệp đều được ghi lại. Google Drive, Google Docs: chưa kết nối, chưa lưu bản sao nào lên Google. Sao lưu offline (ổ SSD) chưa có xác nhận nên chưa ghi là đã sao lưu.</p>
+      <p className="acct-caption">Tệp lưu riêng tư trong database của công ty; chỉ kế toán và chủ công ty xem được. Mỗi lần mở tệp đều được ghi lại. Google Drive, Google Docs: chưa kết nối, chưa lưu bản sao nào lên Google. Sao lưu offline (ổ SSD) chưa có xác nhận nên chưa ghi là đã sao lưu.</p>
     </section>
   );
 }

@@ -98,7 +98,7 @@ export default function CashflowLive() {
   }
 
   if (role === null) return <AccountingChecking />;
-  if (!["ACCOUNTANT", "SUPER_ADMIN"].includes(role)) return <AccountingForbidden role={role} sentence="Chỉ Kế toán và SUPER_ADMIN được xem dòng tiền." />;
+  if (!["ACCOUNTANT", "SUPER_ADMIN"].includes(role)) return <AccountingForbidden role={role} sentence="Chỉ kế toán và chủ công ty được xem dòng tiền." />;
   const live = anyLive(conns);
 
   return (

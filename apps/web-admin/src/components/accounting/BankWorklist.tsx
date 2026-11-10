@@ -45,7 +45,7 @@ const LineRow = ({ l, children }: { l: Line; children?: React.ReactNode }) => (
       </div>
       <p className="acct-muted mt-1">{l.description || "(không có nội dung)"}</p>
       <Stage l={l} />
-      {l.bookTreatment && l.bookTreatment !== "COMPANY" && <p className="acct-warn mt-2 text-xs">Tài khoản này chưa được SUPER_ADMIN xác định là tính vào sổ công ty: chưa tạo được hồ sơ thu/chi từ giao dịch này và không tính vào số liệu tiền công ty.</p>}
+      {l.bookTreatment && l.bookTreatment !== "COMPANY" && <p className="acct-warn mt-2 text-xs">Tài khoản này chưa được chủ công ty xác định là tính vào sổ công ty: chưa tạo được hồ sơ thu/chi từ giao dịch này và không tính vào số liệu tiền công ty.</p>}
     </div>
     {children && <div className="w-full">{children}</div>}
   </li>

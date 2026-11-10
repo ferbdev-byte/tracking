@@ -125,7 +125,7 @@ export const monthCash = (s: Summary) => ({ in: cashTotal(s, "IN"), out: cashTot
 /** First-time help for "Hôm nay", adapted to whether a company bank account exists (production may have none) and to the role. */
 export function firstSteps(hasBank: boolean | null, owner = true): string[] {
   if (!owner)
-    return ["Ghi các khoản thu, chi, tạm ứng bằng nút ở mục “Bắt đầu một việc”.", "Làm danh sách “Việc cần xử lý” từ trên xuống.", "Chụp hoặc tải chứng từ lên từng hồ sơ. Sao kê và đối soát ngân hàng do SUPER_ADMIN làm."];
+    return ["Ghi các khoản thu, chi, tạm ứng bằng nút ở mục “Bắt đầu một việc”.", "Làm danh sách “Việc cần xử lý” từ trên xuống.", "Chụp hoặc tải chứng từ lên từng hồ sơ. Sao kê và đối soát ngân hàng do chủ công ty làm."];
   return hasBank
     ? ["Ghi các khoản thu, chi, tạm ứng bằng nút ở mục “Bắt đầu một việc”.", "Làm danh sách “Việc cần xử lý” từ trên xuống.", "Mỗi ngày nhập sao kê ngân hàng rồi phân loại, ghép từng dòng."]
     : ["Ghi các khoản thu, chi, tạm ứng bằng nút ở mục “Bắt đầu một việc”.", "Làm danh sách “Việc cần xử lý” từ trên xuống.", "Phần sao kê và đối soát chưa dùng được cho đến khi chủ thiết lập tài khoản ngân hàng."];

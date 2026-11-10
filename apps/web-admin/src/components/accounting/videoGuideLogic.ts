@@ -34,7 +34,7 @@ export function lessonForSection(section: AccountingSection, owner: boolean): Vi
 
 /** Groups shown on the guide page, in this order; a group with no lesson for the role is left out. */
 export const LESSON_GROUPS: { who: VideoLesson["who"]; title: string; hint: string }[] = [
-  { who: "owner", title: "Chủ (SUPER_ADMIN): thiết lập và đối chiếu", hint: "Làm một lần lúc đầu, sau đó mỗi tuần xem đối chiếu." },
+  { who: "owner", title: "Chủ công ty: thiết lập và đối chiếu", hint: "Làm một lần lúc đầu, sau đó mỗi tuần xem đối chiếu." },
   { who: "accountant", title: "Kế toán: việc hằng ngày", hint: "Những việc kế toán làm mỗi ngày trên web." },
 ];
 export const groupsFor = (owner: boolean) =>

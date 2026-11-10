@@ -28,7 +28,7 @@ export const matchOnly = (label: string) => label === "ADVANCE_RETURN";
 export const classifyHelp: Record<string, string> = {
   CONFIRM_PERSONAL: "Tick “Khoản này không liên quan công ty” trước khi chọn Khoản riêng.",
   PERSONAL_NEEDS_REASON: "Có khoản công ty đã ghi cùng số tiền, gần ngày, chưa ghép sao kê. Ghi lý do vì sao đây là khoản riêng, hoặc khớp với khoản công ty đó.",
-  PRIVATE_LINE_OWNER_ONLY: "Giao dịch này nằm trên tài khoản cá nhân và đang được giữ kín, nên chỉ SUPER_ADMIN phân loại.",
+  PRIVATE_LINE_OWNER_ONLY: "Giao dịch này nằm trên tài khoản cá nhân và đang được giữ kín, nên chỉ chủ công ty phân loại.",
 };
 
 /** What the button on a line does, so the person knows whether it creates a record. */
@@ -79,7 +79,7 @@ export const reasonLabels: Record<string, string> = {
 export const postErrors: Record<string, string> = {
   ALREADY_RECONCILED: "Giao dịch này đã có hồ sơ (có thể người khác vừa tạo). Tải lại để xem.",
   NOT_POSTABLE: "Loại hiện tại không tạo hồ sơ thu/chi. Phân loại lại hoặc dùng phần tiền cấp / chuyển nội bộ.",
-  BOOK_TREATMENT_REQUIRED: "Tài khoản này chưa được SUPER_ADMIN xác định là tính vào sổ công ty nên chưa ghi thu/chi.",
+  BOOK_TREATMENT_REQUIRED: "Tài khoản này chưa được chủ công ty xác định là tính vào sổ công ty nên chưa ghi thu/chi.",
   ACCOUNT_REQUIRED: "Giao dịch chưa gắn với tài khoản trong danh mục.",
   REQUEST_ID_USED: "Yêu cầu trùng mã với một hồ sơ khác. Mở lại hộp thoại rồi thử lại.",
   ACCOUNT_MISMATCH: "Hồ sơ đã gắn với tài khoản khác với tài khoản của giao dịch này.",

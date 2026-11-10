@@ -10,7 +10,7 @@
         "width": 1280,
         "height": 800,
         "actions": [
-          "Bấm Kế toán ở menu bên trái. Trang đầu tiên là Hôm nay. Cột mục Kế toán (khung 1) có Hôm nay, Biến động ACB, Thu chi, Ứng và công nợ, Giấy tờ; SUPER_ADMIN thấy thêm Tiền công ty và Thiết lập. Dưới tên mỗi mục có một dòng nói mục đó dùng để làm gì.",
+          "Bấm Kế toán ở menu bên trái. Trang đầu tiên là Hôm nay. Cột mục Kế toán (khung 1) có Hôm nay, Biến động ACB, Thu chi, Ứng và công nợ, Giấy tờ; chủ công ty thấy thêm Tiền công ty và Thiết lập. Dưới tên mỗi mục có một dòng nói mục đó dùng để làm gì.",
           "Các ô lớn (khung 2) là việc chính hôm nay: khoản thiếu hóa đơn, ứng chưa quyết toán, công nợ đến hạn, lương chờ ghi chi. Bấm một ô để đến đúng chỗ làm. Người đang giữ một tài khoản ACB thấy thêm ô Biến động chờ xác nhận.",
           "Ô Ghi nhanh (khung 3): gõ như khi nói, ví dụ chi 350k mua dầu máy cắt sắt tiền mặt. Hệ thống điền phần còn lại; bạn xem lại rồi bấm Ghi.",
           "Nút Xem video hướng dẫn (khung 4) mở video từng bước của trang đang xem. Mục Hướng dẫn ở cuối cột bên trái mở toàn bộ hướng dẫn Kế toán."
@@ -39,7 +39,7 @@
         "actions": [
           "Kéo xuống gần cuối trang tới khung Số theo sổ (khung 1).",
           "Tạm ứng chưa quyết toán là tiền đã đưa nhưng chưa có chứng từ hoặc chưa trả lại. Cảnh báo cần xem là số cảnh báo đang mở; số 0 nghĩa là không có cảnh báo.",
-          "SUPER_ADMIN thấy thêm phần Tiền công ty theo ngân hàng: tiền đã cấp, đã chi, còn lại và việc chưa đối soát."
+          "Chủ công ty thấy thêm phần Tiền công ty theo ngân hàng: tiền đã cấp, đã chi, còn lại và việc chưa đối soát."
         ],
         "check": "Số theo sổ là số kế toán đã ghi; không phải số dư ngân hàng đã xác minh, không phải lợi nhuận hay số thuế."
       }
@@ -56,7 +56,7 @@
         "width": 1280,
         "height": 800,
         "actions": [
-          "Vào Tiền công ty › Sao kê cần xử lý (chỉ SUPER_ADMIN). Nếu đầu trang có khung Ghép chắc chắn: mỗi dòng sao kê ở đó chỉ khớp đúng một khoản đã ghi, bấm nút Ghép ở góc khung để ghép một lần.",
+          "Vào Tiền công ty › Sao kê cần xử lý (chỉ chủ công ty). Nếu đầu trang có khung Ghép chắc chắn: mỗi dòng sao kê ở đó chỉ khớp đúng một khoản đã ghi, bấm nút Ghép ở góc khung để ghép một lần.",
           "Nhóm 1. Chưa phân loại (khung 1) là giao dịch ngân hàng chưa biết là khoản gì: đọc số tiền, ngày, tài khoản và nội dung.",
           "Chọn loại đúng với bản chất khoản tiền ở ô Chọn loại… (khung 2): Chi phí kinh doanh, Mua hàng, Tạm ứng, Chuyển nội bộ, Khoản riêng của chủ tài khoản; với tiền vào còn có Tiền nhận từ người cấp tiền, Doanh thu kinh doanh, Thu hồi tạm ứng.",
           "Bấm Phân loại (khung 3). Giao dịch chuyển sang nhóm phù hợp."
@@ -89,7 +89,7 @@
         "width": 1600,
         "height": 900,
         "actions": [
-          "Vào Tiền công ty › Sổ quỹ ACB (cũ); trang này chỉ SUPER_ADMIN xem. Mọi khoản thu/chi chuyển khoản đều phải khớp với biến động số dư tài khoản ACB Lê Thanh Duy.",
+          "Vào Tiền công ty › Sổ quỹ ACB (cũ); trang này chỉ chủ công ty xem. Mọi khoản thu/chi chuyển khoản đều phải khớp với biến động số dư tài khoản ACB Lê Thanh Duy.",
           "Số dư hệ thống cuối kỳ (khung 1) do hệ thống tự cộng trừ từ số dư đầu kỳ và các khoản đã ghi nhận.",
           "Số dư ACB gần nhất (khung 2) là số kế toán nhập theo tin nhắn biến động. Nếu khác số dư hệ thống, thẻ ghi Lệch bao nhiêu.",
           "Thẻ Cần kiểm tra (khung 3) đếm khoản lệch và khoản chưa nhập số dư ACB. Chọn Tuần này, Tháng này hoặc Từ ngày – Đến ngày (khung 4) rồi bấm Tải lại."
@@ -120,12 +120,12 @@
           "Ở Thu chi, bấm nút cuối dòng của hồ sơ để mở hồ sơ, rồi bấm Ghi đã chi (với khoản thu: Ghi đã thu).",
           "Cách nhanh: ở ô Đọc từ ảnh biên lai / tin nhắn ACB (khung 1), chọn ảnh chụp màn hình chuyển khoản hoặc tin nhắn biến động. Hệ thống lưu ảnh làm chứng từ và tự điền số tiền, ngày, mã giao dịch, số dư. Luôn kiểm tra lại từng ô.",
           "Chọn Phương thức Chuyển khoản thủ công (khung 2) và nhập mã giao dịch trên tin nhắn vào ô Số phiếu / mã giao dịch (khung 3); để trống thì hệ thống tự đánh số.",
-          "Nhập Số dư ACB sau giao dịch theo tin nhắn (khung 4); chỉ cần gõ số, dấu chấm tự thêm. SUPER_ADMIN thấy ngay thông báo Khớp số dư hệ thống hoặc Lệch; kế toán không xem số dư nên chỉ nhập đúng số trên tin nhắn. Tích ô xác nhận rồi bấm Xác nhận · Ghi đã chi."
+          "Nhập Số dư ACB sau giao dịch theo tin nhắn (khung 4); chỉ cần gõ số, dấu chấm tự thêm. Chủ công ty thấy ngay thông báo Khớp số dư hệ thống hoặc Lệch; kế toán không xem số dư nên chỉ nhập đúng số trên tin nhắn. Tích ô xác nhận rồi bấm Xác nhận · Ghi đã chi."
         ],
         "check": "Bỏ trống số dư nếu chưa có tin nhắn; dòng đó sẽ hiện Chưa nhập số dư trong Sổ quỹ. Chỉ ghi khi tiền đã thực sự chuyển."
       },
       {
-        "title": "Đặt số dư đầu kỳ (SUPER_ADMIN)",
+        "title": "Đặt số dư đầu kỳ (chủ công ty)",
         "image": "/guides/accounting/09-so-du-dau-ky.png",
         "alt": "Khung Số dư đầu kỳ: tài khoản, số dư đầu kỳ, ngày đầu kỳ, lý do/căn cứ, nút Lưu số dư đầu kỳ và Hủy.",
         "width": 1280,
@@ -134,7 +134,7 @@
           "SUPER_ADMIN"
         ],
         "actions": [
-          "Ở Sổ quỹ ACB, bấm Sửa số dư đầu kỳ (chỉ SUPER_ADMIN thấy nút này).",
+          "Ở Sổ quỹ ACB, bấm Sửa số dư đầu kỳ (chỉ chủ công ty thấy nút này).",
           "Nhập đúng số dư trên sao kê ACB tại ngày đầu kỳ, chọn Ngày đầu kỳ và ghi Lý do / căn cứ, ví dụ Theo sao kê ACB ngày 01/11 (khung 1).",
           "Bấm Lưu số dư đầu kỳ. Bấm Hủy để giữ nguyên."
         ],
@@ -153,7 +153,7 @@
         "width": 1280,
         "height": 1020,
         "actions": [
-          "Vào Tiền công ty › Chi tiết tiền & tiền cấp (chỉ SUPER_ADMIN). Chọn khoảng xem (khung 1): Từ ngày chuyển đổi, Tháng này hoặc 30 ngày.",
+          "Vào Tiền công ty › Chi tiết tiền & tiền cấp (chỉ chủ công ty). Chọn khoảng xem (khung 1): Từ ngày chuyển đổi, Tháng này hoặc 30 ngày.",
           "Khung Tình trạng đối soát (khung 2) cho biết dữ liệu đã đủ chưa; mục Khoản cần kiểm tra liệt kê chỗ số dư không liền mạch hoặc dòng chưa phân loại.",
           "Sơ đồ (khung 3) đọc từ trái sang phải: người cấp tiền đã cấp bao nhiêu, tài khoản kế toán đang giữ cho công ty bao nhiêu, đã chi cho công ty bao nhiêu. Số nào chưa đủ dữ liệu sẽ ghi “chưa tính được” kèm lý do, không đoán."
         ],
@@ -308,7 +308,7 @@
         "width": 1600,
         "height": 900,
         "actions": [
-          "Vào Tiền công ty › Tổng quan (chỉ SUPER_ADMIN). Chọn khoảng thời gian ở ô đầu hàng nút: Từ trước đến nay, Tháng này hoặc 30 ngày gần nhất. Trang tự làm mới mỗi 30 giây khi đang mở.",
+          "Vào Tiền công ty › Tổng quan (chỉ chủ công ty). Chọn khoảng thời gian ở ô đầu hàng nút: Từ trước đến nay, Tháng này hoặc 30 ngày gần nhất. Trang tự làm mới mỗi 30 giây khi đang mở.",
           "Thẻ 1 (khung 1): tổng tiền người cấp tiền đã cấp cho kế toán. Thẻ 2 (khung 2): tiền kế toán đã chi (chi phí, mua hàng đã giải trình).",
           "Thẻ Tiền công ty còn lại chỉ tính được khi mọi dòng sao kê đã phân loại; còn dòng chưa phân loại thì thẻ ghi lý do. Thẻ cuối (khung 3): tiền tạm ứng chưa quyết toán và chi phí cuối cùng.",
           "Bấm Xuất Excel giao dịch (khung 4) để gửi báo cáo cho người cấp tiền."
@@ -341,7 +341,7 @@
         "width": 1280,
         "height": 800,
         "actions": [
-          "Bấm Thiết lập ở cột mục Kế toán (chỉ SUPER_ADMIN). Hàng mục (khung 1) nhảy tới từng phần của trang: Tài khoản & quỹ, Người giữ & nối tự động, Lưu trữ chứng từ, Kết nối (nâng cao), Hướng dẫn.",
+          "Bấm Thiết lập ở cột mục Kế toán (chỉ chủ công ty). Hàng mục (khung 1) nhảy tới từng phần của trang: Tài khoản & quỹ, Người giữ & nối tự động, Lưu trữ chứng từ, Kết nối (nâng cao), Hướng dẫn.",
           "Đọc khung Đọc trước khi thêm (khung 2): mỗi dòng là một tài khoản ngân hàng hoặc quỹ tiền mặt có thật. Kinh doanh, mua hàng, lương là mục đích giao dịch, không phải tài khoản.",
           "Bấm Thêm tài khoản (khung 3) để khai báo tài khoản mới. Ở từng tài khoản có Sửa và Ngừng dùng.",
           "Tích Hiện cả tài khoản đã ngừng dùng để xem lại tài khoản cũ."
@@ -360,7 +360,7 @@
           "Nhập Số dư đầu ngày D (khung 3) và Ngày D (bắt đầu theo dõi), hoặc để trống cả hai nếu chưa biết. Số dư đầu ngày D là số dư ngay trước giao dịch đầu tiên của ngày D trên sao kê, không phải số dư cuối ngày.",
           "Chọn Cách tính vào sổ công ty rồi bấm Lưu tài khoản (khung 4). Bấm Hủy để đóng."
         ],
-        "check": "Cách tính vào sổ công ty chỉ SUPER_ADMIN quyết định. Hệ thống không tự đoán ai đứng tên hay ai có quyền chuyển tiền."
+        "check": "Cách tính vào sổ công ty chỉ chủ công ty quyết định. Hệ thống không tự đoán ai đứng tên hay ai có quyền chuyển tiền."
       }
     ]
   },
@@ -378,7 +378,7 @@
           "Ở Thiết lập, kéo xuống cuối trang (hoặc bấm Kết nối (nâng cao)) và mở dòng Nâng cao: quản trị kết nối ngân hàng để thấy phần Kết nối ngân hàng tự động.",
           "Đọc quy tắc (khung 1): hệ thống không lưu mật khẩu Internet Banking hay OTP và không chuyển tiền; chỉ chủ tài khoản mới cấp được quyền tại nhà cung cấp hoặc ngân hàng.",
           "Kết nối nhận tiền vào, tiền ra, mã tham chiếu, thời gian và số dư sau giao dịch (nếu ngân hàng báo), đồng bộ định kỳ khoảng 45 giây.",
-          "Bấm Thêm kết nối (khung 2). Trang Thiết lập chỉ SUPER_ADMIN vào được."
+          "Bấm Thêm kết nối (khung 2). Trang Thiết lập chỉ chủ công ty vào được."
         ],
         "check": "Hiện kết nối thật đang tắt trên máy chủ, chỉ tạo được kết nối thử nghiệm. Dữ liệu thử nghiệm không bao giờ tính là dòng tiền thật."
       },

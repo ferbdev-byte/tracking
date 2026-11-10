@@ -39,7 +39,7 @@ export default function FourStatusBar({ entry, compact = false }: { entry: Entry
       {adv && <Chip compact={compact} dimension="Tạm ứng" label={adv.label} tone={adv.tone} help={adv.help} />}
       {(entry.bankMatched ?? 0) > 0 && <Chip compact={compact} dimension="Ngân hàng" label="Đã đối soát" tone="ok" help="Lần thu/chi này đã khớp với một dòng sao kê ngân hàng." />}
       {entry.pendingAdjustments > 0 && <Chip compact={compact} dimension="Điều chỉnh" label="Đang chờ duyệt" tone="wait" help="Có yêu cầu sửa sai sót đang chờ người khác duyệt." />}
-      {!compact && <Chip compact={compact} dimension="Đối chiếu hồ sơ" label={c.label} tone={c.tone} help={c.help} />}
+      {!compact && c.tone === "ok" && <Chip compact={compact} dimension="Đối chiếu hồ sơ" label={c.label} tone={c.tone} help={c.help} />}
     </ul>
   );
 }

@@ -178,7 +178,7 @@ export default function Cashbook() {
 
       {data && !data.settings && (isSuperAdmin
         ? settingsForm
-        : <StateBlock kind="empty" title="Sổ quỹ chưa mở" message="SUPER_ADMIN cần đặt số dư đầu kỳ của tài khoản ACB trước." />)}
+        : <StateBlock kind="empty" title="Sổ quỹ chưa mở" message="Chủ công ty cần đặt số dư đầu kỳ của tài khoản ACB trước." />)}
       {editing && settingsForm}
 
       {data?.settings && s && (

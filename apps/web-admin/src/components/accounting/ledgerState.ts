@@ -29,5 +29,5 @@ export function listState(e: Facts, today: string): StateWord {
   if (e.kind === "ADVANCE" && BigInt(e.advanceBalance || "0") > BigInt(0)) return { label: "Đã ghi tiền · chưa quyết toán", tone: "wait", help: "Tiền ứng chưa có chứng từ chi hoặc chưa trả lại." };
   if (needsDocumentToPost(e.kind) && !e.documents) return { label: "Đã ghi tiền · thiếu chứng từ", tone: "wait", help: e.missingDocumentReason || "Chưa có chứng từ: bổ sung ở tab Chứng từ của hồ sơ." };
   if ((e.bankMatched ?? 0) > 0) return { label: "Đã đối soát ngân hàng", tone: "ok", help: "Lần thu/chi này đã khớp với dòng sao kê ngân hàng." };
-  return { label: "Đã ghi tiền", tone: "ok", help: "Đã ghi đủ tiền. Chưa thấy khớp với dòng sao kê ngân hàng nào." };
+  return { label: "Đã ghi tiền", tone: "ok", help: "Đã ghi đủ tiền." };
 }

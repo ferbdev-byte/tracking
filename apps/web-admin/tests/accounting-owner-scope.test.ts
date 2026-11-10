@@ -41,7 +41,7 @@ test("every statement-work, report, balance and account-setup page is gated (the
   for (const p of ["bank", "data", "guide"]) assert.doesNotMatch(src(`app/accounting/${p}/page.tsx`), /\bownerOnly\b/, `${p} stays open to the accountant`);
   assert.match(src("app/accounting/bank/page.tsx"), /<AccountingShell section="bank" ownerGuide>/, "the import/match picture guide is the SUPER_ADMIN's");
   const shell = src("components/accounting/AccountingShell.tsx");
-  assert.ok(shell.includes("Mục này chỉ SUPER_ADMIN xem"));
+  assert.ok(shell.includes("Mục này chỉ chủ công ty xem"));
   assert.ok(/blocked \? \(\s*role === null \? <AccountingChecking \/> : <AccountingOwnerOnly role=\{role\} \/>/.test(shell), "children never mount for the accountant");
 });
 
@@ -76,7 +76,7 @@ test("recording a payment or a refund: the accountant's form never asks for the 
   const w = src("components/accounting/AccountingWorkspace.tsx");
   assert.ok(w.includes('if (isAccountingOwner(role)) request("/cashbook/balance")'), "only the SUPER_ADMIN asks for the balance");
   assert.equal((w.match(/request\("\/cashbook/g) || []).length, 1, "no other cash-book call in the workspace");
-  assert.ok(/if \(!isAccountingOwner\(role\)\)\s*return \(\s*<p className="acct-caption"[^>]*>\s*Không bắt buộc\. SUPER_ADMIN dùng số này để đối chiếu với sổ quỹ\./.test(w), "the accountant sees a neutral hint, not 'chưa tải được số dư'");
+  assert.ok(/if \(!isAccountingOwner\(role\)\)\s*return \(\s*<p className="acct-caption"[^>]*>\s*Không bắt buộc\. Chủ công ty dùng số này để đối chiếu với sổ quỹ\./.test(w), "the accountant sees a neutral hint, not 'chưa tải được số dư'");
 });
 
 test("the statement list is read-only for the accountant: no import, no label change, no match, no selection, no balance column (owner 06/11/2026)", () => {
@@ -98,7 +98,7 @@ test("the statement list is read-only for the accountant: no import, no label ch
 
 test("first steps for the accountant say who does the statements", () => {
   const steps = firstSteps(null, false).join(" ");
-  assert.match(steps, /Sao kê và đối soát ngân hàng do SUPER_ADMIN làm/);
+  assert.match(steps, /Sao kê và đối soát ngân hàng do chủ công ty làm/);
   assert.doesNotMatch(steps, /chủ thiết lập tài khoản ngân hàng/);
 });
 

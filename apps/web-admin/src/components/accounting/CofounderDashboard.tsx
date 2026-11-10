@@ -114,7 +114,7 @@ export default function CofounderDashboard() {
                   <li>Tiền ra chưa phân loại: {money(data.unclassified.out.amount)} ({data.unclassified.out.lines} giao dịch)</li>
                   <li data-testid="total-out">Tổng tiền ra khỏi tài khoản công ty: {money(data.remaining.totalOut ?? "0")}</li>
                 </ul>
-              </>) : <p className="acct-warn text-sm">Chưa tính được: chưa có tài khoản nào được SUPER_ADMIN xác định là tính vào sổ công ty.</p>}
+              </>) : <p className="acct-warn text-sm">Chưa tính được: chưa có tài khoản nào được chủ công ty xác định là tính vào sổ công ty.</p>}
             </Card>
             <Card title="Tiền công ty còn lại" id={`${uid}-r`}>
               {figures && (() => { const f = figure(figures.s4.amount, figures.s4.blockers); return f.value !== null ? (<>

@@ -128,7 +128,7 @@ export default function AccountCatalog() {
 
   if (role === null) return <AccountingChecking />;
   if (!["ACCOUNTANT", "SUPER_ADMIN"].includes(role))
-    return <AccountingForbidden role={role} sentence="Chỉ Kế toán và SUPER_ADMIN được xem danh mục tài khoản." />;
+    return <AccountingForbidden role={role} sentence="Chỉ kế toán và chủ công ty được xem danh mục tài khoản." />;
 
   const formId = `${uid}-form`;
   const errorCount = Object.keys(errors).length;
@@ -264,7 +264,7 @@ export default function AccountCatalog() {
                 </>
               )}
               {form.type === "CASH" && <p className="acct-hint sm:col-span-2 mb-3">Quỹ tiền mặt không có ngân hàng hay số tài khoản.</p>}
-              <Field id={`${uid}-holder`} label="Chủ tài khoản (theo khai báo)" hint="Người đứng tên tài khoản. Mục này không làm giao dịch thành khoản riêng: giao dịch chỉ là khoản riêng khi SUPER_ADMIN phân loại như vậy. Với tài khoản cá nhân, nội dung dòng chưa phân loại chỉ SUPER_ADMIN xem.">
+              <Field id={`${uid}-holder`} label="Chủ tài khoản (theo khai báo)" hint="Người đứng tên tài khoản. Mục này không làm giao dịch thành khoản riêng: giao dịch chỉ là khoản riêng khi chủ công ty phân loại như vậy. Với tài khoản cá nhân, nội dung dòng chưa phân loại chỉ chủ công ty xem.">
                 <select id={`${uid}-holder`} className={inputStyle} value={form.holderType} onChange={(e) => set({ holderType: e.target.value as Form["holderType"] })}>
                   {Object.entries(holderLabels).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                 </select>
@@ -279,11 +279,11 @@ export default function AccountCatalog() {
                 <input id={`${uid}-bdate`} type="date" className={inputStyle} value={form.openingDate} onChange={(e) => set({ openingDate: e.target.value })} aria-invalid={errors.openingDate ? true : undefined} />
               </Field>
               {form.type === "BANK" && form.holderType === "PERSONAL" && (
-                <Field id={`${uid}-company`} label="Trong đó tiền công ty tại đầu ngày D (VND)" error={errors.companyOpeningBalance} hint={canDecideTreatment ? "Phần còn lại của số dư là tiền riêng của chủ tài khoản. Chủ sở hữu tài khoản vẫn là cá nhân." : "Chỉ SUPER_ADMIN nhập mục này."}>
+                <Field id={`${uid}-company`} label="Trong đó tiền công ty tại đầu ngày D (VND)" error={errors.companyOpeningBalance} hint={canDecideTreatment ? "Phần còn lại của số dư là tiền riêng của chủ tài khoản. Chủ sở hữu tài khoản vẫn là cá nhân." : "Chỉ chủ công ty nhập mục này."}>
                   <input id={`${uid}-company`} className={inputStyle} inputMode="numeric" autoComplete="off" disabled={!canDecideTreatment} value={groupSigned(form.companyOpeningBalance)} onChange={(e) => set({ companyOpeningBalance: signedDigits(e.target.value).replace("-", "").slice(0, 12) })} aria-invalid={errors.companyOpeningBalance ? true : undefined} />
                 </Field>
               )}
-              <Field id={`${uid}-treat`} label="Cách tính vào sổ công ty" hint={canDecideTreatment ? treatmentHelp[form.bookTreatment] : "Chỉ SUPER_ADMIN quyết định mục này. Mặc định: chưa quyết định."}>
+              <Field id={`${uid}-treat`} label="Cách tính vào sổ công ty" hint={canDecideTreatment ? treatmentHelp[form.bookTreatment] : "Chỉ chủ công ty quyết định mục này. Mặc định: chưa quyết định."}>
                 <select id={`${uid}-treat`} className={inputStyle} value={form.bookTreatment} disabled={!canDecideTreatment} onChange={(e) => set({ bookTreatment: e.target.value as Form["bookTreatment"] })}>
                   {Object.entries(treatmentLabels).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                 </select>

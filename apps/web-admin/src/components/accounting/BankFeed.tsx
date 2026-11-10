@@ -250,7 +250,7 @@ export default function BankFeed() {
   }
 
   if (role === null) return <AccountingChecking />;
-  if (!isAccountingRole(role)) return <AccountingForbidden role={role} sentence="Chỉ Kế toán và SUPER_ADMIN được xem biến động tài khoản." />;
+  if (!isAccountingRole(role)) return <AccountingForbidden role={role} sentence="Chỉ kế toán và chủ công ty được xem biến động tài khoản." />;
 
   const blocks = feed ? groupFeed(feed) : [];
   return (
@@ -294,7 +294,7 @@ export default function BankFeed() {
           title={owner ? "Chưa có tài khoản ngân hàng nào tính vào sổ công ty" : "Bạn chưa được giao giữ tài khoản ngân hàng nào"}
           message={owner
             ? "Khai báo tài khoản ngân hàng với cách tính vào sổ là Công ty, giao người giữ và nối tự động ở Thiết lập."
-            : "Khi SUPER_ADMIN giao cho bạn giữ tài khoản ACB của công ty, giao dịch của tài khoản đó sẽ tự hiện ở đây. Tiền mặt vẫn ghi ở Thu chi."}
+            : "Khi chủ công ty giao cho bạn giữ tài khoản ACB của công ty, giao dịch của tài khoản đó sẽ tự hiện ở đây. Tiền mặt vẫn ghi ở Thu chi."}
           actionLabel={owner ? "Mở Thiết lập" : undefined}
           actionHref={owner ? "/accounting/accounts" : undefined}
         />
@@ -318,7 +318,7 @@ export default function BankFeed() {
               <span className="acct-feed-conn" data-tone={conn.tone}>{conn.text}</span>
               {!conn.automatic && owner && <Link href="/accounting/accounts" className="acct-link">Thiết lập nối tự động</Link>}
             </header>
-            {!conn.automatic && !owner && <p className="acct-warn" style={{ margin: 0 }}>Tài khoản này chưa nhận giao dịch tự động. Báo SUPER_ADMIN nối tự động ở Thiết lập; khoản nào đã có ở đây vẫn xác nhận được.</p>}
+            {!conn.automatic && !owner && <p className="acct-warn" style={{ margin: 0 }}>Tài khoản này chưa nhận giao dịch tự động. Báo chủ công ty nối tự động ở Thiết lập; khoản nào đã có ở đây vẫn xác nhận được.</p>}
 
             <FeedGroup title="Chờ xác nhận" count={waiting.length} tone="wait" hint="Máy chưa biết đây là khoản gì. Chọn một lần; để dấu “Lần sau tự nhận” thì lần sau máy tự nhận.">
               {waiting.length === 0 ? <p className="acct-caption acct-feed-empty">Không có giao dịch nào chờ.</p> : (

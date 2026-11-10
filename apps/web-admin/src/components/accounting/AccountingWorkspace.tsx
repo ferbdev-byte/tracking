@@ -1092,7 +1092,7 @@ export default function AccountingWorkspace() {
                           <p className="acct-muted" style={{ marginTop: 2 }}>{row.party}</p>
                           <p className="acct-caption" style={{ marginTop: 4 }}>
                             {kinds[row.kind]} · {dateLabel(row.date)} ·{" "}
-                            {row.documents ? `${row.documents} chứng từ` : row.missingDocumentReason ? "chưa có chứng từ (đã ghi lý do)" : "chưa có chứng từ"}
+                            {row.documents ? `${row.documents} chứng từ` : "chưa có chứng từ"}
                           </p>
                         </td>
                         <td className="whitespace-nowrap">
@@ -1319,7 +1319,7 @@ export default function AccountingWorkspace() {
               })()}
               <div style={{ marginTop: 12 }}><GuidePanel topicId="entry-detail" /></div>
               <p className="acct-caption">
-                Người lập: {e.creatorName} · Phiên bản {e.version}. “Ghi nhận” là đưa khoản này vào sổ; “Ghi đã {payVerb(e.kind)}” là ghi lại tiền đã thực sự đi hoặc về bên ngoài hệ thống; “Đối chiếu” là kiểm tra lại số còn lại.
+                Người lập: {e.creatorName}. “Ghi nhận” là đưa khoản này vào sổ; “Ghi đã {payVerb(e.kind)}” là ghi lại tiền đã thực sự đi hoặc về bên ngoài hệ thống; “Đối chiếu” là kiểm tra lại số còn lại.
               </p>
             </section>
             <div
@@ -1377,6 +1377,8 @@ export default function AccountingWorkspace() {
                       }
                     />
                   </dl>
+                  {/* a checklist for before the record goes into the books: gone once it is recorded */}
+                  {["DRAFT", "REJECTED", "SUBMITTED"].includes(e.status) && (<>
                   <h3 className="acct-h3" style={{ margin: "16px 0 8px" }}>
                     {e.kind === "PAYROLL" ? "Kiểm tra trước khi gửi duyệt" : "Kiểm tra trước khi ghi nhận"}
                   </h3>
@@ -1391,8 +1393,7 @@ export default function AccountingWorkspace() {
                         !["EXPENSE", "PAYABLE"].includes(e.kind)
                       }
                     >
-                      Có chứng từ hoặc lý do chưa có; người duyệt vẫn phải
-                      kiểm tra nội dung.
+                      {e.kind === "PAYROLL" ? "Có chứng từ hoặc lý do chưa có; người duyệt vẫn phải kiểm tra nội dung." : "Có chứng từ, hoặc đã ghi lý do chưa có."}
                     </Checklist>
                     <Checklist
                       ok={
@@ -1406,6 +1407,7 @@ export default function AccountingWorkspace() {
                       {e.kind === "PAYROLL" ? "Có người khác duyệt trước khi ghi tiền." : "Đã ghi nhận vào sổ trước khi ghi tiền."}
                     </Checklist>
                   </ul>
+                  </>)}
                   {e.status === "REJECTED" && (
                     <p role="alert" className="acct-alert" style={{ marginTop: 12 }}>
                       Hồ sơ đã được trả lại. Xem lý do tại Lịch sử, sửa bản
@@ -1418,8 +1420,8 @@ export default function AccountingWorkspace() {
                 <>
                   <h3 className="acct-h3">Chứng từ của hồ sơ</h3>
                   <p className="acct-caption" style={{ margin: "6px 0 12px" }}>
-                    Tối đa 5 tệp JPG/PNG/PDF, mỗi tệp 2 MB. Tệp chỉ tải qua
-                    API có quyền; thêm tệp cũng được ghi lịch sử.
+                    Tối đa 5 tệp JPG/PNG/PDF, mỗi tệp 2 MB. Chỉ kế toán và chủ công ty
+                    mở được tệp; thêm tệp cũng được ghi lịch sử.
                   </p>
                   <div className="flex flex-col gap-2">
                     {detail.documents.map((doc) => (
@@ -1702,8 +1704,7 @@ export default function AccountingWorkspace() {
                 <>
                   <h3 className="acct-h3" style={{ marginBottom: 4 }}>Thao tác tiếp theo</h3>
                   <p className="acct-caption" style={{ marginBottom: 12 }}>
-                    Mỗi thao tác kiểm tra lại quyền, tổ chức, trạng thái và phiên
-                    bản trên server.
+                    Thao tác nào cũng được ghi vào Lịch sử của hồ sơ.
                   </p>
                   <div className="flex flex-col items-start gap-2">
                     {editable && (
@@ -2011,7 +2012,7 @@ export default function AccountingWorkspace() {
                       return (
                         <Field label={label}>
                           <p className="acct-alert" role="alert">
-                            {NO_BANK_ACCOUNT} SUPER_ADMIN khai báo tài khoản ở{" "}
+                            {NO_BANK_ACCOUNT} Chủ công ty khai báo tài khoản ở{" "}
                             <Link href="/accounting/accounts" className="acct-link">Thiết lập › Tài khoản & quỹ</Link>. Nếu trả bằng tiền mặt, chọn Tiền mặt ở trên.
                           </p>
                         </Field>
@@ -2078,7 +2079,7 @@ export default function AccountingWorkspace() {
                         if (!isAccountingOwner(role))
                           return (
                             <p className="acct-caption" style={{ marginTop: 6 }}>
-                              Không bắt buộc. SUPER_ADMIN dùng số này để đối chiếu với sổ quỹ.
+                              Không bắt buộc. Chủ công ty dùng số này để đối chiếu với sổ quỹ.
                             </p>
                           );
                         if (cashbookBalance === null)

@@ -177,11 +177,11 @@ export function overrideFor(code?: string | null): { ask: string; button: string
 /** The server's refusals, in plain Vietnamese. */
 export function feedErrorText(code?: string | null, message?: string | null): string {
   switch (code) {
-    case "KEEPER_ONLY": return "Bạn không giữ tài khoản này nên không xác nhận được giao dịch của nó. SUPER_ADMIN giao tài khoản ở Thiết lập.";
+    case "KEEPER_ONLY": return "Bạn không giữ tài khoản này nên không xác nhận được giao dịch của nó. Chủ công ty giao tài khoản ở Thiết lập.";
     case "ALREADY_RECONCILED": return "Giao dịch này vừa được xác nhận (có thể ở máy khác). Đã tải lại danh sách; không ghi thêm.";
     case "PARTY_REQUIRED": return "Chọn người nhận tiền ứng.";
     case "LABEL_REQUIRED": return "Chọn đây là khoản gì.";
-    case "PERSONAL_OWNER_ONLY": return "Khoản riêng do SUPER_ADMIN xử lý ở màn sao kê.";
+    case "PERSONAL_OWNER_ONLY": return "Khoản riêng do chủ công ty xử lý ở màn sao kê.";
     case "RULE_EXISTS":
     case "RULE_PATTERN":
     case "RULE_ACCOUNT_NAME_ONLY":

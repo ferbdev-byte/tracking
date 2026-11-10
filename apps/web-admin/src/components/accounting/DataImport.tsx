@@ -202,7 +202,7 @@ export default function DataImport() {
   }
 
   if (role === null) return <AccountingChecking />;
-  if (!allowed) return <AccountingForbidden role={role} sentence="Chỉ Kế toán và SUPER_ADMIN được nhập dữ liệu kế toán." />;
+  if (!allowed) return <AccountingForbidden role={role} sentence="Chỉ kế toán và chủ công ty được nhập dữ liệu kế toán." />;
 
   const header = grid?.[headerRow] ?? [];
   const byLine = new Map((preview?.items ?? []).map((i) => [i.line, i]));

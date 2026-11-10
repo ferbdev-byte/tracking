@@ -243,9 +243,9 @@ export function AccountingOwnerOnly({ role }: { role: string | null }) {
   return (
     <StateBlock
       kind="forbidden"
-      title="Mục này chỉ SUPER_ADMIN xem"
+      title="Mục này chỉ chủ công ty xem"
       role={role ?? undefined}
-      message="Nhập và ghép sao kê, số dư, báo cáo tiền và thiết lập tài khoản do SUPER_ADMIN làm. Kế toán ghi và xử lý hồ sơ ở Thu chi, Ứng và công nợ, Giấy tờ, xác nhận biến động của tài khoản mình giữ ở Biến động ACB, và xem sao kê công ty (chỉ xem)."
+      message="Nhập và ghép sao kê, số dư, báo cáo tiền và thiết lập tài khoản do chủ công ty làm. Kế toán ghi và xử lý hồ sơ ở Thu chi, Ứng và công nợ, Giấy tờ, xác nhận biến động của tài khoản mình giữ ở Biến động ACB, và xem sao kê công ty (chỉ xem)."
       actionLabel="Về Hôm nay"
       actionHref="/accounting"
     />
@@ -262,7 +262,7 @@ export function AccountingForbidden({ role, sentence, error }: { role: string | 
       message={
         <>
           {`Vai trò ${role ?? "hiện tại"} không được xem mục này. `}
-          {sentence ?? "Chỉ Kế toán và SUPER_ADMIN được truy cập."} IT là vai trò hỗ trợ kỹ thuật, không có quyền tài chính.
+          {sentence ?? "Chỉ kế toán và chủ công ty được truy cập."} IT là vai trò hỗ trợ kỹ thuật, không có quyền tài chính.
           {error && <span role="alert" className="acct-danger-text"> {error}</span>}
         </>
       }

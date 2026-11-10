@@ -40,7 +40,7 @@ test("only the SUPER_ADMIN gets the form; the accountant is told to ask; the car
   assert.match(card, /\{owner && opening && \(/);
   assert.match(card, /\{!cash\.opening && !owner && <p className="acct-hint"[^>]*>\{OPENING_ACCOUNTANT_HINT\}<\/p>\}/);
   assert.match(card, /request\("\/cash\/opening", \{ method: "POST", body: JSON\.stringify\(\{ amount: opening\.amount, date: opening\.date \}\) \}\)/);
-  assert.match(OPENING_ACCOUNTANT_HINT, /báo chủ \(SUPER_ADMIN\)/);
+  assert.match(OPENING_ACCOUNTANT_HINT, /báo chủ công ty/);
   assert.doesNotMatch(card + OPENING_ACCOUNTANT_HINT, /sếp|co-founder|đồng sáng lập/i);
 });
 

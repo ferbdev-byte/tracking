@@ -1,5 +1,4 @@
-import { Detail, actions, statuses, money, buttonStyle } from "./types";
-import { Chip } from "../calm/Chip";
+import { Detail, actions, statuses, kinds, money, dateLabel, buttonStyle } from "./types";
 const labels: Record<string, string> = {
   title: "Nội dung",
   party: "Đối tượng",
@@ -22,7 +21,7 @@ const labels: Record<string, string> = {
   fileName: "Tệp nguồn",
   line: "Dòng trong tệp",
 };
-function display(key: string, value: unknown) {
+function display(key: string, value: unknown, action = "") {
   if (value === null || value === undefined || value === "") return "—";
   const str = String(value);
   if (
@@ -30,7 +29,12 @@ function display(key: string, value: unknown) {
     /^-?\d+$/.test(str)
   )
     return money(str);
+  // recorded directly by the accountant: the stored status is APPROVED, but nobody approved anything
+  if (key === "to" && str === "APPROVED" && (action === "POST" || action === "POST_DIRECT")) return "Đã ghi nhận";
   if (key === "from" || key === "to") return statuses[str] || str;
+  // a settlement's kind is not a record kind: EXPENSE there means receipts for the advance, anything else is money handed back
+  if (key === "kind") return action === "SETTLEMENT" ? (str === "EXPENSE" ? "Quyết toán chi phí" : "Nhận hoàn ứng") : kinds[str] || str;
+  if ((key === "date" || key === "dueDate") && /^\d{4}-\d{2}-\d{2}/.test(str)) return dateLabel(str);
   return str;
 }
 export default function HistoryTrail({
@@ -58,8 +62,6 @@ export default function HistoryTrail({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <strong className="acct-strong" style={{ fontSize: 14 }}>
                   {actions[h.action] || h.action}
-                  {" "}
-                  <Chip tone="mute">{h.action}</Chip>
                 </strong>
                 <time className="acct-caption" dateTime={h.createdAt}>
                   {new Date(h.createdAt).toLocaleString("vi-VN")}
@@ -71,7 +73,7 @@ export default function HistoryTrail({
                   .filter(([key]) => labels[key])
                   .map(([key, value]) => (
                     <p key={key} className="break-words" style={{ margin: 0 }}>
-                      {labels[key]}: {display(key, value)}
+                      {labels[key]}: {display(key, value, h.action)}
                     </p>
                   ))}
                 {before &&
@@ -86,11 +88,11 @@ export default function HistoryTrail({
                       <p key={key} className="break-words" style={{ margin: 0 }}>
                         {labels[key]}:{" "}
                         <span className="acct-subtle">
-                          {display(key, before[key])}
+                          {display(key, before[key], h.action)}
                         </span>{" "}
                         →{" "}
                         <span className="acct-navy" style={{ fontWeight: 600 }}>
-                          {display(key, value)}
+                          {display(key, value, h.action)}
                         </span>
                       </p>
                     ))}

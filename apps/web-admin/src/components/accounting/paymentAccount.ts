@@ -12,7 +12,7 @@ export type AccountChoice =
 /** Said the same way wherever a bank account is still missing (statement import, bank transfer, overview, my work). */
 export const NO_BANK_ACCOUNT = "Chưa thiết lập tài khoản ngân hàng để nhập sao kê hoặc ghi nhận chuyển khoản.";
 export const NO_BANK_ACCOUNT_HELP =
-  "SUPER_ADMIN khai báo tài khoản ở Thiết lập › Tài khoản & quỹ. Trong lúc chờ, thu chi bằng tiền mặt, tạm ứng và công nợ vẫn dùng bình thường.";
+  "Chủ công ty khai báo tài khoản ở Thiết lập › Tài khoản & quỹ. Trong lúc chờ, thu chi bằng tiền mặt, tạm ứng và công nợ vẫn dùng bình thường.";
 
 export const isCompanyBankAccount = (a: CatalogAccount) => a.type === "BANK" && a.isActive && a.bookTreatment === "COMPANY";
 

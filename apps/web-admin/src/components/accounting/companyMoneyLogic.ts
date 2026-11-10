@@ -89,7 +89,7 @@ export function openingProblems(f: OpeningForm, today: string): Partial<Record<k
 export const openingBody = (version: number, f: OpeningForm) => ({ version, openingDate: f.date, openingBalance: digits(f.balance), companyOpeningBalance: digits(f.company) });
 export function openingErrorText(code: string | undefined, message: string) {
   if (code === "STALE_VERSION") return "Tài khoản vừa được cập nhật ở nơi khác. Đã tải lại, kiểm tra rồi lưu lại.";
-  if (code === "OPENING_OWNER_ONLY") return "Chỉ SUPER_ADMIN khai số dư đầu.";
+  if (code === "OPENING_OWNER_ONLY") return "Chỉ chủ công ty khai số dư đầu.";
   return message || "Chưa lưu được số dư đầu. Thử lại.";
 }
 

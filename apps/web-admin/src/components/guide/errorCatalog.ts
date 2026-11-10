@@ -20,7 +20,7 @@ const RULES: Array<{ test: RegExp; fix: string; kind?: ExplainedError["kind"] }>
   { test: /Phiên hoặc tài khoản đã thay đổi|Unauthorized/i, fix: "Đăng nhập lại để tiếp tục.", kind: "session" },
   { test: /Chọn tháng hợp lệ/i, fix: "Chọn lại kỳ tra cứu ở đầu trang." },
   { test: /Số tiền phải là VND nguyên dương/i, fix: "Chỉ nhập số nguyên dương, không dùng dấu thập phân hoặc chữ." },
-  { test: /Chỉ Kế toán|không có quyền|Forbidden/i, fix: "Tài khoản của bạn không có quyền thao tác này. Liên hệ SUPER_ADMIN nếu bạn cần quyền.", kind: "unauthorized" },
+  { test: /Chỉ Kế toán|không có quyền|Forbidden/i, fix: "Tài khoản của bạn không có quyền thao tác này. Liên hệ chủ công ty nếu bạn cần quyền.", kind: "unauthorized" },
 ];
 
 export function explainError(error: unknown, fallback = "Chưa xử lý được. Tải lại để kiểm tra."): ExplainedError {

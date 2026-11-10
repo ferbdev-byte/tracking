@@ -13,7 +13,7 @@ export const QUICK_GUIDE: GuideSection[] = [
     steps: [
       "Mở Kế toán. Trang đầu tiên là “Hôm nay”. Cột bên trái (trên điện thoại: hàng trên cùng) là các mục, mỗi mục một màu và một dòng nói mục đó dùng để làm gì.",
       "Các ô lớn ở đầu trang cho biết việc chính: biến động chờ xác nhận, khoản thiếu hóa đơn, ứng chưa quyết toán, công nợ đến hạn, lương chờ ghi chi. Bấm ô để đến đúng chỗ làm.",
-      "Xem cột bên phải: “Số theo sổ” (tạm ứng chưa quyết toán, cảnh báo). SUPER_ADMIN thấy thêm “Tiền công ty” theo ngân hàng: tiền đã cấp, đã chi, còn lại, việc chưa đối soát.",
+      "Xem cột bên phải: “Số theo sổ” (tạm ứng chưa quyết toán, cảnh báo). Chủ công ty thấy thêm “Tiền công ty” theo ngân hàng: tiền đã cấp, đã chi, còn lại, việc chưa đối soát.",
       "Làm danh sách “Việc cần xử lý” từ trên xuống. Mỗi dòng có một nút đưa đến đúng chỗ cần làm. Việc xong sẽ tự ẩn.",
       "Cần ghi một khoản mới: dùng các nút ở “Bắt đầu một việc” bên phải.",
     ],
@@ -77,9 +77,9 @@ export const QUICK_GUIDE: GuideSection[] = [
   },
   {
     id: "sao-ke",
-    title: "Sao kê và đối soát (SUPER_ADMIN)",
+    title: "Sao kê và đối soát (chủ công ty)",
     steps: [
-      "Nhập sao kê, phân loại, ghép, số dư và báo cáo tiền do SUPER_ADMIN làm. Kế toán xem được giao dịch công ty ở “Biến động ACB” › “Sao kê công ty (chỉ xem)”; giao dịch cá nhân không hiện. Tài khoản bạn được giao giữ thì xác nhận ngay ở “Biến động ACB”.",
+      "Nhập sao kê, phân loại, ghép, số dư và báo cáo tiền do chủ công ty làm. Kế toán xem được giao dịch công ty ở “Biến động ACB” › “Sao kê công ty (chỉ xem)”; giao dịch cá nhân không hiện. Tài khoản bạn được giao giữ thì xác nhận ngay ở “Biến động ACB”.",
       "Cần chủ thiết lập tài khoản ngân hàng trước. Khi chưa có, màn hình ghi “Chưa thiết lập tài khoản ngân hàng…”; các việc thu, chi bằng tiền mặt, tạm ứng, công nợ vẫn làm bình thường.",
       "Khi đã có: vào “Tiền công ty” › “Nhập sao kê & đối soát”, nhập file sao kê, phân loại từng dòng, rồi ghép dòng với hồ sơ.",
     ],

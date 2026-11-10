@@ -37,8 +37,8 @@ export const fundingArrived = (f: Funder) => `${funderLabel(f)} vừa chuyển t
 export function funderHint(f: Funder): string | null {
   if (!f.known || f.name) return null;
   if (f.many) return "Có nhiều người cấp tiền khác tên nên màn hình dùng nhãn chung “Người cấp tiền”.";
-  if (f.configured) return "Tài khoản nguồn cấp tiền chưa ghi tên chủ tài khoản: SUPER_ADMIN ghi tên ở Thiết lập › Tài khoản.";
-  return "Chưa cấu hình người cấp tiền: SUPER_ADMIN khai báo tài khoản nguồn cấp tiền (ghi tên chủ tài khoản) ở Thiết lập › Tài khoản.";
+  if (f.configured) return "Tài khoản nguồn cấp tiền chưa ghi tên chủ tài khoản: chủ công ty ghi tên ở Thiết lập › Tài khoản.";
+  return "Chưa cấu hình người cấp tiền: chủ công ty khai báo tài khoản nguồn cấp tiền (ghi tên chủ tài khoản) ở Thiết lập › Tài khoản.";
 }
 
 /** A bank-line label as shown to people: the funding label carries the funder's name. Codes and posting rules are unchanged. */

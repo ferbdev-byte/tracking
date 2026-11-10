@@ -20,7 +20,7 @@ test("Google's return: ok, each error code in plain words, nothing when the addr
   assert.equal(callbackMessage("?drive=error&code=DRIVE_DENIED")!.text, connectErrorText("DRIVE_DENIED"));
   assert.match(connectErrorText("DRIVE_DENIED"), /Cho phép/);
   assert.match(connectErrorText("DRIVE_STATE"), /10 phút/);
-  assert.match(connectErrorText("OWNER_ONLY"), /SUPER_ADMIN/);
+  assert.match(connectErrorText("OWNER_ONLY"), /chủ công ty/);
   assert.match(connectErrorText("DRIVE_OTHER_ACCOUNT"), /đúng tài khoản cũ/);
   assert.match(connectErrorText("SOMETHING_ELSE"), /Thử lại sau ít phút/);
   assert.match(connectErrorText(null), /Thử lại sau ít phút/);

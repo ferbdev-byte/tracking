@@ -193,7 +193,7 @@ export const actions: Record<string, string> = {
   EDIT: "Sửa bản nháp",
   SUBMIT: "Gửi duyệt",
   POST: "Ghi nhận trực tiếp",
-  POST_DIRECT: "Ghi nhận trực tiếp (không cần người duyệt riêng)",
+  POST_DIRECT: "Ghi nhận vào sổ",
   IMPORT: "Nhập từ tệp Excel",
   BANK_MATCH: "Khớp với giao dịch ngân hàng",
   BANK_UNMATCH: "Gỡ khớp giao dịch ngân hàng",
@@ -213,14 +213,13 @@ export const actions: Record<string, string> = {
 };
 export const filters = {
   ALL: "Trong tháng",
-  DRAFT: "Bản nháp / bị trả lại",
-  REVIEW: "Chờ duyệt",
+  DRAFT: "Bản nháp",
+  REVIEW: "Lương, điều chỉnh chờ duyệt",
   PAYMENT: "Chưa thu/chi xong",
   SETTLEMENT: "Ứng chưa quyết toán",
   // same debts as the "Công nợ đến hạn hoặc quá hạn" task: due within 7 days or already past due
   DUE_SOON: "Đến hạn hoặc quá hạn",
   OVERDUE: "Quá hạn",
-  RECONCILE: "Chưa đối chiếu",
 };
 export const money = (value: string | bigint) =>
   `${BigInt(value || "0").toLocaleString("vi-VN")} đ`;

@@ -32,7 +32,7 @@ export function connectErrorText(code: string | null | undefined) {
   switch (code) {
     case "DRIVE_STATE": return "Phiên kết nối đã quá 10 phút hoặc không hợp lệ. Bấm Kết nối Google Drive lại.";
     case "DRIVE_DENIED": return "Bạn chưa bấm Cho phép trên trang Google. Bấm Kết nối Google Drive lại và chọn Cho phép.";
-    case "OWNER_ONLY": return "Chỉ SUPER_ADMIN đang hoạt động mới kết nối được Google Drive.";
+    case "OWNER_ONLY": return "Chỉ chủ công ty đang hoạt động mới kết nối được Google Drive.";
     case "DRIVE_OTHER_ACCOUNT": return "Tài khoản Google vừa chọn khác tài khoản đang giữ chứng từ trên Drive, nên chưa kết nối. Bấm Kết nối Google Drive lại và chọn đúng tài khoản cũ (ghi bên dưới).";
     case "DRIVE_NOT_CONFIGURED": return "Máy chủ chưa bật kết nối Google Drive. Nhờ IT thêm cấu hình Google trên Render.";
     default: return "Chưa kết nối được với Google. Thử lại sau ít phút; nếu vẫn lỗi, nhờ IT kiểm tra cấu hình Google trên máy chủ.";

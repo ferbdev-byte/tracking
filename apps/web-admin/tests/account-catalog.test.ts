@@ -76,7 +76,7 @@ test("screen: guidance separates accounts from purposes, nothing automatic is sh
   const controls = (src.match(/<(input|select|textarea)\b/g) || []).length;
   assert.ok((src.match(/htmlFor=/g) || []).length >= 1 && (src.match(/<Field id=/g) || []).length >= controls - 3, "controls sit inside labelled Fields");
   assert.match(src, /Chưa có tài khoản nào\./);
-  assert.match(src, /Chỉ Kế toán và SUPER_ADMIN/);
+  assert.match(src, /Chỉ kế toán và chủ công ty/);
 });
 test("screen: success notice appears only after the server answered; treatment select is disabled for non-admins", () => {
   const save = src.match(/async function save\([^)]*\)[\s\S]*?finally/)![0];
@@ -84,7 +84,7 @@ test("screen: success notice appears only after the server answered; treatment s
   assert.match(src, /disabled=\{!canDecideTreatment\}/);
 });
 test("the holder is who the account is in the name of, never what a transaction is", () => {
-  assert.match(src, /Mục này không làm giao dịch thành khoản riêng: giao dịch chỉ là khoản riêng khi SUPER_ADMIN phân loại như vậy\./);
+  assert.match(src, /Mục này không làm giao dịch thành khoản riêng: giao dịch chỉ là khoản riêng khi chủ công ty phân loại như vậy\./);
   assert.doesNotMatch(src, /không dùng mục này để cấp hay chặn quyền/, "the old hint said the holder changed nothing; it hides unclassified lines from the accountant");
 });
 

@@ -115,9 +115,9 @@ for (const id of ['overview', 'worklist', 'cashbook', 'cashflow', 'entries', 'ba
   assert.equal(el.key, `accounting:${id}`, 'changing tab resets the viewer');
 }
 const cb = VisualGuide({ area: 'accounting', section: 'cashbook' }).props.initialGuide;
-assert.ok(!cb.steps.some((s) => s.title.includes('SUPER_ADMIN')), 'SUPER_ADMIN-only step hidden from the accountant');
+assert.ok(!cb.steps.some((s) => s.title.includes('chủ công ty')), 'owner-only step hidden from the accountant');
 role = 'SUPER_ADMIN';
-assert.ok(VisualGuide({ area: 'accounting', section: 'cashbook' }).props.initialGuide.steps.some((s) => s.title.includes('SUPER_ADMIN')));
+assert.ok(VisualGuide({ area: 'accounting', section: 'cashbook' }).props.initialGuide.steps.some((s) => s.title.includes('chủ công ty')));
 assert.equal(VisualGuide({ area: 'accounts', section: 'permissions' }).props.initialGuide.id, 'permissions');
 assert.equal(VisualGuide({ area: 'dashboard' }).props.initialGuide.id, 'dashboard');
 assert.ok(!src.includes('useEffect') && !/autoOpen/.test(src), 'visual guides open only when the user clicks');

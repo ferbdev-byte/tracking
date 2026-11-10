@@ -11,7 +11,7 @@ import { NO_BANK_ACCOUNT, type AccountChoice } from "../src/components/accountin
 import { QUICK_GUIDE } from "../src/components/accounting/quickGuide";
 import { quickProblems, quickModeOf, autoPaymentReference, moneyLineKind, MISSING_DOCUMENT_LATER } from "../src/components/accounting/quickEntry";
 import { filterEmployees, selectionTotal, selectionProblems, autoReference, ADVANCE_STATE } from "../src/components/accounting/salaryAdvanceLogic";
-import { today, type Entry, type Summary } from "../src/components/accounting/types";
+import { today, filters, type Entry, type Summary } from "../src/components/accounting/types";
 import type { Metrics } from "../src/components/accounting/moneyLogic";
 
 let passed = 0;
@@ -213,6 +213,22 @@ test("source contract: the everyday buttons open the one-screen form; Ứng ti�
   assert.ok(panel.includes('"/salary-advances/batch"') && panel.includes("batchId"), "one confirmation, one batch id (a retry never duplicates)");
   assert.ok(panel.includes("note: note.trim()") && panel.includes("Ghi chú: {r.note}") && panel.includes("nhân viên không thấy"), "an optional note goes with the confirmation, shows in the office list, and says the employee never sees it");
   assert.ok(!/sếp|co-founder/i.test(panel));
+});
+
+test("words an accountant reads (review 4.3): no role code, no version or server talk, no raw history codes, no always-on 'chưa đối chiếu'", () => {
+  const dir = join(__dirname, "../src/components/accounting");
+  const read = (f: string) => readFileSync(join(dir, f), "utf8");
+  for (const f of ["AccountingWorkspace.tsx", "AccountingShell.tsx", "BankFeed.tsx", "DocumentInbox.tsx", "quickGuide.ts", "paymentAccount.ts", "cashOpening.ts"]) {
+    const shown = read(f).split(/\r?\n/).filter((l) => !/^\s*(\*|\/\/|\/\*|\{\/\*)/.test(l) && /(?<!")SUPER_ADMIN(?!")/.test(l) && !/\/\/.*SUPER_ADMIN|the SUPER_ADMIN/.test(l));
+    assert.deepEqual(shown, [], `${f} shows the role code`);
+  }
+  assert.ok(!ws.includes("Phiên bản {e.version}") && !ws.includes("trên server") && !ws.includes("API có quyền") && !ws.includes("(đã ghi lý do)"));
+  assert.ok(ws.includes('{["DRAFT", "REJECTED", "SUBMITTED"].includes(e.status) && (<>'), "the pre-recording checklist is gone once the record is in the books");
+  assert.deepEqual(Object.keys(filters), ["ALL", "DRAFT", "REVIEW", "PAYMENT", "SETTLEMENT", "DUE_SOON", "OVERDUE"]);
+  assert.equal(filters.REVIEW, "Lương, điều chỉnh chờ duyệt");
+  assert.ok(read("FourStatusBar.tsx").includes('c.tone === "ok" && <Chip compact={compact} dimension="Đối chiếu hồ sơ"'), "the check chip shows only once checked");
+  const trail = read("HistoryTrail.tsx");
+  assert.ok(!trail.includes("<Chip") && trail.includes('kinds[str] || str') && trail.includes("dateLabel(str)") && trail.includes('"Quyết toán chi phí"'));
 });
 
 
