@@ -4,6 +4,7 @@ import { prisma } from '../db';
 import { AuthUser } from './AuthorizationService';
 import jwt from 'jsonwebtoken';
 import { isPointInPolygon } from '../utils/geo';
+import { allowedWebOrigins } from '../utils/corsOrigins';
 import { privateLiveEvent, loadLiveSubject, canTrackLiveAt, LiveSubject } from '../utils/liveTrackingPrivacy';
 import { rejectLiveGpsPoint as rejectGpsPoint } from './DeveloperGpsPrivacy';
 
@@ -365,9 +366,7 @@ let socketServiceInstance: SocketService | null = null;
 export function initSocket(httpServer: any): { io: Server; socketService: SocketService } {
   if (!ioInstance) {
     const corsOriginEnv = process.env.CORS_ORIGIN;
-    const allowedOrigins = corsOriginEnv
-      ? corsOriginEnv.split(',').map((s) => s.trim().toLowerCase())
-      : null;
+    const allowedOrigins = allowedWebOrigins(corsOriginEnv);
 
     ioInstance = new Server(httpServer, {
       cors: { 

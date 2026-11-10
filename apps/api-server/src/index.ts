@@ -13,6 +13,7 @@ import { User, LocationPayload } from '@tracking/shared-types';
 import routes from './routes';
 import path from 'path';
 import { setupCronJobs } from './jobs/cron';
+import { allowedWebOrigins } from './utils/corsOrigins';
 
 import { initSocket, getIO, socketService } from './services/SocketService';
 
@@ -30,9 +31,7 @@ if (process.env.JWT_SECRET && process.env.JWT_SECRET.length < 32) {
 }
 
 const corsOriginEnv = process.env.CORS_ORIGIN;
-const allowedOrigins = corsOriginEnv
-  ? corsOriginEnv.split(',').map((s) => s.trim().toLowerCase())
-  : null;
+const allowedOrigins = allowedWebOrigins(corsOriginEnv);
 
 if (!corsOriginEnv) {
   console.warn('⚠️ [CORS] Warning: CORS_ORIGIN is not configured. Allowing all origins for compatibility.');
