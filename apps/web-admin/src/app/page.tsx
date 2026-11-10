@@ -18,6 +18,7 @@ import {
   ACTIVITY_PANEL_STORAGE_KEY,
   STATUS_FILTER_OPTIONS,
   isForbiddenTrackingError,
+  isOpenShift,
   toggleActivityTab,
   type DashboardTab,
 } from '../components/calm/dashboard/dashboardLogic';
@@ -366,7 +367,7 @@ export default function DashboardPage() {
       if (selectedStatusFilter !== 'ALL') {
         if (selectedStatusFilter === 'WORKING') {
           const isWorkingStatus = m.status === 'WORKING' || m.status === 'BACKGROUND' || m.status === 'ONLINE';
-          const empIsWorking = emp?.shift?.status === 'WORKING' || Boolean(emp?.allowTrackingWithoutShift) || Boolean(m.allowTrackingWithoutShift);
+          const empIsWorking = isOpenShift(emp?.shift?.status) || Boolean(emp?.allowTrackingWithoutShift) || Boolean(m.allowTrackingWithoutShift);
           if (!isWorkingStatus && !empIsWorking) return false;
         }
         if (selectedStatusFilter === 'ENDED' && m.status !== 'ENDED') return false;

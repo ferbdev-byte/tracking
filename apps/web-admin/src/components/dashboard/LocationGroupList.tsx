@@ -5,6 +5,7 @@ import { Geofence, findGeofenceForPoint } from '../../lib/geoUtils';
 import { EmployeeAvatar } from './DashboardUI';
 import { Chip } from '../calm/Chip';
 import { StateBlock } from '../calm/StateBlock';
+import { isOpenShift } from '../calm/dashboard/dashboardLogic';
 import '../calm/dashboard/calm-dashboard.css';
 
 export interface LocationGroupItem {
@@ -76,7 +77,7 @@ export const LocationGroupList = memo(function LocationGroupList({
 
       // REST gửi trạng thái ca là ACTIVE / ON_BREAK / OVERTIME: ca đang mở thì vẫn là "trong ca" dù điểm GPS đã cũ (DB-132)
       const shiftStatus = emp.shift?.status || '';
-      if (['WORKING', 'ACTIVE', 'ON_BREAK', 'OVERTIME'].includes(shiftStatus) || emp.status === 'WORKING') {
+      if (isOpenShift(shiftStatus) || emp.status === 'WORKING') {
         statusKey = 'WORKING';
         statusLabel = shiftStatus === 'ON_BREAK' ? 'Tạm rời ca' : shiftStatus === 'OVERTIME' ? 'Tăng ca' : 'Đang làm';
       } else if (emp.shift?.status === 'ENDED') {

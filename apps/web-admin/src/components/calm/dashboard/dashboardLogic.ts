@@ -47,6 +47,11 @@ export function trackingTone(status?: string | null): TrackingTone {
   }
 }
 
+/** Ca đang mở: ACTIVE / ON_BREAK / OVERTIME là trạng thái bảng Attendance mà REST gửi; WORKING đến từ socket START_SHIFT. */
+export function isOpenShift(shiftStatus?: string | null): boolean {
+  return ['WORKING', 'ACTIVE', 'ON_BREAK', 'OVERTIME'].includes(shiftStatus || '');
+}
+
 /**
  * Nhãn khi trạng thái theo dõi không phải một mức tín hiệu (DB-113 dòng danh sách, DB-222 banner ngăn chi tiết):
  * nói đúng lý do theo ca của người đó thay vì luôn ghi "Chưa vào ca". Chữ lấy từ lib/trackingStatusUtils.

@@ -64,7 +64,9 @@ assert.deepEqual(
 );
 // BACKGROUND (app chạy nền, GPS trong 5 phút) và OVERTIME vẫn đang có tín hiệu: cùng tông và màu chấm với RECENT, không phải màu ngoại tuyến
 for (const s of ['BACKGROUND', 'OVERTIME']) { assert.equal(logic.trackingTone(s), 'info'); assert.equal(logic.trackingDotColor(s), logic.trackingDotColor('RECENT')); }
-console.log('✓ 1. dashboardLogic: 403 → không có quyền, 500 → không; toggle tab; 5 nhãn bộ lọc trạng thái; chip ca theo 6 trạng thái; nhãn khi không có tín hiệu');
+// DB-095: "trong ca" = ca đang mở theo đúng các giá trị REST và socket gửi, không chỉ riêng WORKING
+assert.deepEqual(['WORKING', 'ACTIVE', 'ON_BREAK', 'OVERTIME', 'ENDED', 'NOT_STARTED', 'PRIVACY_PAUSED', '', undefined].map((s) => logic.isOpenShift(s)), [true, true, true, true, false, false, false, false, false]);
+console.log('✓ 1. dashboardLogic: 403 → không có quyền, 500 → không; toggle tab; 5 nhãn bộ lọc trạng thái; chip ca theo 6 trạng thái; nhãn khi không có tín hiệu; ca đang mở');
 
 // 2. KPI (DB-040…046)
 let html = r(KpiStrip, { countCheckedIn: 5, countLive: 4, countStale: 2, countOffline: 1, currentFilter: 'STALE', onFilterChange: noop });
@@ -246,6 +248,8 @@ for (const s of [
 ]) assert.ok(page.includes(s), `page.tsx thiếu: ${s}`);
 // DECISIONS-2026-11-03 §2: ACCOUNTANT vào `/` (đăng nhập, logo, URL) → thay bằng /accounting
 assert.ok(page.includes("getUserInfo()?.role === 'ACCOUNTANT') router.replace('/accounting')"), 'page.tsx: ACCOUNTANT → router.replace(/accounting)');
+// DB-095: bộ lọc "Đang hoạt động / Trong ca" của tab Danh sách giữ người có ca đang mở dù điểm GPS đã cũ (trước đây chỉ nhận shift.status === 'WORKING')
+assert.ok(page.includes('const empIsWorking = isOpenShift(emp?.shift?.status) ||') && !page.includes("emp?.shift?.status === 'WORKING'"), 'page.tsx: bộ lọc Trong ca dùng isOpenShift');
 const hero = fs.readFileSync(path.resolve(__dirname, '../src/components/dashboard/NetworkTerrainHero.tsx'), 'utf-8');
 assert.ok(hero.includes("'fp_hero_collapsed'") && hero.includes('aria-expanded={!collapsed}') && hero.includes('innerHeight < 900') && hero.includes('Hiện không gian 3D') && hero.includes("new Event('resize')"));
 const modal = fs.readFileSync(path.resolve(__dirname, '../src/components/EmployeeDetailModal.tsx'), 'utf-8');
