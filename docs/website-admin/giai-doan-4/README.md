@@ -1,0 +1,29 @@
+# Giai đoạn 4 · Dọn nốt: web không còn khu quản trị
+
+Ngày 10/11/2026. Thuộc đề xuất [DE-XUAT-TRACKING-LAM-ADMIN-CHO-WEB-BAOLONGSCRAP.md](../DE-XUAT-TRACKING-LAM-ADMIN-CHO-WEB-BAOLONGSCRAP.md).
+
+## 1. Đã làm gì (web `baolongscrap.vn`, commit `e05e88d`)
+
+| Việc | Kết quả |
+|---|---|
+| Khu quản trị `/admin` | **Gỡ toàn bộ**: đăng nhập, blog, duyệt bình luận, CRM liên hệ, bảng giá, người dùng, cài đặt, thống kê, "AI viết bài". Bằng chứng cần: chủ có 2 tài khoản admin, lần đăng nhập cuối 02/08/2026, không ai đăng nhập 30 ngày; việc của các màn hình này đã có ở tracking. |
+| API quản trị | Gỡ `/api/admin/*` (7 đường), `/api/contacts` (CRM), `/api/notifications` (danh sách). Giữ `/api/notifications/send` (form liên hệ và app nhân viên cũ còn gọi). |
+| Bình luận | **Gỡ**: ô bình luận ở trang bài, `/api/blogs/[slug]/comments` và API thích bình luận. Lý do: không còn màn hình duyệt thì bình luận chỉ có thể chất đống không ai xem (và có email người bình luận). Đây là mặc định "bỏ bình luận" ở phiếu quyết định 4. |
+| `middleware.js` | Chỉ còn giới hạn tần suất; bỏ phần chặn khu quản trị. |
+| Giữ nguyên | Form liên hệ (vẫn lưu một bản ở Supabase làm dự phòng cạnh tracking, vẫn báo Telegram và gửi thư), webhook Telegram và Zalo, lượt xem và lượt thích, tuyển dụng, đọc bài/giá/tra cứu từ tracking. |
+| Tài liệu | `docs/guides/API.md` cập nhật. Chú thích "purge khi xuất bản" ở 4 trang đã sửa thành "làm mới trong 5 phút". |
+| Quay lại | `git revert e05e88d` rồi triển khai: khu quản trị và bình luận trở lại như cũ. |
+
+## 2. Chưa làm, và lý do
+
+| # | Việc | Trạng thái | Cần gì |
+|---|---|---|---|
+| 1 | **Bỏ khóa `service_role` khỏi web** | **Chưa**: form liên hệ, webhook Telegram, lượt xem và lượt thích còn dùng nó. Theo đề xuất, chỉ cắt sau 1–2 tuần chạy song song (form mới nối với tracking từ 10/11) và quyết định số phận lượt xem/thích | Chờ hết giai đoạn chạy song song |
+| 2 | **Đóng các chính sách mở trên Supabase của web** | **Chưa chạy**: hệ thống chặn việc sửa Supabase của web nếu không có lệnh của chủ cho đúng đoạn SQL này | Chủ đồng ý chạy `02-dong-chinh-sach-supabase-web.sql` (cùng thư mục này, bản sao của `supabase/migrations/032` trong repo web; có sẵn phần hoàn tác) |
+| 3 | **Tắt "Allow new users to sign up" ở Supabase của web** | **Chưa**: đây là cài đặt bảo mật nên hệ thống không cho Claude tự bật/tắt; chủ phải tự bấm | Chủ: Supabase web › Authentication › Sign In / Providers › User Signups › tắt "Allow new users to sign up" › Save changes |
+| 4 | Lưu trữ Supabase cũ ở chế độ chỉ đọc 30 ngày | Chưa | Sau mục 1 |
+| 5 | Số phận ứng dụng `mobile-admin/` (app chấm công và tài xế cũ, dự án Vercel `mobile-admin`) | Chưa | Chủ quyết: bỏ hẳn hay giữ |
+
+## 3. Vì sao mục 2 và 3 quan trọng
+
+Hiện **ai cũng tự đăng ký được tài khoản** ở Supabase của web (cần email thật). Tài khoản đó thành "đã đăng nhập" và, theo các chính sách đang mở, đọc được email của mọi người từng bình luận, sửa/xóa bình luận, đọc thông báo admin, đọc và tải lên ảnh chấm công. Ngoài ra khóa công khai (`anon`) hiện cho bất kỳ ai đọc **địa chỉ IP, trình duyệt và trang giới thiệu của từng lượt xem blog** (3.259 dòng, `blog_views_log`) và xóa các lượt thích không gắn tài khoản; kho ảnh chấm công đang để công khai. Các bảng này gần như rỗng và web không còn dùng chúng từ trình duyệt, nên đóng lại không làm hỏng gì (mọi API công khai của web chạy bằng khóa máy chủ, không qua các chính sách này).
