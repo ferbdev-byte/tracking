@@ -1058,3 +1058,44 @@ select.acct-input { padding-right: 28px; }
 /* "Chụp chứng từ" opens the camera on a phone/tablet (touch screen); on a computer the file picker is enough. */
 .acct-phone-only { display: none; }
 @media (pointer: coarse) { .acct-phone-only { display: inline-flex; } }
+
+/* ── Bố cục "Evergreen" 10/11/2026 (chỉ trình bày, DOM không đổi) ──
+   - Thanh mục bên trái là một thẻ nổi bo góc.
+   - Trang Hôm nay mở bằng dải chào màu xanh rừng; bốn thẻ việc chính nằm đè lên mép dưới của dải. */
+.acct-metric-value { font-family: var(--calm-font-display); font-weight: 700; }
+@media (min-width: 768px) {
+  .acct-nav {
+    top: 20px;
+    margin: 20px 0 20px 20px;
+    padding: 14px;
+    background: var(--calm-surface);
+    border: 1px solid var(--calm-line);
+    border-radius: 22px;
+    box-shadow: var(--calm-shadow-card);
+  }
+}
+.acct-today-root > .acct-card-head {
+  position: relative;
+  overflow: hidden;
+  padding: 22px 20px;
+  border-radius: 22px;
+  background:
+    radial-gradient(520px 240px at 100% 0%, rgba(94, 234, 212, 0.22), transparent 70%),
+    linear-gradient(120deg, var(--calm-deep-1) 0%, var(--calm-deep-2) 55%, var(--calm-deep-3) 100%);
+  box-shadow: 0 22px 46px -26px rgba(6, 24, 20, 0.75);
+  color: var(--calm-on-deep);
+  --calm-focus: var(--calm-mint);
+}
+.acct-today-root > .acct-card-head .acct-title { color: #FFFFFF; }
+.acct-today-root > .acct-card-head :is(.acct-eyebrow, .acct-caption) { color: var(--calm-on-deep-muted); }
+.acct-today-root > .acct-card-head .acct-caption strong { color: var(--calm-mint); }
+.acct-today-root > .acct-card-head .acct-btn { background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.24); color: #FFFFFF; }
+.acct-today-root > .acct-card-head .acct-btn:hover { background: rgba(255, 255, 255, 0.16); }
+@media (min-width: 768px) {
+  .acct-today-root > .acct-card-head { padding: 30px 32px 76px; border-radius: 26px; }
+  .acct-today-root > .acct-card-head .acct-title { font-size: 32px; }
+  .acct-today-root > .acct-today-cards { position: relative; margin-top: -64px; padding: 0 20px; }
+  .acct-today-root > .acct-today-cards .acct-today-card { box-shadow: 0 16px 34px -18px rgba(6, 24, 20, 0.45); }
+  /* Chưa có thẻ việc (đang tải hoặc lỗi): dải chào không cần chừa chỗ */
+  .acct-today-root:not(:has(> .acct-today-cards)) > .acct-card-head { padding-bottom: 30px; }
+}

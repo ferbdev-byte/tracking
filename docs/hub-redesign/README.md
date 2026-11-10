@@ -27,6 +27,13 @@ Chủ yêu cầu thiết kế lại hub, toàn quyền sáng tạo. Hướng ch�
 - 1024 đến 1279px và điện thoại: giữ bố cục cũ, chỉ đổi thẻ "Nhịp GPS".
 - Chỉ CSS trong `calm-dashboard.css` (grid areas, `display: contents`); thứ tự trong DOM và mọi chức năng không đổi.
 
+## Kế toán (đợt 4, cùng ngày)
+
+- Thanh 7 mục bên trái thành **một thẻ nổi bo góc** (từ 768px), màu từng mục giữ nguyên.
+- Trang Hôm nay mở bằng **dải chào màu xanh rừng**; bốn thẻ việc chính nằm đè lên mép dưới của dải (từ 768px). Điện thoại: dải chào gọn, thẻ xếp bên dưới.
+- Số tiền lớn dùng chữ thương hiệu.
+- Chỉ CSS ở cuối `accounting-calm.css`; DOM, chức năng và quyền không đổi. Ảnh: `sau-ke-toan.jpg`, `sau-ke-toan-thu-chi.jpg`.
+
 ## Cách làm
 
 Phần lớn giao diện đọc màu từ token trong `apps/web-admin/src/app/calm.css`, nên đổi token là đổi toàn bộ các khu. Tên biến `--calm-navy*` giữ nguyên (hàng trăm chỗ đang dùng), chỉ đổi giá trị. Không đổi bố cục, chức năng, quyền, API hay dữ liệu.
