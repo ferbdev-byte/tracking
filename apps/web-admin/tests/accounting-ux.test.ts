@@ -9,7 +9,7 @@ import { recordState, moneyState, checkState, advanceState, rowAction, companyMo
 import { recordSteps, validatePay, documentProblem, fileProblem, whatHappens, payQuestion, PAY_DEFAULTS, type PayFields } from "../src/components/accounting/recordPlan";
 import { NO_BANK_ACCOUNT, type AccountChoice } from "../src/components/accounting/paymentAccount";
 import { QUICK_GUIDE } from "../src/components/accounting/quickGuide";
-import { quickProblems, quickModeOf, autoPaymentReference, MISSING_DOCUMENT_LATER } from "../src/components/accounting/quickEntry";
+import { quickProblems, quickModeOf, autoPaymentReference, moneyLineKind, MISSING_DOCUMENT_LATER } from "../src/components/accounting/quickEntry";
 import { filterEmployees, selectionTotal, selectionProblems, autoReference, ADVANCE_STATE } from "../src/components/accounting/salaryAdvanceLogic";
 import { today, type Entry, type Summary } from "../src/components/accounting/types";
 import type { Metrics } from "../src/components/accounting/moneyLogic";
@@ -184,6 +184,12 @@ test("one-screen form checks: amount, content, a person for debts/advances, due 
 test("automatic slip numbers and the 'thiếu chứng từ' state", () => {
   assert.equal(autoPaymentReference("EXPENSE", "abcdef12-0000-4000-8000-000000000000", "2026-11-06"), "PC-20261106-ABCDEF");
   assert.equal(autoPaymentReference("INCOME", "abcdef12-0000-4000-8000-000000000000", "2026-11-06"), "PT-20261106-ABCDEF");
+  // cash handed back on an advance is money coming IN: a receipt (PT), although the record itself is a payment out
+  assert.equal(autoPaymentReference(moneyLineKind("ADVANCE", "CASH_RETURN"), "abcdef12-0000-4000-8000-000000000000", "2026-11-10"), "PT-20261110-ABCDEF");
+  assert.equal(autoPaymentReference(moneyLineKind("ADVANCE", undefined), "abcdef12-0000-4000-8000-000000000000", "2026-11-10"), "PC-20261110-ABCDEF", "paying the advance out stays a payment slip");
+  assert.equal(moneyLineKind("RECEIVABLE", undefined), "RECEIVABLE");
+  const workspace = readFileSync(join(__dirname, "../src/components/accounting/AccountingWorkspace.tsx"), "utf8");
+  assert.ok(workspace.includes("autoPaymentReference(moneyLineKind(detail.entry.kind, action.payload.kind)"), "the later-payment form numbers a refund as a receipt");
   assert.match(MISSING_DOCUMENT_LATER, /bổ sung sau/);
   assert.equal(autoReference("abcdef12-3456-4000-8000-000000000000", "BANK"), "CK-UL-ABCDEF12");
 });

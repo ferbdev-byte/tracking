@@ -123,6 +123,21 @@ test("đợt 4: a partner is filled like last time (method, group); what the lin
   assert.equal(asked(planQuickLine("chi 500k Cửa hàng Mới", fresh, {}, one, T)).key, "method", "nothing learned yet: ask");
 });
 
+test("two partners share the name in the line: one question with both, never a silent pick (11/11/2026)", () => {
+  const two = lineContext([{ id: "s1", name: "Cửa hàng xăng dầu Tân Hiệp" }, { id: "s2", name: "Vựa phế liệu Tân Hiệp" }], []);
+  const which = asked(planQuickLine("thu 19tr2 Tân Hiệp tm", two, {}, none, T));
+  assert.equal(which.key, "party");
+  assert.deepEqual(which.choices.map((c) => c.label), ["Cửa hàng xăng dầu Tân Hiệp", "Vựa phế liệu Tân Hiệp"]);
+  const d = ready(planQuickLine("thu 19tr2 Tân Hiệp tm", two, which.choices[1].answer, none, T));
+  assert.deepEqual([d.partyId, d.party, d.noParty, d.amount, d.payMethod], ["s2", "Vựa phế liệu Tân Hiệp", false, "19200000", "CASH"]);
+  formOk(d, none);
+  // the line says which one: no question
+  assert.equal(ready(planQuickLine("thu 19tr2 vựa Tân Hiệp tm", two, {}, none, T)).partyId, "s2");
+  // a name that belongs to another, longer name is not a partner: recorded with nobody in particular, as typed
+  const other = ready(plan("thu tiền xã Vĩnh Bình 45 triệu tm"));
+  assert.deepEqual([other.partyId, other.noParty, other.title], ["", true, "Xã Vĩnh Bình"]);
+});
+
 test("page contract: the box only reads; the workspace saves with the form's own steps and fresh ids", () => {
   const { readFileSync } = require("node:fs") as typeof import("node:fs");
   const { join } = require("node:path") as typeof import("node:path");

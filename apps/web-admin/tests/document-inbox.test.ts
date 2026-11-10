@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileStates, kindLabel, precheck, sizeLabel, uploadSummary, ACCEPT, DOC_KINDS, docKindLabel, guessKind, libraryQuery, NO_FILTERS, opensInBrowser } from "../src/components/accounting/documentInboxLogic";
+import { missingHeading, MISSING_LIMIT } from "../src/components/accounting/myWorkLogic";
 
 let passed = 0;
 const test = (name: string, fn: () => void) => { fn(); passed++; console.log(`PASS: ${name}`); };
@@ -98,6 +99,25 @@ test("tải bộ hồ sơ (bước 3): the bundle uses the same filters as the l
   assert.ok(ui.includes("Mỗi lần tải đều được ghi lại."));
   const contracts = readFileSync(join(__dirname, "../src/components/accounting/Contracts.tsx"), "utf8");
   assert.ok(contracts.includes("downloadBundle(`?contractId=${c.id}`)"));
+});
+
+test("khoản chi còn thiếu chứng từ (11/11/2026): the card on Hôm nay opens a page that lists them, each one opens on its Chứng từ tab", () => {
+  assert.equal(missingHeading(7), "7 khoản chi còn thiếu chứng từ");
+  assert.equal(missingHeading(1), "1 khoản chi còn thiếu chứng từ");
+  assert.equal(missingHeading(MISSING_LIMIT), "50 khoản chi gần nhất còn thiếu chứng từ", "the server answers at most 50: never called the whole list");
+  const page = readFileSync(join(__dirname, "../src/components/accounting/DataImport.tsx"), "utf8");
+  assert.ok(page.indexOf("<MissingDocuments />") > 0 && page.indexOf("<MissingDocuments />") < page.indexOf("<DocumentInbox />"), "the list comes first on Giấy tờ, where the card says to go");
+  const list = readFileSync(join(__dirname, "../src/components/accounting/MissingDocuments.tsx"), "utf8");
+  assert.ok(list.includes("authFetch(`${API}/api/v1/accounting/documents/missing`)"), "the same read as the card's count: one number, one list");
+  assert.ok(list.includes('requestAccountingEntry(row.id, "DOCUMENTS")') && list.includes('router.push("/accounting")'), "opens the record where the file is attached");
+  assert.ok(list.includes("if (!rows || rows.length === 0) return null;"), "nothing missing (or not loaded): no empty box");
+  assert.ok(!/method:\s*"(POST|PUT|PATCH|DELETE)"/.test(list), "read only");
+  const shell = readFileSync(join(__dirname, "../src/components/accounting/AccountingShell.tsx"), "utf8");
+  assert.ok(shell.includes("export function requestAccountingEntry(id: string, tab?: string)"));
+  const ws = readFileSync(join(__dirname, "../src/components/accounting/AccountingWorkspace.tsx"), "utf8");
+  assert.ok(ws.includes("if (asked) void openDetail(asked.id, asked.tab);"));
+  const logic = readFileSync(join(__dirname, "../src/components/accounting/myWorkLogic.ts"), "utf8");
+  assert.ok(logic.includes('title: "Khoản thiếu hóa đơn", count: n, more: n >= MISSING_LIMIT, tab: "papers", go: { kind: "href", href: "/accounting/data" }'), "the card still leads to Giấy tờ");
 });
 
 console.log(`\n${passed} passed (document inbox)`);

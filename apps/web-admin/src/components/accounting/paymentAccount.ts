@@ -29,6 +29,18 @@ export const accountLabel = (a: CatalogAccount) => [a.name, a.bankName, a.accoun
 /** The account id to preselect: only when there is exactly one valid account (never a guess among several). */
 export const defaultAccountId = (c: AccountChoice) => (c.state === "one" ? c.account.id : "");
 
+/**
+ * The method a later payment ("Ghi đã chi / đã thu", "hoàn ứng") starts on. Only a starting value, the person still chooses:
+ * like the record's newest money line when there is one (a reversed cash payment is re-recorded as cash, cash handed back on a
+ * cash advance is cash); otherwise everyday chi / thu / ứng start on cash, as on the one-screen form, and debts and salary on a
+ * transfer. `lines` are the record's money lines, newest first.
+ */
+export function defaultPayMethod(kind: string, lines: { method: string }[]): "BANK" | "CASH" {
+  const last = lines.find((l) => l.method === "BANK" || l.method === "CASH");
+  if (last) return last.method as "BANK" | "CASH";
+  return ["EXPENSE", "INCOME", "ADVANCE"].includes(kind) ? "CASH" : "BANK";
+}
+
 /** Why the form cannot be saved yet, or null when it can. Cash never needs an account. */
 export function accountBlocker(method: string, accountId: string, c: AccountChoice): string | null {
   if (method !== "BANK") return null;

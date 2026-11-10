@@ -35,7 +35,7 @@ test("the form: a count of 0 or more in đồng, a day not after today", () => {
 test("only the SUPER_ADMIN gets the form; the accountant is told to ask; the card posts to /cash/opening", () => {
   const card = readFileSync(join(__dirname, "../src/components/accounting/CashOnHand.tsx"), "utf8");
   const workspace = readFileSync(join(__dirname, "../src/components/accounting/AccountingWorkspace.tsx"), "utf8");
-  assert.match(workspace, /<CashOnHand request=\{request\} owner=\{role === "SUPER_ADMIN"\} \/>/);
+  assert.match(workspace, /<CashOnHand request=\{request\} owner=\{role === "SUPER_ADMIN"\} reloadKey=\{written\} \/>/);
   assert.match(card, /\{owner && !opening && \(/);
   assert.match(card, /\{owner && opening && \(/);
   assert.match(card, /\{!cash\.opening && !owner && <p className="acct-hint"[^>]*>\{OPENING_ACCOUNTANT_HINT\}<\/p>\}/);

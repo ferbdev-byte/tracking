@@ -15,6 +15,8 @@ export interface NextStepInput {
   paid: string;
   advanceBalance: string;
   pendingAdjustments: number;
+  /** How many of those waiting corrections the viewer asked for (they cannot decide their own). Not given: none. */
+  pendingAdjustmentsMine?: number;
   version: number;
   reconciledVersion: number | null;
 }
@@ -52,6 +54,9 @@ export function nextStep(i: NextStepInput): NextStep {
         ? { text: "Đọc lý do bị trả lại, sửa hồ sơ rồi gửi lại.", who: "YOU" }
         : { text: "Đang chờ người lập sửa và gửi lại.", who: "OTHER" };
     case "APPROVED": {
+      // the person who asked for a correction waits for somebody else to decide: not "their task"
+      if (i.pendingAdjustments > 0 && (i.pendingAdjustmentsMine ?? 0) >= i.pendingAdjustments)
+        return { text: "Yêu cầu điều chỉnh bạn gửi đang chờ người khác duyệt. Xem tab Điều chỉnh.", who: "OTHER" };
       if (i.pendingAdjustments > 0) return { text: "Có yêu cầu điều chỉnh đang chờ duyệt. Xem tab Điều chỉnh.", who: "YOU" };
       const paid = BigInt(i.paid || "0");
       const amount = BigInt(i.amount || "0");
@@ -70,4 +75,16 @@ export function nextStep(i: NextStepInput): NextStep {
     default:
       return { text: "Xem tab Lịch sử để biết hồ sơ đang ở bước nào.", who: "NONE" };
   }
+}
+
+/**
+ * The note under an action form. It names only what that form really pre-fills: a payment or a settlement starts with today's
+ * date and the amount still open, approving a correction with today's date, and the other forms (asking for a correction,
+ * refusing one, checking a balance) have neither.
+ */
+export function prefilledHint(type: string, decision?: unknown): string {
+  const once = "Bấm hai lần cũng không ghi trùng.";
+  if (type === "payment" || type === "settlement") return `Đã điền sẵn: ngày hôm nay và số tiền còn lại. Sửa nếu thực tế khác. ${once}`;
+  if (type === "decision" && decision === "APPROVE") return `Đã điền sẵn ngày hôm nay. Sửa nếu thực tế khác. ${once}`;
+  return once;
 }

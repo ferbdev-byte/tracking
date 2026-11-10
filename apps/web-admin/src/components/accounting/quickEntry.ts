@@ -63,6 +63,12 @@ export const MISSING_DOCUMENT_LATER = "Chưa có chứng từ khi ghi; bổ sung
 export const withMissingDocumentReason = (d: Draft, files: number): Draft =>
   needsDocumentToPost(d.kind) && !files && !d.missingDocumentReason.trim() ? { ...d, missingDocumentReason: MISSING_DOCUMENT_LATER } : d;
 
+/**
+ * Which way a money line goes, for its slip number: cash handed back on an advance ("hoàn ứng") comes IN, so it is a receipt (PT)
+ * although the record itself pays money out; every other line follows the record's kind.
+ */
+export const moneyLineKind = (entryKind: string, settlementKind: unknown) => (settlementKind === "CASH_RETURN" ? "INCOME" : entryKind);
+
 /** A payment reference when none is typed: the server needs one per payment; it is a slip number, never a fake bank code. */
 export const autoPaymentReference = (kind: string, entryId: string, date: string) =>
   `${["INCOME", "RECEIVABLE", "TRANSFER_IN"].includes(kind) ? "PT" : "PC"}-${date.replace(/-/g, "")}-${entryId.replace(/-/g, "").slice(0, 6).toUpperCase()}`;

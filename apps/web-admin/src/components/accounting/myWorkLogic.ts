@@ -124,6 +124,10 @@ export type TodayExtras = {
 };
 /** GET /documents/missing answers at most this many records. */
 export const MISSING_LIMIT = 50;
+/** One record that still has no document, as GET /documents/missing lists it (newest first). */
+export type MissingRow = { id: string; kind: string; title: string; party: string | null; amount: string; date: string; status: string };
+/** The heading of that list on "Giấy tờ". A full answer is the newest 50, never called the whole list. */
+export const missingHeading = (n: number) => (n >= MISSING_LIMIT ? `${MISSING_LIMIT} khoản chi gần nhất còn thiếu chứng từ` : `${n} khoản chi còn thiếu chứng từ`);
 export function todayCards(t: Tasks, x: TodayExtras): TodayCard[] {
   const cards: TodayCard[] = [];
   if (x.feed && x.feed.accounts.length > 0) {

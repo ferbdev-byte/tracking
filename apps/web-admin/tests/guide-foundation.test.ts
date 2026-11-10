@@ -2,7 +2,7 @@ import assert from 'node:assert';
 import { GUIDE_TOPICS, topicById } from '../src/components/guide/guideContent';
 import { guideKey, hasNewerVersion, shouldAutoOpen, writeRecord, readRecord, StorageLike } from '../src/components/guide/guideState';
 import { explainError, errorWithFix } from '../src/components/guide/errorCatalog';
-import { nextStep, NextStepInput } from '../src/components/accounting/nextStep';
+import { nextStep, prefilledHint, NextStepInput } from '../src/components/accounting/nextStep';
 
 console.log('=== GUIDE FOUNDATION + NEXT STEP (Phase 1) ===\n');
 
@@ -90,6 +90,17 @@ class MemoryStorage implements StorageLike {
   assert.match(s({ ...approved, kind: 'ADVANCE', paid: '1000000', amount: '3000000' }).text, /chi ứng/);
   assert.match(s({ ...approved, kind: 'ADVANCE', paid: '3000000', amount: '3000000', advanceBalance: '1000000' }).text, /Quyết toán/);
   assert.match(s({ ...approved, pendingAdjustments: 1 }).text, /điều chỉnh/);
+  // 11/11/2026: the person who asked for the correction waits for somebody else; it is not "their task"
+  assert.deepStrictEqual([s({ ...approved, pendingAdjustments: 1 }).who, s({ ...approved, pendingAdjustments: 1 }).text], ['YOU', 'Có yêu cầu điều chỉnh đang chờ duyệt. Xem tab Điều chỉnh.'], 'somebody else asked: the viewer is the one to look');
+  const waiting = s({ ...approved, pendingAdjustments: 1, pendingAdjustmentsMine: 1 });
+  assert.deepStrictEqual([waiting.who, waiting.text], ['OTHER', 'Yêu cầu điều chỉnh bạn gửi đang chờ người khác duyệt. Xem tab Điều chỉnh.']);
+  assert.strictEqual(s({ ...approved, pendingAdjustments: 2, pendingAdjustmentsMine: 1 }).who, 'YOU', 'one of the two is somebody else\'s: still something to look at');
+  // the note under an action form only mentions what that form really pre-fills
+  assert.strictEqual(prefilledHint('payment'), 'Đã điền sẵn: ngày hôm nay và số tiền còn lại. Sửa nếu thực tế khác. Bấm hai lần cũng không ghi trùng.');
+  assert.strictEqual(prefilledHint('settlement'), prefilledHint('payment'));
+  assert.strictEqual(prefilledHint('decision', 'APPROVE'), 'Đã điền sẵn ngày hôm nay. Sửa nếu thực tế khác. Bấm hai lần cũng không ghi trùng.');
+  for (const [type, decision] of [['adjustment', undefined], ['decision', 'REJECT'], ['transition', undefined], ['reconcile', undefined]] as const)
+    assert.strictEqual(prefilledHint(type, decision), 'Bấm hai lần cũng không ghi trùng.', `${type}: the form has no date or amount to pre-fill`);
   assert.strictEqual(s({ status: 'CANCELLED' }).who, 'YOU');
   assert.strictEqual(s({ status: 'CANCELLED', createdBy: 'other' }).who, 'NONE');
   console.log('✓ 5. Next step follows the existing rules (no self approval, approval ≠ payment, no invented steps)');

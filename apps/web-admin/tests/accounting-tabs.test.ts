@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { join } from "node:path";
-import { ACCOUNTING_TABS, TAB_PAGES, tabsFor, pagesFor, tabOf, tabById, type AccountingSection } from "../src/components/accounting/accountingTabs";
+import { ACCOUNTING_TABS, TAB_PAGES, MODULE_SLUG, moduleHref, moduleFromSearch, tabsFor, pagesFor, tabOf, tabById, type AccountingSection } from "../src/components/accounting/accountingTabs";
 
 let passed = 0;
 const test = (name: string, fn: () => void) => { fn(); passed++; console.log(`PASS: ${name}`); };
@@ -82,6 +82,22 @@ test("the shell renders the role's tabs with icon, name and one line, sub-tabs o
   assert.ok(/blocked \? \(\s*role === null \? <AccountingChecking \/> : <AccountingOwnerOnly role=\{role\} \/>/.test(shell), "children never mount for the accountant on an owner page");
   const ws = src("components/accounting/AccountingWorkspace.tsx");
   assert.ok(ws.includes("<AccountingFrame") && !ws.includes("AccountingSubTabs"), "/accounting uses the same frame");
+});
+
+test("the job screen is in the address bar: F5 keeps it, the browser's Back returns to the screen before (11/11/2026)", () => {
+  assert.equal(moduleHref("overview"), "/accounting", "Hôm nay is the bare address");
+  assert.deepEqual((["cash", "advances", "debts", "payroll"] as const).map(moduleHref), ["/accounting?muc=thu-chi", "/accounting?muc=ung-tien", "/accounting?muc=cong-no", "/accounting?muc=tra-luong"]);
+  for (const m of ["overview", "cash", "advances", "debts", "payroll"] as const) assert.equal(moduleFromSearch(moduleHref(m).split("?")[1] ?? ""), m, m);
+  assert.equal(moduleFromSearch("?muc=thu-chi"), "cash", "with or without the leading question mark");
+  assert.equal(moduleFromSearch("?muc=khong-co&x=1"), "overview", "an unknown value opens Hôm nay, never an error");
+  assert.equal(moduleFromSearch(""), "overview");
+  // nothing about a record, a person or money ever goes into the address
+  assert.ok(Object.values(MODULE_SLUG).every((s) => /^[a-z-]*$/.test(s)));
+  const ws = src("components/accounting/AccountingWorkspace.tsx");
+  assert.ok(ws.includes("window.history.pushState(null, \"\", moduleHref(value))"), "switching screens adds a history entry");
+  assert.ok(ws.includes("window.addEventListener(\"popstate\", onPop)") && ws.includes("window.removeEventListener(\"popstate\", onPop)"), "Back / Forward switch the screen");
+  assert.ok(ws.includes("takeRequestedModule() ?? moduleFromSearch(window.location.search)"), "a screen asked for by another page still wins over the address");
+  assert.ok(!/pushState\([^)]*(entry|id|amount|party)/i.test(ws), "only the screen's name is written to the address");
 });
 
 test("motion: a short entrance (opacity + 8 px, 300 ms), hover/press feedback, all of it off with prefers-reduced-motion", () => {

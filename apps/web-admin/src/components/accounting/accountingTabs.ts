@@ -2,7 +2,8 @@
  * Kế toán, giao diện mới (07/11/2026): the owner asked for one clear menu — "nhìn vào là biết cái tab này là cái gì".
  * Seven colour-coded tabs, each with a one-line "what this is for"; the old pages live one level down inside their tab.
  * The accountant sees the first five; "Tiền công ty" and "Thiết lập" are the SUPER_ADMIN's (balances, account setup).
- * Pure data and rules only (no React), so the menu per role can be tested without a browser. URLs do not change.
+ * Pure data and rules only (no React), so the menu per role can be tested without a browser. Page URLs do not change; since
+ * 11/11/2026 the job screen open on /accounting is named in the address (`?muc=thu-chi`), so F5 and the browser's Back keep it.
  */
 
 export type AccountingModuleSection = "overview" | "cash" | "advances" | "debts" | "payroll";
@@ -11,6 +12,18 @@ export type AccountingSection =
   | "feed" | "money" | "worklist" | "cashbook" | "cashflow" | "entries" | "bank" | "reports" | "settings" | "guide" | "data" | "contracts" | "transparency";
 export const MODULE_SECTIONS: AccountingModuleSection[] = ["overview", "cash", "advances", "debts", "payroll"];
 export const isModuleSection = (s: string): s is AccountingModuleSection => (MODULE_SECTIONS as string[]).includes(s);
+
+/**
+ * The job screen's name in the address of /accounting ("Hôm nay" is the bare address). Only the screen's name is ever written
+ * there: never a record, a person or an amount.
+ */
+export const MODULE_SLUG: Record<AccountingModuleSection, string> = { overview: "", cash: "thu-chi", advances: "ung-tien", debts: "cong-no", payroll: "tra-luong" };
+export const moduleHref = (m: AccountingModuleSection) => (MODULE_SLUG[m] ? `/accounting?muc=${MODULE_SLUG[m]}` : "/accounting");
+/** The screen an address asks for; anything unknown is "Hôm nay". */
+export function moduleFromSearch(search: string): AccountingModuleSection {
+  const asked = new URLSearchParams(search).get("muc");
+  return MODULE_SECTIONS.find((m) => MODULE_SLUG[m] !== "" && MODULE_SLUG[m] === asked) ?? "overview";
+}
 
 export type AccountingTabId = "today" | "feed" | "cash" | "owed" | "papers" | "money" | "settings";
 export type AccountingTab = {

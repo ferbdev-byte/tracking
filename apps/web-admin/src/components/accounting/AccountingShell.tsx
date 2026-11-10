@@ -20,7 +20,7 @@ import VisualGuide from "../guide/VisualGuide";
 import type { Module } from "./types";
 import { lessonForSection, lessonHref } from "./videoGuideLogic";
 import {
-  tabsFor, pagesFor, tabOf, tabById, isModuleSection,
+  tabsFor, pagesFor, tabOf, tabById, isModuleSection, moduleHref,
   type AccountingModuleSection, type AccountingSection, type AccountingTabId,
 } from "./accountingTabs";
 import "../calm/calm-primitives.css";
@@ -58,10 +58,10 @@ const tabStyle = (id: AccountingTabId) => ({ "--tab-color": tabById(id).color, "
 let requestedModule: Module | null = null;
 export function requestAccountingModule(module: Module) { requestedModule = module; }
 export function takeRequestedModule(): Module | null { const m = requestedModule; requestedModule = null; return m; }
-/** "Mở hồ sơ" from another accounting page (the import log): the record to open once /accounting mounts. */
-let requestedEntry: string | null = null;
-export function requestAccountingEntry(id: string) { requestedEntry = id; }
-export function takeRequestedEntry(): string | null { const id = requestedEntry; requestedEntry = null; return id; }
+/** "Mở hồ sơ" from another accounting page (the import log, the missing-documents list): the record to open once /accounting mounts, and on which tab. */
+let requestedEntry: { id: string; tab?: string } | null = null;
+export function requestAccountingEntry(id: string, tab?: string) { requestedEntry = { id, tab }; }
+export function takeRequestedEntry(): { id: string; tab?: string } | null { const asked = requestedEntry; requestedEntry = null; return asked; }
 
 /** Số việc cho chip "Hôm nay (n)": cùng GET /accounting/tasks (chỉ đọc) qua operationalFetch (cache 30 s, dedupe). Chỉ gọi khi vai trò được phép. */
 export function useWorklistCount(enabled: boolean): number | null {
@@ -86,13 +86,13 @@ export function useClientRole(): string | null {
   return role;
 }
 
-/** In-page switch on /accounting (no URL change), or a link that asks /accounting to open that job screen. */
+/** In-page switch on /accounting, or a link that asks /accounting to open that job screen (its address names the screen too). */
 function ModuleLink({ module, onSelect, className, current, label, style, children }: {
   module: AccountingModuleSection; onSelect?: (s: AccountingModuleSection) => void; className: string; current: boolean; label?: string; style?: React.CSSProperties; children: React.ReactNode;
 }) {
   if (onSelect)
     return <button type="button" className={className} style={style} aria-current={current ? "page" : undefined} aria-label={label} onClick={() => onSelect(module)}>{children}</button>;
-  return <Link href="/accounting" className={className} style={style} aria-current={current ? "page" : undefined} aria-label={label} onClick={() => requestAccountingModule(module as Module)}>{children}</Link>;
+  return <Link href={moduleHref(module)} className={className} style={style} aria-current={current ? "page" : undefined} aria-label={label} onClick={() => requestAccountingModule(module as Module)}>{children}</Link>;
 }
 
 export interface AccountingTabsProps {

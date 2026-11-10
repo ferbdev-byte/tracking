@@ -159,6 +159,9 @@ test("page contracts: existing endpoints only, SUPER_ADMIN pages, the token leav
   assert.equal((money.match(/method:\s*"PUT"/g) ?? []).length, 1, "its one write is 'Khai số dư đầu'");
   assert.ok(money.includes('authFetch(`${API}/api/v1/accounting/accounts/${c.accountId}`, { method: "PUT", body: JSON.stringify(openingBody(c.opening.version, opening.form)) })'), "the existing account update, with its version");
   assert.ok(money.includes("{c.opening.needed && ("), "shown only while the company money waits for it");
+  // the company does have a business bank account (owner, 04/11/2026): the page never says it could not open one
+  assert.ok(!/(chưa|không) mở được tài khoản doanh nghiệp/.test(money));
+  assert.ok(money.includes("Tiền chi tiêu hằng ngày của công ty có thể nằm trong tài khoản đứng tên người."));
   assert.ok(money.includes("disabled={opening.busy}"), "one press at a time");
   const keep = src("components/accounting/AccountKeepers.tsx");
   assert.ok(keep.includes("call(`/accounts/${assign.account.id}/keeper`, keeperBody(") && keep.includes("call(`/accounts/${release.account.id}/keeper`, keeperBody(release.account.version, null, release.reason))"));

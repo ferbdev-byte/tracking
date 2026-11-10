@@ -121,7 +121,14 @@ test("Màn hình: form ghi nhanh và form nhiều bước có phần hàng hóa 
   assert.match(src("components/accounting/EntryWizard.tsx"), /capture="environment"/, "the phone opens the camera");
   for (const f of ["components/accounting/EntryWizard.tsx", "components/accounting/AccountingWorkspace.tsx", "components/accounting/BankFeed.tsx"])
     assert.match(src(f), /prepareForUpload\(/, `${f} shrinks phone photos`);
-  assert.match(src("components/accounting/AccountingWorkspace.tsx"), /module === "cash" && <CashOnHand request=\{request\} owner=\{role === "SUPER_ADMIN"\} \/>/);
+  assert.match(src("components/accounting/AccountingWorkspace.tsx"), /module === "cash" && <CashOnHand request=\{request\} owner=\{role === "SUPER_ADMIN"\} reloadKey=\{written\} \/>/);
+  // 11/11/2026: a cash entry saved from the form or "Ghi nhanh" changes the cash figure, so the card reads again after every write
+  const workspace = src("components/accounting/AccountingWorkspace.tsx");
+  assert.match(workspace, /const reloadAfterWrite = useCallback\(async \(\) => \{\s*setWritten\(\(n\) => n \+ 1\);\s*await load\(\);/);
+  assert.equal((workspace.match(/await reloadAfterWrite\(\);/g) || []).length, 4, "draft saved, record recorded, action done, document attached");
+  assert.ok(!/await load\(\);\s*await openDetail/.test(workspace), "no write path reads only the list");
+  assert.match(src("components/accounting/CashOnHand.tsx"), /useEffect\(\(\) => \{ load\(\); \}, \[load, reloadKey\]\);/);
+  assert.match(src("components/accounting/MyWork.tsx"), /\}, \[load, reloadKey\]\);/, "Hôm nay's cards and to-do list too");
   assert.match(src("components/accounting/CashOnHand.tsx"), /request\(words\.path/);
   assert.match(src("components/accounting/CashOnHand.tsx"), /Rút tiền mặt từ tài khoản/);
   assert.match(src("components/accounting/CashOnHand.tsx"), /amount: "", date: today\(\)/, "the amount is never pre-filled with the book figure");

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { accountChoice, accountBlocker, defaultAccountId, withAccount, accountLabel, type CatalogAccount } from "../src/components/accounting/paymentAccount";
+import { accountChoice, accountBlocker, defaultAccountId, defaultPayMethod, withAccount, accountLabel, type CatalogAccount } from "../src/components/accounting/paymentAccount";
 
 let passed = 0;
 const test = (name: string, fn: () => void) => { fn(); passed++; console.log(`PASS: ${name}`); };
@@ -42,7 +42,22 @@ test("the request carries the account for a bank movement and none for cash", ()
   assert.equal(accountLabel(acc({})), "ACB kế toán · ACB · …5678");
 });
 
+test("the starting method of a later payment: like the record's last money line, else by the kind of record", () => {
+  // a line already on the record wins: re-recording a reversed cash payment, or cash handed back on a cash advance
+  assert.equal(defaultPayMethod("PAYABLE", [{ method: "CASH" }]), "CASH");
+  assert.equal(defaultPayMethod("EXPENSE", [{ method: "BANK" }]), "BANK");
+  assert.equal(defaultPayMethod("ADVANCE", [{ method: "CASH" }, { method: "BANK" }]), "CASH", "the newest line is first in the list");
+  // nothing recorded yet: everyday chi / thu / ứng start on cash like the one-screen form; debts and salary on a transfer
+  for (const kind of ["EXPENSE", "INCOME", "ADVANCE"]) assert.equal(defaultPayMethod(kind, []), "CASH", kind);
+  for (const kind of ["PAYABLE", "RECEIVABLE", "PAYROLL"]) assert.equal(defaultPayMethod(kind, []), "BANK", kind);
+  assert.equal(defaultPayMethod("EXPENSE", [{ method: "" }]), "CASH", "a line without a method says nothing");
+});
+
 const ws = readFileSync(join(__dirname, "../src/components/accounting/AccountingWorkspace.tsx"), "utf8");
+test("the later-payment form starts on that method (never a fixed 'chuyển khoản')", () => {
+  assert.ok(ws.includes("method: defaultPayMethod(detail.entry.kind, detail.movements)"));
+  assert.ok(!/startAction[\s\S]{0,600}method: "BANK",/.test(ws), "no hard-coded default in startAction");
+});
 test("the payment / refund form shows the account field and blocks saving until it is valid", () => {
   assert.ok(ws.includes('request("/accounts")'), "loads the catalogue when a payment or settlement starts");
   assert.ok(ws.includes("Chuyển từ tài khoản") && ws.includes("Nhận vào tài khoản"));

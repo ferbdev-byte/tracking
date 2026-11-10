@@ -71,8 +71,10 @@ export type Start = "expense" | "income" | "advance" | "purchase-now" | "purchas
  *   D. recent records (who made them, what, state, open).
  * End-of-day / end-of-month checks stay available, folded. Read-only: every write happens on the screen a button opens.
  */
-export default function MyWork({ request, onOpenEntry, onSeeAll, onWant, onOpenModule, onSalaryAdvance, onQuick, onQuickForm, recent, summary, actor }: {
+export default function MyWork({ request, onOpenEntry, onSeeAll, onWant, onOpenModule, onSalaryAdvance, onQuick, onQuickForm, recent, summary, actor, reloadKey = 0 }: {
   request: (path: string, options?: RequestInit) => Promise<Response>;
+  /** Changes whenever a record was written on this page (a "Ghi nhanh" line, a payment): the cards and the to-do list are read again. */
+  reloadKey?: number;
   onOpenEntry: (id: string) => void;
   onSeeAll: (filter: string) => void;
   onWant: (want: Start) => void;
@@ -140,7 +142,7 @@ export default function MyWork({ request, onOpenEntry, onSeeAll, onWant, onOpenM
     void load();
     const timer = setInterval(() => { if (!document.hidden) void load(); }, 60_000);
     return () => clearInterval(timer);
-  }, [load]);
+  }, [load, reloadKey]);
 
   const go = (g: TaskGroup) => {
     const target = goFor(g);

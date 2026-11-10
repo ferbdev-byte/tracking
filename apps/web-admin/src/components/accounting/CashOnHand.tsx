@@ -23,7 +23,11 @@ type Cash = {
  * shows the money, that line matches it in Biến động ACB. The id is made once when the form opens, so a second press or a retry
  * after a dropped connection never records it twice. Nothing is shown as done before the server says so.
  */
-export default function CashOnHand({ request, owner = false }: { request: Req; owner?: boolean }) {
+export default function CashOnHand({ request, owner = false, reloadKey = 0 }: {
+  request: Req; owner?: boolean;
+  /** Changes whenever a record or a money line was written elsewhere on the page: the figure is read again (a cash entry changes it). */
+  reloadKey?: number;
+}) {
   const uid = useId();
   const [cash, setCash] = useState<Cash | null>(null);
   // Tiền mặt đầu kỳ (09/11/2026): the SUPER_ADMIN declares the cash counted at the start of a day (like every opening balance)
@@ -44,7 +48,7 @@ export default function CashOnHand({ request, owner = false }: { request: Req; o
   const load = useCallback(() => {
     request("/cash").then((r) => r.json()).then((d) => { setCash(d.data); setLoadError(""); }).catch((e) => setLoadError(errorWithFix(e)));
   }, [request]);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { load(); }, [load, reloadKey]);
 
   const choice = accountChoice(accounts);
   const words = cashMoveWords(open ?? "DEPOSIT");

@@ -79,7 +79,7 @@ export default function CompanyMoney() {
         <div>
           <p className="acct-eyebrow">Kế toán › Tiền công ty</p>
           <h1 className="acct-title">Tiền công ty đang ở đâu</h1>
-          <p className="acct-lead">Công ty chưa mở được tài khoản doanh nghiệp nên tiền công ty nằm trong tài khoản đứng tên người. Mỗi ô dưới đây là một tài khoản tính vào sổ công ty: ai giữ, tiền công ty bao nhiêu, số dư ngân hàng, hai số có khớp không, và đối chiếu tuần này.</p>
+          <p className="acct-lead">Tiền chi tiêu hằng ngày của công ty có thể nằm trong tài khoản đứng tên người. Mỗi ô dưới đây là một tài khoản tính vào sổ công ty: ai giữ, tiền công ty bao nhiêu, số dư ngân hàng, hai số có khớp không, và đối chiếu tuần này.</p>
         </div>
         <button type="button" className={`${buttonStyle} acct-btn--sm`} onClick={() => void load()} aria-label="Tải lại số liệu tiền công ty"><RefreshCw size={14} aria-hidden="true" /> Tải lại</button>
       </header>

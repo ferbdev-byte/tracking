@@ -79,6 +79,9 @@ export function planQuickLine(text: string, ctx: LineContext, answers: Answers, 
 
   const isDebt = kind === "PAYABLE" || kind === "RECEIVABLE";
   const party = line.party ?? answers.party ?? null;
+  // the name in the line fits two partners equally: one tap says which, nothing is picked for the person
+  if (!isAdvance && !party && line.partyChoices.length > 1)
+    return ask({ key: "party", text: "Có nhiều đối tượng trùng tên này. Chọn đúng người:", choices: line.partyChoices.map((p) => ({ label: p.name, answer: { party: p } })) });
   if (isDebt && !party)
     return ask({ key: "party", text: kind === "PAYABLE" ? "Công ty nợ ai?" : "Ai còn nợ công ty?", choices: (ctx.parties ?? []).slice(0, 8).map((p) => ({ label: p.name, answer: { party: p } })) });
   const due = line.dueDate ?? answers.dueDate ?? null;

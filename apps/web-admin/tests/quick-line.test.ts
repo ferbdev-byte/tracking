@@ -124,4 +124,44 @@ test("settling an existing debt is sent to that debt, never recorded as a second
   }
 });
 
+test("a shortened name is not the end of another name: “xã Vĩnh Bình” is not “Khách hàng Hòa Bình” (11/11/2026)", () => {
+  const d = q("thu tiền xã Vĩnh Bình 45 triệu hợp đồng thu gom tm");
+  assert.equal(d.party, null, "no partner is better than the wrong partner");
+  assert.deepEqual([d.kind, d.amount, d.method], ["INCOME", "45000000", "CASH"]);
+  assert.match(d.title, /Vĩnh Bình/, "the words stay in the content");
+  // a given name on its own still works: after an amount, an address word, a word of the partner's own name, or at the start
+  for (const text of ["thu 3tr Bình ck", "thu 3tr anh Bình tm", "thu tiền khách Bình 3tr tm", "Bình nợ 3tr hạn 20/11"]) assert.equal(q(text).party?.id, "p2", text);
+  // … and the name the line really says is found once it is in the list
+  const more: LineContext = { ...ctx, parties: [...ctx.parties!, { id: "p4", name: "UBND xã Vĩnh Bình" }] };
+  assert.equal(parseQuickLine("thu tiền xã Vĩnh Bình 45 triệu tm", more).party?.id, "p4");
+  // staff follow the same rule: asked rather than guessed
+  const fuel = q("ứng 500k tiền xăng Bình tm");
+  assert.equal(fuel.person, null);
+  assert.ok(fuel.missing.includes("Ứng cho ai?"));
+  assert.equal(q("ứng lương Bình 1tr").person?.id, "u2");
+});
+
+test("two partners share the name the line says: the word before decides, otherwise the line offers both and picks none", () => {
+  const two: LineContext = { ...ctx, parties: [{ id: "s1", name: "Cửa hàng xăng dầu Tân Hiệp" }, { id: "s2", name: "Vựa phế liệu Tân Hiệp" }] };
+  const p = (text: string) => parseQuickLine(text, two);
+  assert.equal(p("bán sắt cho vựa Tân Hiệp 19tr2 ck").party?.id, "s2", "“vựa” belongs to that partner's name");
+  assert.equal(p("chi 500k cửa hàng Tân Hiệp tm").party?.id, "s1");
+  const open = p("thu 19tr2 Tân Hiệp ck");
+  assert.equal(open.party, null);
+  assert.deepEqual(open.partyChoices.map((x) => x.id), ["s1", "s2"]);
+  assert.equal(open.title, "Tân Hiệp", "the name stays in the content until one is chosen");
+  assert.deepEqual([open.kind, open.amount, open.method], ["INCOME", "19200000", "BANK"]);
+  assert.deepEqual(q("thu 5tr Hòa Bình ck").partyChoices, [], "one match: nothing to ask");
+});
+
+test("moving cash to or from the bank is not a chi or thu: the line points to the Nộp / Rút buttons and records nothing", () => {
+  for (const text of ["nộp 20tr vào tài khoản", "nộp tiền mặt 20tr vào ngân hàng", "nộp 5tr vào acb", "rút 20tr tiền mặt", "rút tiền atm 5tr"]) {
+    const d = q(text);
+    assert.deepEqual([d.kind, d.amount, d.paid], [null, null, false], text);
+    assert.match(d.missing[0], /Nộp tiền mặt vào tài khoản.*Rút tiền mặt từ tài khoản/, text);
+  }
+  // paying something in ("nộp thuế", "nộp bảo hiểm") is still an expense
+  assert.deepEqual([q("nộp thuế môn bài 2tr ck").kind, q("nộp bảo hiểm 3tr5 ck").amount], ["EXPENSE", "3500000"]);
+});
+
 console.log(`\n${passed} passed`);

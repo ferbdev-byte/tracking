@@ -4,7 +4,7 @@ import Link from "next/link";
 import HistoryTrail from "./HistoryTrail";
 import ReceiptScan from "./ReceiptScan";
 import MyWork, { type Start } from "./MyWork";
-import { CatalogAccount, accountChoice, accountLabel, accountBlocker, defaultAccountId, withAccount, NO_BANK_ACCOUNT } from "./paymentAccount";
+import { CatalogAccount, accountChoice, accountLabel, accountBlocker, defaultAccountId, defaultPayMethod, withAccount, NO_BANK_ACCOUNT } from "./paymentAccount";
 import FourStatusBar from "./FourStatusBar";
 import ListStateChip from "./ListStateChip";
 import EntryWizard, { type RecordProgress } from "./EntryWizard";
@@ -15,13 +15,13 @@ import QuickLineBox from "./QuickLineBox";
 import { trimQuantity } from "./goodsForm";
 import { ACCEPT as PHOTO_ACCEPT, prepareForUpload } from "./phonePhoto";
 import CashOnHand from "./CashOnHand";
-import { quickModeOf, withMissingDocumentReason, autoPaymentReference } from "./quickEntry";
+import { quickModeOf, withMissingDocumentReason, autoPaymentReference, moneyLineKind } from "./quickEntry";
 import { attachFiles } from "./attachFiles";
 import SalaryAdvancePanel from "./SalaryAdvancePanel";
 import { recordState, rowAction, verbOf } from "./overviewLogic";
 import GuidePanel from "../guide/GuidePanel";
 import { errorWithFix } from "../guide/errorCatalog";
-import { nextStep } from "./nextStep";
+import { nextStep, prefilledHint } from "./nextStep";
 import { authFetch, getToken, getUserInfo } from "@/lib/auth";
 import { Drawer } from "../calm/Drawer";
 import { StateBlock } from "../calm/StateBlock";
@@ -35,6 +35,7 @@ import {
   takeRequestedEntry,
   isAccountingOwner,
 } from "./AccountingShell";
+import { moduleFromSearch, moduleHref } from "./accountingTabs";
 import { ArrowLeft, Check, FileText, Plus, RefreshCw, ShieldCheck, ArrowDownLeft, ArrowUpRight, HandCoins, Receipt, Wallet } from "@/icons";
 import ContractLine from "./ContractLine";
 import {
@@ -216,10 +217,23 @@ export default function AccountingWorkspace() {
       window.removeEventListener("auth-account-changed", reset);
     };
   }, [request]);
-  // "Hồ sơ" bấm từ màn Kế toán khác: /accounting không có query (AC-001) nên module được chuyển qua bộ nhớ module-level.
+  // Which job screen opens: the one another accounting page asked for (module-level memory), else the one the address names
+  // (?muc=thu-chi), so F5 stays where the person was. From then on the address always names the open screen.
   useEffect(() => {
-    const requested = takeRequestedModule();
-    if (requested && requested !== "overview") { setModule(requested); setFilter(DEFAULT_FILTER[requested] ?? "ALL"); }
+    const asked = takeRequestedModule() ?? moduleFromSearch(window.location.search);
+    if (asked !== "overview") { setModule(asked); setFilter(DEFAULT_FILTER[asked] ?? "ALL"); }
+    if (moduleFromSearch(window.location.search) !== asked) window.history.replaceState(null, "", moduleHref(asked));
+    // the browser's Back / Forward: show the screen that address names (reading only, nothing is added to the history)
+    const onPop = () => {
+      const shown = moduleFromSearch(window.location.search);
+      setModule(shown);
+      setFilter(DEFAULT_FILTER[shown] ?? "ALL");
+      setPage(0);
+      setSearchInput("");
+      setNotice("");
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
   }, []);
   const load = useCallback(async () => {
     if (!allowed) return;
@@ -256,6 +270,13 @@ export default function AccountingWorkspace() {
     setRows([]);
     void load();
   }, [load]);
+  // After a write the list is read again, and so is every figure a part of the page keeps for itself ("Tiền mặt theo sổ",
+  // the cards and the to-do list of Hôm nay): they follow this counter, so no figure stays at its value from before the write.
+  const [written, setWritten] = useState(0);
+  const reloadAfterWrite = useCallback(async () => {
+    setWritten((n) => n + 1);
+    await load();
+  }, [load]);
   const closeDialog = () => {
     detailSequence.current++;
     setMode("closed");
@@ -285,8 +306,8 @@ export default function AccountingWorkspace() {
   };
   // "Mở hồ sơ" from the import log (Chứng từ & dữ liệu): open that record once.
   useEffect(() => {
-    const id = takeRequestedEntry();
-    if (id) void openDetail(id);
+    const asked = takeRequestedEntry();
+    if (asked) void openDetail(asked.id, asked.tab);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const startForm = (
@@ -401,7 +422,8 @@ export default function AccountingWorkspace() {
         version: detail.entry.version,
         date: today(),
         amount: detail.entry.remaining,
-        method: "BANK",
+        // like the record's last money line; none yet: cash for everyday chi / thu / ứng (as on the one-screen form), a transfer for debts and salary
+        method: defaultPayMethod(detail.entry.kind, detail.movements),
         reference: "",
         note: "",
         bankBalanceAfter: "",
@@ -463,7 +485,7 @@ export default function AccountingWorkspace() {
           : "Đã lưu bản nháp, chưa ghi nhận vào sổ. Khi thông tin đã đúng, bấm “Ghi nhận” ở hồ sơ.") + attached,
       );
       clearLocalDraft(actor, draft.id);
-      await load();
+      await reloadAfterWrite();
       await openDetail(editing ? draft.id : result.id);
     } catch (e) {
       setError(errorText(e));
@@ -519,7 +541,7 @@ export default function AccountingWorkspace() {
         text: `Đã lưu và ghi nhận “${rec.title.trim()}”${pay.paidNow === "yes" ? `, đã ghi lần ${v} ${money(rec.amount)} (${pay.payMethod === "BANK" ? "chuyển khoản" : "tiền mặt"}, ${reference})` : `. Chưa ghi tiền: khi tiền đã ${v}, bấm “Ghi đã ${v}” bên dưới`}${body !== rec ? ". Thiếu chứng từ: bổ sung ở tab Chứng từ của hồ sơ" : ""}. Hệ thống không chuyển tiền ngân hàng.`,
       });
       setNotice("");
-      await load();
+      await reloadAfterWrite();
       await openDetail(id);
       // show the confirmation at the top of the record, not wherever the long form was scrolled to
       requestAnimationFrame(() => document.querySelector(".calm-drawer-body")?.scrollTo({ top: 0 }));
@@ -539,7 +561,7 @@ export default function AccountingWorkspace() {
     try {
       // no typed reference on a money line: a slip number (the server needs one per line; never a fake bank code)
       const payload = movesMoney(action) && !String(action.payload.reference ?? "").trim()
-        ? { ...action.payload, reference: autoPaymentReference(detail.entry.kind, String(action.payload.id), String(action.payload.date)) }
+        ? { ...action.payload, reference: autoPaymentReference(moneyLineKind(detail.entry.kind, action.payload.kind), String(action.payload.id), String(action.payload.date)) }
         : action.payload;
       await request(`/entries/${detail.entry.id}/${action.path}`, {
         method: "POST",
@@ -548,7 +570,7 @@ export default function AccountingWorkspace() {
       setNotice(
         "Đã ghi nhận thao tác và lịch sử. Hệ thống không chuyển tiền ngân hàng.",
       );
-      await load();
+      await reloadAfterWrite();
       await openDetail(
         detail.entry.id,
         ["payment", "settlement"].includes(action.type)
@@ -581,7 +603,7 @@ export default function AccountingWorkspace() {
         method: "POST",
         body,
       });
-      await load();
+      await reloadAfterWrite();
       await openDetail(detail.entry.id, "DOCUMENTS");
     } catch (e) {
       setError(errorText(e));
@@ -641,6 +663,8 @@ export default function AccountingWorkspace() {
     }
   }
   const switchModule = (value: Module, startFilter: keyof typeof filters = DEFAULT_FILTER[value] ?? "ALL") => {
+    // the address names the open screen, so F5 keeps it and Back returns to the one before; only the screen's name is written
+    if (value !== module) window.history.pushState(null, "", moduleHref(value));
     setModule(value);
     setFilter(startFilter);
     setPage(0);
@@ -858,6 +882,7 @@ export default function AccountingWorkspace() {
       {module === "overview" ? (
         <MyWork
           request={request}
+          reloadKey={written}
           actor={actor}
           recent={loading && !rows.length ? null : rows.slice(0, 6)}
           summary={summary}
@@ -882,7 +907,7 @@ export default function AccountingWorkspace() {
       ) : (
         <>
           {/* "Thu chi": the same "Ghi nhanh" box as on Hôm nay, for cash typed by hand (it never writes by itself) */}
-          {module === "cash" && <CashOnHand request={request} owner={role === "SUPER_ADMIN"} />}
+          {module === "cash" && <CashOnHand request={request} owner={role === "SUPER_ADMIN"} reloadKey={written} />}
           {module === "cash" && (
             <QuickLineBox request={request} onRecord={(d) => startQuick(d, true)} onOpenForm={(d) => startQuick(d, false)} onSalaryAdvance={() => { setAdvanceTab("salary"); switchModule("advances"); }} />
           )}
@@ -1284,7 +1309,7 @@ export default function AccountingWorkspace() {
                 <FourStatusBar entry={e} />
               </div>
               {(() => {
-                const step = nextStep({ ...e, actor });
+                const step = nextStep({ ...e, actor, pendingAdjustmentsMine: detail.adjustments.filter((a) => a.status === "SUBMITTED" && a.requestedBy === actor).length });
                 return (
                   <p className="acct-info" style={{ marginTop: 12 }}>
                     <strong>Bước tiếp theo{step.who === "YOU" ? " (việc của bạn)" : step.who === "OTHER" ? " (người khác làm)" : ""}:</strong>{" "}
@@ -2158,7 +2183,7 @@ export default function AccountingWorkspace() {
               </Field>
             </div>
             <p className="acct-caption" style={{ marginBottom: 12 }}>
-              Đã điền sẵn: ngày hôm nay và số tiền còn lại. Sửa nếu thực tế khác. Bấm hai lần cũng không ghi trùng.
+              {prefilledHint(action.type, action.payload.decision)}
             </p>
             <fieldset className="acct-fieldset" style={{ marginBottom: 16 }}>
               <legend>
