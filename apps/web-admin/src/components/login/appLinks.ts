@@ -3,13 +3,14 @@
  * under the login card; tests/app-download.test.ts checks it against apps/mobile/app.config.js.
  */
 export const ANDROID_APK = {
-  // EAS production build 11fa8524 (1.0.6, versionCode 11): the APK every phone runs, OTAs on branch production reach it.
-  url: "https://expo.dev/artifacts/eas/csrNapnE9Mt5SQ9lFaS2nA7pa9jzzjSmWNCM1Bp7T8s.apk",
+  // EAS production build e867c1c1 (1.0.6, versionCode 13): the dragon icon, the name BLS HUB and the paper splash. Same 1.0.6
+  // runtime as the APK phones already run (versionCode 11), so OTAs on branch production reach both.
+  url: "https://expo.dev/artifacts/eas/45YfPW92mdTTMBXaH2IRCTkysxdX2KG6i8tdxn3ogNQ.apk",
   version: "1.0.6",
-  versionCode: 11,
+  versionCode: 13,
   size: "181 MB",
   // EAS deletes this build's file on that day: put a newer build's link (or a company Drive copy) here before then.
-  availableUntil: "2026-12-06",
+  availableUntil: "2026-12-10",
 };
 
 /** The TestFlight public link once the iOS app exists (needs the owner's Apple Developer account); null until then. */
