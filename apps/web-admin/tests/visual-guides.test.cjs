@@ -40,6 +40,8 @@ for (const area of areas) {
   const steps = guides.reduce((n, g) => n + g.steps.length, 0);
   assert.equal((html.match(/data:image\/png;base64/g) || []).length, steps, `${area.downloadHref} embeds every step image`);
   assert.ok(html.includes('lang="vi"'), `${area.downloadHref} is Vietnamese`);
+  const head = html.slice(0, html.indexOf('<article'));
+  assert.ok(head.includes('<title>Bảo Long Hub · ') && head.includes('BẢO LONG HUB · HƯỚNG DẪN BẰNG HÌNH ẢNH') && !/fieldpulse/i.test(head), `${area.downloadHref} carries the hub's name, not the old product name`);
 }
 assert.ok(total >= 80, `detailed coverage (${total} steps)`);
 
@@ -119,4 +121,6 @@ assert.ok(VisualGuide({ area: 'accounting', section: 'cashbook' }).props.initial
 assert.equal(VisualGuide({ area: 'accounts', section: 'permissions' }).props.initialGuide.id, 'permissions');
 assert.equal(VisualGuide({ area: 'dashboard' }).props.initialGuide.id, 'dashboard');
 assert.ok(!src.includes('useEffect') && !/autoOpen/.test(src), 'visual guides open only when the user clicks');
+const viewer = read('src/components/payroll/PayrollGuide.tsx');
+assert.ok(viewer.includes('>BẢO LONG HUB · HƯỚNG DẪN TỪNG BƯỚC<') && !/fieldpulse/i.test(viewer), "the guide box carries the hub's name, not the old product name");
 console.log(`PASS: ${areas.length} sections, ${total} illustrated steps, one button per page opening its own guide, accounting tabs incl. bank connections, offline copies`);

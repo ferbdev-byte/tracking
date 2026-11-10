@@ -76,9 +76,10 @@ Vercel: promote deployment trước đó. Code: revert commit này (chỉ CSS, m
 - Chương Kế toán: ảnh cũ chụp giao diện trước 07/11 (thanh tab ngang, trang Tổng quan, ngăn lập hồ sơ 4 bước) nên không chụp lại y nguyên được. Ảnh mới chụp màn hình hiện tại (Hôm nay, Thu chi, các trang trong Tiền công ty và Thiết lập) và phần chữ từng bước được sửa cho khớp ảnh; số chương, số bước và tên file không đổi. Chữ "co-founder" trong hướng dẫn đổi thành "người cấp tiền".
 - Cách chụp lại: xem đầu file `scripts/visual-guides/capture.cjs`. Hai điểm mới: DB thử nghiệm phải dựng từ migration, và ảnh Bảng điều khiển / Thư viện ảnh chỉ có dữ liệu trong khung giờ GPS nên có `scripts/visual-guides/fake-clock.cjs` để chụp ngoài giờ.
 - Màn hình Kế toán có thể được rút gọn sau khi kế toán mới trả lời 5 câu hỏi của chủ; khi đó cần chụp lại chương Kế toán.
+- Tên trên hướng dẫn (chủ duyệt tối 10/11): đầu hộp hướng dẫn và 9 bản tải về ghi "Bảo Long Hub" thay cho "FIELDPULSE"; tiêu đề chương trong bản tải về đổi từ navy `#16295A` sang teal `#0F766E`. Test `visual-guides.test.cjs` chặn tên cũ quay lại.
 
 ## Chưa làm
 
 - 22 video hướng dẫn trong `public/guides/videos` (11 bài, mỗi bài một file .webm và một ảnh bìa) vẫn quay trên giao diện cũ.
-- Đầu hộp hướng dẫn và bản tải về (.html) vẫn ghi tên cũ "FIELDPULSE"; tiêu đề trong bản tải về vẫn màu navy `#16295A` (mẫu trong `scripts/visual-guides/generate-offline.cjs`).
+- Trang Hướng dẫn quản trị (`/help`) và một mục cũ trong lịch sử cập nhật vẫn nhắc tên "FieldPulse". Tên thư mục Google Drive "FieldPulse - Chứng từ kế toán" là tên thư mục thật, không đổi.
 - App di động và email không đổi.
