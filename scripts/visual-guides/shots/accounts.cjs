@@ -35,7 +35,7 @@ module.exports = {
         { at: `${row} >> button:has-text("TẮT")`, label: 'GPS ngoài ca', place: 'below' },
         { at: 'a[aria-label="Hồ sơ nhân viên Hoàng Văn Em"]', label: 'Hồ sơ', place: 'above' },
         { at: 'button[aria-label="Đổi mật khẩu nv05"]', label: 'Đổi mật khẩu', place: 'below' },
-        { at: 'button[aria-label="Vô hiệu hóa nv05"]', label: 'Khóa', place: 'above' },
+        { at: 'button[aria-label="Vô hiệu hóa nv05"]', label: 'Khóa', place: 'above', dx: 16 },
         { at: 'button[aria-label="Xóa tài khoản nv05"]', label: 'Xóa', place: 'below' },
       ],
     },
@@ -43,12 +43,13 @@ module.exports = {
       file: '04-doi-phong-doi.png', url: '/accounts', waitFor: ready,
       prepare: async ({ click, wait }) => { await click(`${row} >> button:has-text("Đổi phòng/đội")`); await wait(800); },
       marks: [
-        { at: 'text=Phòng ban & đội nhóm >> xpath=ancestor::*[.//button[contains(.,"Lưu phòng/đội")]][1]', label: 'Chọn phòng → chọn đội → Lưu phòng/đội', place: 'right' },
+        { at: 'role=dialog >> .calm-drawer-body', label: 'Chọn phòng → chọn đội → Lưu phòng/đội', place: 'inside-bottom' },
       ],
       cleanup: async ({ click }) => { await click('button:text-is("Hủy")'); },
     },
     {
-      file: '05-ma-tran-quyen.png', url: '/accounts', waitFor: ready,
+      // 1440: ở 1280 bảng tràn ngang, mất cột Employee
+      file: '05-ma-tran-quyen.png', url: '/accounts', waitFor: ready, viewport: { width: 1440, height: 800 },
       prepare: async ({ click, wait }) => { await click(tab('Ma trận quyền')); await wait(1200); },
       marks: [
         { at: tab('Ma trận quyền'), label: 'Ma trận quyền', place: 'below' },
@@ -57,7 +58,7 @@ module.exports = {
     },
     {
       file: '06-lich-ca.png', url: '/accounts', waitFor: ready,
-      prepare: async ({ click, wait }) => { await click(tab('Lịch ca')); await wait(1200); },
+      prepare: async ({ click, wait, scroll }) => { await click(tab('Lịch ca')); await wait(1200); await scroll('button:has-text("Lưu giờ rảnh")'); },
       marks: [
         { at: tab('Lịch ca'), label: 'Lịch ca & Giờ rảnh', place: 'below' },
         { at: 'button:has-text("Lưu giờ rảnh")', label: 'Lưu giờ rảnh', place: 'left' },

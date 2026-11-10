@@ -16,6 +16,7 @@ module.exports = {
     // ── Kiểm tra chấm công
     {
       file: '01-kiem-tra-cham-cong.png', url: '/timesheets?tab=month', waitFor: 'text=Xem từng ngày',
+      prepare: async ({ scroll }) => { await scroll('text=Xem từng ngày >> nth=0'); },
       marks: [
         { at: 'input[aria-label="Kỳ làm việc"]', label: 'Chọn tháng', place: 'below' },
         { at: 'button:has-text("Tổng hợp nhân viên") >> xpath=..', label: 'Ba cách xem', place: 'above' },
@@ -35,7 +36,7 @@ module.exports = {
     },
     {
       file: '03-can-xac-nhan.png', url: '/timesheets?tab=month', waitFor: 'text=Xem từng ngày',
-      prepare: async ({ click, wait }) => { await click('button:has-text("Cần xác nhận (")'); await wait(1500); },
+      prepare: async ({ click, wait, scroll }) => { await click('button:has-text("Cần xác nhận (")'); await wait(1500); await scroll('text=/giờ ghi nhận/ >> nth=0'); },
       marks: [
         { at: 'button:has-text("Cần xác nhận (")', label: 'Cần xác nhận', place: 'below' },
         { at: 'text=/giờ ghi nhận/ >> nth=0', label: 'Bấm dòng để xem bằng chứng', place: 'right' },
@@ -44,7 +45,7 @@ module.exports = {
     },
     {
       file: '04-bang-chung-ngay.png', url: '/timesheets?tab=month', waitFor: 'text=Xem từng ngày',
-      prepare: async ({ click, wait }) => { await click('button:has-text("Cần xác nhận (")'); await wait(1200); await click('text=/giờ ghi nhận/ >> nth=0'); await wait(1800); },
+      prepare: async ({ click, wait, waitFor }) => { await click('button:has-text("Cần xác nhận (")'); await wait(1200); await click('text=/giờ ghi nhận/ >> nth=0'); await waitFor('text=Chỉ xem bằng chứng.'); await wait(1800); },
       marks: [
         { at: 'text=Cần kiểm tra >> nth=-1 >> xpath=..', label: 'Lý do cần xác nhận', place: 'left' },
         { at: 'text=Chỉ xem bằng chứng.', label: 'Chỉ để xem', place: 'below' },
@@ -80,13 +81,14 @@ module.exports = {
     },
     // ── Chi tiết kỳ lương
     {
-      file: '08-chi-tiet-ky.png', url: PERIOD, waitFor: ready,
+      // cao 1040: thanh "Kỳ lương này đang ở bước nào" đẩy danh sách nhân viên xuống dưới 800
+      file: '08-chi-tiet-ky.png', url: PERIOD, waitFor: ready, viewport: { width: 1280, height: 1040 },
       marks: [
         { at: 'button:has-text("Hồ sơ lương")', label: 'Mức lương tháng', place: 'below' },
         { at: 'button:has-text("Đính kèm phiếu lương")', label: 'File phiếu lương', place: 'below' },
         { at: 'button:has-text("Phát hành bảng công")', label: 'Phát hành công', place: 'below' },
         { at: 'button:has-text("Phát hành phiếu lương")', label: 'Phát hành phiếu', place: 'above' },
-        { at: 'button:has-text("Nhập bảng chấm công")', label: 'Nhập lại Excel', place: 'below' },
+        { at: 'button:has-text("Nhập bảng chấm công")', label: 'Nhập lại Excel', place: 'left' },
       ],
     },
     {

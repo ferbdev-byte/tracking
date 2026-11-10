@@ -6,7 +6,7 @@ module.exports = {
   shots: [
     {
       file: '01-tong-quan.png', url: '/reports', waitFor: ready,
-      prepare: async ({ scroll }) => { await scroll('text=Tổng giờ làm việc'); },
+      prepare: async ({ scroll }) => { await scroll('text=Những mục cần xem trước'); },
       marks: [
         { at: '.hr-kpis', label: 'Bốn thẻ tổng quan', place: 'above' },
         { at: 'text=Những mục cần xem trước', label: 'Mục cần xem trước', place: 'right' },

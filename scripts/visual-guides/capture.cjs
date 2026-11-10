@@ -6,10 +6,16 @@
  * của đúng bước trong các file nội dung hướng dẫn (*.json) dùng ảnh đó.
  *
  * Chuẩn bị (một lần mỗi ngày chụp):
+ *   DB thử nghiệm phải dựng từ migration (`setup` của dev-e2e-local.cjs dùng db push nên thiếu bảng của các migration sau
+ *   20261108, trang Kế toán sẽ báo lỗi). Trong apps/api-server, với DB e2e trống:
+ *     node scripts/dev-e2e-local.cjs run node scripts/safe-prisma.js migrate deploy
+ *     node scripts/dev-e2e-local.cjs run npx prisma generate
+ *     node scripts/dev-e2e-local.cjs seed
  *   node apps/api-server/scripts/dev-e2e-local.cjs                          # API thử nghiệm cổng 4001 (Postgres docker tracking_e2e)
  *   node apps/web-admin/scripts/dev-e2e-local.cjs                           # web thử nghiệm cổng 3001
  *   node apps/api-server/scripts/dev-e2e-local.cjs run node ../../scripts/visual-guides/demo-data.cjs   # ca/GPS/ảnh hôm nay
- *   node scripts/visual-guides/demo-accounting.cjs                          # khoản chuyển khoản cho Sổ quỹ ACB
+ *   node scripts/visual-guides/demo-accounting.cjs                          # khoản chuyển khoản cho Sổ quỹ ACB, hồ sơ chờ ghi tiền, sao kê
+ *   node scripts/visual-guides/demo-payroll.cjs                             # áp dụng Excel chấm công minh họa vào kỳ nháp
  *
  * Chụp:
  *   node scripts/visual-guides/capture.cjs                 # tất cả
@@ -17,6 +23,10 @@
  *
  * Cần playwright-core (không nằm trong dependencies của repo): `npm i playwright-core` ở một thư mục tạm rồi đặt
  * PLAYWRIGHT_CORE=<thư mục đó>/node_modules/playwright-core. Trình duyệt: Chrome đã cài trên máy (channel "chrome").
+ *
+ * Bảng điều khiển và Thư viện ảnh chỉ có dữ liệu trong khung giờ GPS (07:30–11:30, 13:00–17:30 giờ Việt Nam). Chụp ngoài
+ * khung giờ đó thì chạy API, demo-data.cjs và file này với cùng một giờ giả: xem scripts/visual-guides/fake-clock.cjs.
+ * Chạy lại demo-data.cjs NGAY TRƯỚC khi chụp "dashboard": điểm GPS cũ hơn vài phút sẽ hiện là "Trễ tín hiệu".
  */
 const fs = require('node:fs');
 const path = require('node:path');
@@ -35,6 +45,9 @@ const { chromium } = (() => {
 const VIEWPORT = { width: 1280, height: 800 };
 /** Chủ đề GuidePanel tự mở lần đầu: đánh dấu đã xem để ảnh không bị che. */
 const SEEN_TOPICS = ['finance-home', 'entry-list', 'entry-detail'];
+/** Giờ giả cho trình duyệt (mili giây lệch so với giờ thật), cùng số với API: xem fake-clock.cjs. 0 = giờ thật. */
+const CLOCK_OFFSET = Number(process.env.GUIDE_CLOCK_OFFSET_MS || 0);
+const { shiftDate } = require('./fake-clock.cjs');
 
 function loadShots(filters) {
   const dir = path.join(__dirname, 'shots');
@@ -157,15 +170,16 @@ function contentFiles() {
   return found;
 }
 
+/** Chỉ sửa hai số width/height của bước dùng ảnh đó; phần còn lại của file (định dạng, kiểu xuống dòng) giữ nguyên. */
 function updateSizes(sizes) {
   for (const file of contentFiles()) {
-    const guides = JSON.parse(fs.readFileSync(file, 'utf8'));
-    let changed = false;
-    for (const g of guides) for (const s of g.steps) {
-      const size = sizes[s.image];
-      if (size && (s.width !== size.width || s.height !== size.height)) { s.width = size.width; s.height = size.height; changed = true; }
+    const before = fs.readFileSync(file, 'utf8');
+    let text = before;
+    for (const [image, size] of Object.entries(sizes)) {
+      const step = new RegExp(`("image":\\s*"${image.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"[\\s\\S]*?"width":\\s*)\\d+([\\s\\S]*?"height":\\s*)\\d+`, 'g');
+      text = text.replace(step, `$1${size.width}$2${size.height}`);
     }
-    if (changed) fs.writeFileSync(file, JSON.stringify(guides, null, 2) + '\n');
+    if (text !== before) fs.writeFileSync(file, text);
   }
 }
 
@@ -174,7 +188,8 @@ function updateSizes(sizes) {
   if (!shots.length) { console.error('Không có ảnh nào khớp bộ lọc.'); process.exit(2); }
   const login = await fetch(`${BASE}/login`).catch(() => null);
   if (!login || !login.ok) { console.error(`Web thử nghiệm chưa chạy ở ${BASE}.`); process.exit(2); }
-  const browser = await chromium.launch({ channel: 'chrome', headless: true });
+  // --lang: ô ngày, ô tháng và nút chọn tệp của trình duyệt hiện tiếng Việt (10/11/2026, "Chọn tệp") như phần còn lại của trang
+  const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--lang=vi-VN'] });
   const contexts = {};
   const pageFor = async (user) => {
     if (contexts[user]) return contexts[user];
@@ -188,6 +203,7 @@ function updateSizes(sizes) {
         for (const t of topics) if (name) localStorage.setItem(`fp_guide_v1:${name}:${t}`, JSON.stringify({ seenVersion: 99 }));
       } catch { /* chưa đăng nhập */ }
     }, SEEN_TOPICS);
+    if (CLOCK_OFFSET) await ctx.addInitScript(shiftDate, CLOCK_OFFSET);
     const page = await ctx.newPage();
     // Đăng nhập qua API thử nghiệm cục bộ rồi đặt token (điền form trước khi trang sẵn sàng sẽ bị React xóa).
     const auth = await fetch(`http://127.0.0.1:${cfg.api.port}/api/v1/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: user, password: cfg.password }) }).then((r) => r.json());

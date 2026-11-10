@@ -122,7 +122,7 @@
         "image": "/guides/payroll/08-chi-tiet-ky.png",
         "alt": "Chi tiết Bảng công tháng 11/2026: nút Hồ sơ lương, Đính kèm phiếu lương, Phát hành phiếu lương, Xóa kỳ công, Phát hành bảng công, các thẻ số và danh sách bảng công nhân viên.",
         "width": 1280,
-        "height": 800,
+        "height": 1040,
         "actions": [
           "Sau khi áp dụng Excel, trang chi tiết kỳ mở ra. Các thẻ số cho biết tổng nhân viên, phiếu sẵn sàng, phiếu có file, tổng tăng ca và tổng ngày nghỉ.",
           "Hàng nút trên cùng: Hồ sơ lương (khung 1), Đính kèm phiếu lương (khung 2), Phát hành bảng công (khung 3), Phát hành phiếu lương (khung 4).",

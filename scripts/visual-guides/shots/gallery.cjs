@@ -8,7 +8,7 @@ module.exports = {
       file: '01-chon-nhan-vien.png', url: '/gallery', waitFor: `${roster} >> text=Nguyễn Văn An`,
       prepare: pick,
       marks: [
-        { at: `${roster} input`, label: 'Gõ tên để tìm nhanh', place: 'below' },
+        { at: `${roster} input`, label: 'Gõ tên để tìm nhanh', place: 'right' },
         { at: `${roster} button:has-text("Nguyễn Văn An")`, label: 'Bấm tên nhân viên', place: 'right' },
         { at: 'text=2 ảnh', label: 'Số ảnh hôm nay', place: 'left' },
       ],

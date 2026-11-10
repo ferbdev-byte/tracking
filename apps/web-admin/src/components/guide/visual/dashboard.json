@@ -6,14 +6,14 @@
       {
         "title": "Màn hình này cho biết gì?",
         "image": "/guides/dashboard/01-tong-quan.png",
-        "alt": "Bảng điều khiển: bốn thẻ số Vào ca, Trực tuyến, Trễ tín hiệu, Ngoại tuyến; danh sách nhân viên bên trái; bản đồ bên phải.",
-        "width": 1280,
-        "height": 800,
+        "alt": "Bảng điều khiển: bản đồ trực tiếp bên trái; cột bên phải gồm bốn thẻ số Vào ca, Trực tuyến, Trễ tín hiệu, Ngoại tuyến và danh sách nhân viên.",
+        "width": 1440,
+        "height": 1000,
         "actions": [
-          "Bấm Bảng điều khiển ở menu bên trái. Trang mở ra với bốn thẻ số ở trên (khung 1): Vào ca, Trực tuyến, Trễ tín hiệu, Ngoại tuyến.",
+          "Bấm Bảng điều khiển ở menu bên trái. Trang mở ra với bốn thẻ số ở góc trên bên phải (khung 1): Vào ca, Trực tuyến, Trễ tín hiệu, Ngoại tuyến.",
           "Bấm một thẻ để chỉ xem nhóm đó trong danh sách bên dưới. Bấm lại thẻ đang chọn để xem tất cả.",
-          "Danh sách nhân viên nằm bên trái (khung 2), bản đồ trực tiếp bên phải (khung 3). Số liệu tự cập nhật; giờ cập nhật gần nhất ghi ở đầu danh sách.",
-          "Muốn đọc lại hướng dẫn này, bấm nút Xem hướng dẫn bằng hình ảnh ở góc trên (khung 4)."
+          "Danh sách nhân viên nằm ngay dưới bốn thẻ số (khung 2), bản đồ trực tiếp ở bên trái (khung 3). Số liệu tự cập nhật; giờ cập nhật gần nhất ghi ở đầu danh sách.",
+          "Muốn đọc lại hướng dẫn này, bấm nút Xem hướng dẫn bằng hình ảnh ở đầu trang (khung 4)."
         ],
         "check": "Bạn thấy đúng số người đang trong ca. Trễ tín hiệu nghĩa là điện thoại chưa gửi vị trí mới trong vài phút, chưa chắc là nghỉ làm."
       },
@@ -21,8 +21,8 @@
         "title": "Tìm và lọc nhân viên",
         "image": "/guides/dashboard/02-tim-loc.png",
         "alt": "Khung danh sách: các tab Danh sách, Theo điểm, Hoạt động; ô tìm kiếm; hai ô lọc theo điểm và theo trạng thái; nút làm mới.",
-        "width": 1280,
-        "height": 800,
+        "width": 1440,
+        "height": 1000,
         "actions": [
           "Chọn cách xem ở hàng tab (khung 1): Danh sách (từng người), Theo điểm (gom theo nơi làm việc) hoặc Hoạt động (các sự kiện mới nhất).",
           "Gõ tên, mã NV hoặc ID vào ô tìm kiếm (khung 2). Danh sách lọc ngay khi bạn gõ.",
@@ -35,8 +35,8 @@
         "title": "Xem vị trí trên bản đồ",
         "image": "/guides/dashboard/03-ban-do.png",
         "alt": "Bản đồ trực tiếp với các nút Vệ tinh, Hybrid, Phố, Về Công ty, Fit tất cả, nút phóng to thu nhỏ và chú thích trạng thái.",
-        "width": 664,
-        "height": 307,
+        "width": 588,
+        "height": 442,
         "actions": [
           "Mỗi vòng tròn có chữ viết tắt là một nhân viên. Màu chấm theo chú thích Trạng thái: xanh là GPS mới, cam là điểm cũ, đỏ là văn phòng, xám là chưa có cập nhật.",
           "Bấm Vệ tinh, Hybrid hoặc Phố (khung 1) để đổi kiểu bản đồ cho dễ nhìn.",
@@ -48,12 +48,12 @@
       {
         "title": "Xem chi tiết một nhân viên",
         "image": "/guides/dashboard/04-chi-tiet-nhan-vien.png",
-        "alt": "Ngăn chi tiết bên phải: trạng thái tín hiệu, phòng ban, nhóm, ca làm việc hôm nay, vị trí check-in, vị trí lần cuối, nhật ký hoạt động và nút Xem lộ trình.",
+        "alt": "Ngăn chi tiết bên phải: tên và mã NV, trạng thái tín hiệu, phòng ban, nhóm, ca làm việc hôm nay, vị trí check-in, vị trí hiện tại, nhật ký hoạt động và nút Xem lộ trình.",
         "width": 1280,
-        "height": 800,
+        "height": 1000,
         "actions": [
-          "Bấm tên nhân viên trong danh sách (khung 1). Ngăn chi tiết mở ra bên phải.",
-          "Đọc Ca làm việc hôm nay (khung 2): giờ check-in, check-out và lần điện thoại báo hoạt động gần nhất (Heartbeat). Bên dưới là vị trí check-in và vị trí lần cuối kèm sai số.",
+          "Bấm tên nhân viên trong danh sách. Ngăn chi tiết mở ra bên phải; đầu ngăn ghi tên và mã NV (khung 1).",
+          "Đọc Ca làm việc hôm nay (khung 2): giờ check-in, check-out và lần điện thoại báo hoạt động gần nhất (Heartbeat). Bên dưới là vị trí check-in và vị trí hiện tại (ghi Vị trí Lần cuối khi tín hiệu đã trễ) kèm sai số.",
           "Trong Nhật ký hoạt động, bấm Xem ảnh (khung 3) để mở ảnh check-in của lượt đó.",
           "Bấm Xem lộ trình / Chi tiết (khung 4) để mở trang lộ trình cả ngày. Bấm dấu X hoặc phím Esc để đóng ngăn."
         ],
@@ -77,10 +77,10 @@
         "title": "Trợ lý AI: việc cần chú ý hôm nay",
         "image": "/guides/dashboard/05-tro-ly.png",
         "alt": "Khung Trợ lý AI với số cảnh báo, câu tóm tắt hôm nay và từng dòng cảnh báo có nút Lộ trình, Chi tiết, Xem hết.",
-        "width": 1280,
-        "height": 800,
+        "width": 1440,
+        "height": 1200,
         "actions": [
-          "Kéo xuống dưới bản đồ để thấy Trợ lý AI (khung 1). Dòng đầu tóm tắt: bao nhiêu người đang làm, bao nhiêu người trễ, bao nhiêu việc cần chú ý.",
+          "Trợ lý AI nằm ở cột bên phải, dưới danh sách nhân viên (khung 1). Dòng đầu tóm tắt: bao nhiêu người đang làm, bao nhiêu người trễ, bao nhiêu việc cần chú ý.",
           "Mỗi dòng là một cảnh báo, ví dụ mất tín hiệu quá 15 phút hoặc chưa vào ca sau 08:15. Nhãn Cao / Vừa cho biết mức ưu tiên.",
           "Bấm Lộ trình (khung 2) để xem đường đi hôm nay của người đó; bấm Chi tiết (khung 3) để mở ngăn chi tiết.",
           "Bấm Xem hết (khung 4) để mở toàn bộ danh sách cảnh báo. Với đơn nghỉ đang chờ, dòng cảnh báo có nút Mở đơn."

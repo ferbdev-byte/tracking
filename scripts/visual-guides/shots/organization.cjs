@@ -60,7 +60,8 @@ module.exports = {
     },
     {
       file: '07-phu-trach-doi.png', url: '/organization', waitFor: ready,
-      prepare: async (h) => { await assign(h); await h.click('label:has-text("Đội ngũ (Team)")'); await h.wait(800); },
+      // chọn phòng có đội (Phòng Kỹ thuật) để ô chọn đội hiện ra
+      prepare: async (h) => { await assign(h); await h.click('label:has-text("Đội ngũ (Team)")'); await h.wait(800); await h.page.locator('role=dialog >> select >> nth=-1').selectOption({ label: 'Phòng Kỹ thuật' }); await h.wait(800); },
       marks: [
         { at: 'label:has-text("Đội ngũ (Team)")', label: 'Phạm vi: một đội', place: 'below' },
         { at: 'role=dialog >> select >> nth=-1', label: 'Chọn đúng đội', place: 'below' },

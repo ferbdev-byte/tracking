@@ -43,7 +43,7 @@
           "Bốn nút biểu tượng ở cuối dòng: hồ sơ nhân viên (khung 3), đổi mật khẩu (khung 4), khóa/mở khóa tài khoản (khung 5), xóa tài khoản (khung 6).",
           "Mọi nút đều hỏi xác nhận trước khi lưu. Đọc kỹ tên người trong hộp xác nhận."
         ],
-        "check": "Khóa tài khoản (trạng thái DISABLED) là cách an toàn khi nhân viên nghỉ việc: dữ liệu vẫn còn. Xóa tài khoản không hoàn tác được."
+        "check": "Khóa tài khoản (trạng thái Đã vô hiệu hóa) là cách an toàn khi nhân viên nghỉ việc: dữ liệu vẫn còn. Xóa tài khoản không hoàn tác được."
       },
       {
         "title": "Đổi phòng ban và đội nhóm",
@@ -52,7 +52,7 @@
         "width": 1280,
         "height": 800,
         "actions": [
-          "Bấm Đổi phòng/đội ở dòng của người cần chuyển. Hộp nhỏ mở ngay tại dòng đó (khung 1).",
+          "Bấm Đổi phòng/đội ở dòng của người cần chuyển. Ngăn Phòng ban & đội nhóm mở ra bên phải (khung 1).",
           "Chọn Phòng ban, rồi chọn Đội nhóm thuộc phòng đó. Chọn Chưa gán đội nếu người này không thuộc đội nào.",
           "Bấm Lưu phòng/đội. Bấm Hủy để giữ nguyên."
         ],
@@ -68,7 +68,7 @@
         "title": "Ai được làm gì?",
         "image": "/guides/accounts/05-ma-tran-quyen.png",
         "alt": "Tab Ma trận quyền: bảng tính năng theo nhóm, mỗi cột là một vai trò SUPER ADMIN, ADMIN, MANAGER, IT DEVOPS, EMPLOYEE.",
-        "width": 1280,
+        "width": 1440,
         "height": 800,
         "actions": [
           "Bấm tab Ma trận quyền (khung 1).",
