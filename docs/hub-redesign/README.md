@@ -69,7 +69,16 @@ Phần lớn giao diện đọc màu từ token trong `apps/web-admin/src/app/ca
 
 Vercel: promote deployment trước đó. Code: revert commit này (chỉ CSS, màu trong vài file TSX và icon).
 
+## Ảnh hướng dẫn (đợt 8, cùng ngày)
+
+- Chụp lại toàn bộ **82 ảnh** của nút "Xem hướng dẫn bằng hình ảnh" ở 9 khu (Bảng điều khiển, Thư viện ảnh, Kế toán, Công & Lương, Đơn nghỉ phép, Báo cáo, Phòng ban & Đội nhóm, Tài khoản, Nhật ký) trên giao diện mới, rồi tạo lại 9 bản tải về (.html). Tên file giữ nguyên.
+- 15 ảnh đổi kích thước vì bố cục mới không còn vừa khung 1280×800 (cột mục Kế toán, bản đồ bên trái của Bảng điều khiển, thanh bước của kỳ lương); `width`/`height` trong file nội dung đã cập nhật theo.
+- Chương Kế toán: ảnh cũ chụp giao diện trước 07/11 (thanh tab ngang, trang Tổng quan, ngăn lập hồ sơ 4 bước) nên không chụp lại y nguyên được. Ảnh mới chụp màn hình hiện tại (Hôm nay, Thu chi, các trang trong Tiền công ty và Thiết lập) và phần chữ từng bước được sửa cho khớp ảnh; số chương, số bước và tên file không đổi. Chữ "co-founder" trong hướng dẫn đổi thành "người cấp tiền".
+- Cách chụp lại: xem đầu file `scripts/visual-guides/capture.cjs`. Hai điểm mới: DB thử nghiệm phải dựng từ migration, và ảnh Bảng điều khiển / Thư viện ảnh chỉ có dữ liệu trong khung giờ GPS nên có `scripts/visual-guides/fake-clock.cjs` để chụp ngoài giờ.
+- Màn hình Kế toán có thể được rút gọn sau khi kế toán mới trả lời 5 câu hỏi của chủ; khi đó cần chụp lại chương Kế toán.
+
 ## Chưa làm
 
-- Các ảnh hướng dẫn trong `public/guides` vẫn là giao diện cũ.
+- 22 video hướng dẫn trong `public/guides/videos` (11 bài, mỗi bài một file .webm và một ảnh bìa) vẫn quay trên giao diện cũ.
+- Đầu hộp hướng dẫn và bản tải về (.html) vẫn ghi tên cũ "FIELDPULSE"; tiêu đề trong bản tải về vẫn màu navy `#16295A` (mẫu trong `scripts/visual-guides/generate-offline.cjs`).
 - App di động và email không đổi.
