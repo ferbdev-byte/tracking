@@ -100,6 +100,8 @@ assert.ok(M.doneTotal <= 800, `once the first screen is drawn the launch picture
 assert.match(introSrc, /const tick = \(\) => \{ left -= 1; if \(left <= 0\) setDrawn\(true\); else frame = requestAnimationFrame\(tick\); \};/, 'the last move waits until the screen draws again after the first screen is mounted');
 assert.ok(Intro.LAUNCH_SETTLE_FRAMES >= 2 && Intro.LAUNCH_SETTLE_FRAMES <= 6);
 assert.match(introSrc, /const finishing = ready && drawn && held;/);
+assert.match(introSrc, /if \(!ready\) return;\s*const timer = setTimeout\(leave, LAUNCH_GIVE_UP_MS\);\s*return \(\) => clearTimeout\(timer\);/, 'last resort: the picture leaves on a plain timer even if no frame or animation ever comes');
+assert.ok(Intro.LAUNCH_GIVE_UP_MS >= LogoMotion.LOGO_MOTION.doneTotal + 2000 && Intro.LAUNCH_GIVE_UP_MS <= 8000, 'the last resort stays out of the way of a normal start and is still short');
 assert.match(introSrc, /<LogoMotion size=\{LAUNCH_MARK_SIZE\} play=\{finishing \? 'done' : 'wait'\} timeline=\{line\} onSettled=\{finishing \? leave : undefined\} \/>/, 'the picture fades on the mark\'s own timeline');
 assert.match(introSrc, /line\.interpolate\(\{ inputRange: \[LOGO_MOTION\.leaveFrom, 1\], outputRange: \[0, 1\], extrapolate: 'clamp' \}\)/);
 assert.ok(theme.motion.durations.livePulse >= 2400 && theme.motion.durations.livePulse <= 4000, 'the resting ring keeps the live-sign rhythm');

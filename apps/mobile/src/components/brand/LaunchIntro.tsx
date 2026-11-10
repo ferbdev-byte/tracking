@@ -8,6 +8,8 @@ import { launchPictureLeaving, launchPictureShown } from './launchState';
 export const LAUNCH_MIN_MS = 600;
 /** Frames the screen must draw after the first screen is mounted before the mark plays its last move. */
 export const LAUNCH_SETTLE_FRAMES = 4;
+/** Last resort: this long after the app is ready the picture leaves, whatever became of the frames or of the last move. */
+export const LAUNCH_GIVE_UP_MS = 5000;
 /** The ink disc the mark sits on; app.config.js gives the system splash image the same width, so one hands over to the other. */
 export const LAUNCH_DISC_SIZE = 112;
 /** Size of the mark inside the disc (scripts/generate-mobile-brand.cjs draws the splash image in the same proportion). */
@@ -55,6 +57,13 @@ export default function LaunchIntro({ ready, onShown, onDone }: { ready: boolean
     return () => cancelAnimationFrame(frame);
   }, [ready]);
   const finishing = ready && drawn && held;
+  // The picture covers the whole app, so it can never be left up: if the frames or the last move do not come, it still
+  // leaves, and the app (clocking in above all) can be used.
+  useEffect(() => {
+    if (!ready) return;
+    const timer = setTimeout(leave, LAUNCH_GIVE_UP_MS);
+    return () => clearTimeout(timer);
+  }, [ready, leave]);
   // Entrances on the first screen (the mark on Đăng nhập) wait for this picture: they start so that the dragon sweeps
   // in just as the picture begins to clear. Unmounting releases them too, so nothing can be left waiting.
   useEffect(() => { launchPictureShown(); return launchPictureLeaving; }, []);
