@@ -200,7 +200,7 @@ export async function describe(tx: DB, actor: Actor, id: string, input: any) {
 // Accent-insensitive search without a database extension: fold Vietnamese letters to ASCII on both sides.
 const FOLD_FROM = "àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ";
 const FOLD_TO = "aaaaaaaaaaaaaaaaaeeeeeeeeeeeiiiiiooooooooooooooooouuuuuuuuuuuyyyyyd";
-const fold = (column: Prisma.Sql) => Prisma.sql`translate(lower(${column}),${FOLD_FROM},${FOLD_TO})`;
+export const fold = (column: Prisma.Sql) => Prisma.sql`translate(lower(${column}),${FOLD_FROM},${FOLD_TO})`;
 export const LIBRARY_PAGE = 50;
 
 /**
@@ -332,7 +332,7 @@ const KIND_LABELS: Record<Kind, string> = {
 };
 
 /** The search words folded the way the database side is folded (lower case, Vietnamese letters to ASCII). */
-function normalizeWords(s: string) {
+export function normalizeWords(s: string) {
   return s.normalize("NFC").toLowerCase().split("").map((ch) => { const i = FOLD_FROM.indexOf(ch); return i >= 0 ? FOLD_TO[i] : ch; }).join("");
 }
 

@@ -199,10 +199,16 @@ router.get(
       !Object.prototype.hasOwnProperty.call(filters, filter)
     )
       throw new AccountingError("Bộ lọc không hợp lệ.", 400);
+    // Search as the accountant types it (11/11/2026): without accents and in any case (the document store's folding, no database
+    // extension), by the slip or transaction number of one of the record's money lines, or by the exact amount ("350.000").
     const search = text(String(req.query.search || ""), 100, false),
-      pattern = `%${search.replace(/[\\%_]/g, "\\$&")}%`;
+      like = `%${files.normalizeWords(search).replace(/[\\%_]/g, "\\$&")}%`,
+      digits = search.replace(/[.,\s]/g, ""),
+      amount = /^\d{1,15}$/.test(digits) ? BigInt(digits) : null;
+    const found = Prisma.sql`(${files.fold(Prisma.sql`"title"`)} LIKE ${like} OR ${files.fold(Prisma.sql`"party"`)} LIKE ${like} OR ${files.fold(Prisma.sql`"workplace"`)} LIKE ${like}
+      OR EXISTS (SELECT 1 FROM "AccountingMovement" sm WHERE sm."entryId"=rows."id" AND sm."organizationId"=rows."organizationId" AND ${files.fold(Prisma.sql`sm."reference"`)} LIKE ${like})${amount === null ? Prisma.empty : Prisma.sql` OR "amount"=${amount}`})`;
     const data = await prisma.$queryRaw<any[]>(
-      Prisma.sql`WITH rows AS (${overview(actor(req).organizationId)}) SELECT * FROM rows WHERE (${modules[module]}) AND (${filters[filter]}) AND ("title" ILIKE ${pattern} OR "party" ILIKE ${pattern} OR "workplace" ILIKE ${pattern}) ORDER BY "updatedAt" DESC,"id" LIMIT 51 OFFSET ${page * 50}`,
+      Prisma.sql`WITH rows AS (${overview(actor(req).organizationId)}) SELECT * FROM rows WHERE (${modules[module]}) AND (${filters[filter]}) AND ${found} ORDER BY "updatedAt" DESC,"id" LIMIT 51 OFFSET ${page * 50}`,
     );
     return res.json(
       serialize({
