@@ -162,6 +162,7 @@ Nghĩa là muốn "tất cả làm trên hub" thì bước khai tài khoản (đ
 
 ## 6. Việc còn lại sau đợt rà soát
 
-- Mục 4.2 (thiếu so với nghề) và 4.3 (chữ khó hiểu): chưa làm. Nên đưa kế toán mới xem 4.2 trước khi làm.
+- Mục 4.3 (chữ khó hiểu): đã sửa ngày 11/11/2026, xem `BAO-CAO-SUA-MUC-4-3.md` (còn hai điểm chưa làm, ghi trong báo cáo đó).
+- Mục 4.2 (thiếu so với nghề): chưa làm. Nên đưa kế toán mới xem trước khi làm.
 - Mục 4.4: chờ chủ quyết.
 - Trang gửi kế toán mới (tài liệu riêng của chủ) đang hỏi 5 câu mà chủ đã trả lời là "tất cả làm trên hub", nên cần viết lại trước khi gửi.
