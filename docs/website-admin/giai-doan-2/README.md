@@ -47,6 +47,6 @@ Ngày 10/11/2026. Thuộc đề xuất [DE-XUAT-TRACKING-LAM-ADMIN-CHO-WEB-BAOLO
 | 6 | Làm mới trang | Bằng cache 5 phút của web, không gọi từ tracking sang web | Đơn giản hơn, không cần thêm bí mật chung; đúng tiêu chí "vài phút" |
 | 7 | Nội dung bài là MDX | Chỉ SUPER_ADMIN sửa được (như trước, chỉ admin web sửa được). Web hiển thị bằng `next-mdx-remote` nên **đừng dán mã lạ** vào bài | Rủi ro cũ, chưa tăng thêm |
 
-## 4. Phát hiện bảo mật mới trên Supabase của web (chưa vá, chờ chủ đồng ý)
+## 4. Phát hiện bảo mật mới trên Supabase của web (**đã vá bảng `contacts` ngày 10/11 theo lệnh của chủ; kiểm lại: vai `anon` đọc 0 dòng**)
 
 Xem [01-va-quyen-doc-contacts-supabase-cua-web.sql](01-va-quyen-doc-contacts-supabase-cua-web.sql). Tóm tắt: bảng `contacts` cho **bất kỳ ai cầm khóa công khai** đọc toàn bộ yêu cầu của khách (họ tên, điện thoại, email, nội dung). Mình đã kiểm bằng vai `anon` và thấy đọc được 3/3 dòng. Hiện cả 3 là yêu cầu thử của mình; từ nay là dữ liệu khách thật. Câu vá 3 dòng, có sẵn câu kiểm và cách quay lại. Các chính sách rộng khác nằm ở bảng rỗng hoặc bảng sẽ bị bỏ ở giai đoạn 4 (`destruction_tracking` cho đọc công khai toàn bộ, `view` cho vai ẩn danh sửa số đếm, `admin_notifications` và `blog_comments` cho mọi tài khoản đăng nhập). Bộ nhớ ghi lại để xử lý ở giai đoạn 3 và 4.

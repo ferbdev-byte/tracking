@@ -1,5 +1,7 @@
 -- =====================================================================================================================
--- GIAI ĐOẠN 2 · VÁ QUYỀN ĐỌC BẢNG contacts TRÊN SUPABASE CỦA WEB baolongscrap.vn   (CHƯA CHẠY: chờ chủ đồng ý)
+-- GIAI ĐOẠN 2 · VÁ QUYỀN ĐỌC BẢNG contacts TRÊN SUPABASE CỦA WEB baolongscrap.vn
+-- ĐÃ CHẠY ngày 10/11/2026 theo lệnh của chủ ("Chạy câu vá"). Kiểm sau khi chạy: vai anon đọc được 0 dòng (trước đó 3);
+-- bảng còn hai chính sách: "Admins can read contacts" (SELECT, authenticated, vai admin) và "Allow public insert contacts" (INSERT, giữ nguyên).
 --
 -- VẤN ĐỀ (đã kiểm 10/11/2026 bằng vai anon, không đọc dữ liệu thật):
 --   bảng public.contacts có chính sách "Allow read contacts" (SELECT, vai public, điều kiện true).
