@@ -1749,14 +1749,27 @@ export default function AccountingWorkspace() {
                 entryId={e.id}
                 version={Number(action.payload.version)}
                 expected={e.remaining}
-                onRead={(fields, version) => {
+                incoming={["INCOME", "RECEIVABLE"].includes(e.kind)}
+                onRead={(fields, version, doc) => {
                   setAction((current) =>
                     current && {
                       ...current,
                       payload: { ...current.payload, ...fields, version },
                     },
                   );
-                  void openDetail(e.id, detailTab);
+                  // Không gọi openDetail: nó chuyển về màn chi tiết và đóng form ghi tiền.
+                  setDetail(
+                    (d) =>
+                      d && {
+                        ...d,
+                        entry: {
+                          ...d.entry,
+                          version,
+                          documents: d.entry.documents + 1,
+                        },
+                        documents: [...d.documents, doc],
+                      },
+                  );
                 }}
               />
             )}
