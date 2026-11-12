@@ -15,3 +15,7 @@ services:
         sync: false
       - key: SUPABASE_SERVICE_ROLE_KEY
         sync: false
+      - key: HUB_READ_TOKEN
+        sync: false
+      - key: HUB_ORG_ID
+        sync: false

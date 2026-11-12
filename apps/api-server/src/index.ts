@@ -77,6 +77,10 @@ app.use('/api/v1/bank-webhooks', bankWebhookRouter);
 import publicSiteRouter from './routes/publicSite';
 app.use('/api/v1/public/site', publicSiteRouter);
 
+// 2.7 Operations hub (read-only counts of waiting accounting work): its own key (HUB_READ_TOKEN), so it precedes authenticate; off until the key is set
+import hubAccountingRouter from './routes/hubAccounting';
+app.use('/api/v1/hub/accounting', hubAccountingRouter);
+
 // 2.9 Nén phản hồi (gzip/brotli khi trình duyệt hỗ trợ): dữ liệu JSON nhẹ đi 3–9 lần trên mạng di động.
 //     Ngưỡng 1 KB (gói nhỏ không đáng nén); bỏ qua luồng sự kiện (text/event-stream) để không bị giữ đệm.
 app.use(compression({ threshold: 1024, filter: (req, res) => String(res.getHeader('Content-Type') || '').includes('text/event-stream') ? false : compression.filter(req, res) }));
