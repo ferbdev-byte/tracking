@@ -73,7 +73,7 @@ router.put('/accounts/:id/reset-password', requirePermission('users.manage'), re
 router.delete('/accounts/:id', requirePermission('users.manage'), deleteAccount);
 router.put('/accounts/:id/profile', requirePermission('users.manage'), updateProfile);
 router.put('/accounts/:id/tracking-without-shift', requirePermission('users.manage'), updateTrackingWithoutShift);
-router.post('/accounts/:id/avatar', upload.single('avatar'), requirePermission('users.manage'), uploadAvatarController);
+router.post('/accounts/:id/avatar', requirePermission('users.manage'), upload.single('avatar'), uploadAvatarController);
 
 // Exempt Days Off (Admin view/edit for exempt users)
 import { getAdminUserExemptDays, createAdminUserExemptDay, deleteAdminUserExemptDay } from '../controllers/exemptDays';
