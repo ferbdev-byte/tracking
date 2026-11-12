@@ -1,0 +1,79 @@
+import { Router, type Response } from "express";
+import rateLimit from "express-rate-limit";
+import { createHash, timingSafeEqual } from "crypto";
+import { prisma } from "../db";
+import { logUnexpected, requestLine } from "../utils/safeErrorLog";
+import { taskQueue } from "./accounting";
+
+/**
+ * Read-only gate for the operations hub: how many accounting items wait in the WHOLE organisation, per group. Mounted before
+ * `authenticate`, like the public website API: the caller is a server holding HUB_READ_TOKEN, not a logged-in person. The answer
+ * carries a group's id, its title and a number; never an amount, a name, a record code or a line. Nothing is written.
+ * Off (404 for every call) until HUB_READ_TOKEN is set to at least 32 characters.
+ */
+const router = Router();
+const sha = (value: string) => createHash("sha256").update(value).digest();
+const notFound = (res: Response) => res.status(404).json({ error: "Không tìm thấy." });
+/** Groups that only mean something to one person: their own returned records, their drafts, the requests they sent. */
+const PERSONAL = new Set(["RETURNED", "DRAFT", "PAYROLL_ADJUSTMENT_WAITING"]);
+
+/** Totals only. A group whose read failed (or that the task list itself skipped) is left out; the others still answer. */
+export async function countGroups(pending: Awaited<ReturnType<typeof taskQueue>>) {
+  const settled = await Promise.allSettled(pending.map((p) => p[3]));
+  return pending.flatMap(([id, title], i) => {
+    const r = settled[i];
+    if (PERSONAL.has(id)) return [];
+    // the error code only: the message of a database error can quote row values
+    if (r.status === "rejected") console.error(`[hub/accounting] group '${id}' skipped:`, /^[A-Za-z0-9_]{1,24}$/.test(String(r.reason?.code)) ? r.reason.code : "error");
+    return r.status === "fulfilled" && r.value ? [{ id, title, total: r.value.total }] : [];
+  });
+}
+
+router.use((req, res, next) => {
+  const start = Date.now();
+  res.setHeader("Cache-Control", "no-store");
+  // route pattern only: never the query string, never a header
+  res.on("finish", () => console.log(requestLine(req, res.statusCode, Date.now() - start)));
+  next();
+});
+
+router.use((_req, res, next) => ((process.env.HUB_READ_TOKEN ?? "").length < 32 ? notFound(res) : next()));
+
+// Trying wrong keys is cheap, so a client that keeps failing is slowed down. Successful calls do not count.
+router.use(
+  rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 100,
+    skipSuccessfulRequests: true,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: "Quá nhiều yêu cầu. Vui lòng thử lại sau.", code: "RATE_LIMIT" },
+  }),
+);
+
+router.use((req, res, next) => {
+  const given = /^Bearer (.+)$/.exec(req.header("authorization") ?? "")?.[1] ?? "";
+  // hashed first: timingSafeEqual needs equal lengths, and the length of the key must not leak either
+  if (!timingSafeEqual(sha(given), sha(process.env.HUB_READ_TOKEN!))) return res.status(401).json({ error: "Khóa không hợp lệ.", code: "HUB_KEY_INVALID" });
+  next();
+});
+
+router.get("/", async (req, res) => {
+  try {
+    // HUB_ORG_ID names the organisation; without it the answer is only given when the database holds exactly one
+    const wanted = process.env.HUB_ORG_ID || null;
+    const orgs = await prisma.$queryRaw<{ id: string }[]>`SELECT "id" FROM "Organization" WHERE ${wanted}::text IS NULL OR "id"=${wanted} LIMIT 2`;
+    if (orgs.length !== 1) return notFound(res);
+    // nobody's own records are left out ("" is no user's id) and every group is asked for, as the SUPER_ADMIN's list does
+    const groups = await countGroups(await taskQueue("", orgs[0].id, "SUPER_ADMIN"));
+    return res.json({ v: 1, at: new Date().toISOString(), groups });
+  } catch (error) {
+    logUnexpected("hub", req, error);
+    return res.status(503).json({ error: "Chưa xác nhận xử lý. Vui lòng thử lại." });
+  }
+});
+
+// GET only, and nothing falls through to the logged-in API behind this gate
+router.use((_req, res) => notFound(res));
+
+export default router;

@@ -287,38 +287,11 @@ async function optionalGroup<T>(name: string, run: () => Promise<T>): Promise<T 
     return null;
   }
 }
-router.get(
-  "/tasks",
-  safe(async (req, res) => {
-    const me = actor(req).id,
-      org = actor(req).organizationId,
-      role = actor(req).role;
-    const groups: Array<{ id: string; title: string; hint: string; owner: string; total: number; items: any[] }> = [];
-    // Who is expected to act next, as a ROLE/duty (never a named person we cannot know): taken from the current rules.
-    const OWNER: Record<string, string> = {
-      REVIEW: "Người duyệt (khác người lập)",
-      ENTRY_ADJUSTMENT: "Người duyệt (khác người yêu cầu)",
-      PAYROLL_ADJUSTMENT_REVIEW: "SUPER_ADMIN",
-      PAYROLL_ADJUSTMENT_WAITING: "SUPER_ADMIN",
-      RETURNED: "Người lập (bạn)",
-      PAYMENT: "Người ghi nhận thu/chi",
-      DEBT_DUE: "Người theo dõi công nợ",
-      SETTLEMENT: "Người quyết toán tạm ứng",
-      BANK_UNMATCHED: "Người đối soát",
-      DRAFT: "Người lập (bạn)",
-      IMPORT_STATEMENT: "SUPER_ADMIN",
-      FUNDING_CONFIRM: "SUPER_ADMIN",
-      BANK_UNCLASSIFIED: "SUPER_ADMIN",
-      BANK_TO_BOOK: "SUPER_ADMIN",
-      BANK_NOT_ON_STATEMENT: "SUPER_ADMIN",
-      MISSING_DOCUMENT: "Người lập hồ sơ",
-      PAPER_EXPIRING: "Người giữ giấy tờ",
-      CONTRACT_ENDING: "Người theo dõi hợp đồng",
-    };
-    const add = (id: string, title: string, hint: string, g: { total: number; items: any[] } | null) => {
-      if (g && g.total > 0) groups.push({ id, title, hint, owner: OWNER[id] ?? "", total: g.total, items: g.items });
-    };
-
+/**
+ * The groups of "Việc của tôi" as one person sees them, every read already started. The hub gate (routes/hubAccounting.ts) runs
+ * the same reads for the whole organisation and keeps the totals only, so the two can never count differently.
+ */
+export async function taskQueue(me: string, org: string, role: string) {
     // Every group is an independent read: start them all, then add them in the fixed order below (one wave of round trips, not ten).
     const pending: Array<[string, string, string, Promise<{ total: number; items: any[] } | null>]> = [];
     const queue = (id: string, title: string, hint: string, g: Promise<{ total: number; items: any[] } | null>) => { pending.push([id, title, hint, g]); };
@@ -461,6 +434,41 @@ router.get(
     queue("DRAFT", "Bản nháp chưa ghi nhận", "Hồ sơ bạn đã lưu nháp, chưa đưa vào sổ (hồ sơ lương: chưa gửi duyệt).",
       entryGroup(org, Prisma.sql`"status"='DRAFT' AND "createdBy"=${me}`, Prisma.sql`"updatedAt" DESC,"id"`, "Tiếp tục"));
 
+    return pending;
+}
+router.get(
+  "/tasks",
+  safe(async (req, res) => {
+    const me = actor(req).id,
+      org = actor(req).organizationId,
+      role = actor(req).role;
+    const groups: Array<{ id: string; title: string; hint: string; owner: string; total: number; items: any[] }> = [];
+    // Who is expected to act next, as a ROLE/duty (never a named person we cannot know): taken from the current rules.
+    const OWNER: Record<string, string> = {
+      REVIEW: "Người duyệt (khác người lập)",
+      ENTRY_ADJUSTMENT: "Người duyệt (khác người yêu cầu)",
+      PAYROLL_ADJUSTMENT_REVIEW: "SUPER_ADMIN",
+      PAYROLL_ADJUSTMENT_WAITING: "SUPER_ADMIN",
+      RETURNED: "Người lập (bạn)",
+      PAYMENT: "Người ghi nhận thu/chi",
+      DEBT_DUE: "Người theo dõi công nợ",
+      SETTLEMENT: "Người quyết toán tạm ứng",
+      BANK_UNMATCHED: "Người đối soát",
+      DRAFT: "Người lập (bạn)",
+      IMPORT_STATEMENT: "SUPER_ADMIN",
+      FUNDING_CONFIRM: "SUPER_ADMIN",
+      BANK_UNCLASSIFIED: "SUPER_ADMIN",
+      BANK_TO_BOOK: "SUPER_ADMIN",
+      BANK_NOT_ON_STATEMENT: "SUPER_ADMIN",
+      MISSING_DOCUMENT: "Người lập hồ sơ",
+      PAPER_EXPIRING: "Người giữ giấy tờ",
+      CONTRACT_ENDING: "Người theo dõi hợp đồng",
+    };
+    const add = (id: string, title: string, hint: string, g: { total: number; items: any[] } | null) => {
+      if (g && g.total > 0) groups.push({ id, title, hint, owner: OWNER[id] ?? "", total: g.total, items: g.items });
+    };
+
+    const pending = await taskQueue(me, org, role);
     const results = await Promise.all(pending.map((p) => p[3]));
     pending.forEach(([id, title, hint], i) => add(id, title, hint, results[i]));
     // The order a person works in (spec 34 §4): what only the owner decides first, then statement → classify → book → documents → money still to pay.
