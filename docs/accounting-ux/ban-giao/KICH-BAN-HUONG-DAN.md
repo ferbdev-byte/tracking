@@ -6,7 +6,7 @@ Nguồn: code trên `main` (3b41b1be), báo cáo rà soát vai kế toán ngày 
 
 **Đã rà trên trang thật** tối 15/11, sau khi chủ đăng nhập (tài khoản chủ công ty, chỉ mở xem, không bấm nút ghi nào): Hôm nay, Thu chi, Ứng tiền, Giấy tờ, Biến động ACB, Thiết lập, Hướng dẫn. Cả bảy màn mở được, không có lỗi trên trình duyệt. Điều thấy được:
 
-- **Còn một hồ sơ cũ:** khoản chi "Hàng" 3.500.000 đ lập ngày 09/11, không có đối tượng, chưa có chứng từ, trạng thái "Đã ghi nhận · Chưa chi". Nó đang hiện ở "Việc cần xử lý" và ở danh sách thiếu chứng từ. Hồ sơ này không xóa được: hoặc dùng luôn làm ví dụ cho nút "Ghi đã chi" và "Gắn chứng từ" nếu là khoản thật, hoặc nói trước với kế toán đó là khoản thử.
+- **Dữ liệu thử đã xóa** lúc 22:40 ngày 15/11 theo yêu cầu của chủ: khoản chi "Hàng" 3.500.000 đ (lập 09/11) cùng 2 dòng lịch sử và 1 thông báo, và bảng công nháp Tháng 9/2026 (1 phiếu lương nháp, 3 dòng chi tiết). Bản chụp nội dung nằm trong nhật ký hệ thống (AuditLog, hành động TEST_DATA_PURGED). Sau khi xóa, Hôm nay không còn việc chờ và Thu chi ghi "Chưa có hồ sơ nào trong tháng 11/2026".
 - **Tài khoản vai Kế toán** đang có tên hiển thị "Kế Toán", mã NV123123: trông như tài khoản tạm, nên đổi tên theo người thật trước buổi mai.
 - **Thiết lập:** "Chưa có tài khoản nào". Thẻ Biến động ACB vì vậy chỉ hiện lời nhắc khai tài khoản.
 - **Lưu trữ chứng từ:** chưa nối Google Drive, tệp lưu trong database, tối đa 5 MB mỗi tệp.
@@ -14,7 +14,7 @@ Nguồn: code trên `main` (3b41b1be), báo cáo rà soát vai kế toán ngày 
 
 ## 1. Việc phải làm TRƯỚC buổi hướng dẫn (khoảng 15 phút, tài khoản chủ công ty)
 
-Trên production hiện có: 0 tài khoản tiền, 0 đối tượng, 1 hồ sơ đã ghi, 1 người dùng vai Kế toán.
+Trên production hiện có: 0 tài khoản tiền, 0 đối tượng, 0 hồ sơ (trang trắng), 1 người dùng vai Kế toán.
 
 1. **Khai tài khoản tiền** ở Kế toán › Thiết lập. Chưa khai thì kế toán chỉ ghi được tiền mặt, không ghi được chuyển khoản. Kế toán › Hướng dẫn có sẵn 5 video cho đúng việc này (thêm tài khoản ACB của kế toán 0:53, thêm tài khoản người cấp tiền, giao người giữ, khai số dư đầu, đối chiếu tuần).
    - Khai quỹ tiền mặt công ty và số tiền mặt đầu kỳ ("Khai tiền mặt đầu kỳ").
