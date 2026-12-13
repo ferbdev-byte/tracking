@@ -17,5 +17,7 @@ services:
         sync: false
       - key: HUB_READ_TOKEN
         sync: false
+      - key: HUB_WRITE_TOKEN
+        sync: false
       - key: HUB_ORG_ID
         sync: false
