@@ -4,9 +4,10 @@ import DeveloperRouteBoundary from './DeveloperRouteBoundary';
 import { useEffect, useSyncExternalStore } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { isAuthenticated } from '../lib/auth';
+import { PUNCH_TOKEN_KEY } from '../lib/chamCong';
 
-// Routes that don't need auth or sidebar
-const PUBLIC_ROUTES = ['/login'];
+// Routes that don't need auth or sidebar (/cham-cong: the staff punch clock, with its own login in lib/chamCong)
+const PUBLIC_ROUTES = ['/login', '/cham-cong', '/cham-cong/huong-dan'];
 
 import { useControlMotion } from '@/hooks/useControlMotion';
 import { CalmRail } from './calm/CalmRail';
@@ -47,7 +48,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!isPublic && isClient && !isAuthed) {
-      router.replace('/login');
+      // A home-screen icon opens "/" (the site manifest's start_url): staff signed in at /cham-cong go back there.
+      router.replace(localStorage.getItem(PUNCH_TOKEN_KEY) ? '/cham-cong' : '/login');
     }
   }, [isPublic, isClient, isAuthed, router]);
 

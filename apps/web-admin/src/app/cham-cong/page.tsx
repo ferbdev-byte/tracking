@@ -1,0 +1,233 @@
+'use client';
+
+import Link from 'next/link';
+import { useCallback, useEffect, useState } from 'react';
+import {
+  DEVICE_LABEL, NO_FIX, PENDING_KEY, PUNCH_LABEL, PUNCH_PATH, PUNCH_TOKEN_KEY, actionsFor, clockText, outcomeOf, pendingFor, punchBody, refusalText,
+  type PendingPunch, type PunchKind, type ShiftNow,
+} from '../../lib/chamCong';
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+
+interface Me { id: string; fullName?: string | null; username: string }
+type Notice = { tone: 'ok' | 'warn' | 'bad'; text: string; guide?: boolean } | null;
+
+/** fetch with a timeout that older iPhones understand (no AbortSignal.timeout); null status = no answer. */
+async function call(path: string, init: RequestInit, token?: string | null): Promise<{ status: number | null; body: any }> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 15000);
+  try {
+    const res = await fetch(`${API_URL}${path}`, {
+      ...init,
+      signal: ctrl.signal,
+      headers: { 'Content-Type': 'application/json', 'X-Device-Label': DEVICE_LABEL, ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    });
+    return { status: res.status, body: await res.json().catch(() => null) };
+  } catch {
+    return { status: null, body: null };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** The place at the moment of the press. 'denied' blocks the punch (as in the app); no fix sends the punch without a place. */
+function placeNow(): Promise<{ latitude: number; longitude: number; accuracy: number } | 'denied' | null> {
+  return new Promise((resolve) => {
+    if (!navigator.geolocation) return resolve(null);
+    navigator.geolocation.getCurrentPosition(
+      (p) => resolve({ latitude: p.coords.latitude, longitude: p.coords.longitude, accuracy: p.coords.accuracy }),
+      (e) => resolve(e.code === e.PERMISSION_DENIED ? 'denied' : null),
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 },
+    );
+  });
+}
+
+function shiftLine(shift: ShiftNow | null): string {
+  if (!shift) return 'Hôm nay bạn chưa vào ca.';
+  const from = `Vào ca lúc ${clockText(shift.startTime)}${shift.isLate ? ' (vào trễ)' : ''}.`;
+  if (shift.status === 'ON_BREAK') return `${from} Đang nghỉ trưa.`;
+  if (shift.status === 'OVERTIME') return `${from} Đang tăng ca.`;
+  return `${from} Đang làm việc.`;
+}
+
+export default function ChamCongPage() {
+  const [token, setTokenState] = useState<string | null>(null);
+  const [ready, setReady] = useState(false);
+  const [me, setMe] = useState<Me | null>(null);
+  const [shift, setShift] = useState<ShiftNow | null>(null);
+  const [pending, setPending] = useState<PendingPunch | null>(null);
+  const [busy, setBusy] = useState('');
+  const [notice, setNotice] = useState<Notice>(null);
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+
+  const signOut = useCallback((text?: string) => {
+    localStorage.removeItem(PUNCH_TOKEN_KEY);
+    setTokenState(null);
+    setMe(null);
+    setShift(null);
+    setNotice(text ? { tone: 'warn', text } : null);
+  }, []);
+
+  const load = useCallback(async (t: string) => {
+    const [meRes, shiftRes] = await Promise.all([call('/api/v1/auth/me', {}, t), call('/api/v1/attendance/current', {}, t)]);
+    if (meRes.status === 401 || shiftRes.status === 401) return signOut('Phiên đăng nhập đã hết. Đăng nhập lại để chấm công.');
+    if (meRes.status !== 200 || shiftRes.status !== 200) {
+      setNotice({ tone: 'warn', text: 'Không tải được trạng thái ca. Kiểm tra mạng rồi bấm Tải lại.' });
+      return;
+    }
+    setMe(meRes.body.user);
+    setShift(shiftRes.body.data);
+    setPending(pendingFor(localStorage.getItem(PENDING_KEY), meRes.body.user.id));
+  }, [signOut]);
+
+  const send = useCallback(async (p: PendingPunch, t: string) => {
+    setBusy('Đang gửi...');
+    const res = await call(PUNCH_PATH[p.kind], { method: 'POST', body: JSON.stringify(punchBody(p)) }, t);
+    setBusy('');
+    const outcome = outcomeOf(res.status);
+    if (outcome === 'retry') {
+      setNotice({ tone: 'warn', text: `Chưa gửi được vì mất mạng. Lượt ${PUNCH_LABEL[p.kind]} lúc ${clockText(p.deviceTime)} vẫn giữ trên máy. Có mạng thì bấm Gửi lại.` });
+      return;
+    }
+    if (outcome === 'signed-out') return signOut('Phiên đăng nhập đã hết. Đăng nhập lại, lượt chấm công đang chờ sẽ được gửi lại.');
+    localStorage.removeItem(PENDING_KEY);
+    setPending(null);
+    if (outcome === 'done') {
+      const noPlace = p.kind !== 'resume' && p.accuracy === NO_FIX.accuracy;
+      setNotice({ tone: 'ok', text: `Đã ${PUNCH_LABEL[p.kind].toLowerCase()} lúc ${clockText(p.deviceTime)}.${noPlace ? ' Máy chưa lấy được vị trí, quản lý sẽ thấy lượt này không có vị trí.' : ''}` });
+    } else {
+      setNotice({ tone: 'bad', text: refusalText(res.body) });
+    }
+    await load(t);
+  }, [load, signOut]);
+
+  useEffect(() => {
+    const t = localStorage.getItem(PUNCH_TOKEN_KEY);
+    setTokenState(t);
+    setReady(true);
+    if (t) void load(t);
+  }, [load]);
+
+  // Back online: send the kept punch without waiting for a press.
+  useEffect(() => {
+    if (!pending || !token) return;
+    const retry = () => { void send(pending, token); };
+    window.addEventListener('online', retry);
+    return () => window.removeEventListener('online', retry);
+  }, [pending, token, send]);
+
+  async function signIn(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy('Đang đăng nhập...');
+    setNotice(null);
+    const res = await call('/api/v1/auth/login', { method: 'POST', body: JSON.stringify({ username: username.trim(), password }) });
+    setBusy('');
+    if (res.status === 200 && res.body?.token) {
+      localStorage.setItem(PUNCH_TOKEN_KEY, res.body.token);
+      setTokenState(res.body.token);
+      setPassword('');
+      await load(res.body.token);
+      return;
+    }
+    const text = res.status === null ? 'Không kết nối được. Kiểm tra mạng rồi thử lại.'
+      : res.status === 401 ? 'Sai tên đăng nhập hoặc mật khẩu.'
+      : res.status === 403 ? 'Tài khoản đã bị khóa. Báo quản lý.'
+      : res.status === 429 ? 'Nhập sai nhiều lần. Chờ ít phút rồi thử lại.'
+      : res.status === 400 ? (res.body?.error || 'Nhập tên đăng nhập và mật khẩu.')
+      : 'Máy chủ đang bận. Thử lại sau ít phút.';
+    setNotice({ tone: 'bad', text });
+  }
+
+  async function punch(kind: PunchKind) {
+    if (!token || !me || busy) return;
+    if (kind === 'end' && !window.confirm('Bạn muốn ra ca bây giờ?')) return;
+    let place = NO_FIX;
+    if (kind !== 'resume') {
+      setBusy('Đang lấy vị trí...');
+      const found = await placeNow();
+      if (found === 'denied') {
+        setBusy('');
+        setNotice({ tone: 'bad', text: 'Máy chưa cho trang này dùng Vị trí nên chưa chấm công được.', guide: true });
+        return;
+      }
+      if (found) place = found;
+    }
+    const p: PendingPunch = { kind, userId: me.id, eventId: crypto.randomUUID(), deviceTime: new Date().toISOString(), ...place };
+    localStorage.setItem(PENDING_KEY, JSON.stringify(p));
+    setPending(p);
+    await send(p, token);
+  }
+
+  async function logout() {
+    if (token) await call('/api/v1/auth/logout', { method: 'POST', body: '{}' }, token);
+    signOut();
+  }
+
+  // Heights are inline: on touch screens globals.css sets every button to min-height 44px, outside Tailwind's layers.
+  const toneClass = { ok: 'bg-emerald-50 text-emerald-900 border-emerald-300', warn: 'bg-amber-50 text-amber-900 border-amber-300', bad: 'bg-red-50 text-red-900 border-red-300' };
+
+  return (
+    <main className="h-full w-full overflow-y-auto bg-stone-50 text-stone-900" style={{ paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
+      <div className="mx-auto flex min-h-full max-w-md flex-col gap-5 px-5 py-6 text-[17px] leading-relaxed">
+        <header className="flex items-center justify-between gap-3">
+          <h1 className="text-2xl font-bold">Chấm công</h1>
+          {me ? <button type="button" onClick={logout} className="min-h-11 rounded-lg px-3 text-base text-stone-600 underline">Đăng xuất</button> : null}
+        </header>
+
+        {notice ? (
+          <div role="status" className={`rounded-xl border p-4 ${toneClass[notice.tone]}`}>
+            <p>{notice.text}</p>
+            {notice.guide ? <Link href="/cham-cong/huong-dan" className="mt-2 inline-block font-semibold underline">Xem cách cho phép Vị trí</Link> : null}
+          </div>
+        ) : null}
+
+        {!ready ? null : !token || !me ? (
+          token ? (
+            <div className="flex flex-col gap-3">
+              <p>Đang tải trạng thái ca...</p>
+              <button type="button" onClick={() => load(token)} style={{ minHeight: 48 }} className="rounded-xl border border-stone-300 bg-white font-semibold">Tải lại</button>
+            </div>
+          ) : (
+            <form onSubmit={signIn} className="flex flex-col gap-4">
+              <p>Đăng nhập bằng tài khoản nhân viên, giống trên app.</p>
+              <label className="flex flex-col gap-1">
+                <span className="font-semibold">Tên đăng nhập hoặc mã nhân viên</span>
+                <input value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" autoCapitalize="none" autoCorrect="off" required style={{ minHeight: 48 }} className="rounded-xl border border-stone-300 bg-white px-4 text-[17px]" />
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className="font-semibold">Mật khẩu</span>
+                <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required style={{ minHeight: 48 }} className="rounded-xl border border-stone-300 bg-white px-4 text-[17px]" />
+              </label>
+              <button type="submit" disabled={!!busy} style={{ minHeight: 56 }} className="rounded-xl bg-teal-700 text-lg font-bold text-white disabled:opacity-60">{busy || 'Đăng nhập'}</button>
+            </form>
+          )
+        ) : (
+          <section className="flex flex-col gap-4" aria-label="Ca làm hôm nay">
+            <div className="rounded-xl border border-stone-200 bg-white p-4">
+              <p className="text-lg font-semibold">{me.fullName || me.username}</p>
+              <p>{shiftLine(shift)}</p>
+            </div>
+            {pending ? (
+              <button type="button" disabled={!!busy} onClick={() => send(pending, token)} style={{ minHeight: 96 }} className="rounded-2xl bg-amber-600 text-2xl font-bold text-white disabled:opacity-60">
+                {busy || `Gửi lại lượt ${PUNCH_LABEL[pending.kind]}`}
+              </button>
+            ) : (
+              actionsFor(shift).map((kind, i) => (
+                <button key={kind} type="button" disabled={!!busy} onClick={() => punch(kind)} style={{ minHeight: i === 0 ? 112 : 64 }}
+                  className={`rounded-2xl text-2xl font-bold disabled:opacity-60 ${i === 0 ? 'text-white ' + (kind === 'end' ? 'bg-stone-800' : 'bg-teal-700') : 'border-2 border-stone-800 bg-white text-stone-900'}`}>
+                  {busy && i === 0 ? busy : PUNCH_LABEL[kind]}
+                </button>
+              ))
+            )}
+            <p className="text-base text-stone-600">Trang chỉ lấy vị trí đúng lúc bạn bấm nút. Khi tắt màn hình, trang không theo dõi vị trí như app.</p>
+          </section>
+        )}
+
+        <footer className="mt-auto pt-4 text-base">
+          <Link href="/cham-cong/huong-dan" className="font-semibold text-teal-800 underline">Cách đưa trang này ra màn hình chính iPhone</Link>
+        </footer>
+      </div>
+    </main>
+  );
+}

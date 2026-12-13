@@ -20,5 +20,5 @@ export const IOS_TESTFLIGHT_URL: string | null = null;
 export const IPHONE_WAITING = [
   "App iPhone đang chờ tài khoản Apple Developer; có tài khoản sẽ cài qua TestFlight.",
   "Kế toán và quản lý dùng được ngay: mở trang này bằng Safari, bấm Chia sẻ rồi chọn “Thêm vào Màn hình chính”.",
-  "Nhân viên chấm công dùng iPhone: tạm thời chưa chấm công được trên iPhone.",
+  "Nhân viên dùng iPhone: chấm công tại admin.baolongscrap.vn/cham-cong bằng Safari, làm theo hướng dẫn trên trang.",
 ];
