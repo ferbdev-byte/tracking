@@ -1,5 +1,6 @@
 // Which key opens the hub's read gate (routes/hubAccounting.ts), over HTTP on the PGlite fixture: HUB_READ_TOKEN; while it is unset, the
 // hub's write key HUB_WRITE_TOKEN; never both at once; off (404) when neither is 32+ characters; and the answer still carries counts only.
+// Which organisation: HUB_ORG_ID; else the only one; else the one with the single active website connection (as the blog gate); else 404.
 // ACCOUNTING_TEST_PGLITE points to an isolated @electric-sql/pglite installation; no real database is touched.
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -10,7 +11,9 @@ const express = require('express');
   const fx = await require('./accounting-fixture.cjs')(false);
   const root = path.resolve(__dirname, '..');
   for (const k of ['HUB_READ_TOKEN', 'HUB_WRITE_TOKEN', 'HUB_ORG_ID']) delete process.env[k];
-  const { default: router, gateKey } = fx.load(path.join(root, 'src/routes/hubAccounting.ts'));
+  const { default: router, gateKey, hubOrg } = fx.load(path.join(root, 'src/routes/hubAccounting.ts'));
+  const sites = fx.load(path.join(root, 'src/services/website/sites.ts'));
+  await fx.db.exec(`CREATE TABLE IF NOT EXISTS "AuditLog" (id TEXT PRIMARY KEY,"organizationId" TEXT,"actorUserId" TEXT,action TEXT,"resourceType" TEXT,"resourceId" TEXT,metadata TEXT,"timestamp" TIMESTAMPTZ NOT NULL DEFAULT NOW())`);
   const app = express();
   app.use('/api/v1/hub/accounting', router);
   const server = app.listen(0, '127.0.0.1');
@@ -63,6 +66,26 @@ const express = require('express');
     env(READ, WRITE);
     assert.equal((await hub(READ)).status, 200);
     assert.equal((await hub(WRITE)).status, 401);
+  });
+
+  await check('no HUB_ORG_ID and several organisations: the organisation of the one active website connection; none or two is 404', async () => {
+    env(undefined, WRITE);
+    delete process.env.HUB_ORG_ID;
+    assert.equal(await hubOrg(), null, 'org-a and org-b, no site: no guess');
+    assert.equal((await hub(WRITE)).status, 404);
+    await fx.prisma.$transaction((tx) => sites.create(tx, fx.actors.checker, { name: 'vi-du.vn' }));
+    assert.equal(await hubOrg(), 'org-a');
+    const r = await hub(WRITE);
+    assert.equal(r.status, 200, r.text);
+    assert.deepEqual(Object.keys(JSON.parse(r.text)).sort(), ['at', 'groups', 'v']);
+    process.env.HUB_ORG_ID = 'org-b';
+    assert.equal(await hubOrg(), 'org-b', 'HUB_ORG_ID still decides');
+    process.env.HUB_ORG_ID = 'khong-co';
+    assert.equal(await hubOrg(), null, 'an unknown HUB_ORG_ID is not replaced by the site');
+    delete process.env.HUB_ORG_ID;
+    await fx.prisma.$transaction((tx) => sites.create(tx, fx.actors.outsiderOwner, { name: 'khac.vn' }));
+    assert.equal(await hubOrg(), null, 'two organisations with an active site: no guess');
+    assert.equal((await hub(WRITE)).status, 404);
   });
 
   server.close();

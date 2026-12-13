@@ -36,6 +36,19 @@ export async function countGroups(pending: Awaited<ReturnType<typeof taskQueue>>
   });
 }
 
+/**
+ * The organisation counted: HUB_ORG_ID when set; else the only organisation in the database; else the organisation of the one
+ * active website connection, as the hub's blog gate picks it. null (404) when that does not name exactly one, never a guess.
+ */
+export async function hubOrg(): Promise<string | null> {
+  const wanted = process.env.HUB_ORG_ID || null;
+  const orgs = await prisma.$queryRaw<{ id: string }[]>`SELECT "id" FROM "Organization" WHERE ${wanted}::text IS NULL OR "id"=${wanted} LIMIT 2`;
+  if (orgs.length === 1) return orgs[0].id;
+  if (wanted) return null;
+  const sites = await prisma.$queryRaw<{ id: string }[]>`SELECT DISTINCT "organizationId" AS "id" FROM "WebsiteSite" WHERE "isActive"=TRUE LIMIT 2`;
+  return sites.length === 1 ? sites[0].id : null;
+}
+
 router.use((req, res, next) => {
   const start = Date.now();
   res.setHeader("Cache-Control", "no-store");
@@ -67,12 +80,10 @@ router.use((req, res, next) => {
 
 router.get("/", async (req, res) => {
   try {
-    // HUB_ORG_ID names the organisation; without it the answer is only given when the database holds exactly one
-    const wanted = process.env.HUB_ORG_ID || null;
-    const orgs = await prisma.$queryRaw<{ id: string }[]>`SELECT "id" FROM "Organization" WHERE ${wanted}::text IS NULL OR "id"=${wanted} LIMIT 2`;
-    if (orgs.length !== 1) return notFound(res);
+    const org = await hubOrg();
+    if (!org) return notFound(res);
     // nobody's own records are left out ("" is no user's id) and every group is asked for, as the SUPER_ADMIN's list does
-    const groups = await countGroups(await taskQueue("", orgs[0].id, "SUPER_ADMIN"));
+    const groups = await countGroups(await taskQueue("", org, "SUPER_ADMIN"));
     return res.json({ v: 1, at: new Date().toISOString(), groups });
   } catch (error) {
     logUnexpected("hub", req, error);
