@@ -72,8 +72,12 @@ function field(name: keyof Fields, value: unknown): Fields[keyof Fields] {
   return clean;
 }
 
-async function audit(tx: DB, actor: Actor, action: string, id: string, detail: unknown) {
-  await tx.$executeRaw`INSERT INTO "AuditLog" ("id","organizationId","actorUserId","action","resourceType","resourceId","metadata") VALUES (${randomUUID()},${actor.organizationId},${actor.id},${action},'WEBSITE_POST',${id},${JSON.stringify(detail)})`;
+/** The operations hub writing through its own gate (routes/hubWebsite): in the name of the person who connected the site, marked via HUB. */
+export type HubActor = Actor & { via: "HUB" };
+
+async function audit(tx: DB, actor: Actor & { via?: string }, action: string, id: string, detail: object) {
+  const metadata = JSON.stringify(actor.via ? { ...detail, via: actor.via } : detail);
+  await tx.$executeRaw`INSERT INTO "AuditLog" ("id","organizationId","actorUserId","action","resourceType","resourceId","metadata") VALUES (${randomUUID()},${actor.organizationId},${actor.id},${action},'WEBSITE_POST',${id},${metadata})`;
 }
 
 export async function counts(db: DB, org: string) {

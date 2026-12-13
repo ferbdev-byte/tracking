@@ -81,6 +81,10 @@ app.use('/api/v1/public/site', publicSiteRouter);
 import hubAccountingRouter from './routes/hubAccounting';
 app.use('/api/v1/hub/accounting', hubAccountingRouter);
 
+// 2.8 Operations hub publishing its blog posts: its own write key (HUB_WRITE_TOKEN) and its own body parser read after the key; off until the key is set
+import hubWebsiteRouter from './routes/hubWebsite';
+app.use('/api/v1/hub/website', hubWebsiteRouter);
+
 // 2.9 Nén phản hồi (gzip/brotli khi trình duyệt hỗ trợ): dữ liệu JSON nhẹ đi 3–9 lần trên mạng di động.
 //     Ngưỡng 1 KB (gói nhỏ không đáng nén); bỏ qua luồng sự kiện (text/event-stream) để không bị giữ đệm.
 app.use(compression({ threshold: 1024, filter: (req, res) => String(res.getHeader('Content-Type') || '').includes('text/event-stream') ? false : compression.filter(req, res) }));
