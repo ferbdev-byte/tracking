@@ -77,7 +77,7 @@ app.use('/api/v1/bank-webhooks', bankWebhookRouter);
 import publicSiteRouter from './routes/publicSite';
 app.use('/api/v1/public/site', publicSiteRouter);
 
-// 2.7 Operations hub (read-only counts of waiting accounting work): its own key (HUB_READ_TOKEN), so it precedes authenticate; off until the key is set
+// 2.7 Operations hub (read-only counts of waiting accounting work): its own key (HUB_READ_TOKEN, else the hub's HUB_WRITE_TOKEN), so it precedes authenticate; off until a key is set
 import hubAccountingRouter from './routes/hubAccounting';
 app.use('/api/v1/hub/accounting', hubAccountingRouter);
 

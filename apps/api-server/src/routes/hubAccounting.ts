@@ -9,13 +9,20 @@ import { taskQueue } from "./accounting";
  * Read-only gate for the operations hub: how many accounting items wait in the WHOLE organisation, per group. Mounted before
  * `authenticate`, like the public website API: the caller is a server holding HUB_READ_TOKEN, not a logged-in person. The answer
  * carries a group's id, its title and a number; never an amount, a name, a record code or a line. Nothing is written.
- * Off (404 for every call) until HUB_READ_TOKEN is set to at least 32 characters.
+ * Off (404 for every call) until HUB_READ_TOKEN is set to at least 32 characters. While HUB_READ_TOKEN is unset, the hub's write key
+ * (HUB_WRITE_TOKEN, held by the same hub) opens this read gate too, so the hub needs no second key; a set read key always wins.
  */
 const router = Router();
 const sha = (value: string) => createHash("sha256").update(value).digest();
 const notFound = (res: Response) => res.status(404).json({ error: "Không tìm thấy." });
 /** Groups that only mean something to one person: their own returned records, their drafts, the requests they sent. */
 const PERSONAL = new Set(["RETURNED", "DRAFT", "PAYROLL_ADJUSTMENT_WAITING"]);
+/** The key this gate accepts: HUB_READ_TOKEN, else HUB_WRITE_TOKEN while the read key is unset; "" (gate off) when neither is 32+ characters. */
+export function gateKey(env: NodeJS.ProcessEnv = process.env) {
+  const read = env.HUB_READ_TOKEN ?? "";
+  const key = read || (env.HUB_WRITE_TOKEN ?? "");
+  return key.length >= 32 ? key : "";
+}
 
 /** Totals only. A group whose read failed (or that the task list itself skipped) is left out; the others still answer. */
 export async function countGroups(pending: Awaited<ReturnType<typeof taskQueue>>) {
@@ -37,7 +44,7 @@ router.use((req, res, next) => {
   next();
 });
 
-router.use((_req, res, next) => ((process.env.HUB_READ_TOKEN ?? "").length < 32 ? notFound(res) : next()));
+router.use((_req, res, next) => (gateKey() ? next() : notFound(res)));
 
 // Trying wrong keys is cheap, so a client that keeps failing is slowed down. Successful calls do not count.
 router.use(
@@ -54,7 +61,7 @@ router.use(
 router.use((req, res, next) => {
   const given = /^Bearer (.+)$/.exec(req.header("authorization") ?? "")?.[1] ?? "";
   // hashed first: timingSafeEqual needs equal lengths, and the length of the key must not leak either
-  if (!timingSafeEqual(sha(given), sha(process.env.HUB_READ_TOKEN!))) return res.status(401).json({ error: "Khóa không hợp lệ.", code: "HUB_KEY_INVALID" });
+  if (!timingSafeEqual(sha(given), sha(gateKey()))) return res.status(401).json({ error: "Khóa không hợp lệ.", code: "HUB_KEY_INVALID" });
   next();
 });
 
