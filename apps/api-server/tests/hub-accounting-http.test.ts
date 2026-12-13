@@ -183,7 +183,7 @@ async function main() {
     process.env.HUB_ORG_ID = randomUUID();
     assert.equal((await hub(KEY)).status, 404, 'an organisation that does not exist');
     delete process.env.HUB_ORG_ID;
-    assert.equal((await hub(KEY)).status, 404, 'two or more organisations and no HUB_ORG_ID');
+    assert.equal((await hub(KEY)).status, 404, 'two or more organisations, no HUB_ORG_ID and no single active website connection');
     process.env.HUB_ORG_ID = org.id;
   });
 
