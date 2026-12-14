@@ -10,6 +10,8 @@ import { logUnexpected, requestLine } from "../utils/safeErrorLog";
  * Write gate for the operations hub: the hub server publishes the blog posts it writes, without a person logged in.
  * Its own key (HUB_WRITE_TOKEN, never the read key); off (404 for every call) until the key is at least 32 characters.
  * It may only: list the posts (no content), create a post, edit a post the hub itself created, and hide or show a post.
+ * B100: it may also list the requests for advice the site's form sent (newest first, at most 100, never spam), so the hub can show
+ * the owner a new customer. Read only: the hub never changes a request here.
  * Nothing is ever deleted. Every write goes through services/website/posts (same checks as the admin screen) and leaves an
  * AuditLog row marked via HUB, made in the name of the person who connected the site (the hub has no user of its own).
  */
@@ -85,6 +87,14 @@ router.get("/posts", safe(async (_req, res, who) => {
 router.post("/posts", safe(async (req, res, who) => {
   const result = await prisma.$transaction((tx) => posts.create(tx, who, req.body));
   res.status(result.created ? 201 : 200).json(result);
+}));
+
+// requests for advice newer than ?since= (an ISO time; none means all), only what the visitor typed and the status
+router.get("/leads", safe(async (req, res, who) => {
+  const raw = typeof req.query.since === "string" ? req.query.since : "";
+  const since = raw && !Number.isNaN(Date.parse(raw)) ? new Date(raw) : new Date(0);
+  const rows = await prisma.$queryRaw<any[]>`SELECT "id","name","phone","email","company","service","message","source","status","createdAt" FROM "WebsiteLead" WHERE "organizationId"=${who.organizationId} AND "createdAt">${since} AND "status"<>'SPAM' ORDER BY "createdAt" DESC, "id" LIMIT 100`;
+  res.json({ v: 1, leads: rows });
 }));
 
 // the text of a post the hub made; the status has its own route below

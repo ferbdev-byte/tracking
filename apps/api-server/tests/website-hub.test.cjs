@@ -170,6 +170,31 @@ const express = require('express');
     assert.equal((await rowsOf('SELECT status FROM "WebsitePost" WHERE id=$1', [other.id]))[0].status, 'PUBLISHED');
   });
 
+  await check('leads: the requests of the organisation, newest first, never spam or another organisation, filtered by ?since=', async () => {
+    const leads = load(path.join(root, 'src/services/website/leads.ts'));
+    const siteOf = async (org) => (await rowsOf('SELECT "id","organizationId" FROM "WebsiteSite" WHERE "organizationId"=$1', [org]))[0];
+    const send = async (org, name) => {
+      const id = randomUUID();
+      const site = await siteOf(org);
+      await prisma.$transaction((tx) => leads.submit(tx, site, { id, name, phone: '0900000001', service: 'Chất thải y tế', message: 'Địa chỉ: x. Khối lượng: 5 kg/tháng.', consent: true, source: 'FORM' }));
+      return id;
+    };
+    const a = await send('org-a', 'Phòng khám A');
+    const spam = await send('org-a', 'Rác');
+    await db.query(`UPDATE "WebsiteLead" SET status='SPAM' WHERE id=$1`, [spam]);
+    await send('org-b', 'Cơ sở khác');
+    const r = await hub('/leads');
+    assert.equal(r.status, 200);
+    assert.ok(r.cache.includes('no-store'));
+    assert.deepEqual(r.json.leads.map((l) => l.name), ['Phòng khám A']);
+    assert.deepEqual(Object.keys(r.json.leads[0]).sort(), ['company', 'createdAt', 'email', 'id', 'message', 'name', 'phone', 'service', 'source', 'status']);
+    assert.equal(r.json.leads[0].id, a);
+    assert.equal((await hub('/leads?since=' + encodeURIComponent(new Date(Date.now() + 60000).toISOString()))).json.leads.length, 0);
+    assert.equal((await hub('/leads?since=khong-phai-ngay')).json.leads.length, 1);
+    assert.equal((await hub('/leads', { key: KEY + 'x' })).status, 401);
+    assert.equal((await hub('/leads', { method: 'POST', body: {} })).status, 404, 'read only');
+  });
+
   await check('nothing is ever deleted: DELETE and unknown routes are 404, every post is still there', async () => {
     assert.equal((await hub('/posts/' + mine.id, { method: 'DELETE' })).status, 404);
     assert.equal((await hub('/posts/' + mine.id + '/xoa', { method: 'POST', body: {} })).status, 404);
