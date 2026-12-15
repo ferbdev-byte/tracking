@@ -19,6 +19,21 @@ export const QUICK_GUIDE: GuideSection[] = [
     ],
   },
   {
+    id: "so-tay-tuan",
+    title: "Sổ tay việc tuần của kế toán",
+    steps: [
+      "Mỗi chiều: vào “Biến động ACB”, xác nhận các dòng ở nhóm “Chờ xác nhận”. Dòng chưa có hóa đơn thì bấm “Gắn hóa đơn”.",
+      "Thứ Hai, việc 1: tải file sao kê tuần trước từ ứng dụng ACB về máy, dạng Excel hoặc CSV.",
+      "Thứ Hai, việc 2: vào “Biến động ACB” › “Sao kê công ty”, bấm “Nhập sao kê”. Chọn tài khoản bạn giữ, chọn file, xem bảng xem trước rồi bấm nhập. Dòng đã có tự bỏ qua.",
+      "Thứ Hai, việc 3: ở “Sao kê công ty”, bấm thẻ “Chưa khớp”. Mỗi dòng bấm “Đối soát”, chọn khoản đã ghi đúng người nhận và số tiền, ghi căn cứ, rồi bấm “Xác nhận khớp”.",
+      "Thứ Hai, việc 4: vào “Giấy tờ” › “Chứng từ & dữ liệu”, xem hóa đơn còn thiếu và gắn nốt.",
+      "Cuối tháng, việc 1: ở “Sao kê công ty”, chọn “Kỳ sao kê” là tháng vừa xong. Thẻ “Chưa khớp” còn dòng nào thì ghép nốt, hoặc báo chủ công ty.",
+      "Cuối tháng, việc 2: vào “Ứng và công nợ” › “Ứng tiền”, xem khoản ứng nào chưa quyết toán. Ở “Trả lương”, ghi chi các phiếu lương đã chuyển tiền.",
+      "Cuối tháng, việc 3: ở “Sao kê công ty”, bấm “Xuất Excel · mọi trang” để lấy file đưa vào phần mềm kế toán.",
+    ],
+    note: "Nút “Nhập sao kê” và “Đối soát” chỉ hiện với tài khoản chủ công ty giao cho bạn giữ. Ghép nhầm thì bấm “Gỡ khớp” và ghi lý do. Mọi lần nhập, ghép, gỡ khớp đều vào nhật ký, chủ công ty xem được.",
+  },
+  {
     id: "ghi-khoan-chi",
     title: "Ghi một khoản chi (hoặc khoản thu)",
     steps: [
@@ -79,7 +94,7 @@ export const QUICK_GUIDE: GuideSection[] = [
     id: "sao-ke",
     title: "Sao kê và đối soát (chủ công ty)",
     steps: [
-      "Nhập sao kê, phân loại, ghép, số dư và báo cáo tiền do chủ công ty làm. Kế toán xem được giao dịch công ty ở “Biến động ACB” › “Sao kê công ty (chỉ xem)”; giao dịch cá nhân không hiện. Tài khoản bạn được giao giữ thì xác nhận ngay ở “Biến động ACB”.",
+      "Số dư và báo cáo tiền do chủ công ty xem. Kế toán xem được giao dịch công ty ở “Biến động ACB” › “Sao kê công ty”; giao dịch cá nhân không hiện. Tài khoản bạn được giao giữ thì bạn tự nhập sao kê và ghép dòng của tài khoản đó (xem “Sổ tay việc tuần của kế toán”).",
       "Cần chủ thiết lập tài khoản ngân hàng trước. Khi chưa có, màn hình ghi “Chưa thiết lập tài khoản ngân hàng…”; các việc thu, chi bằng tiền mặt, tạm ứng, công nợ vẫn làm bình thường.",
       "Khi đã có: vào “Tiền công ty” › “Nhập sao kê & đối soát”, nhập file sao kê, phân loại từng dòng, rồi ghép dòng với hồ sơ.",
     ],

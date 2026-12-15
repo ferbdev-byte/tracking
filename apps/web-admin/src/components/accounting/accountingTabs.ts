@@ -62,7 +62,8 @@ export const TAB_PAGES: Record<AccountingTabId, AreaPage[]> = {
   feed: [
     { id: "feed", label: "Biến động", href: "/accounting/feed" },
     // the company's statement lines, read only (owner decision 06/11/2026); the SUPER_ADMIN works them under Tiền công ty
-    { id: "bank", label: "Sao kê công ty (chỉ xem)", href: "/accounting/bank", accountantOnly: true },
+    // read only, except the lines of an account the accountant keeps (B116 GĐ1: import and match there)
+    { id: "bank", label: "Sao kê công ty", href: "/accounting/bank", accountantOnly: true },
   ],
   cash: [],
   owed: [

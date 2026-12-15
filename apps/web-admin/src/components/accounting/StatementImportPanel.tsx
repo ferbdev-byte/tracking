@@ -27,7 +27,10 @@ async function call(path: string, body?: unknown) {
 }
 
 /** KT-DS › drawer nhập sao kê (AC-219…231). Luồng 2 bước, dry-run 250 ms, chunk 500, xem trước 300 dòng và nhớ ánh xạ cột theo tài khoản giữ nguyên; chỉ đổi vỏ sang Calm. */
-export default function StatementImportPanel({ onImported }: { onImported: () => void }) {
+export default function StatementImportPanel({ onImported, onlyAccountIds }: { onImported: () => void; onlyAccountIds?: string[] }) {
+  // B116 GĐ1: the keeper (not the SUPER_ADMIN) picks only among the accounts they keep; the server checks it again.
+  const only = useRef(onlyAccountIds);
+  only.current = onlyAccountIds;
   const [accounts, setAccounts] = useState<Account[] | null>(null);
   const [accountId, setAccountId] = useState("");
   const [grid, setGrid] = useState<Grid | null>(null);
@@ -58,7 +61,7 @@ export default function StatementImportPanel({ onImported }: { onImported: () =>
     call("/accounts")
       .then((d) => {
         if (!live) return;
-        const banks = (d.data as Account[]).filter((a) => a.type === "BANK" && a.isActive);
+        const banks = (d.data as Account[]).filter((a) => a.type === "BANK" && a.isActive && (!only.current || only.current.includes(a.id)));
         setAccounts(banks);
         if (banks.length === 1) setAccountId(banks[0].id);
       })
