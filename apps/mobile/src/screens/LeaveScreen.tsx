@@ -533,7 +533,7 @@ export default function LeaveScreen({ navigation, route }: any) {
   const decisionCount = decision?.ids.length || 0;
   return (
     <ScreenReveal><SafeAreaView style={styles.container} edges={['left', 'right']}>
-      <ScreenHeader
+      <ScreenHeader guide="Leave"
         title="Nghỉ phép"
         subtitle={approver ? 'Đơn của bạn và đơn chờ duyệt' : 'Tạo, theo dõi và hủy đơn của bạn'}
         onBack={() => { hapticFeedback.touch(); navigation.goBack(); }}

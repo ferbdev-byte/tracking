@@ -37,7 +37,7 @@ export default function VideoGuideScreen({ navigation, route }: any) {
 
   return (
     <ScreenReveal><SafeAreaView style={s.container} edges={['left', 'right']}>
-      <ScreenHeader title="Video hướng dẫn" subtitle={lessons.length ? `${lessons.length} video Kế toán` : undefined} onBack={() => navigation.goBack()} />
+      <ScreenHeader guide="VideoGuide" title="Video hướng dẫn" subtitle={lessons.length ? `${lessons.length} video Kế toán` : undefined} onBack={() => navigation.goBack()} />
       <ScrollView ref={scroll} contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
         {!lesson ? (
           <StateView kind="noPermission" title="Chưa có video cho tài khoản này" message="Video hướng dẫn dành cho Kế toán và quản trị cấp cao." />

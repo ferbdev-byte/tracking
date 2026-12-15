@@ -296,7 +296,7 @@ export default function ReportScreen({ navigation }: any) {
 
   return (
     <ScreenReveal><SafeAreaView style={styles.container} edges={['left', 'right']}>
-      <ScreenHeader
+      <ScreenHeader guide="Report"
         title="Báo cáo ngày"
         subtitle="Một báo cáo mỗi ngày, sửa được trong ngày"
         onBack={() => {

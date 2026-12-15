@@ -64,6 +64,10 @@ async function profileScenario({ stored, server, serverError, push, developer = 
     './EditProfileModal': 'EditProfileModal', './ExemptDaysModal': 'ExemptDaysModal', './SupportModal': 'SupportModal', '../theme': { theme: deep() }, '../components/ui': ui,
     '../navigation/AppNavigator': { tabsForRole: role => ['MANAGER', 'ADMIN', 'SUPER_ADMIN', 'IT'].includes(String(role || '').toUpperCase()) ? [{ key: 'team' }, { key: 'me' }] : String(role || '').toUpperCase() === 'ACCOUNTANT' ? [{ key: 'finance' }, { key: 'me' }] : [{ key: 'pay' }, { key: 'me' }] },
     '../utils/haptics': { hapticFeedback: new Proxy({}, { get: () => () => {} }) },
+    // B116 app cho người mới: Cỡ chữ (A+) and Xem lại hướng dẫn
+    '../theme/textScale': { TEXT_SIZE: 'md', TEXT_SIZES: [{ key: 'md', title: 'Chữ vừa' }, { key: 'lg', title: 'Chữ lớn (A+)' }, { key: 'xl', title: 'Chữ rất lớn (A++)' }] },
+    '../services/TextSizeService': { applyTextSize: async key => { calls.textSize = key; return 'reopen'; } },
+    '../components/FirstRunGuide': { openFirstRunGuide: () => { calls.guide = (calls.guide || 0) + 1; } },
   }, { navigation: { navigate: route => calls.navigate.push(route), dispatch: () => { calls.dispatch++; } } });
   storage.map.set('last_seen_salary_slip_id', 's1');
   await h.flush();
@@ -93,6 +97,15 @@ async function profileScenario({ stored, server, serverError, push, developer = 
     assert.equal(h.find(n => n.type === 'Sheet' && n.props.title === 'Đăng xuất').props.visible, true);
     h.button('Đăng xuất').props.onPress(); await h.flush(); assert.equal(calls.logout, 1); assert.equal(calls.dispatch, 1);
     assert.ok(storage.log.some(([op, k]) => op === 'remove' && k === 'remember_me'));
+    // B116 app cho người mới: Cỡ chữ (A+) kept on the phone, and the one-minute tour opens again from Tôi
+    assert.ok(t.includes('Đang dùng: Chữ vừa'));
+    h.byLabel('Cỡ chữ').props.onPress(); h.render();
+    assert.equal(h.find(n => n.type === 'Sheet' && n.props.title === 'Cỡ chữ').props.visible, true);
+    assert.ok(h.find(n => n.type === 'Button' && n.props.accessibilityLabel === 'Chữ vừa, đang dùng'), 'the size in use is marked');
+    h.button('Chữ lớn (A+)').props.onPress(); await h.flush();
+    assert.equal(calls.textSize, 'lg');
+    assert.ok(h.text().includes('Đã lưu. Tắt app rồi mở lại để thấy chữ mới.'), 'when the app cannot restart itself, say what to do');
+    h.byLabel('Xem lại hướng dẫn').props.onPress(); assert.equal(calls.guide, 1);
   }
   // --- Manager (stale stored role replaced by server role): directory, pay from Tôi, developer tools, EXEMPT days off (view only)
   {

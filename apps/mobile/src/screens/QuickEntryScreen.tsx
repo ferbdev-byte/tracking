@@ -158,7 +158,7 @@ export default function QuickEntryScreen({ navigation, route }: any) {
   const lock = saved || busy;
   return (
     <ScreenReveal><SafeAreaView style={s.container} edges={['left', 'right']}>
-      <ScreenHeader title={text.title} subtitle="Ghi một lần là vào sổ" onBack={() => navigation.goBack()} />
+      <ScreenHeader guide="QuickEntry" title={text.title} subtitle="Ghi một lần là vào sổ" onBack={() => navigation.goBack()} />
       <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         {form.kind !== 'ADVANCE' ? (
           <Choice label="Loại khoản" value={form.kind} options={[['EXPENSE', 'Khoản chi'], ['INCOME', 'Khoản thu']]} onChange={kind => !lock && set({ kind })} />

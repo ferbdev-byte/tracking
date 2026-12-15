@@ -164,7 +164,7 @@ export default function TaskDetailScreen({ route, navigation }: any) {
 
   return (
     <ScreenReveal><SafeAreaView style={styles.container} edges={['left', 'right']}>
-      <ScreenHeader title="Chi tiết công việc" subtitle={task.name} onBack={() => navigation.goBack()} />
+      <ScreenHeader guide="TaskDetail" title="Chi tiết công việc" subtitle={task.name} onBack={() => navigation.goBack()} />
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {failure ? (

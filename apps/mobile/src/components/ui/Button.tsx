@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { theme, motionSpec } from '../../theme';
 import { isReduceMotionEnabled } from '../../theme/motion';
+import { scaled } from '../../theme/textScale';
 import { hapticFeedback } from '../../utils/haptics';
 
 // Buttons (direction C · Giấy & Mực, owner 10/11/2026): 12 px corners; primary = cobalt fill on a short ink shadow, white
@@ -128,9 +129,10 @@ const styles = StyleSheet.create({
   onDark: { backgroundColor: 'transparent', borderColor: theme.hero.inkMuted },
   // Text
   textBase: { fontWeight: '800', textAlign: 'center', letterSpacing: -0.2 },
-  textSize_sm: { fontSize: 14, lineHeight: 20 },
-  textSize_md: { fontSize: 15, lineHeight: 22 },
-  textSize_lg: { fontSize: 17, lineHeight: 24 },
+  // B116: button words are 16 px at least (18 on the main action) and grow with A+
+  textSize_sm: scaled(16, 22),
+  textSize_md: scaled(16, 22),
+  textSize_lg: scaled(18, 24),
   text_primary: { color: b.onCoral },
   text_accent: { color: b.onCoral },
   text_secondary: { color: c.ink },

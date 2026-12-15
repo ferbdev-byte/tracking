@@ -73,7 +73,7 @@ export default function NotificationsScreen({ navigation }: any) {
 
   return (
     <ScreenReveal><SafeAreaView style={s.container} edges={['left', 'right']}>
-      <ScreenHeader title="Thông báo" subtitle={unread ? `${unread} chưa đọc` : 'Đã đọc hết'} onBack={() => navigation.goBack()} right={readAllBtn} />
+      <ScreenHeader guide="Notifications" title="Thông báo" subtitle={unread ? `${unread} chưa đọc` : 'Đã đọc hết'} onBack={() => navigation.goBack()} right={readAllBtn} />
       <ScrollView contentContainerStyle={s.content} showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} tintColor={c.navy} />}>
         <View style={s.seg} accessibilityRole="tablist">

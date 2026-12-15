@@ -160,7 +160,7 @@ export default function SalaryListScreen({ navigation, route }: any) {
 
   return (
     <ScreenReveal><SafeAreaView style={styles.safeArea} edges={['left', 'right']}>
-      <ScreenHeader
+      <ScreenHeader guide="SalaryList"
         title="Lương"
         subtitle="Chỉ phiếu của bạn, đã phát hành"
         onBack={isTabRoot ? undefined : () => { hapticFeedback.touch(); navigation.goBack(); }}

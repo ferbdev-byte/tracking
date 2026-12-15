@@ -408,7 +408,7 @@ export default function SalaryDetailScreen({ route, navigation }: any) {
 
   return (
     <ScreenReveal><SafeAreaView style={styles.safeArea} edges={['left', 'right']}>
-      <ScreenHeader
+      <ScreenHeader guide="SalaryDetail"
         title="Chi tiết phiếu lương"
         subtitle={title}
         onBack={() => { hapticFeedback.touch(); navigation.goBack(); }}

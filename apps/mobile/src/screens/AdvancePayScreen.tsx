@@ -109,7 +109,7 @@ export default function AdvancePayScreen({ navigation }: any) {
 
   return (
     <ScreenReveal><SafeAreaView style={s.container} edges={['left', 'right']}>
-      <ScreenHeader title="Ứng lương" subtitle="Nhập tiền cạnh tên người cần ứng, xác nhận một lần" onBack={() => navigation.goBack()} />
+      <ScreenHeader guide="AdvancePay" title="Ứng lương" subtitle="Nhập tiền cạnh tên người cần ứng, xác nhận một lần" onBack={() => navigation.goBack()} />
       <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void load(); }} tintColor={c.navy} />}>
         <Text style={s.hint}>Sau khi xác nhận, nhân viên nhận thông báo. Chuyển khoản xong thì bấm “Đã chuyển khoản” ở danh sách bên dưới.</Text>

@@ -130,7 +130,7 @@ export default function PayrollDetailScreen({ route, navigation }: any) {
 
   return (
     <ScreenReveal><SafeAreaView style={styles.safeArea} edges={['left', 'right']}>
-      <ScreenHeader
+      <ScreenHeader guide="PayrollDetail"
         title="Chi tiết bảng công"
         subtitle={slip ? `Bảng công tháng ${slip.month}/${slip.year}` : undefined}
         onBack={() => { hapticFeedback.touch(); navigation.goBack(); }}

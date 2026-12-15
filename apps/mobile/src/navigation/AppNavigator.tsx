@@ -24,6 +24,7 @@ import { BOSS_ROLES, roleGroups } from './roleGroups';
 
 // Screens
 import TermsGate from '../components/TermsGate';
+import FirstRunGuide from '../components/FirstRunGuide';
 import LoginScreen from '../screens/LoginScreen';
 import HomeScreen from '../screens/HomeScreen';
 import TrackingScreen from '../screens/TrackingScreen';
@@ -197,7 +198,7 @@ function TabNavigator() {
 }
 
 function ConsentedTabs({ navigation }: { navigation: any }) {
-  return <TermsGate><PushNotificationsBridge navigation={navigation} /><ShiftPrivacyBridge /><AppLockGate><TabNavigator /></AppLockGate></TermsGate>;
+  return <TermsGate><PushNotificationsBridge navigation={navigation} /><ShiftPrivacyBridge /><AppLockGate><TabNavigator /></AppLockGate><FirstRunGuide /></TermsGate>;
 }
 
 export default function AppNavigator({
