@@ -115,7 +115,7 @@ export default function BankWorklist() {
         </div>
         <div className="acct-actions">
           <Link href="/accounting/bank" className={buttonStyle}>Ngân hàng & Đối soát</Link>
-          <Link href="/accounting/cofounder" className={buttonStyle}>Theo dõi tiền cấp</Link>
+          <Link href="/accounting/cofounder" className={buttonStyle}>Theo dõi đợt nạp</Link>
           <button type="button" className={buttonStyle} disabled={busy} onClick={() => void load()} aria-label="Tải lại danh sách giao dịch"><RefreshCw size={15} aria-hidden="true" />Tải lại</button>
         </div>
       </header>
@@ -252,7 +252,7 @@ export default function BankWorklist() {
 
           <div className="acct-grid-2">
             <Group id={`${uid}-g4`} title={`${receivedFrom(giver)} (${work.funding.count})`}>
-              <p className="acct-row acct-caption">Không phải thu, không phải chi phí. Tổng đã cấp: <strong className="acct-strong">{money(work.funding.in)}</strong>.</p>
+              <p className="acct-row acct-caption">Không phải thu, không phải chi phí. Tổng đã nạp: <strong className="acct-strong">{money(work.funding.in)}</strong>.</p>
               {work.funding.items.length > 0 && <ul className="acct-rows text-sm">{work.funding.items.map((l) => <li key={l.id}><span className="acct-ok acct-num">+{money(l.amount)}</span> · {day(l.date)} · {l.accountName}<RuleUndo l={l} busy={busy} onUndo={undoRule} /></li>)}</ul>}
             </Group>
             <Group id={`${uid}-g5`} title={`Chuyển nội bộ (${work.internalTransfers.count})`}>

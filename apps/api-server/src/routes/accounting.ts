@@ -27,6 +27,7 @@ import * as bankRules from "../services/accounting/bankRules";
 import { quickContext } from "../services/accounting/quickContext";
 import * as cofounder from "../services/bank/cofounder";
 import * as funding from "../services/bank/funding";
+import * as rounds from "../services/bank/rounds";
 import { maskBankRow, seesPrivateDetail } from "../services/accounting/privacy";
 import * as cashbook from "../services/accounting/cashbook";
 import { afterAction, afterImport, afterMatch } from "../services/accounting/notify";
@@ -186,6 +187,8 @@ router.get(
 );
 // B116 GĐ1: the spending limit above which a record needs the owner's approval. Everyone in accounting reads it; only the owner sets it.
 router.get("/spend-limit", safe(async (req, res) => res.json({ amount: (await spendLimit(prisma, actor(req).organizationId)).toString(), defaultAmount: DEFAULT_SPEND_LIMIT.toString() })));
+// B116 GĐ1 "Đợt nạp": the accountant sees the round now running (read only), the owner every recent round.
+router.get("/rounds", safe(async (req, res) => res.json(await rounds.fundingRounds(prisma, actor(req).organizationId, { owner: isAccountingOwner(actor(req).role), role: actor(req).role }))));
 router.put("/spend-limit", safe(async (req, res) => res.json({ amount: (await prisma.$transaction((tx) => setSpendLimit(tx, actor(req), req.body))).toString() })));
 router.get(
   "/entries",
@@ -412,7 +415,7 @@ export async function taskQueue(me: string, org: string, role: string) {
         };
       }));
 
-    if (owner) queue("FUNDING_CONFIRM", "Xác nhận tiền nhận từ người cấp tiền", "Dòng tiền vào có bằng chứng là tiền cấp. Bạn xem bằng chứng rồi xác nhận; tiền cấp không phải doanh thu.",
+    if (owner) queue("FUNDING_CONFIRM", "Xác nhận tiền nhận từ người nạp tiền", "Dòng tiền vào có bằng chứng là tiền nạp. Bạn xem bằng chứng rồi xác nhận; tiền nạp không phải doanh thu.",
       optionalGroup("FUNDING_CONFIRM", async () => {
         const s: any = await funding.suggestions(prisma, org, { includeWeak: false, sandbox: false });
         const pairs: any[] = s.pairs ?? [];

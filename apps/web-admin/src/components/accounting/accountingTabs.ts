@@ -9,7 +9,7 @@
 export type AccountingModuleSection = "overview" | "cash" | "advances" | "debts" | "payroll";
 export type AccountingSection =
   | AccountingModuleSection
-  | "feed" | "money" | "worklist" | "cashbook" | "cashflow" | "entries" | "bank" | "reports" | "settings" | "guide" | "data" | "contracts" | "transparency";
+  | "feed" | "money" | "worklist" | "cashbook" | "cashflow" | "entries" | "bank" | "reports" | "settings" | "guide" | "data" | "contracts" | "transparency" | "rounds" | "sepay";
 export const MODULE_SECTIONS: AccountingModuleSection[] = ["overview", "cash", "advances", "debts", "payroll"];
 export const isModuleSection = (s: string): s is AccountingModuleSection => (MODULE_SECTIONS as string[]).includes(s);
 
@@ -64,6 +64,8 @@ export const TAB_PAGES: Record<AccountingTabId, AreaPage[]> = {
     // the company's statement lines, read only (owner decision 06/11/2026); the SUPER_ADMIN works them under Tiền công ty
     // read only, except the lines of an account the accountant keeps (B116 GĐ1: import and match there)
     { id: "bank", label: "Sao kê công ty", href: "/accounting/bank", accountantOnly: true },
+    // B116 GĐ1: how much of the money put on the account is left (read only); the owner sees it under Tiền công ty
+    { id: "rounds", label: "Đợt nạp (chỉ xem)", href: "/accounting/dot-nap", accountantOnly: true },
   ],
   cash: [],
   owed: [
@@ -77,15 +79,17 @@ export const TAB_PAGES: Record<AccountingTabId, AreaPage[]> = {
   ],
   money: [
     { id: "money", label: "Theo tài khoản", href: "/accounting/money", ownerOnly: true },
+    { id: "rounds", label: "Đợt nạp", href: "/accounting/dot-nap", ownerOnly: true },
     { id: "reports", label: "Tổng quan", href: "/accounting/cofounder", ownerOnly: true },
     { id: "transparency", label: "Minh bạch thu chi", href: "/accounting/transparency", ownerOnly: true },
-    { id: "cashflow", label: "Chi tiết tiền & tiền cấp", href: "/accounting/cashflow", ownerOnly: true },
+    { id: "cashflow", label: "Chi tiết tiền & đợt nạp", href: "/accounting/cashflow", ownerOnly: true },
     { id: "worklist", label: "Sao kê cần xử lý", href: "/accounting/worklist", ownerOnly: true },
     { id: "bank", label: "Nhập sao kê & đối soát", href: "/accounting/bank", ownerOnly: true },
     { id: "cashbook", label: "Sổ quỹ ACB (cũ)", href: "/accounting/cashbook", ownerOnly: true },
   ],
   settings: [
     { id: "settings", label: "Tài khoản & người giữ", href: "/accounting/accounts", ownerOnly: true },
+    { id: "sepay", label: "Nối ACB tự động", href: "/accounting/noi-acb", ownerOnly: true },
     { id: "guide", label: "Hướng dẫn", href: "/accounting/guide" },
   ],
 };
@@ -98,14 +102,14 @@ const TAB_OF: Record<AccountingSection, AccountingTabId> = {
   cash: "cash", entries: "cash",
   advances: "owed", debts: "owed", payroll: "owed",
   data: "papers", contracts: "papers",
-  money: "money", reports: "money", transparency: "money", cashflow: "money", worklist: "money", cashbook: "money", bank: "money",
-  settings: "settings", guide: "settings",
+  money: "money", reports: "money", transparency: "money", cashflow: "money", worklist: "money", cashbook: "money", bank: "money", rounds: "money",
+  settings: "settings", sepay: "settings", guide: "settings",
 };
 /**
  * The tab a page belongs to. The read-only statement list (/accounting/bank) sits under "Biến động ACB" for the accountant and
  * under "Tiền công ty" for the SUPER_ADMIN, who imports and matches there.
  */
 export function tabOf(section: AccountingSection, owner: boolean): AccountingTabId {
-  if (section === "bank" && !owner) return "feed";
+  if ((section === "bank" || section === "rounds") && !owner) return "feed";
   return TAB_OF[section] ?? "today";
 }

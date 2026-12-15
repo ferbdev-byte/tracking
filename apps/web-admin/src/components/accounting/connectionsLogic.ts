@@ -49,7 +49,7 @@ export const SYNCED_DATA = "Tiền vào, tiền ra, mã tham chiếu, thời gia
 export const shareScopeText = (scope: "ALL" | "HELD") =>
   scope === "ALL"
     ? "Chia sẻ toàn bộ giao dịch của tài khoản này với bộ phận kế toán."
-    : "Giữ kín: không ai thấy giao dịch của tài khoản này, trừ khoản tiền cấp bạn tự xác nhận ghép. Không hiển thị cả số dư.";
+    : "Giữ kín: không ai thấy giao dịch của tài khoản này, trừ khoản tiền nạp bạn tự xác nhận ghép. Không hiển thị cả số dư.";
 
 export const environmentText = (provider: string, env: "LIVE" | "SANDBOX") =>
   env === "SANDBOX" ? `${provider} · Thử nghiệm (không phải dữ liệu thật)` : `${provider} · Kết nối thật`;

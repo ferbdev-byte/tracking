@@ -30,7 +30,7 @@ test("the menu (07/11/2026): Tiền công ty and Thiết lập are SUPER_ADMIN-o
   assert.ok(shellSrc.includes("const tabs = tabsFor(owner);") && shellSrc.includes("const owner = isAccountingOwner(useClientRole());"), "the menu filters by role");
   assert.ok(shellSrc.includes('<Link href="/accounting/guide" className="acct-nav-guide"'), "the accountant opens the guide from the menu");
   // the accountant's statement list is the read-only one (/accounting/bank), under Biến động ACB; the work list is not offered
-  assert.deepEqual(pagesFor("feed", false).map((p) => p.href), ["/accounting/feed", "/accounting/bank"]);
+  assert.deepEqual(pagesFor("feed", false).map((p) => p.href), ["/accounting/feed", "/accounting/bank", "/accounting/dot-nap"]);
   assert.equal(tabOf("bank", false), "feed");
   assert.ok(!pagesFor("feed", false).some((p) => p.href === "/accounting/worklist"));
 });

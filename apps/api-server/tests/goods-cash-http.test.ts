@@ -234,7 +234,7 @@ async function main() {
     assert.equal(list[0].id, depositId); assert.equal(list[0].seenOnBank, false);
   });
 
-  await test('Nộp tiền: bấm lại, hai máy cùng lúc → một lần nộp; cùng mã khác số → 409; tài khoản người cấp tiền, ngày tương lai, IT, công ty khác bị từ chối', async () => {
+  await test('Nộp tiền: bấm lại, hai máy cùng lúc → một lần nộp; cùng mã khác số → 409; tài khoản người nạp tiền, ngày tương lai, IT, công ty khác bị từ chối', async () => {
     const n = await entries();
     const again = await acc('acct', 'POST', '/cash/deposits', { id: depositId, amount: '10000000', date: day(0), accountId: keToan.id });
     assert.equal(again.status, 200); assert.equal(again.json.data.replay, true);

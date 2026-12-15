@@ -112,8 +112,8 @@ function generateSummary(action: string, metadata: any): string {
       case 'BANK_CONNECTION_REVOKE': return 'Thu hồi kết nối ngân hàng';
       case 'BANK_CONNECTION_SHARE_SCOPE': return 'Đổi phạm vi chia sẻ giao dịch ngân hàng';
       case 'BANK_CONNECTION_VERIFY_LIVE': return 'Xác minh kết nối ngân hàng với giao dịch thật';
-      case 'BANK_FUNDING_CONFIRM': return 'Xác nhận tiền cấp (ghép hai giao dịch)';
-      case 'BANK_FUNDING_REJECT': return 'Gỡ liên kết tiền cấp';
+      case 'BANK_FUNDING_CONFIRM': return 'Xác nhận tiền nạp (ghép hai giao dịch)';
+      case 'BANK_FUNDING_REJECT': return 'Gỡ liên kết tiền nạp';
       case 'ACCOUNTING_BANK_CLASSIFY': return 'Phân loại giao dịch sao kê';
       case 'PAYROLL_ADJUSTMENT_REQUEST': return 'Yêu cầu điều chỉnh phiếu lương đã phát hành';
       case 'PAYROLL_ADJUSTMENT_APPROVE': return 'Duyệt điều chỉnh phiếu lương';

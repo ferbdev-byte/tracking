@@ -32,18 +32,18 @@ export const GROUP_LABELS: Record<string, string> = {
   DEBT: "Trả nợ nhà cung cấp",
   PAYROLL: "Lương",
   ADVANCE: "Tạm ứng",
-  RETURN_TO_FUNDER: "Hoàn trả người cấp",
+  RETURN_TO_FUNDER: "Hoàn trả người nạp",
   REVENUE: "Doanh thu",
   ADVANCE_RETURN: "Thu hồi tạm ứng",
-  FUNDING: "Tiền cấp",
+  FUNDING: "Tiền nạp",
 };
 const LINE_LABELS: Record<string, string> = {
-  UNCLASSIFIED: "Chưa phân loại", FUNDING: "Tiền cấp", REVENUE: "Doanh thu", EXPENSE: "Chi phí vận hành", PURCHASE: "Mua hàng",
-  ADVANCE: "Tạm ứng", INTERNAL_TRANSFER: "Chuyển nội bộ", ADVANCE_RETURN: "Thu hồi tạm ứng", RETURN_TO_FUNDER: "Hoàn trả người cấp", PERSONAL: "Khoản riêng",
+  UNCLASSIFIED: "Chưa phân loại", FUNDING: "Tiền nạp", REVENUE: "Doanh thu", EXPENSE: "Chi phí vận hành", PURCHASE: "Mua hàng",
+  ADVANCE: "Tạm ứng", INTERNAL_TRANSFER: "Chuyển nội bộ", ADVANCE_RETURN: "Thu hồi tạm ứng", RETURN_TO_FUNDER: "Hoàn trả người nạp", PERSONAL: "Khoản riêng",
 };
 
 type Blocker = { code: string; message: string; count?: number; firstDate?: string };
-type Line = { id: string; date: string; at: string; direction: "IN" | "OUT"; amount: bigint; classification: string; movementId: string | null; balanceAfter: bigint | null; reference: string; description: string; held: boolean; entryKind: string | null; movementKind?: string | null; verification?: string; classifiedByRuleId?: string | null };
+export type Line = { id: string; date: string; at: string; direction: "IN" | "OUT"; amount: bigint; classification: string; movementId: string | null; balanceAfter: bigint | null; reference: string; description: string; held: boolean; entryKind: string | null; movementKind?: string | null; verification?: string; classifiedByRuleId?: string | null };
 
 const big = (s: unknown) => BigInt(String(s ?? "0"));
 const str = (n: bigint | null) => (n === null ? null : n.toString());
@@ -51,7 +51,7 @@ const fmtDay = (d: string) => d.split("-").reverse().join("/");
 const prevDay = (d: string) => new Date(Date.parse(`${d}T00:00:00Z`) - 86400000).toISOString().slice(0, 10);
 
 /** Signed effect of one line on company money and on personal money. null = the line is not explained yet. */
-function effect(l: Line): { company: bigint; personal: bigint } | null {
+export function effect(l: Line): { company: bigint; personal: bigint } | null {
   const s = l.direction === "IN" ? l.amount : -l.amount;
   if (l.held) return null;
   // A line matched to a company record is company business even if nobody picked a label (the record says what it is).
@@ -64,14 +64,14 @@ function effect(l: Line): { company: bigint; personal: bigint } | null {
 }
 
 /** Which money-out group a line belongs to: a matched record's kind is more precise than the bank label. */
-function outGroup(l: Line): string {
+export function outGroup(l: Line): string {
   if (l.entryKind === "PAYROLL") return "PAYROLL";
   if (l.entryKind === "PAYABLE") return "DEBT";
   if (l.classification === "UNCLASSIFIED") return l.entryKind === "ADVANCE" ? "ADVANCE" : "EXPENSE";
   return l.classification;
 }
 /** Company money that left / came back, by the line's label or, for a matched unlabelled line, by its record. */
-const isCompanyOut = (l: Line) => l.direction === "OUT" && (COMPANY_OUT.includes(l.classification) || (l.classification === "UNCLASSIFIED" && !!l.movementId));
+export const isCompanyOut = (l: Line) => l.direction === "OUT" && (COMPANY_OUT.includes(l.classification) || (l.classification === "UNCLASSIFIED" && !!l.movementId));
 const isCompanyBack = (l: Line) => l.direction === "IN" && (["REVENUE", "ADVANCE_RETURN"].includes(l.classification) || (l.classification === "UNCLASSIFIED" && !!l.movementId && l.entryKind !== "TRANSFER_IN"));
 const isRefund = (l: Line) => l.direction === "IN" && (l.classification === "ADVANCE_RETURN" || (l.classification === "UNCLASSIFIED" && l.movementKind === "ADVANCE_RETURN"));
 const SUSPECT_DAYS = 10;

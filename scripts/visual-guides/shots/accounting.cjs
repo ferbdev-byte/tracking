@@ -69,10 +69,10 @@ module.exports = {
     },
     {
       file: '05-can-xu-ly-nhom.png', as: 'superadmin', url: '/accounting/worklist', waitFor: 'text=Chưa phân loại',
-      prepare: async ({ scroll }) => { await scroll('text=/^Tiền nhận từ người cấp tiền \\(/'); },
+      prepare: async ({ scroll }) => { await scroll('text=/^Tiền nhận từ người nạp tiền \\(/'); },
       marks: [
         { at: 'text=/2. Đã phân loại, chưa ghi sổ/', label: 'Tạo hồ sơ hoặc khớp', place: 'right' },
-        { at: 'text=/^Tiền nhận từ người cấp tiền \\(/', label: 'Tiền cấp', place: 'right' },
+        { at: 'text=/^Tiền nhận từ người nạp tiền \\(/', label: 'Tiền nạp', place: 'right' },
         { at: 'text=/Hồ sơ chuyển khoản chưa thấy trên ngân hàng/', label: 'Cần kiểm tra lại', place: 'right' },
       ],
     },
@@ -119,7 +119,7 @@ module.exports = {
       ],
       cleanup: async ({ click }) => { await click('section:has-text("Số dư đầu kỳ") >> button:text-is("Hủy")'); },
     },
-    // ── Tiền công ty › Chi tiết tiền & tiền cấp
+    // ── Tiền công ty › Chi tiết tiền & đợt nạp
     {
       file: '10-dong-tien.png', as: 'superadmin', url: '/accounting/cashflow', waitFor: 'text=Tiền đi từ đâu đến đâu', viewport: { width: 1280, height: 1020 },
       marks: [
@@ -139,10 +139,10 @@ module.exports = {
     },
     {
       file: '12-dong-tien-cap.png', as: 'superadmin', url: '/accounting/cashflow', waitFor: 'text=Tiền đi từ đâu đến đâu',
-      prepare: async ({ scroll }) => { await scroll('text=Lịch sử tiền cấp'); },
+      prepare: async ({ scroll }) => { await scroll('text=Các lần nạp tiền'); },
       marks: [
         { at: '#tien-cap', label: 'Gợi ý ghép: bạn xác nhận', place: 'inside-bottom', dx: 380 },
-        { at: 'text=Lịch sử tiền cấp >> xpath=ancestor::section[1]', label: 'Tiền cấp đã ghi nhận', place: 'inside-bottom', dx: 380 },
+        { at: 'text=Các lần nạp tiền >> xpath=ancestor::section[1]', label: 'Tiền nạp đã ghi nhận', place: 'inside-bottom', dx: 380 },
       ],
     },
     // ── Thu chi
@@ -216,18 +216,18 @@ module.exports = {
       ],
       cleanup: async ({ page }) => { await page.keyboard.press('Escape'); },
     },
-    // ── Tiền công ty › Tổng quan (báo cáo tiền cấp)
+    // ── Tiền công ty › Tổng quan (báo cáo tiền nạp)
     {
-      file: '19-bao-cao.png', as: 'superadmin', url: '/accounting/cofounder', waitFor: 'text=1. Tổng tiền đã cấp cho kế toán', viewport: WIDE,
+      file: '19-bao-cao.png', as: 'superadmin', url: '/accounting/cofounder', waitFor: 'text=1. Tổng tiền đã nạp cho kế toán', viewport: WIDE,
       marks: [
-        { at: 'text=1. Tổng tiền đã cấp cho kế toán >> xpath=ancestor::*[contains(@class,"card")][1]', label: 'Đã cấp', place: 'below' },
+        { at: 'text=1. Tổng tiền đã nạp cho kế toán >> xpath=ancestor::*[contains(@class,"card")][1]', label: 'Đã cấp', place: 'below' },
         { at: 'text=2. Tiền kế toán đã chi >> xpath=ancestor::*[contains(@class,"card")][1]', label: 'Đã chi', place: 'below' },
         { at: 'text=Tiền tạm ứng chưa quyết toán và chi phí cuối cùng >> xpath=ancestor::*[contains(@class,"card")][1]', label: 'Chưa quyết toán', place: 'below' },
         { at: ':is(a,button):has-text("Xuất Excel giao dịch")', label: 'Xuất Excel', place: 'above', dx: 330 },
       ],
     },
     {
-      file: '20-bao-cao-chi-tiet.png', as: 'superadmin', url: '/accounting/cofounder', waitFor: 'text=1. Tổng tiền đã cấp cho kế toán', viewport: WIDE,
+      file: '20-bao-cao-chi-tiet.png', as: 'superadmin', url: '/accounting/cofounder', waitFor: 'text=1. Tổng tiền đã nạp cho kế toán', viewport: WIDE,
       prepare: async (h) => { await toTop(h, 'text=3a. Chi theo đối tượng >> xpath=ancestor::section[1]'); },
       marks: [
         { at: 'text=3a. Chi theo đối tượng >> xpath=ancestor::section[1]', label: 'Chi cho ai', place: 'inside-bottom', dx: 230 },

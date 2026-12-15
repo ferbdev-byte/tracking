@@ -144,8 +144,8 @@ export function companyMoneyIn(m: Metrics | null, accountId: string): { value: s
 
 /** The owner's money pages, as cards under the per-account figures (same URLs as before). */
 export const MONEY_PAGES = [
-  { href: "/accounting/cofounder", title: "Tổng quan", text: "Tiền đã cấp, đã chi theo nhóm, còn lại, báo cáo tháng." },
-  { href: "/accounting/cashflow", title: "Chi tiết tiền & tiền cấp", text: "Tiền công ty theo ngân hàng, xác nhận tiền cấp, đồng bộ ngân hàng, tiền vào ra từng ngày." },
+  { href: "/accounting/cofounder", title: "Tổng quan", text: "Tiền đã nạp, đã chi theo nhóm, còn lại, báo cáo tháng." },
+  { href: "/accounting/cashflow", title: "Chi tiết tiền & đợt nạp", text: "Tiền công ty theo ngân hàng, xác nhận tiền nạp, đồng bộ ngân hàng, tiền vào ra từng ngày." },
   { href: "/accounting/worklist", title: "Sao kê cần xử lý", text: "Dòng sao kê chưa phân loại hoặc chưa ghi sổ." },
   { href: "/accounting/bank", title: "Nhập sao kê & đối soát", text: "Nhập file sao kê, phân loại, ghép với hồ sơ." },
   { href: "/accounting/cashbook", title: "Sổ quỹ ACB (cũ)", text: "Sổ quỹ ghi tay trước đây, vẫn xem được." },

@@ -41,7 +41,7 @@ test("end-of-month checks include outstanding advances and debts; there is no 'c
   assert.ok(!/Chốt tháng|khoá sổ"|onClick=\{[^}]*close/i.test(ui) && ui.includes("Chưa có nút khóa sổ"));
 });
 test("the six 'Tôi muốn…' buttons, purchase asks 'pay now or on credit' first", () => {
-  assert.deepEqual(WANTS.map((w) => w.title), ["Ghi khoản chi", "Ghi khoản thu", "Người cấp tiền vừa chuyển tiền", "Đưa tạm ứng", "Mua hàng", "Nhập sao kê"]);
+  assert.deepEqual(WANTS.map((w) => w.title), ["Ghi khoản chi", "Ghi khoản thu", "Người nạp tiền vừa chuyển tiền", "Đưa tạm ứng", "Mua hàng", "Nhập sao kê"]);
   const ui = readFileSync(join(__dirname, "../src/components/accounting/MyWork.tsx"), "utf8");
   assert.ok(ui.includes("Trả tiền ngay hay mua nợ?"));
   assert.ok(!/method:\s*"POST"/.test(ui), "Việc của tôi never writes; every action happens on the screen it opens");
@@ -53,8 +53,8 @@ test("one colour-coded menu (07/11/2026); old URLs keep working inside their tab
   // seven tabs, then the pages that sit inside them (nothing removed)
   assert.deepEqual(labels, [
     "Hôm nay", "Biến động ACB", "Thu chi", "Ứng và công nợ", "Giấy tờ", "Tiền công ty", "Thiết lập",
-    "Biến động", "Sao kê công ty", "Ứng tiền", "Công nợ", "Trả lương", "Chứng từ & dữ liệu", "Hợp đồng",
-    "Theo tài khoản", "Tổng quan", "Minh bạch thu chi", "Chi tiết tiền & tiền cấp", "Sao kê cần xử lý", "Nhập sao kê & đối soát", "Sổ quỹ ACB (cũ)", "Tài khoản & người giữ", "Hướng dẫn",
+    "Biến động", "Sao kê công ty", "Đợt nạp (chỉ xem)", "Ứng tiền", "Công nợ", "Trả lương", "Chứng từ & dữ liệu", "Hợp đồng",
+    "Theo tài khoản", "Đợt nạp", "Tổng quan", "Minh bạch thu chi", "Chi tiết tiền & đợt nạp", "Sao kê cần xử lý", "Nhập sao kê & đối soát", "Sổ quỹ ACB (cũ)", "Tài khoản & người giữ", "Nối ACB tự động", "Hướng dẫn",
   ]);
   assert.ok(shell.includes("<AreaSubNav section={section} onSelect={onSelect} />") && tabs.includes('advances: "owed", debts: "owed", payroll: "owed"') && tabs.includes('cashflow: "money"'), "the old menu items open inside their tab");
   assert.ok(shell.includes('const hasCount = tab.id === "today" && typeof count === "number";'));

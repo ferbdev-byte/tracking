@@ -39,7 +39,7 @@
         "actions": [
           "Kéo xuống gần cuối trang tới khung Số theo sổ (khung 1).",
           "Tạm ứng chưa quyết toán là tiền đã đưa nhưng chưa có chứng từ hoặc chưa trả lại. Cảnh báo cần xem là số cảnh báo đang mở; số 0 nghĩa là không có cảnh báo.",
-          "Chủ công ty thấy thêm phần Tiền công ty theo ngân hàng: tiền đã cấp, đã chi, còn lại và việc chưa đối soát."
+          "Chủ công ty thấy thêm phần Tiền công ty theo ngân hàng: tiền đã nạp, đã chi, còn lại và việc chưa đối soát."
         ],
         "check": "Số theo sổ là số kế toán đã ghi; không phải số dư ngân hàng đã xác minh, không phải lợi nhuận hay số thuế."
       }
@@ -58,20 +58,20 @@
         "actions": [
           "Vào Tiền công ty › Sao kê cần xử lý (chỉ chủ công ty). Nếu đầu trang có khung Ghép chắc chắn: mỗi dòng sao kê ở đó chỉ khớp đúng một khoản đã ghi, bấm nút Ghép ở góc khung để ghép một lần.",
           "Nhóm 1. Chưa phân loại (khung 1) là giao dịch ngân hàng chưa biết là khoản gì: đọc số tiền, ngày, tài khoản và nội dung.",
-          "Chọn loại đúng với bản chất khoản tiền ở ô Chọn loại… (khung 2): Chi phí kinh doanh, Mua hàng, Tạm ứng, Chuyển nội bộ, Khoản riêng của chủ tài khoản; với tiền vào còn có Tiền nhận từ người cấp tiền, Doanh thu kinh doanh, Thu hồi tạm ứng.",
+          "Chọn loại đúng với bản chất khoản tiền ở ô Chọn loại… (khung 2): Chi phí kinh doanh, Mua hàng, Tạm ứng, Chuyển nội bộ, Khoản riêng của chủ tài khoản; với tiền vào còn có Tiền nhận từ người nạp tiền, Doanh thu kinh doanh, Thu hồi tạm ứng.",
           "Bấm Phân loại (khung 3). Giao dịch chuyển sang nhóm phù hợp."
         ],
         "check": "Chưa chắc thì cứ để Chưa phân loại. Phân loại chỉ ghi nhận bản chất giao dịch, chưa tạo khoản thu/chi."
       },
       {
-        "title": "Ghi sổ, tiền cấp và chuyển nội bộ",
+        "title": "Ghi sổ, tiền nạp và chuyển nội bộ",
         "image": "/guides/accounting/05-can-xu-ly-nhom.png",
-        "alt": "Các nhóm 2. Đã phân loại, chưa ghi sổ, Tiền nhận từ người cấp tiền, Chuyển nội bộ và Hồ sơ chuyển khoản chưa thấy trên ngân hàng.",
+        "alt": "Các nhóm 2. Đã phân loại, chưa ghi sổ, Tiền nhận từ người nạp tiền, Chuyển nội bộ và Hồ sơ chuyển khoản chưa thấy trên ngân hàng.",
         "width": 1280,
         "height": 800,
         "actions": [
           "Nhóm 2. Đã phân loại, chưa ghi sổ (khung 1): bấm Tạo hồ sơ từ giao dịch (một bước, không cần người duyệt) hoặc Khớp với hồ sơ có sẵn nếu bạn đã lập hồ sơ.",
-          "Tiền nhận từ người cấp tiền (khung 2) và Chuyển nội bộ không phải thu hay chi phí nên không cần hồ sơ; chỉ cần xem tổng.",
+          "Tiền nhận từ người nạp tiền (khung 2) và Chuyển nội bộ không phải thu hay chi phí nên không cần hồ sơ; chỉ cần xem tổng.",
           "Hồ sơ chuyển khoản chưa thấy trên ngân hàng (khung 3): hồ sơ ghi đã chuyển khoản nhưng quá 3 ngày chưa có giao dịch tương ứng. Mở hồ sơ kiểm tra lại số tiền, ngày hoặc chờ sao kê về."
         ],
         "check": "Hệ thống không tự tạo hồ sơ. Bạn chọn loại rồi bấm tạo hoặc khớp; một giao dịch chỉ khớp với một hồ sơ."
@@ -144,18 +144,18 @@
   },
   {
     "id": "cashflow",
-    "title": "Kế toán · Chi tiết tiền & tiền cấp",
+    "title": "Kế toán · Chi tiết tiền & đợt nạp",
     "steps": [
       {
         "title": "Tiền đi từ đâu đến đâu",
         "image": "/guides/accounting/10-dong-tien.png",
-        "alt": "Trang Tiền & đối soát: các nút chọn khoảng xem, khung Tình trạng đối soát và sơ đồ dòng tiền từ người cấp tiền tới tài khoản kế toán rồi chi cho công ty.",
+        "alt": "Trang Tiền & đối soát: các nút chọn khoảng xem, khung Tình trạng đối soát và sơ đồ dòng tiền từ người nạp tiền tới tài khoản kế toán rồi chi cho công ty.",
         "width": 1280,
         "height": 1020,
         "actions": [
-          "Vào Tiền công ty › Chi tiết tiền & tiền cấp (chỉ chủ công ty). Chọn khoảng xem (khung 1): Từ ngày chuyển đổi, Tháng này hoặc 30 ngày.",
+          "Vào Tiền công ty › Chi tiết tiền & đợt nạp (chỉ chủ công ty). Chọn khoảng xem (khung 1): Từ ngày chuyển đổi, Tháng này hoặc 30 ngày.",
           "Khung Tình trạng đối soát (khung 2) cho biết dữ liệu đã đủ chưa; mục Khoản cần kiểm tra liệt kê chỗ số dư không liền mạch hoặc dòng chưa phân loại.",
-          "Sơ đồ (khung 3) đọc từ trái sang phải: người cấp tiền đã cấp bao nhiêu, tài khoản kế toán đang giữ cho công ty bao nhiêu, đã chi cho công ty bao nhiêu. Số nào chưa đủ dữ liệu sẽ ghi “chưa tính được” kèm lý do, không đoán."
+          "Sơ đồ (khung 3) đọc từ trái sang phải: người nạp tiền đã nạp bao nhiêu, tài khoản kế toán đang giữ cho công ty bao nhiêu, đã chi cho công ty bao nhiêu. Số nào chưa đủ dữ liệu sẽ ghi “chưa tính được” kèm lý do, không đoán."
         ],
         "check": "Dòng đầu trang cho biết giao dịch đến từ kết nối tự động hay chỉ từ sao kê nhập tay. Cảnh báo ở đây để xác minh: hệ thống không tự tạo công nợ và không kết luận dùng sai tiền."
       },
@@ -173,17 +173,17 @@
         "check": "Hai việc này tách riêng: số dư có thể khớp trong khi vẫn còn giao dịch chưa ghép hồ sơ. Tiền riêng của chủ tài khoản chỉ hiện tổng, không hiện nội dung từng khoản."
       },
       {
-        "title": "Ghép tiền cấp",
+        "title": "Ghép tiền nạp",
         "image": "/guides/accounting/12-dong-tien-cap.png",
-        "alt": "Khung Đề xuất ghép tiền cấp (cần bạn xác nhận) và Lịch sử tiền cấp.",
+        "alt": "Khung Đề xuất ghép tiền nạp (cần bạn xác nhận) và Các lần nạp tiền.",
         "width": 1280,
         "height": 800,
         "actions": [
-          "Kéo xuống khung Đề xuất ghép tiền cấp (khung 1): hệ thống gợi ý cặp giao dịch có bằng chứng là tiền từ người cấp tiền. Bấm Xem và xác nhận để kiểm tra rồi đồng ý.",
+          "Kéo xuống khung Đề xuất ghép tiền nạp (khung 1): hệ thống gợi ý cặp giao dịch có bằng chứng là tiền từ người nạp tiền. Bấm Xem và xác nhận để kiểm tra rồi đồng ý.",
           "Tích Hiện cả gợi ý yếu nếu muốn xem cả cặp chỉ trùng số tiền và thời gian; hãy kiểm tra kỹ hơn với các cặp này.",
-          "Khung Lịch sử tiền cấp (khung 2) liệt kê các khoản tiền cấp đã xác nhận."
+          "Khung Các lần nạp tiền (khung 2) liệt kê các khoản tiền nạp đã xác nhận."
         ],
-        "check": "Hệ thống không tự ghép. Trùng số tiền thôi thì chưa đủ để kết luận là tiền cấp."
+        "check": "Hệ thống không tự ghép. Trùng số tiền thôi thì chưa đủ để kết luận là tiền nạp."
       }
     ]
   },
@@ -299,21 +299,21 @@
   },
   {
     "id": "reports",
-    "title": "Kế toán · Báo cáo tiền cấp",
+    "title": "Kế toán · Báo cáo đợt nạp",
     "steps": [
       {
-        "title": "Tiền đã cấp, đã chi, còn lại",
+        "title": "Tiền đã nạp, đã chi, còn lại",
         "image": "/guides/accounting/19-bao-cao.png",
-        "alt": "Trang Báo cáo: các thẻ 1. Tổng tiền đã cấp cho kế toán, 2. Tiền kế toán đã chi, Tiền công ty còn lại, Tiền tạm ứng chưa quyết toán và chi phí cuối cùng, và nút Xuất Excel giao dịch.",
+        "alt": "Trang Báo cáo: các thẻ 1. Tổng tiền đã nạp cho kế toán, 2. Tiền kế toán đã chi, Tiền công ty còn lại, Tiền tạm ứng chưa quyết toán và chi phí cuối cùng, và nút Xuất Excel giao dịch.",
         "width": 1600,
         "height": 900,
         "actions": [
           "Vào Tiền công ty › Tổng quan (chỉ chủ công ty). Chọn khoảng thời gian ở ô đầu hàng nút: Từ trước đến nay, Tháng này hoặc 30 ngày gần nhất. Trang tự làm mới mỗi 30 giây khi đang mở.",
-          "Thẻ 1 (khung 1): tổng tiền người cấp tiền đã cấp cho kế toán. Thẻ 2 (khung 2): tiền kế toán đã chi (chi phí, mua hàng đã giải trình).",
+          "Thẻ 1 (khung 1): tổng tiền người nạp tiền đã nạp cho kế toán. Thẻ 2 (khung 2): tiền kế toán đã chi (chi phí, mua hàng đã giải trình).",
           "Thẻ Tiền công ty còn lại chỉ tính được khi mọi dòng sao kê đã phân loại; còn dòng chưa phân loại thì thẻ ghi lý do. Thẻ cuối (khung 3): tiền tạm ứng chưa quyết toán và chi phí cuối cùng.",
-          "Bấm Xuất Excel giao dịch (khung 4) để gửi báo cáo cho người cấp tiền."
+          "Bấm Xuất Excel giao dịch (khung 4) để gửi báo cáo cho người nạp tiền."
         ],
-        "check": "Tiền cấp không phải doanh thu. Tạm ứng chưa quyết toán chưa phải là chi phí; đọc kỹ chú thích dưới mỗi thẻ."
+        "check": "Tiền nạp không phải doanh thu. Tạm ứng chưa quyết toán chưa phải là chi phí; đọc kỹ chú thích dưới mỗi thẻ."
       },
       {
         "title": "Chi cho ai, chi để làm gì, sai lệch",

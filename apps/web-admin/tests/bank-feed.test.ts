@@ -43,15 +43,15 @@ test("lines are grouped per account into Chờ xác nhận / Máy đã nhận / 
   assert.equal(groupFeed({ ...feed([]), accounts: [] }).length, 0, "no account kept: no block");
 });
 
-test("label words are the owner's words; Tiền cấp names the configured funder or the neutral 'Người cấp tiền'", () => {
+test("label words are the owner's words; Tiền nạp names the configured funder or the neutral 'Người nạp tiền'", () => {
   assert.deepEqual(PURPOSE_WORDS, {
-    PURCHASE: "Mua hàng", EXPENSE: "Chi phí", ADVANCE: "Ứng tiền", REVENUE: "Tiền thu", FUNDING: "Tiền cấp", INTERNAL_TRANSFER: "Chuyển giữa tài khoản", ADVANCE_RETURN: "Hoàn ứng",
+    PURCHASE: "Mua hàng", EXPENSE: "Chi phí", ADVANCE: "Ứng tiền", REVENUE: "Tiền thu", FUNDING: "Tiền nạp", INTERNAL_TRANSFER: "Chuyển giữa tài khoản", ADVANCE_RETURN: "Hoàn ứng",
     CASH_DEPOSIT: "Nộp tiền mặt", CASH_WITHDRAWAL: "Rút tiền mặt", // 09/11/2026: cash to/from the bank, matched to its transfer, never income or expense
   });
   const duy = funderFrom([{ bookTreatment: "FUNDING_SOURCE", holderNote: "Lê Thanh Duy", isActive: true }]);
-  assert.equal(purposeLabel("FUNDING", duy), "Tiền cấp (Lê Thanh Duy)");
-  assert.equal(purposeLabel("FUNDING", NOT_KNOWN), "Tiền cấp (Người cấp tiền)");
-  assert.equal(purposeLabel("FUNDING"), "Tiền cấp (Người cấp tiền)");
+  assert.equal(purposeLabel("FUNDING", duy), "Tiền nạp (Lê Thanh Duy)");
+  assert.equal(purposeLabel("FUNDING", NOT_KNOWN), "Tiền nạp (Người nạp tiền)");
+  assert.equal(purposeLabel("FUNDING"), "Tiền nạp (Người nạp tiền)");
   assert.equal(purposeLabel("PURCHASE", duy), "Mua hàng");
   const all = JSON.stringify(PURPOSE_WORDS) + purposeLabel("FUNDING", duy);
   assert.ok(!/sếp|co-founder|đồng sáng lập|S\d{1,2}\b/i.test(all));
@@ -140,7 +140,7 @@ test("what the machine recognised, and what a settled line says", () => {
   assert.equal(machineText(m), "Mua hàng · Bên A · Vật tư");
   assert.equal(machineText(line({ state: "MACHINE", classification: "PURCHASE", suggestion: { classification: "PURCHASE", category: "Mua hàng", party: null, pattern: null } })), "Mua hàng", "the default group is not repeated");
   assert.equal(doneText(line({ state: "DONE", classification: "EXPENSE", entryTitle: "Phí SMS", entryParty: "ACB" })), "Chi phí · Phí SMS · ACB");
-  assert.equal(doneText(line({ state: "DONE", classification: "FUNDING", direction: "IN" }), funderFrom([{ bookTreatment: "FUNDING_SOURCE", holderNote: "Lê Thanh Duy" }])), "Tiền cấp (Lê Thanh Duy)");
+  assert.equal(doneText(line({ state: "DONE", classification: "FUNDING", direction: "IN" }), funderFrom([{ bookTreatment: "FUNDING_SOURCE", holderNote: "Lê Thanh Duy" }])), "Tiền nạp (Lê Thanh Duy)");
 });
 
 test("errors in plain Vietnamese: keeper only, already reconciled (reload), party required, remembered words", () => {
@@ -157,7 +157,7 @@ test("success words only describe what the server answered", () => {
   assert.equal(confirmedText(l, { lineId: "l1", classification: "PURCHASE", entryId: "e", ruleId: "r", replay: false }),
     "Đã ghi Mua hàng −1.500.000 đ: đã có hồ sơ và đã khớp với giao dịch ngân hàng. Lần sau máy tự nhận khoản giống thế này.");
   assert.equal(confirmedText(line({ direction: "IN" }), { lineId: "l1", classification: "FUNDING", entryId: null, ruleId: null, replay: false }),
-    "Đã ghi nhận là Tiền cấp (Người cấp tiền). Khoản này không cần hồ sơ thu chi.");
+    "Đã ghi nhận là Tiền nạp (Người nạp tiền). Khoản này không cần hồ sơ thu chi.");
   assert.equal(confirmedText(l, { lineId: "l1", classification: "PURCHASE", entryId: "e", ruleId: null, replay: true }), "Giao dịch này đã được xác nhận trước đó. Không ghi thêm.");
   assert.equal(allConfirmedText(3, 3, []), "Đã xác nhận 3 giao dịch máy đã nhận.");
   assert.equal(allConfirmedText(2, 3, ["Chọn người nhận tiền ứng."]), "Đã xác nhận 2/3 giao dịch. Chưa được 1: Chọn người nhận tiền ứng.");

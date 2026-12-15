@@ -60,7 +60,7 @@ module.exports = {
       id: 'them-tk-ke-toan', who: 'owner', whoLabel: 'Chủ · thiết lập lần đầu', as: 'superadmin', sections: ['settings'],
       title: 'Thêm tài khoản ACB của kế toán',
       summary: 'Khai báo tài khoản ACB đứng tên kế toán nhưng giữ tiền công ty.',
-      result: 'Tài khoản đã có trong danh sách. Bước tiếp theo: thêm tài khoản cấp tiền, rồi giao tài khoản cho kế toán giữ.',
+      result: 'Tài khoản đã có trong danh sách. Bước tiếp theo: thêm tài khoản nạp tiền, rồi giao tài khoản cho kế toán giữ.',
       start: '/accounting',
       steps: [
         { text: 'Vào Kế toán, bấm “Thiết lập”. Mục này chỉ SUPER_ADMIN thấy; kế toán không vào được.', run: async (h) => { await h.click(tab(h, 'Thiết lập'), 1500); await h.page.getByRole('heading', { name: 'Tài khoản & quỹ tiền' }).waitFor(); } },
@@ -88,13 +88,13 @@ module.exports = {
     },
     {
       id: 'them-tk-cap-tien', who: 'owner', whoLabel: 'Chủ · thiết lập lần đầu', as: 'superadmin', sections: ['settings'],
-      title: 'Thêm tài khoản của người cấp tiền',
-      summary: 'Khai báo tài khoản ACB của Lê Thanh Duy là nguồn cấp tiền cho kế toán.',
-      result: 'Tiền từ tài khoản này chuyển sang kế toán sẽ được ghi là tiền cấp, không phải doanh thu.',
+      title: 'Thêm tài khoản của người nạp tiền',
+      summary: 'Khai báo tài khoản ACB của Lê Thanh Duy là nguồn nạp tiền cho kế toán.',
+      result: 'Tiền từ tài khoản này chuyển sang kế toán sẽ được ghi là tiền nạp, không phải doanh thu.',
       start: '/accounting/accounts',
       steps: [
         { text: 'Ở Thiết lập, bấm “Thêm tài khoản”.', run: async (h) => { await h.click(h.page.getByRole('button', { name: 'Thêm tài khoản' })); await dialog(h).waitFor(); } },
-        { text: 'Gõ tên dễ nhớ, ngân hàng ACB và 4 số cuối tài khoản của người cấp tiền.', run: async (h) => {
+        { text: 'Gõ tên dễ nhớ, ngân hàng ACB và 4 số cuối tài khoản của người nạp tiền.', run: async (h) => {
           const d = dialog(h);
           await h.type(d.getByLabel('Tên gọi dễ nhớ'), 'ACB Lê Thanh Duy');
           await h.type(d.getByLabel('Ngân hàng (tùy chọn)'), 'ACB');
@@ -105,10 +105,10 @@ module.exports = {
           await h.select(d.getByLabel('Chủ tài khoản (theo khai báo)'), 'Cá nhân (theo khai báo)');
           await h.type(d.getByLabel('Ghi chú chủ tài khoản (tùy chọn)'), 'Lê Thanh Duy');
         } },
-        { text: 'Cách tính vào sổ công ty: chọn “Nguồn cấp tiền”. Tiền từ đây chuyển sang kế toán là tiền cấp, không phải doanh thu.', run: async (h) => {
-          await h.select(dialog(h).getByLabel('Cách tính vào sổ công ty'), 'Nguồn cấp tiền (không phải thu/chi công ty)');
+        { text: 'Cách tính vào sổ công ty: chọn “Nguồn nạp tiền”. Tiền từ đây chuyển sang kế toán là tiền nạp, không phải doanh thu.', run: async (h) => {
+          await h.select(dialog(h).getByLabel('Cách tính vào sổ công ty'), 'Nguồn nạp tiền (không phải thu/chi công ty)');
         } },
-        { text: 'Bấm “Lưu tài khoản”. Tài khoản hiện trong danh sách với cách tính “Nguồn cấp tiền”.', run: async (h) => {
+        { text: 'Bấm “Lưu tài khoản”. Tài khoản hiện trong danh sách với cách tính “Nguồn nạp tiền”.', run: async (h) => {
           await h.click(dialog(h).getByRole('button', { name: 'Lưu tài khoản' }), 1500);
           await h.point(card(h, 'Danh mục tài khoản', 'ACB Lê Thanh Duy'));
         } },

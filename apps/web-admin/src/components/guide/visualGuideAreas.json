@@ -25,7 +25,7 @@
     "area": "accounting",
     "content": "src/components/guide/visual/accounting.json",
     "title": "Kế toán: thu chi, sổ quỹ ACB và đối soát",
-    "intro": "Mỗi phần Kế toán có một chương riêng: Hôm nay, Sao kê cần xử lý, Sổ quỹ ACB (cũ), Chi tiết tiền & tiền cấp, Thu chi, Nhập sao kê & đối soát, Báo cáo tiền cấp, Thiết lập và Kết nối ngân hàng tự động.",
+    "intro": "Mỗi phần Kế toán có một chương riêng: Hôm nay, Sao kê cần xử lý, Sổ quỹ ACB (cũ), Chi tiết tiền & đợt nạp, Thu chi, Nhập sao kê & đối soát, Báo cáo đợt nạp, Thiết lập và Kết nối ngân hàng tự động.",
     "note": "Hệ thống không chuyển tiền. Ghi nhận là xác nhận tiền đã thu/chi ngoài hệ thống. Mỗi khoản chuyển khoản phải khớp với biến động số dư ACB.",
     "catalogLabel": "Các phần Kế toán",
     "closeLabel": "Đóng hướng dẫn Kế toán",
