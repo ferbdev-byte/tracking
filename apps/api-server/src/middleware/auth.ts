@@ -39,6 +39,24 @@ export const requireAdmin = (req: AuthRequest, res: Response, next: NextFunction
   if (currentRole !== 'ADMIN' && currentRole !== 'IT' && currentRole !== 'SUPER_ADMIN') {
     return res.status(403).json({ error: 'Forbidden: Admin or IT access required' });
   }
-  
+
+  next();
+};
+
+/** Roles that may open the web admin; same list as canUseWebAdmin in apps/web-admin/src/lib/auth.ts. */
+export const WEB_ADMIN_ROLES = ['ADMIN', 'IT', 'SUPER_ADMIN', 'ACCOUNTANT'];
+
+/**
+ * Routes used only by the web admin: the server refuses other roles (MANAGER, EMPLOYEE, USER, custom roles) even when
+ * their RBAC row carries the permission, so a changed browser cannot reach them. Runs after loadAuthContext.
+ */
+export const requireWebAdmin = (req: AuthRequest, res: Response, next: NextFunction) => {
+  const currentRole = (req as any).authUser?.role;
+  if (!currentRole) {
+    return res.status(401).json({ error: 'Unauthorized' });
+  }
+  if (!WEB_ADMIN_ROLES.includes(currentRole)) {
+    return res.status(403).json({ error: 'Forbidden: Vai này không dùng trang quản lý web', code: 'WEB_ADMIN_ROLE_REQUIRED' });
+  }
   next();
 };

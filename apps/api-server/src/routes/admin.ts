@@ -1,4 +1,5 @@
 import { requireDeveloper } from '../middleware/requireDeveloper';
+import { requireWebAdmin } from '../middleware/auth';
 import { Router } from 'express';
 import { getAccounts, createAccount, updateAccountStatus, resetPassword, deleteAccount, updateProfile, uploadAvatarController, getRoles, updateTrackingWithoutShift } from '../controllers/admin/accounts.controller';
 import { cleanOldData } from '../controllers/admin/maintenance.controller';
@@ -56,13 +57,19 @@ const upload = multer({
   }
 });
 
+// Shared with the mobile app (a MANAGER's Đội tab, Hôm nay, giao việc): the RBAC permission alone decides.
 router.get('/dashboard', requirePermission('reports.view'), getDashboard);
 router.get('/employees', requirePermission('users.view'), getEmployees);
 router.get('/employees/:id/history', requirePermission('tracking.history'), getEmployeeHistory);
+router.get('/timesheet-range', requirePermission('reports.view'), getTimesheetRange);
+
+// Every route below is used by the web admin only: the server, not only the browser, keeps other roles out (B116).
+// A new route the app needs goes above this line.
+router.use(requireWebAdmin);
+
 router.get('/employees/:id/route', requirePermission('tracking.history'), getEmployeeRoute);
 router.get('/employees/:id/locations', requirePermission('tracking.history'), getEmployeeLocationsPaginated);
 router.get('/reconciliation', requirePermission('reports.view'), getDailyReconciliation);
-router.get('/timesheet-range', requirePermission('reports.view'), getTimesheetRange);
 router.get('/reports/summary', requirePermission('reports.view'), getPeriodReportSummary);
 
 // Account Management

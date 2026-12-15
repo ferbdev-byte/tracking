@@ -1,0 +1,38 @@
+# Chạy hết bài kiểm (máy chủ, web, app) mỗi lần mở PR và mỗi lần đẩy lên main.
+# Tệp này để sẵn ở docs/ci; cách bật xem docs/ci/README.md.
+name: Kiểm thử
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test-all:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Cài thư viện
+        run: npm ci --no-audit --no-fund
+
+      # Hai thư viện chỉ bài kiểm dùng, không có trong package-lock.json (docs/accounting/SPEC.md, "Kiểm thử lặp lại").
+      - name: Cài công cụ kiểm
+        run: npm install --prefix "$RUNNER_TEMP/test-tools" --no-audit --no-fund --legacy-peer-deps @electric-sql/pglite@0.5.13 lucide-react
+
+      # Không có Postgres: bài cần P0_REALDB_URL hay TEST_DATABASE_URL được bỏ qua, có ghi lý do trong kết quả.
+      - name: Chạy hết bài kiểm
+        env:
+          ACCOUNTING_TEST_PGLITE: ${{ runner.temp }}/test-tools/node_modules/@electric-sql/pglite
+          NODE_PATH: ${{ runner.temp }}/test-tools/node_modules
+          TEST_ALL_REQUIRE_TOOLS: '1'
+        run: npm run test:all

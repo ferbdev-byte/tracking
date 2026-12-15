@@ -29,7 +29,7 @@ export interface AccountOption {
   role?: string;
 }
 
-/** 13 mã có nhãn (SY-037). Tông chip Calm: 9 màu Tailwind cũ ánh xạ về 5 tông (coverage-05 quyết định 3). */
+/** 16 mã có nhãn (SY-037; B116 thêm đăng nhập, đổi cài đặt). Tông chip Calm: 9 màu Tailwind cũ ánh xạ về 5 tông (coverage-05 quyết định 3). */
 export const ACTION_CONFIG: Record<string, { label: string; tone: ChipTone }> = {
   USER_CREATE: { label: 'Tạo tài khoản', tone: 'info' },
   USER_DELETE: { label: 'Xóa tài khoản', tone: 'danger' },
@@ -44,6 +44,9 @@ export const ACTION_CONFIG: Record<string, { label: string; tone: ChipTone }> = 
   GEOFENCE_CREATE: { label: 'Tạo vùng chấm công', tone: 'info' },
   GEOFENCE_UPDATE: { label: 'Cập nhật vùng chấm công', tone: 'info' },
   GEOFENCE_DELETE: { label: 'Xóa vùng chấm công', tone: 'danger' },
+  AUTH_LOGIN: { label: 'Đăng nhập', tone: 'info' },
+  AUTH_LOGIN_FAILED: { label: 'Đăng nhập sai mật khẩu', tone: 'warn' },
+  SETTINGS_UPDATE: { label: 'Đổi cài đặt', tone: 'info' },
 };
 
 /** Nhãn + tông chip; mã lạ → chip xám hiện mã thô (SY-037). */
@@ -92,6 +95,13 @@ export function getActionOptionsByRole(role?: string): Array<{ value: string; la
     }
 
     options.push({ value: 'USER_DELETE', label: 'Xóa tài khoản' });
+
+    // Đăng nhập và đổi cài đặt (B116): SUPER_ADMIN và IT
+    options.push(
+      { value: 'AUTH_LOGIN', label: 'Đăng nhập' },
+      { value: 'AUTH_LOGIN_FAILED', label: 'Đăng nhập sai mật khẩu' },
+      { value: 'SETTINGS_UPDATE', label: 'Đổi cài đặt' }
+    );
   }
 
   // Nghiệp vụ: IT, SUPER_ADMIN, ADMIN đều được thấy

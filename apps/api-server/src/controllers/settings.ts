@@ -4,6 +4,7 @@ import os from 'os';
 import { prisma } from '../db';
 import { getIo, getIO } from '../services/SocketService'; 
 import { AuthorizedRequest } from '../middleware/authorization';
+import { logAuditEvent } from '../utils/auditLogger';
 import { getLastAutoCheckoutRun } from '../jobs/cron';
 
 export const getSystemHealth = async (req: AuthorizedRequest, res: Response) => {
@@ -139,6 +140,9 @@ export const updateSettings = async (req: AuthorizedRequest, res: Response) => {
         })
       )
     );
+
+    // Key names only: a value could be anything, the history keeps who changed which setting and when.
+    logAuditEvent({ req, action: 'SETTINGS_UPDATE', resourceType: 'SystemSetting', metadata: { keys: updatedKeys } });
 
     const io = getIo();
     if (io) {

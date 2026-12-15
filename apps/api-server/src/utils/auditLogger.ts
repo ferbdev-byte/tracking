@@ -68,6 +68,8 @@ export interface AuditLogParams {
   resourceType: string;
   resourceId?: string | null;
   metadata?: any;
+  /** Who acted when the request carries no authUser yet (login). */
+  actor?: { id: string; organizationId: string | null };
 }
 
 /**
@@ -76,7 +78,7 @@ export interface AuditLogParams {
 export function logAuditEvent(params: AuditLogParams): void {
   Promise.resolve().then(async () => {
     try {
-      const authUser = (params.req as any).authUser;
+      const authUser = params.actor || (params.req as any).authUser;
       if (!authUser || !authUser.organizationId || !authUser.id) {
         return;
       }
