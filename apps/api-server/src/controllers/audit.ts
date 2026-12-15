@@ -161,6 +161,10 @@ function generateSummary(action: string, metadata: any): string {
       return metadata.name ? `Cập nhật vùng chấm công "${metadata.name}"` : 'Cập nhật vùng chấm công';
     case 'GEOFENCE_DELETE':
       return metadata.name ? `Xóa vùng chấm công "${metadata.name}"` : 'Xóa vùng chấm công';
+    case 'ACCOUNTING_SPEND_LIMIT':
+      return `Đổi mức chi phải duyệt: ${Number(metadata.before || 0).toLocaleString('vi-VN')} đ thành ${Number(metadata.after || 0).toLocaleString('vi-VN')} đ`;
+    case 'ACCOUNTING_BIG_SPEND_OK':
+      return 'Duyệt khoản chi lớn trên sao kê ACB';
     case 'SUPPORT_REPORT': {
       const label = SUPPORT_CATEGORY_LABELS[metadata.category as keyof typeof SUPPORT_CATEGORY_LABELS];
       return label ? `Gửi báo cáo hỗ trợ (${label})` : 'Gửi báo cáo hỗ trợ / báo lỗi';

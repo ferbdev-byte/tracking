@@ -119,6 +119,10 @@ export const updateSettings = async (req: AuthorizedRequest, res: Response) => {
     if (updatedKeys.length === 0) {
       return res.status(400).json({ error: 'No settings provided' });
     }
+    // Accounting settings (the spending limit) belong to the owner's accounting screens, never to this generic form.
+    if (updatedKeys.some((key) => key.startsWith('accounting.'))) {
+      return res.status(403).json({ error: 'Cài đặt kế toán chỉ đổi ở mục Kế toán, Thiết lập.' });
+    }
 
     await prisma.$transaction(
       updatedKeys.map(key => 

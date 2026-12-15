@@ -150,6 +150,7 @@ export default function AccountCatalog() {
 
       <nav aria-label="Mục Thiết lập" className="acct-seg">
         <a href="#tai-khoan" aria-current="true">Tài khoản & quỹ</a>
+        <a href="#muc-duyet">Mức chi phải duyệt</a>
         <a href="#nguoi-giu">Người giữ & nối tự động</a>
         <a href="#luu-tru">Lưu trữ chứng từ</a>
         <a href="#ket-noi">Kết nối (nâng cao)</a>

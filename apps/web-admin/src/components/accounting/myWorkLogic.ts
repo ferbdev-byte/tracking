@@ -15,6 +15,8 @@ export const OWNER_ONLY = ["PAYROLL_ADJUSTMENT_REVIEW"];
 export function goFor(g: TaskGroup): Go {
   switch (g.id) {
     case "IMPORT_STATEMENT": return { kind: "href", href: "/accounting/bank#nhap-sao-ke" };
+    // B116 GĐ1: large ACB money out with no approval; the owner approves each line on the statement page (Hôm nay never writes)
+    case "BIG_SPEND": return { kind: "href", href: "/accounting/bank#chi-lon" };
     case "FUNDING_CONFIRM": return { kind: "href", href: "/accounting/cashflow#tien-cap" };
     case "BANK_UNCLASSIFIED":
     case "BANK_TO_BOOK": return { kind: "href", href: "/accounting/worklist" };
@@ -37,10 +39,10 @@ export function goFor(g: TaskGroup): Go {
 export const ACTION: Record<string, string> = {
   IMPORT_STATEMENT: "Nhập sao kê", FUNDING_CONFIRM: "Xác nhận", BANK_UNCLASSIFIED: "Phân loại", BANK_TO_BOOK: "Ghi sổ",
   BANK_NOT_ON_STATEMENT: "Xem", MISSING_DOCUMENT: "Bổ sung", PAPER_EXPIRING: "Xem giấy tờ", CONTRACT_ENDING: "Xem hợp đồng", PAYMENT: "Ghi đã trả", SETTLEMENT: "Quyết toán", DEBT_DUE: "Xem nợ",
-  RETURNED: "Sửa", DRAFT: "Tiếp tục", REVIEW: "Xem và duyệt", ENTRY_ADJUSTMENT: "Xem", PAYROLL_ADJUSTMENT_REVIEW: "Xem và duyệt", PAYROLL_ADJUSTMENT_WAITING: "Xem",
+  BIG_SPEND: "Xem sao kê", RETURNED: "Sửa", DRAFT: "Tiếp tục", REVIEW: "Xem và duyệt", ENTRY_ADJUSTMENT: "Xem", PAYROLL_ADJUSTMENT_REVIEW: "Xem và duyệt", PAYROLL_ADJUSTMENT_WAITING: "Xem",
 };
 /** Rows that are only for information (nothing to do now). */
-export const INFO_ONLY = ["PAYROLL_ADJUSTMENT_WAITING"];
+export const INFO_ONLY = ["PAYROLL_ADJUSTMENT_WAITING", "SPEND_ASKED"];
 
 /** One short line under a row's title, from the first item(s), never invented. */
 export function detailFor(g: TaskGroup): string {
@@ -52,6 +54,7 @@ export function detailFor(g: TaskGroup): string {
     case "IMPORT_STATEMENT": return `${g.items.map((x) => `${x.title}${x.party && !x.title.includes(x.party.replace("…", "")) ? ` ${x.party}` : ""}`).join(", ")} · chưa nhập hôm nay${i.lastDate ? ` · dữ liệu mới nhất ${dateLabel(i.lastDate)}` : " · chưa có dòng nào"}`;
     case "FUNDING_CONFIRM": return `${g.total} khoản · ${money(i.amount ?? "0")} ngày ${dateLabel(i.date ?? null)}${i.strength === "STRONG" ? " · bằng chứng chắc chắn" : ""}`;
     case "BANK_UNCLASSIFIED":
+    case "BIG_SPEND":
     case "BANK_TO_BOOK": return `${g.total} dòng · ${g.items.slice(0, 3).map(amt).join(" · ")}${g.total > 3 ? " …" : ""}`;
     case "DEBT_DUE": return `${i.party || i.title} · còn ${money(i.remaining ?? i.amount ?? "0")} · ${i.overdue ? "quá hạn" : "hạn"} ${dateLabel(i.dueDate ?? null)}${more}`;
     case "SETTLEMENT": return `${i.party || i.title} · còn treo ${money(i.advanceBalance ?? "0")}${more}`;

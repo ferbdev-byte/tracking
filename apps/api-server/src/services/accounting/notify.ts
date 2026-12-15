@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { currentBalance, ledger } from "./cashbook";
 import type { Actor } from "./workflow";
+import { bigSpends, needsOwnerApproval, spendLimit } from "./spendLimit";
 type DB = Pick<Prisma.TransactionClient, "$queryRaw" | "$executeRaw">;
 type Push = (
   userId: string,
@@ -72,11 +73,12 @@ export async function afterAction(
     const e = entries[0];
     if (!e) return;
     if (path === "transition" && input?.action === "SUBMIT") {
+      const ask = needsOwnerApproval(e.kind, e.amount, await spendLimit(db, actor.organizationId));
       await send(
         db,
         actor,
         "ACCOUNTING_REVIEW",
-        `Hồ sơ chờ duyệt: ${vnd(e.amount)}`,
+        ask ? `Xin chi chờ bạn duyệt: ${vnd(e.amount)}` : `Hồ sơ chờ duyệt: ${vnd(e.amount)}`,
         `${e.category} · ${e.title} · ${e.party}`,
         { entryId },
         deliver,
@@ -161,6 +163,34 @@ export async function afterSpend(
   } catch (error) {
     console.error("[accounting] Notify failed:", (error as Error)?.message);
     return 0;
+  }
+}
+
+/**
+ * B116 GĐ1: sau khi nhập sao kê, báo chủ công ty nếu file có khoản chi lớn hơn mức phải duyệt mà chưa có duyệt.
+ * Chạy sau khi giao dịch nhập đã commit, không bao giờ làm hỏng thao tác nhập. Người tự nhập không nhận tin của chính mình.
+ */
+export async function afterImport(
+  db: DB,
+  actor: Actor,
+  importId: string,
+  deliver?: { push: Push; emit: Emit },
+) {
+  try {
+    const limit = await spendLimit(db, actor.organizationId);
+    const found = await bigSpends(db, actor.organizationId, limit, 3, importId);
+    if (!found.total) return;
+    await send(
+      db,
+      actor,
+      "ACCOUNTING_BIG_SPEND",
+      `Chi lớn chưa duyệt: ${found.total} khoản`,
+      `Khoản chi trên ${vnd(limit)} trong sao kê vừa nhập chưa có duyệt: ${found.items.map((i) => vnd(i.amount)).join(", ")}${found.total > found.items.length ? "…" : ""}`,
+      { importId },
+      deliver,
+    );
+  } catch (error) {
+    console.error("[accounting] Notify failed:", (error as Error)?.message);
   }
 }
 

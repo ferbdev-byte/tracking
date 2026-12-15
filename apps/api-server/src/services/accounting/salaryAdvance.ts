@@ -124,7 +124,8 @@ export async function confirmBatch(tx: DB, actor: Actor, input: any) {
       amount: w.amount.toString(), date, note: w.note, missingDocumentReason: SALARY_ADVANCE_NO_DOCUMENT,
     });
     const v = await tx.$queryRaw<any[]>`SELECT "version" FROM "AccountingEntry" WHERE "id"=${entryId} AND "organizationId"=${actor.organizationId}`;
-    await workflow.transition(tx, actor, entryId, { action: "POST", version: v[0].version, note: "Ứng lương đã xác nhận" });
+    // a salary advance rests on the confirmed advance list (its own rule), not on the spending limit
+    await workflow.transition(tx, actor, entryId, { action: "POST", version: v[0].version, note: "Ứng lương đã xác nhận" }, { skipSpendLimit: true });
     await tx.$executeRaw`INSERT INTO "SalaryAdvance" ("id","organizationId","userId","batchId","entryId","amount","advanceDate","status","createdBy")
       VALUES (${id},${actor.organizationId},${w.userId},${batchId},${entryId},${w.amount},${date}::date,'WAITING_TRANSFER',${actor.id})`;
     if (await notifyAdvance(tx, actor.organizationId, { id, userId: w.userId, amount: w.amount.toString() }, "CONFIRMED")) notified.push(id);

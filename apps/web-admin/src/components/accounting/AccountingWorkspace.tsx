@@ -36,6 +36,7 @@ import {
   isAccountingOwner,
 } from "./AccountingShell";
 import { moduleFromSearch, moduleHref } from "./accountingTabs";
+import { limitLabel, spendStep } from "./spendApproval";
 import { ArrowLeft, Check, FileText, Plus, RefreshCw, ShieldCheck, ArrowDownLeft, ArrowUpRight, HandCoins, Receipt, Wallet } from "@/icons";
 import ContractLine from "./ContractLine";
 import {
@@ -96,7 +97,8 @@ const DETAIL_TABS = ["INFO", "DOCUMENTS", "MONEY", "ADJUSTMENTS", "HISTORY", "AC
 export default function AccountingWorkspace() {
   const [allowed, setAllowed] = useState<boolean | null>(null),
     [actor, setActor] = useState(""),
-    [role, setRole] = useState<string | null>(null);
+    [role, setRole] = useState<string | null>(null),
+    [spendLimit, setSpendLimit] = useState<string | null>(null);
   const [module, setModule] = useState<Module>("overview"),
     [month, setMonth] = useState(today().slice(0, 7)),
     [filter, setFilter] = useState<keyof typeof filters>("ALL"),
@@ -197,6 +199,7 @@ export default function AccountingWorkspace() {
         .then((data) => {
           if (active) {
             setActor(data.id);
+            setSpendLimit(typeof data.spendLimit === "string" ? data.spendLimit : null);
             setAllowed(true);
           }
         })
@@ -698,7 +701,9 @@ export default function AccountingWorkspace() {
   if (!allowed) return shell(<AccountingForbidden role={role} error={error} />);
   const e = detail?.entry,
     isMaker = e?.createdBy === actor,
-    editable = e && isMaker && ["DRAFT", "REJECTED"].includes(e.status);
+    editable = e && isMaker && ["DRAFT", "REJECTED"].includes(e.status),
+    // B116 GĐ1: spending above the owner's limit is sent as "Xin chi" and only the owner decides it
+    spend = e ? spendStep(e, actor, isAccountingOwner(role), spendLimit) : null;
   // Only "Quá hạn" has a count of its own (debts only); the other open counts cover every kind, so on one job screen they misled.
   const filterCount = (key: string): number | null => (!summary || key !== "OVERDUE" ? null : summary.open.overdue);
   const visibleFilters = (
@@ -728,6 +733,30 @@ export default function AccountingWorkspace() {
             "Kiểm tra & gửi duyệt",
             "Xác nhận đúng đối tượng, số tiền, hạn thanh toán và chứng từ. Gửi xong sẽ khóa sửa cho đến khi người duyệt trả lại.",
             { action: "SUBMIT" },
+          ),
+        ask: () =>
+          startAction(
+            "transition",
+            "transition",
+            "Xin chi",
+            `Khoản chi này trên ${spendLimit ? limitLabel(spendLimit) : "mức phải duyệt"} nên cần chủ công ty duyệt. Gửi xong, hồ sơ khóa sửa cho tới khi được duyệt hoặc bị từ chối.`,
+            { action: "SUBMIT" },
+          ),
+        approveSpend: () =>
+          startAction(
+            "transition",
+            "transition",
+            "Duyệt chi",
+            "Xem số tiền, chi cho việc gì, chi cho ai và chứng từ. Duyệt xong kế toán mới được chi. Hệ thống không chuyển tiền.",
+            { action: "APPROVE" },
+          ),
+        refuseSpend: () =>
+          startAction(
+            "transition",
+            "transition",
+            "Từ chối",
+            "Ghi lý do để kế toán biết vì sao không chi.",
+            { action: "REJECT" },
           ),
         cancel: () =>
           startAction(
@@ -808,9 +837,15 @@ export default function AccountingWorkspace() {
     !e || !act
       ? null
       : editable
-        ? e.kind !== "PAYROLL"
+        ? spend === "ASK"
+          ? { label: "Xin chi", onClick: act.ask }
+          : e.kind !== "PAYROLL"
           ? { label: "Ghi nhận", onClick: act.post }
           : { label: "Kiểm tra & gửi duyệt", onClick: act.submit }
+        : e.status === "SUBMITTED" && spend === "WAIT_OWNER"
+          ? null
+        : e.status === "SUBMITTED" && spend === "OWNER_DECIDES"
+          ? { label: "Duyệt chi", onClick: act.approveSpend }
         : e.status === "SUBMITTED" && !isMaker
           ? { label: "Kiểm tra & duyệt", onClick: act.approve }
           : canPay
@@ -1309,7 +1344,7 @@ export default function AccountingWorkspace() {
                 <FourStatusBar entry={e} />
               </div>
               {(() => {
-                const step = nextStep({ ...e, actor, pendingAdjustmentsMine: detail.adjustments.filter((a) => a.status === "SUBMITTED" && a.requestedBy === actor).length });
+                const step = nextStep({ ...e, actor, spend, pendingAdjustmentsMine: detail.adjustments.filter((a) => a.status === "SUBMITTED" && a.requestedBy === actor).length });
                 return (
                   <p className="acct-info" style={{ marginTop: 12 }}>
                     <strong>Bước tiếp theo{step.who === "YOU" ? " (việc của bạn)" : step.who === "OTHER" ? " (người khác làm)" : ""}:</strong>{" "}
@@ -1717,7 +1752,17 @@ export default function AccountingWorkspace() {
                         >
                           Sửa thông tin nháp
                         </button>
-                        {e.kind !== "PAYROLL" && (
+                        {spend === "ASK" && (
+                          <>
+                            <p className="acct-warn" style={{ width: "100%" }}>
+                              Khoản chi trên {spendLimit ? limitLabel(spendLimit) : "mức phải duyệt"}: bấm Xin chi để chủ công ty duyệt trước khi chi.
+                            </p>
+                            <button type="button" disabled={busy} className={primaryStyle} onClick={act.ask}>
+                              Xin chi
+                            </button>
+                          </>
+                        )}
+                        {e.kind !== "PAYROLL" && spend !== "ASK" && (
                           <button
                             type="button"
                             disabled={busy}
@@ -1747,7 +1792,22 @@ export default function AccountingWorkspace() {
                         </button>
                       </>
                     )}
-                    {e.status === "SUBMITTED" &&
+                    {e.status === "SUBMITTED" && spend === "WAIT_OWNER" && (
+                      <p className="acct-warn" style={{ width: "100%" }}>
+                        {isMaker ? "Đã xin chi. Đang chờ chủ công ty duyệt hoặc từ chối." : "Khoản xin chi trên mức: chỉ chủ công ty duyệt hoặc từ chối."}
+                      </p>
+                    )}
+                    {e.status === "SUBMITTED" && spend === "OWNER_DECIDES" && (
+                      <>
+                        <button type="button" disabled={busy} className={primaryStyle} onClick={act.approveSpend}>
+                          Duyệt chi
+                        </button>
+                        <button type="button" disabled={busy} className={buttonStyle} onClick={act.refuseSpend}>
+                          Từ chối
+                        </button>
+                      </>
+                    )}
+                    {e.status === "SUBMITTED" && !spend &&
                       (isMaker ? (
                         <p className="acct-warn" style={{ width: "100%" }}>
                           Đang chờ tài khoản khác duyệt. Bạn không được tự duyệt
