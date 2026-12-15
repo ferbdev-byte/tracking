@@ -29,7 +29,8 @@ import * as cofounder from "../services/bank/cofounder";
 import * as funding from "../services/bank/funding";
 import { maskBankRow, seesPrivateDetail } from "../services/accounting/privacy";
 import * as cashbook from "../services/accounting/cashbook";
-import { afterAction, afterMatch } from "../services/accounting/notify";
+import { afterAction, afterImport, afterMatch } from "../services/accounting/notify";
+import { DEFAULT_SPEND_LIMIT, SPEND_KINDS, bigSpends, okBigSpend, setSpendLimit, spendLimit } from "../services/accounting/spendLimit";
 import { scanEnabled, scanReceipt } from "../services/accounting/receiptScan";
 import * as receiptMatch from "../services/accounting/receiptMatch";
 import { logUnexpected } from "../utils/safeErrorLog";
@@ -180,9 +181,12 @@ const overview = (
 router.get(
   "/context",
   safe(async (req, res) =>
-    res.json({ id: actor(req).id, role: actor(req).role, selfApproval: false }),
+    res.json({ id: actor(req).id, role: actor(req).role, selfApproval: false, spendLimit: (await spendLimit(prisma, actor(req).organizationId)).toString() }),
   ),
 );
+// B116 GĐ1: the spending limit above which a record needs the owner's approval. Everyone in accounting reads it; only the owner sets it.
+router.get("/spend-limit", safe(async (req, res) => res.json({ amount: (await spendLimit(prisma, actor(req).organizationId)).toString(), defaultAmount: DEFAULT_SPEND_LIMIT.toString() })));
+router.put("/spend-limit", safe(async (req, res) => res.json({ amount: (await prisma.$transaction((tx) => setSpendLimit(tx, actor(req), req.body))).toString() })));
 router.get(
   "/entries",
   safe(async (req, res) => {
@@ -310,9 +314,16 @@ export async function taskQueue(me: string, org: string, role: string) {
     // Every group is an independent read: start them all, then add them in the fixed order below (one wave of round trips, not ten).
     const pending: Array<[string, string, string, Promise<{ total: number; items: any[] } | null>]> = [];
     const queue = (id: string, title: string, hint: string, g: Promise<{ total: number; items: any[] } | null>) => { pending.push([id, title, hint, g]); };
+    const limit = await spendLimit(prisma, org);
+    // B116 GĐ1: a "Xin chi" above the limit waits for the owner only; the accountant does not see it as theirs to decide.
+    const ownerDecides = Prisma.sql`"kind" IN (${Prisma.join(SPEND_KINDS)}) AND "amount">${limit}`;
     if (canApproveNow(role))
       queue("REVIEW", "Chờ duyệt", "Hồ sơ do người khác lập đang chờ quyết định. Duyệt chỉ cho phép chi/thu, không tạo bản ghi tiền.",
-        entryGroup(org, Prisma.sql`"status"='SUBMITTED' AND "createdBy"<>${me}`, Prisma.sql`"updatedAt" ASC,"id"`, "Xem và duyệt"));
+        entryGroup(org, Prisma.sql`"status"='SUBMITTED' AND "createdBy"<>${me}${isAccountingOwner(role) ? Prisma.empty : Prisma.sql` AND NOT (${ownerDecides})`}`, Prisma.sql`"updatedAt" ASC,"id"`, "Xem và duyệt"));
+    // The accountant's own "Xin chi" still waiting: shown so they know it is with the owner, not lost.
+    if (!isAccountingOwner(role))
+      queue("SPEND_ASKED", "Xin chi đang chờ duyệt", "Khoản chi trên mức bạn đã gửi. Chủ công ty duyệt hoặc từ chối trên web.",
+        entryGroup(org, Prisma.sql`"status"='SUBMITTED' AND "createdBy"=${me} AND ${ownerDecides}`, Prisma.sql`"updatedAt" ASC,"id"`, "Xem"));
 
     queue("ENTRY_ADJUSTMENT", "Điều chỉnh sổ chờ duyệt", "Yêu cầu sửa một bản ghi tiền đã ghi nhận. Bản gốc được giữ nguyên.",
       (async () => {
@@ -424,6 +435,13 @@ export async function taskQueue(me: string, org: string, role: string) {
         return { total: rows.length ? Number(rows[0].groupTotal) : 0, items: rows.map((r) => ({ id: r.id, title: r.title, party: r.party, amount: String(r.amount), date: isoDay(r.date), direction: r.direction, action: { label: "Xem", target: { type: "ENTRY", id: r.entryId } } })) };
       }));
 
+    // B116 GĐ1: money out of ACB above the limit that no owner-approved record explains (red: overdue=true on every item).
+    if (owner) queue("BIG_SPEND", "Chi lớn chưa được duyệt", "Dòng tiền ra trên ACB lớn hơn mức phải duyệt mà chưa có khoản Xin chi được duyệt cùng số tiền. Xem lại, rồi duyệt hoặc hỏi kế toán.",
+      optionalGroup("BIG_SPEND", async () => {
+        const g = await bigSpends(prisma, org, limit, TASK_LIMIT);
+        return { total: g.total, items: g.items.map((r) => ({ id: r.id, title: r.description || "Không có nội dung", party: r.account, amount: String(r.amount), date: isoDay(r.date), direction: "OUT", overdue: true, action: { label: "Xem", target: { type: "BANK", id: r.id } } })) };
+      }));
+
     // Spending recorded with "no receipt yet" more than 7 days ago (spec 34 §4 row 6; the owner may change the 7).
     queue("MISSING_DOCUMENT", "Bổ sung chứng từ", "Khoản chi đã ghi với lý do chưa có chứng từ, quá 7 ngày. Chụp hoặc tải chứng từ lên hồ sơ.",
       // a salary advance has no invoice by nature (its basis is the confirmed advance list): never asked for one
@@ -475,6 +493,8 @@ router.get(
       BANK_UNCLASSIFIED: "SUPER_ADMIN",
       BANK_TO_BOOK: "SUPER_ADMIN",
       BANK_NOT_ON_STATEMENT: "SUPER_ADMIN",
+      BIG_SPEND: "SUPER_ADMIN",
+      SPEND_ASKED: "SUPER_ADMIN",
       MISSING_DOCUMENT: "Người lập hồ sơ",
       PAPER_EXPIRING: "Người giữ giấy tờ",
       CONTRACT_ENDING: "Người theo dõi hợp đồng",
@@ -487,7 +507,7 @@ router.get(
     const results = await Promise.all(pending.map((p) => p[3]));
     pending.forEach(([id, title, hint], i) => add(id, title, hint, results[i]));
     // The order a person works in (spec 34 §4): what only the owner decides first, then statement → classify → book → documents → money still to pay.
-    const ORDER = ["PAYROLL_ADJUSTMENT_REVIEW", "REVIEW", "ENTRY_ADJUSTMENT", "IMPORT_STATEMENT", "FUNDING_CONFIRM", "BANK_UNCLASSIFIED", "BANK_TO_BOOK", "BANK_NOT_ON_STATEMENT", "MISSING_DOCUMENT", "PAPER_EXPIRING", "CONTRACT_ENDING", "PAYMENT", "SETTLEMENT", "DEBT_DUE", "RETURNED", "DRAFT", "PAYROLL_ADJUSTMENT_WAITING"];
+    const ORDER = ["PAYROLL_ADJUSTMENT_REVIEW", "REVIEW", "BIG_SPEND", "ENTRY_ADJUSTMENT", "IMPORT_STATEMENT", "FUNDING_CONFIRM", "BANK_UNCLASSIFIED", "BANK_TO_BOOK", "BANK_NOT_ON_STATEMENT", "MISSING_DOCUMENT", "PAPER_EXPIRING", "CONTRACT_ENDING", "PAYMENT", "SETTLEMENT", "DEBT_DUE", "RETURNED", "DRAFT", "PAYROLL_ADJUSTMENT_WAITING", "SPEND_ASKED"];
     groups.sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
 
     res.setHeader("Cache-Control", "no-store");
@@ -1055,7 +1075,11 @@ router.get("/bank", safe(async(req,res)=>{
 router.post("/bank/import/preview",safe(async(req,res)=>res.json(await prisma.$transaction(tx=>statements.previewImport(tx,actor(req),req.body),{timeout:30000}))));
 router.post("/bank/import",safe(async(req,res)=>{
  const user=actor(req);
- if(req.body?.accountId)return res.status(201).json(await prisma.$transaction(tx=>statements.importForAccount(tx,user,req.body),{timeout:60000}));
+ if(req.body?.accountId){
+  const done=await prisma.$transaction(tx=>statements.importForAccount(tx,user,req.body),{timeout:60000});
+  void afterImport(prisma,user,done.importId); // B116 GĐ1: large spending in the file with no approval is told to the owner
+  return res.status(201).json(done);
+ }
  // Until the organisation has declared at least one account, the older free-text import keeps working.
  const [{n}]=await prisma.$queryRaw<any[]>`SELECT COUNT(*)::int AS n FROM "AccountingAccount" WHERE "organizationId"=${user.organizationId} AND "isActive" AND "type"='BANK'`;
  if(n>0)throw new AccountingError("Chọn tài khoản ngân hàng đã khai báo để nhập sao kê.",400,{code:"ACCOUNT_REQUIRED"});
@@ -1082,4 +1106,8 @@ router.post("/bank/:id/create-entry",safe(async(req,res)=>res.status(201).json(a
 router.get("/bank/:id/candidates",safe(async(req,res)=>{await requireLineKeeper(prisma,actor(req),req.params.id);return res.json(serialize(await posting.candidatesFor(prisma,actor(req).organizationId,req.params.id,actor(req).role)));}));
 router.post("/bank/:id/match",safe(async(req,res)=>{const user=actor(req);const result=await prisma.$transaction(async tx=>{await requireLineKeeper(tx,user,req.params.id);const r=await bank.matchMovement(tx,user,req.params.id,req.body);await auditBank(tx,user,"ACCOUNTING_BANK_MATCH",String(req.params.id),req.body?.movementId);return r;});void afterMatch(prisma,user,String(req.params.id));return res.json(result);}));
 router.post("/bank/:id/unmatch",safe(async(req,res)=>{const user=actor(req);return res.json(await prisma.$transaction(async tx=>{await requireLineKeeper(tx,user,req.params.id);const before=(await tx.$queryRaw<any[]>`SELECT "movementId" FROM "AccountingBankTransaction" WHERE "id"=${uuid(req.params.id)} AND "organizationId"=${user.organizationId}`)[0];const r=await bank.unmatchMovement(tx,user,req.params.id,req.body);await auditBank(tx,user,"ACCOUNTING_BANK_UNMATCH",String(req.params.id),before?.movementId);return r;}));}));
+// B116 GĐ1: large outgoing lines with no approval (the "Chi lớn chưa được duyệt" panel on the statement page), and the owner's
+// approval of one after the fact.
+router.get("/bank/big-spends",safe(async(req,res)=>{const org=actor(req).organizationId,limit=await spendLimit(prisma,org);const g=await bigSpends(prisma,org,limit,50);return res.json(serialize({limit:limit.toString(),total:g.total,items:g.items.map((r)=>({id:r.id,date:r.date,amount:String(r.amount),description:r.description,account:r.account}))}));}));
+router.post("/bank/:id/spend-ok",safe(async(req,res)=>{await prisma.$transaction(tx=>okBigSpend(tx,actor(req),uuid(req.params.id),req.body));return res.json({ok:true});}));
 export default router;

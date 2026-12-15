@@ -19,9 +19,10 @@ const dmy = (iso: string) => iso.split('-').reverse().join('/');
 type Attempt = { record: QuickRecord; ids: { entryId: string; payId: string }; text: string };
 
 /** What was saved, in the words of the web's confirmation: never "đã chuyển tiền", only what the books now say. */
-export function doneText(r: QuickRecord, paid: boolean) {
+export function doneText(r: QuickRecord, paid: boolean, waitingOwner = false) {
   const verb = r.kind === 'INCOME' ? 'thu' : r.kind === 'ADVANCE' ? 'đưa' : 'chi';
   const money = `${groupDigits(r.amount)} đ`;
+  if (waitingOwner) return `Đã lưu “${r.title}” và gửi xin chi ${money}. Khoản này trên mức phải duyệt: chờ chủ công ty duyệt, rồi ghi tiền trong hồ sơ.`;
   const head = `Đã lưu và ghi nhận “${r.title}”`;
   if (r.kind === 'PAYABLE' || r.kind === 'RECEIVABLE') return `${head}: ${r.kind === 'PAYABLE' ? 'công ty còn phải trả' : 'khách còn phải trả'} ${money}, hạn ${dmy(r.dueDate)}.`;
   if (paid) return `${head}, đã ghi lần ${verb} ${money} (${r.method === 'BANK' ? 'chuyển khoản' : 'tiền mặt'}).`;
@@ -76,7 +77,7 @@ export default function QuickLineCard({ navigation }: { navigation: { navigate: 
     try {
       const out = await recordQuickLine(a.record, a.ids, setStep);
       hapticFeedback.success();
-      setDone({ entryId: out.entryId, text: doneText(a.record, out.paid) });
+      setDone({ entryId: out.entryId, text: doneText(a.record, out.paid, out.waitingOwner) });
       setAttempt(null); inFlight.current = false;
       setText(current => (current === a.text ? '' : current)); setAnswers({});
     } catch (e) {

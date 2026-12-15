@@ -16,10 +16,12 @@ import {
   direction,
   serialize,
   ACCOUNTING_KINDS,
+  isAccountingOwner,
 } from "./rules";
+import { SPEND_KINDS, needsOwnerApproval, spendLimit } from "./spendLimit";
 import { resolveParty } from "./parties";
 import { bankBalance } from "./cashbook";
-import { salaryAdvancePaid } from "./salaryAdvanceHook";
+import { salaryAdvancePaid, vnd } from "./salaryAdvanceHook";
 import { goodsOf, parseGoods, requireGoodsTotal, saveGoods } from "./goods";
 type DB = Pick<Prisma.TransactionClient, "$queryRaw" | "$executeRaw">;
 export interface Actor {
@@ -202,7 +204,9 @@ export async function edit(tx: DB, actor: Actor, id: string, input: any) {
   await tx.$executeRaw`UPDATE "AccountingEntry" SET "title"=${a.title},"party"=${a.party},"partyId"=${who.partyId},"category"=${a.category},"workplace"=${a.workplace},"amount"=${a.amount},"date"=${a.date}::date,"dueDate"=${a.dueDate}::date,"note"=${a.note},"missingDocumentReason"=${a.missingDocumentReason},"status"='DRAFT',"version"="version"+1,"updatedAt"=NOW() WHERE "id"=${id} AND "organizationId"=${actor.organizationId}`;
   await history(tx, actor, id, "EDIT", { before: before.length ? { ...e, goods: before } : e, after: { ...a, partyId: who.partyId, ...(goods !== undefined ? { goods } : {}) } });
 }
-export async function transition(tx: DB, actor: Actor, id: string, input: any) {
+/** `opts.skipSpendLimit`: only for in-process callers whose record already rests on another approval (a confirmed salary advance). */
+export async function transition(tx: DB, actor: Actor, id: string, input: any, opts: { skipSpendLimit?: boolean } = {}) {
+  const owner = isAccountingOwner(actor.role);
   const e = await entry(tx, actor, id, input.version);
   const action = text(input.action, 30),
     note = text(input.note || "", 1000, false);
@@ -237,6 +241,12 @@ export async function transition(tx: DB, actor: Actor, id: string, input: any) {
       throw new AccountingError("Lương luôn cần người duyệt riêng, không ghi nhận trực tiếp.", 403, { code: "PAYROLL_NEEDS_APPROVER" });
     if (!canEdit(e, actor.id))
       throw new AccountingError("Chỉ người lập ghi nhận bản nháp/bản bị trả lại.", 403);
+    // B116 GĐ1: spending above the owner's limit goes through "Xin chi" (SUBMIT) unless the owner records it.
+    if (!opts.skipSpendLimit && !owner && SPEND_KINDS.includes(e.kind)) {
+      const limit = await spendLimit(tx, actor.organizationId);
+      if (needsOwnerApproval(e.kind, e.amount, limit))
+        throw new AccountingError(`Khoản chi trên ${vnd(limit)} cần chủ công ty duyệt. Bấm “Xin chi” để gửi.`, 403, { code: "NEEDS_OWNER_APPROVAL", limit: limit.toString() });
+    }
     if (["EXPENSE", "PAYABLE", "TRANSFER_OUT"].includes(e.kind)) {
       const docs = await tx.$queryRaw<
         any[]
@@ -250,6 +260,8 @@ export async function transition(tx: DB, actor: Actor, id: string, input: any) {
   } else if (action === "APPROVE" || action === "REJECT") {
     requireState(e, ["SUBMITTED"]);
     requireOtherActor(e.createdBy, actor.id);
+    if (!owner && SPEND_KINDS.includes(e.kind) && needsOwnerApproval(e.kind, e.amount, await spendLimit(tx, actor.organizationId)))
+      throw new AccountingError("Khoản xin chi này trên mức phải duyệt: chỉ chủ công ty duyệt hoặc từ chối.", 403, { code: "OWNER_APPROVES" });
     if (action === "APPROVE" && e.kind === "PAYROLL") {
       const source = await sourceSlip(tx, actor, e.payrollSlipId);
       if (BigInt(source.netSalary) !== BigInt(e.amount))
@@ -307,7 +319,8 @@ export async function transition(tx: DB, actor: Actor, id: string, input: any) {
   // POST sets postedDirectly in the same statement as approvedBy: the self-approve CHECK is evaluated per statement.
   if (action === "POST") await tx.$executeRaw`UPDATE "AccountingEntry" SET "status"=${next},"approvedBy"=${actor.id},"approvedAt"=${new Date()},"postedDirectly"=TRUE,"version"="version"+1,"updatedAt"=NOW() WHERE "id"=${id} AND "organizationId"=${actor.organizationId}`;
   else await tx.$executeRaw`UPDATE "AccountingEntry" SET "status"=${next},"approvedBy"=${next === "APPROVED" ? actor.id : null},"approvedAt"=${next === "APPROVED" ? new Date() : null},"version"="version"+1,"updatedAt"=NOW() WHERE "id"=${id} AND "organizationId"=${actor.organizationId}`;
-  await history(tx, actor, id, action === "POST" ? "POST_DIRECT" : action, { from: e.status, to: next, note });
+  // byOwner: the SUPER_ADMIN approved or recorded it; a large bank line backed by such a record is not "chi lớn chưa duyệt".
+  await history(tx, actor, id, action === "POST" ? "POST_DIRECT" : action, { from: e.status, to: next, note, ...(owner && ["POST", "APPROVE"].includes(action) ? { byOwner: true } : {}) });
 }
 async function duplicate(
   tx: DB,

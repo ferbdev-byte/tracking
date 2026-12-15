@@ -122,7 +122,7 @@ const notFound = () => { const e = new Error('404'); e.response = { status: 404,
   const seen = [];
   const out = await E.recordQuick(f1, { entryId: ENTRY, payId: PAY }, null, step => seen.push(step));
   assert.deepEqual(seen, ['create', 'photo', 'post', 'pay']);
-  assert.deepEqual(out, { entryId: ENTRY, paymentWaiting: false });
+  assert.deepEqual(out, { entryId: ENTRY, paymentWaiting: false, waitingOwner: false });
   const writes = http.calls.filter(c => c.method === 'post');
   assert.deepEqual(writes.map(c => c.url.replace(/^.*\/api\/v1/, '')), ['/accounting/entries', `/accounting/entries/${ENTRY}/documents`, `/accounting/entries/${ENTRY}/transition`, `/accounting/entries/${ENTRY}/payments`]);
   assert.deepEqual(writes[0].body, { id: ENTRY, kind: 'EXPENSE', title: 'Mua dầu máy', party: 'Cửa hàng Minh Phát', category: 'Khác', amount: '350000', date: '2026-11-06', note: '', missingDocumentReason: '' });
@@ -163,6 +163,28 @@ const notFound = () => { const e = new Error('404'); e.response = { status: 404,
   assert.equal(w3.at(-1).body.accountId, 'a1');
   assert.equal(w3.at(-1).body.reference, 'PT-20261106-ABCDEF');
   ok('no receipt: saved as "bổ sung sau"; transfer goes through the company account or waits');
+
+  // B116 GĐ1: above the owner's limit the server refuses "ghi nhận"; the phone sends "Xin chi" and writes no money line
+  assert.deepEqual(E.quickSteps({ status: 'SUBMITTED', documents: 0, paid: '0' }, form(), true), [], 'waiting for the owner: nothing to send');
+  Object.assign(server, { entry: null, docs: 0, version: 0 });
+  const plainTransition = http.handler;
+  http.handler = async (method, url, rest) => {
+    if (method === 'post' && url.endsWith('/transition') && rest[0].action === 'POST') {
+      const e = new Error('403'); e.response = { status: 403, data: { code: 'NEEDS_OWNER_APPROVAL', error: 'cần chủ công ty duyệt' } }; throw e;
+    }
+    if (method === 'post' && url.endsWith('/transition')) { server.entry.status = 'SUBMITTED'; server.version++; return { data: { success: true } }; }
+    return plainTransition(method, url, rest);
+  };
+  http.calls = [];
+  const big = await E.recordQuick(form({ amount: '6000000' }), { entryId: ENTRY, payId: PAY }, null);
+  const w4 = http.calls.filter(c => c.method === 'post');
+  assert.deepEqual(w4.map(c => c.body.action || c.url.split('/').pop()), ['entries', 'POST', 'SUBMIT'], 'asked instead, no payment line');
+  assert.equal(big.waitingOwner, true);
+  http.calls = [];
+  assert.equal((await E.recordQuick(form({ amount: '6000000' }), { entryId: ENTRY, payId: PAY }, null)).waitingOwner, true);
+  assert.equal(http.calls.filter(c => c.method === 'post').length, 0, 'pressing again while it waits writes nothing');
+  http.handler = plainTransition;
+  ok('above the owner\'s limit: "Xin chi" is sent, the money waits for the approval');
 
   // ---------- receipts, lists, Ứng lương ----------
   http.calls = [];

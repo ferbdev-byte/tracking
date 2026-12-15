@@ -62,7 +62,7 @@ export default function QuickEntryScreen({ navigation, route }: any) {
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [photoError, setPhotoError] = useState<string | null>(null);
-  const [result, setResult] = useState<{ entryId: string; paymentWaiting: boolean; form: QuickForm } | null>(null);
+  const [result, setResult] = useState<{ entryId: string; paymentWaiting: boolean; waitingOwner: boolean; form: QuickForm } | null>(null);
   const text = QUICK_TEXT[form.kind];
   const set = (patch: Partial<QuickForm>) => setForm(f => ({ ...f, ...patch }));
 
@@ -140,12 +140,12 @@ export default function QuickEntryScreen({ navigation, route }: any) {
         <ScreenHeader title={QUICK_TEXT[r.kind].title} onBack={() => navigation.goBack()} />
         <View style={s.content}>
           <Card style={s.gap}>
-            <Text style={[s.h2, { color: c.successText }]} accessibilityRole="alert">Đã ghi nhận {QUICK_TEXT[r.kind].title.replace('Ghi ', '').toLowerCase()} {groupDigits(r.amount)} đ</Text>
+            <Text style={[s.h2, { color: c.successText }]} accessibilityRole="alert">{result.waitingOwner ? 'Đã gửi xin chi' : 'Đã ghi nhận'} {QUICK_TEXT[r.kind].title.replace('Ghi ', '').toLowerCase()} {groupDigits(r.amount)} đ</Text>
             <Text style={s.body}>{r.title}{r.party ? ` · ${r.party}` : ''} · {formatDay(r.date)}</Text>
             {goodsBody(formGoods(r)).map((g, i) => (
               <Text key={i} style={s.body}>{g.name}: {quantityText(g.quantity)} {g.unit} × {groupDigits(g.unitPrice)} đ = {groupDigits(lineAmount(g) || '0')} đ</Text>
             ))}
-            <Text style={s.body}>{!r.paid ? `${QUICK_TEXT[r.kind].unpaid}: ghi tiền sau trong hồ sơ.` : result.paymentWaiting ? 'Chưa ghi tiền: công ty chưa có tài khoản ngân hàng trong sổ. Ghi tiền sau trong hồ sơ.' : `${QUICK_TEXT[r.kind].paid} (${r.method === 'CASH' ? 'tiền mặt' : 'chuyển khoản'}).`}</Text>
+            <Text style={s.body}>{result.waitingOwner ? 'Khoản này trên mức phải duyệt. Chờ chủ công ty duyệt, rồi ghi tiền trong hồ sơ.' : !r.paid ?`${QUICK_TEXT[r.kind].unpaid}: ghi tiền sau trong hồ sơ.` : result.paymentWaiting ? 'Chưa ghi tiền: công ty chưa có tài khoản ngân hàng trong sổ. Ghi tiền sau trong hồ sơ.' : `${QUICK_TEXT[r.kind].paid} (${r.method === 'CASH' ? 'tiền mặt' : 'chuyển khoản'}).`}</Text>
             <Text style={s.hint}>{r.photoUri ? 'Ảnh chứng từ đã lưu vào hồ sơ; web Kế toán thấy ngay.' : r.kind === 'EXPENSE' ? 'Chưa có chứng từ: hồ sơ nằm trong “Chứng từ còn thiếu” để chụp bổ sung.' : 'Web Kế toán thấy hồ sơ này ngay.'}</Text>
           </Card>
           <Button title="Mở hồ sơ" variant="secondary" onPress={() => navigation.navigate('EntryDetail', { id: result.entryId })} />

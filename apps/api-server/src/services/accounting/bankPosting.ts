@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "crypto";
 import { Prisma } from "@prisma/client";
-import { AccountingError, text, uuid } from "./rules";
+import { AccountingError, isAccountingOwner, text, uuid } from "./rules";
 import { requireKeeperOrOwner } from "./keeper";
 import { history, type Actor } from "./workflow";
 import { resolveParty } from "./parties";
@@ -85,7 +85,7 @@ export async function createEntryFromLine(tx: DB, actor: Actor, lineId: string, 
     VALUES (${entryId},${actor.organizationId},${actor.id},${plan.kind},${title},${who.party},${who.partyId},${category},${workplace},${amount},${date}::date,'APPROVED',${note},${missing},${actor.id},NOW(),${line.id},TRUE,2) ON CONFLICT DO NOTHING`;
   if (!inserted) throw new AccountingError("Mã yêu cầu đã được dùng cho một hồ sơ khác. Tải lại và thử lại.", 409, { code: "REQUEST_ID_USED" });
   await history(tx, actor, entryId, "CREATE", { kind: plan.kind, title, party: who.party, partyId: who.partyId, category, amount: String(amount), date, source: "BANK_LINE", bankTransactionId: line.id });
-  await history(tx, actor, entryId, "POST_DIRECT", { from: "DRAFT", to: "APPROVED", reason: "Ghi nhận trực tiếp từ giao dịch ngân hàng đã xác minh (không cần người duyệt riêng)" });
+  await history(tx, actor, entryId, "POST_DIRECT", { from: "DRAFT", to: "APPROVED", reason: "Ghi nhận trực tiếp từ giao dịch ngân hàng đã xác minh (không cần người duyệt riêng)", ...(isAccountingOwner(actor.role) ? { byOwner: true } : {}) });
   if (notTransfer) await history(tx, actor, entryId, "NOT_CASH_TRANSFER", { transferId: moved.depositId, transferDate: moved.date, reason: notTransfer });
 
   // The movement. A reference is unique per organisation and method; the same bank reference on two accounts is possible, so disambiguate by account.

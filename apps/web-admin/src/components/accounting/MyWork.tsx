@@ -238,7 +238,7 @@ export default function MyWork({ request, onOpenEntry, onSeeAll, onWant, onOpenM
               <ol className="acct-todo">
                 {groups.map((g, i) => {
                   const expanded = open === g.id;
-                  const ownerRow = OWNER_ONLY.includes(g.id) || (isOwner && ["REVIEW", "ENTRY_ADJUSTMENT"].includes(g.id));
+                  const ownerRow = OWNER_ONLY.includes(g.id) || (isOwner && ["REVIEW", "ENTRY_ADJUSTMENT", "BIG_SPEND"].includes(g.id));
                   return (
                     <li key={g.id} className={ownerRow ? "acct-todo-owner" : undefined}>
                       <div className="acct-todo-row">
@@ -269,7 +269,12 @@ export default function MyWork({ request, onOpenEntry, onSeeAll, onWant, onOpenM
                 })}
               </ol>
             )}
-            {info.map((g) => <p key={g.id} className="acct-caption mt-2">Đang chờ chủ: {groupTitle(g).toLowerCase()} ({g.total}). <Link href={goFor(g).kind === "href" ? (goFor(g) as { href: string }).href : "/payroll"} className="acct-link">Xem</Link></p>)}
+            {info.map((g) => {
+              const to = goFor(g);
+              return <p key={g.id} className="acct-caption mt-2">Đang chờ chủ: {groupTitle(g).toLowerCase()} ({g.total}). {to.kind === "entry"
+                ? <button type="button" className="acct-link" onClick={() => onOpenEntry(to.id)}>Xem</button>
+                : <Link href={to.kind === "href" ? to.href : "/payroll"} className="acct-link">Xem</Link>}</p>;
+            })}
           </section>
 
           {/* D — recent records */}

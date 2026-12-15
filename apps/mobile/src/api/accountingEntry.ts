@@ -205,9 +205,25 @@ export function quickSteps(entry: Pick<EntrySnapshot, 'status' | 'documents' | '
     create: !entry,
     photo: !!f.photoUri && !(entry && Number(entry.documents) > 0),
     post: !entry || ['DRAFT', 'REJECTED'].includes(entry.status),
-    pay: payNow && !(entry && Number(entry.paid || 0) > 0),
+    // a record waiting for the owner's approval ("Xin chi") gets its money line only after the owner approves it
+    pay: payNow && !(entry && (Number(entry.paid || 0) > 0 || entry.status === 'SUBMITTED')),
   };
   return (['create', 'photo', 'post', 'pay'] as QuickStep[]).filter(step => todo[step]);
+}
+
+/**
+ * "Ghi nhận" one record. Spending above the owner's limit (B116 GĐ1) cannot be recorded by the accountant: the server says
+ * NEEDS_OWNER_APPROVAL and the phone sends "Xin chi" instead, as the web's button does. Returns true when it asked.
+ */
+async function postOrAsk(entryId: string, version: () => Promise<number>) {
+  try {
+    await axios.post(`${BASE}/entries/${entryId}/transition`, { action: 'POST', version: await version(), note: '' }, { headers: await auth(), timeout: 30000 });
+    return false;
+  } catch (e: any) {
+    if (e?.response?.status !== 403 || e?.response?.data?.code !== 'NEEDS_OWNER_APPROVAL') throw e;
+    await axios.post(`${BASE}/entries/${entryId}/transition`, { action: 'SUBMIT', version: await version(), note: '' }, { headers: await auth(), timeout: 30000 });
+    return true;
+  }
 }
 
 /**
@@ -218,12 +234,14 @@ export async function recordQuick(f: QuickForm, ids: { entryId: string; payId: s
   const payNow = canPayNow(f, bank);
   const first = await getEntry(ids.entryId);
   const steps = quickSteps(first?.entry ?? null, f, payNow);
+  let waitingOwner = first?.entry.status === 'SUBMITTED';
   const version = async () => {
     const v = await getEntry(ids.entryId);
     if (!v) throw new Error('Không tìm thấy hồ sơ vừa lưu. Tải lại rồi thử lại.');
     return v.entry.version;
   };
   for (const step of steps) {
+    if (step === 'pay' && waitingOwner) break;
     onStep?.(step);
     if (step === 'create') {
       const party = f.party.trim();
@@ -237,7 +255,7 @@ export async function recordQuick(f: QuickForm, ids: { entryId: string; payId: s
     } else if (step === 'photo') {
       await uploadEntryPhoto(ids.entryId, f.photoUri, await version());
     } else if (step === 'post') {
-      await axios.post(`${BASE}/entries/${ids.entryId}/transition`, { action: 'POST', version: await version(), note: '' }, { headers: await auth(), timeout: 30000 });
+      waitingOwner = await postOrAsk(ids.entryId, version);
     } else {
       const accountId = f.method === 'BANK' ? transferAccount(bank, f.accountId) : null;
       await axios.post(`${BASE}/entries/${ids.entryId}/payments`, {
@@ -246,7 +264,7 @@ export async function recordQuick(f: QuickForm, ids: { entryId: string; payId: s
       }, { headers: await auth(), timeout: 30000 });
     }
   }
-  return { entryId: ids.entryId, paymentWaiting: f.paid && !payNow };
+  return { entryId: ids.entryId, paymentWaiting: f.paid && !payNow, waitingOwner };
 }
 
 /** State words, the same as the web: Bản nháp / Đã ghi nhận; Chưa chi / Đã chi (thu: Chưa thu / Đã thu). */
@@ -286,12 +304,14 @@ export async function recordQuickLine(r: QuickRecord, ids: { entryId: string; pa
   const payNow = r.paid && (r.method === 'CASH' || (r.method === 'BANK' && !!r.accountId));
   const first = await getEntry(ids.entryId);
   const steps = quickSteps(first?.entry ?? null, { photoUri: '' }, payNow);
+  let waitingOwner = first?.entry.status === 'SUBMITTED';
   const version = async () => {
     const v = await getEntry(ids.entryId);
     if (!v) throw new Error('Không tìm thấy hồ sơ vừa lưu. Tải lại rồi thử lại.');
     return v.entry.version;
   };
   for (const step of steps) {
+    if (step === 'pay' && waitingOwner) break;
     onStep?.(step);
     if (step === 'create') {
       await axios.post(`${BASE}/entries`, {
@@ -303,7 +323,7 @@ export async function recordQuickLine(r: QuickRecord, ids: { entryId: string; pa
         missingDocumentReason: NEEDS_DOCUMENT.includes(r.kind) ? MISSING_DOCUMENT_LATER : '',
       }, { headers: await auth(), timeout: 30000 });
     } else if (step === 'post') {
-      await axios.post(`${BASE}/entries/${ids.entryId}/transition`, { action: 'POST', version: await version(), note: '' }, { headers: await auth(), timeout: 30000 });
+      waitingOwner = await postOrAsk(ids.entryId, version);
     } else if (step === 'pay') {
       await axios.post(`${BASE}/entries/${ids.entryId}/payments`, {
         id: ids.payId, version: await version(), amount: r.amount, date: r.date, method: r.method,
@@ -312,5 +332,5 @@ export async function recordQuickLine(r: QuickRecord, ids: { entryId: string; pa
       }, { headers: await auth(), timeout: 30000 });
     }
   }
-  return { entryId: ids.entryId, paid: payNow };
+  return { entryId: ids.entryId, paid: payNow && !waitingOwner, waitingOwner };
 }

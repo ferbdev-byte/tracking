@@ -19,6 +19,8 @@ export interface NextStepInput {
   pendingAdjustmentsMine?: number;
   version: number;
   reconciledVersion: number | null;
+  /** B116 GĐ1 duyệt chi (spendApproval.spendStep): spending above the owner's limit. Not given: the ordinary rules. */
+  spend?: "ASK" | "WAIT_OWNER" | "OWNER_DECIDES" | null;
 }
 export interface NextStep {
   text: string;
@@ -38,6 +40,10 @@ export function nextStep(i: NextStepInput): NextStep {
         : { text: "Hồ sơ đã hủy.", who: "NONE" };
     case "DRAFT":
       if (!mine) return { text: "Đang chờ người lập hoàn thiện và gửi duyệt.", who: "OTHER" };
+      if (i.spend === "ASK")
+        return needsDocument(i.kind) && i.documents === 0 && !i.missingDocumentReason
+          ? { text: "Thêm chứng từ hoặc ghi lý do chưa có chứng từ, rồi bấm Xin chi.", who: "YOU" }
+          : { text: "Khoản chi trên mức phải duyệt: kiểm tra lại rồi bấm Xin chi. Chủ công ty duyệt trước khi chi.", who: "YOU" };
       if (i.kind !== "PAYROLL")
         return needsDocument(i.kind) && i.documents === 0 && !i.missingDocumentReason
           ? { text: "Thêm chứng từ hoặc ghi lý do chưa có chứng từ, rồi ghi nhận.", who: "YOU" }
@@ -46,6 +52,8 @@ export function nextStep(i: NextStepInput): NextStep {
         ? { text: "Thêm chứng từ hoặc ghi lý do chưa có chứng từ, rồi gửi duyệt.", who: "YOU" }
         : { text: "Kiểm tra lại thông tin rồi gửi duyệt.", who: "YOU" };
     case "SUBMITTED":
+      if (i.spend === "WAIT_OWNER") return { text: "Đang chờ chủ công ty duyệt hoặc từ chối khoản xin chi này.", who: "OTHER" };
+      if (i.spend === "OWNER_DECIDES") return { text: "Xem số tiền, việc chi và chứng từ, rồi bấm Duyệt chi hoặc Từ chối (từ chối cần ghi lý do).", who: "YOU" };
       return mine
         ? { text: "Đang chờ người khác duyệt hoặc trả lại. Bạn không tự duyệt được hồ sơ của mình.", who: "OTHER" }
         : { text: "Xem thông tin và chứng từ, rồi Duyệt hoặc Trả lại (trả lại cần ghi lý do).", who: "YOU" };
