@@ -53,7 +53,12 @@ const render = (C: any, props: any = {}) => renderToStaticMarkup(React.createEle
 const values = (role?: string) => audit.getActionOptionsByRole(role).map((o: any) => o.value);
 assert.deepEqual(values('ADMIN'), ['ALL', 'LEAVE_APPROVE', 'LEAVE_REJECT', 'LEAVE_BULK_APPROVED', 'LEAVE_BULK_REJECTED', 'GEOFENCE_CREATE', 'GEOFENCE_UPDATE', 'GEOFENCE_DELETE']);
 assert.ok(values('SUPER_ADMIN').includes('USER_DELETE') && !values('SUPER_ADMIN').includes('USER_PASSWORD_RESET'));
-assert.ok(values('IT').includes('USER_PASSWORD_RESET') && values('IT').length === 14);
+assert.ok(values('IT').includes('USER_PASSWORD_RESET') && values('IT').length === 17);
+// B116: đăng nhập và đổi cài đặt chỉ SUPER_ADMIN và IT lọc được, ADMIN không
+for (const a of ['AUTH_LOGIN', 'AUTH_LOGIN_FAILED', 'SETTINGS_UPDATE']) {
+  assert.ok(values('SUPER_ADMIN').includes(a) && values('IT').includes(a) && !values('ADMIN').includes(a));
+  assert.notEqual(audit.actionPresentation(a).tone, 'mute');
+}
 const accs = [{ id: '1', username: 'a', role: 'IT' }, { id: '2', username: 'b', role: 'ADMIN' }];
 assert.deepEqual(audit.filterActorAccounts(accs, 'SUPER_ADMIN').map((a: any) => a.id), ['2']);
 assert.deepEqual(audit.filterActorAccounts(accs, 'IT').map((a: any) => a.id), ['1', '2']);

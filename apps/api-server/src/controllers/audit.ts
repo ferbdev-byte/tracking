@@ -30,6 +30,8 @@ const ACCOUNT_ACTIONS = [
 
 /** Mobile support reports: SUPER_ADMIN and IT are the recipients, so both can audit them. */
 const SUPPORT_ACTIONS = ['SUPPORT_REPORT'];
+/** Logins and settings changes (B116): SUPER_ADMIN and IT. */
+const SECURITY_ACTIONS =['AUTH_LOGIN', 'AUTH_LOGIN_FAILED', 'SETTINGS_UPDATE'];
 /** Labels shared with controllers/support.ts (kept here so audit does not load the push SDK). */
 export const SUPPORT_CATEGORY_LABELS = { BUG: 'Báo lỗi', FEEDBACK: 'Góp ý', ACCOUNT: 'Tài khoản', OTHER: 'Hỗ trợ khác' } as const;
 
@@ -163,9 +165,20 @@ function generateSummary(action: string, metadata: any): string {
       const label = SUPPORT_CATEGORY_LABELS[metadata.category as keyof typeof SUPPORT_CATEGORY_LABELS];
       return label ? `Gửi báo cáo hỗ trợ (${label})` : 'Gửi báo cáo hỗ trợ / báo lỗi';
     }
+    case 'AUTH_LOGIN':
+    case 'AUTH_LOGIN_FAILED':
+    case 'SETTINGS_UPDATE':
+      return securitySummary(action, metadata);
     default:
       return action;
   }
+}
+
+function securitySummary(action: string, metadata: any): string {
+  if (action === 'AUTH_LOGIN') return 'Đăng nhập';
+  if (action === 'AUTH_LOGIN_FAILED') return 'Đăng nhập sai mật khẩu';
+  const keys = Array.isArray(metadata?.keys) ? metadata.keys.slice(0, 5).join(', ') : '';
+  return keys ? `Đổi cài đặt: ${keys}` : 'Đổi cài đặt';
 }
 
 /**
@@ -283,7 +296,7 @@ export const getAuditLogs = async (req: AuthorizedRequest, res: Response) => {
     // Determine allowed actions based on role
     let allowedActions: string[] | null = null;
     if (userRole === 'SUPER_ADMIN') {
-      allowedActions = [...BUSINESS_ACTIONS, ...ACCOUNT_ACTIONS, ...PAYROLL_AUDIT_ACTIONS, ...SUPPORT_ACTIONS];
+      allowedActions = [...BUSINESS_ACTIONS, ...ACCOUNT_ACTIONS, ...PAYROLL_AUDIT_ACTIONS, ...SUPPORT_ACTIONS, ...SECURITY_ACTIONS];
     } else if (userRole === 'ADMIN') {
       allowedActions = [...BUSINESS_ACTIONS];
     }

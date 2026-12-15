@@ -10,6 +10,7 @@ import { loginSchema, changePasswordSchema } from '../utils/validation';
 import { isDeveloper } from '../utils/developerAccess';
 import { gpsCollectionPaused } from '../services/DeveloperGpsPrivacy';
 import { sanitizeUserForViewer } from '../utils/sanitizeUser';
+import { logAuditEvent } from '../utils/auditLogger';
 
 type SessionUser = Prisma.UserGetPayload<{ include: { rbacRole: true; orgDepartment: true; team: true; organization: true } }>;
 export async function issueAuthSession(user: SessionUser, deviceLabel?: string) {
@@ -101,11 +102,16 @@ export const login = async (req: Request, res: Response) => {
       }
     }
 
+    const device = (req.get('X-Device-Label') || req.get('User-Agent') || '').slice(0, 120);
+    const actor = { id: user.id, organizationId: user.organizationId };
     if (!isValid) {
+      logAuditEvent({ req, actor, action: 'AUTH_LOGIN_FAILED', resourceType: 'User', resourceId: user.id, metadata: { device } });
       return res.status(401).json({ error: 'Invalid username or password' });
     }
 
-    res.json(await issueAuthSession(user, req.get('X-Device-Label') || req.get('User-Agent')));
+    const session = await issueAuthSession(user, req.get('X-Device-Label') || req.get('User-Agent'));
+    logAuditEvent({ req, actor, action: 'AUTH_LOGIN', resourceType: 'User', resourceId: user.id, metadata: { device } });
+    res.json(session);
   } catch (error) {
     res.status(500).json({ error: 'Internal server error' });
   }
