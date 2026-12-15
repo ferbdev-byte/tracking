@@ -59,8 +59,8 @@ export default function PayrollPreparation({ periodId, onClose, onSaved, onPubli
                 savedDraft = true;
                 if (send && onPublish) {
                     const result = await onPublish();
-                    if (result && typeof result === 'object' && 'missingSlips' in result && Number(result.missingSlips) > 0) throw new Error('Có nhân viên chưa đủ dữ liệu. Kiểm tra trạng thái từng phiếu trước khi gửi lại.');
-                    setSentCount(result && typeof result === 'object' && 'readySlips' in result ? Number(result.readySlips) : preview!.rows.length);
+                    if (result && typeof result === 'object' && 'missingFileSlipCount' in result && Number(result.missingFileSlipCount) > 0) throw new Error('Có nhân viên chưa đủ dữ liệu. Kiểm tra trạng thái từng phiếu trước khi gửi lại.');
+                    setSentCount(result && typeof result === 'object' && 'newlyPublishedCount' in result ? Number(result.newlyPublishedCount) : preview!.rows.length);
                     setPhase('done'); onSent?.();
                 } else { onSaved(); onClose(); }
             }

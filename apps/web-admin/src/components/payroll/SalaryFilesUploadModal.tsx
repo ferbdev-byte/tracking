@@ -297,7 +297,7 @@ export default function SalaryFilesUploadModal({
                           }`}
                         >
                           <div className="flex items-center gap-2 min-w-0">
-                            {unmatched.fileType === 'pdf' ? (
+                            {/pdf/i.test(unmatched.fileType) ? (
                               <FileText size={16} className="text-[var(--calm-danger-text)] shrink-0" />
                             ) : (
                               <FileImage size={16} className="text-[var(--calm-navy)] shrink-0" />

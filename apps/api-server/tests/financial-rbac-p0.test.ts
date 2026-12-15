@@ -101,7 +101,7 @@ async function main() {
     const stack = payrollRoutes.adminPayrollRouter.stack as any[];
     assert.equal(stack[0].handle, payrollRoutes.requirePayrollOrAccountant);
     const routes = stack.filter((l) => l.route).map((l) => l.route);
-    for (const needle of ['/periods/:id/assign-salary-file', '/periods/:id/salary-slips', '/slips/:slipId/items/:itemId/override', '/periods/:id/publish-salary', '/slips/:slipId/salary-file']) {
+    for (const needle of ['/periods/:id/assign-salary-file', '/periods/:id/prepare-salary', '/periods/:id/salary-slips', '/slips/:slipId/items/:itemId/override', '/periods/:id/publish-salary', '/slips/:slipId/salary-file']) {
       assert.ok(routes.some((r) => r.path === needle), `route ${needle} must exist behind the guard`);
     }
   });

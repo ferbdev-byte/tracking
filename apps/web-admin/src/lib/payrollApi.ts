@@ -479,14 +479,34 @@ export interface UploadSalaryFilesResult {
   }>;
 }
 
+// Field names exactly as PayrollService.publishSalaryPeriod returns them.
 export interface PublishSalaryPeriodResult {
   periodId: string;
   salaryStatus: PayrollStatus;
-  totalSlips: number;
-  readySlips: number;
-  missingSlips: number;
-  notifiedSlips: number;
-  publishedAt: string;
+  publishedSlipCount: number;
+  newlyPublishedCount: number;
+  missingFileSlipCount: number;
+  alreadyPublished: boolean;
+}
+
+// Raw shape from PayrollService.uploadSalaryFiles; mapped to UploadSalaryFilesResult for the modal.
+interface UploadSalaryFilesServerResult {
+  totalFiles: number;
+  matchedCount: number;
+  unmatchedCount: number;
+  matchedResults: Array<{ slipId: string; userId: string; employeeCode: string; fullName: string | null; filename: string; objectKey: string; mimeType: string }>;
+  unmatchedFiles: Array<{ fileKey: string; originalName: string; mimeType: string }>;
+}
+
+export function mapUploadSalaryFilesResult(periodId: string, raw: UploadSalaryFilesServerResult): UploadSalaryFilesResult {
+  return {
+    periodId,
+    totalFiles: raw.totalFiles,
+    matchedCount: raw.matchedCount,
+    unmatchedCount: raw.unmatchedCount,
+    matched: (raw.matchedResults || []).map((m) => ({ slipId: m.slipId, userId: m.userId, employeeCode: m.employeeCode, fullName: m.fullName, fileName: m.filename, fileType: m.mimeType, storagePath: m.objectKey })),
+    unmatchedFiles: (raw.unmatchedFiles || []).map((f) => ({ fileName: f.originalName, fileType: f.mimeType, tempPath: f.fileKey })),
+  };
 }
 
 export async function uploadSalaryFilesApi(
@@ -501,7 +521,8 @@ export async function uploadSalaryFilesApi(
     method: 'POST',
     body: formData,
   });
-  return handleResponse<UploadSalaryFilesResult>(res, 'Không thể tải lên file phiếu lương');
+  const raw = await handleResponse<UploadSalaryFilesServerResult>(res, 'Không thể tải lên file phiếu lương');
+  return mapUploadSalaryFilesResult(periodId, raw);
 }
 
 export async function assignSalaryFileApi(
@@ -514,9 +535,10 @@ export async function assignSalaryFileApi(
     slipId?: string;
   }
 ): Promise<{ slip: PayrollSlipItem }> {
-  const res = await authFetch(`${API_URL}/api/v1/admin/payroll/periods/${periodId}/salary-files/assign`, {
+  // Server route is /assign-salary-file and reads fileKey + mimeType (PayrollService.assignSalaryFile).
+  const res = await authFetch(`${API_URL}/api/v1/admin/payroll/periods/${periodId}/assign-salary-file`, {
     method: 'POST',
-    body: JSON.stringify(data),
+    body: JSON.stringify({ fileKey: data.tempPath, mimeType: data.fileType, slipId: data.slipId, userId: data.userId }),
   });
   return handleResponse<{ slip: PayrollSlipItem }>(res, 'Không thể gán file phiếu lương');
 }
@@ -536,9 +558,9 @@ export async function replaceSalarySlipFileApi(
 
 export async function getSalaryFilePreviewUrlApi(
   slipId: string
-): Promise<{ signedUrl: string; fileType: string; fileName: string }> {
+): Promise<{ url: string; mimeType: string | null; filename: string }> {
   const res = await authFetch(`${API_URL}/api/v1/admin/payroll/slips/${slipId}/salary-file-url`);
-  return handleResponse<{ signedUrl: string; fileType: string; fileName: string }>(res, 'Không thể lấy URL xem trước phiếu lương');
+  return handleResponse<{ url: string; mimeType: string | null; filename: string }>(res, 'Không thể lấy URL xem trước phiếu lương');
 }
 
 export async function publishSalaryPeriodApi(
