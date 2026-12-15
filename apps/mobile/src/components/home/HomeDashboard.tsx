@@ -4,7 +4,7 @@ import SlideToStart from './SlideToStart';
 import TodayTimeline from './TodayTimeline';
 import RouteWeek from './RouteWeek';
 import { homeAction, homeNudge, ringModel, weekModel, RouteModel, TimelineItem } from '../../utils/homeToday';
-import React, { useState } from 'react';
+import React, { Fragment, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ShieldCheck, CloudOff, Banknote, FileSpreadsheet, CalendarDays, CalendarCheck, PenLine, Users, MapPinOff, FileText, ListChecks, Bell, Clock, Camera, ChevronDown, ChevronUp, Eye, EyeOff } from 'lucide-react-native';
 import LiveClock from './LiveClock';
@@ -14,6 +14,7 @@ import ScreenReveal from '../ui/ScreenReveal';
 import { SHIFT_HOURS, SHIFT_TIMES, privacyDay, trackingWindowOpen } from '../../services/ShiftPrivacy';
 import { theme, fresh } from '../../theme';
 import type { TintName } from '../../theme/designTokens';
+import type { HomeCard } from '../../navigation/roleGroups';
 
 interface Notice { id: string; title: string; body?: string; kind?: string; onPress: () => void }
 export interface Todo { key: string; count: number; tone: ChipTone; title: string; sub: string; route: string }
@@ -43,6 +44,8 @@ export interface HomeDashboardProps {
   team?: TeamToday | null; teamError?: boolean; onRetryTeam?: () => void;
   /** Kế toán / SUPER_ADMIN (Giai đoạn 3): undefined = không hiện; null = đang tải. adjustments: chỉ SUPER_ADMIN. */
   finance?: FinanceToday | null; financeError?: boolean; onRetryFinance?: () => void;
+  /** B116: order of the work cards (roleGroups.homeCards); route of the Đội screen (a tab, or the stack route Team). */
+  cards?: HomeCard[]; teamRoute?: string;
   // Ideas 1–4 (owner 04/11/2026): check-in from Hôm nay, today's timeline, mini route, week strip.
   onCheckin?: () => void;
   /** null = still reading the phone's database. */
@@ -137,6 +140,55 @@ export default function HomeDashboard(p: HomeDashboardProps) {
   const gpsOn = gps === 'Đang ghi' || gps.startsWith('Tới ');
   let reveal = 0;
   const next = () => (reveal += 1) * 50;
+  // the three work cards, drawn in the order of p.cards (called while rendering, so the reveal delays follow that order)
+  const cardViews: Record<HomeCard, () => React.ReactNode> = {
+    todos: () => <ScreenReveal fill={false} delay={next()}><View style={s.section}>
+      <Text style={s.h2} accessibilityRole="header">Việc hôm nay</Text>
+      {p.todos === null ? <StateView kind="loading" skeletonRows={2} title="Đang tải việc hôm nay…" />
+        : p.todoError ? <StateView kind="error" title="Chưa tải được việc hôm nay." onRetry={p.onRetryTodos} />
+        : !p.todos.length ? <Card><View style={s.doneRow}><View style={[s.doneDot, { backgroundColor: fresh.tealTint }]}><ListChecks size={18} color={fresh.teal} /></View><Text style={[s.sub, { flex: 1 }]}>Không có việc nào đang chờ bạn hôm nay.</Text></View></Card>
+        : <View style={s.panel}>{p.todos.map((todo, i) => <ListRow key={todo.key} first={i === 0} icon={todoIcon[todo.key] || ListChecks} tint={todoTint[todo.key]} title={todo.title} subtitle={todo.sub}
+            right={<Chip tone={todo.tone} label={String(todo.count)} style={s.countChip} />} chevron={false} onPress={() => p.onNavigate(todo.route)} accessibilityLabel={`${todo.title}, ${todo.count}. ${todo.sub}`} />)}</View>}
+    </View></ScreenReveal>,
+    team: () => (p.team || p.teamError) && <ScreenReveal fill={false} delay={next()}><Card padding="lg"><View style={s.stack}>
+      <View style={s.row}>
+        <Text style={[s.h2, { flex: 1 }]} accessibilityRole="header">Đội hôm nay</Text>
+        <Button title="Mở Đội" variant="ghost" size="sm" onPress={() => p.onNavigate(p.teamRoute || 'ManagerDashboardTab')} accessibilityLabel="Mở màn Đội" />
+      </View>
+      {p.teamError ? <StateView kind="error" title="Chưa tải được số liệu đội." onRetry={p.onRetryTeam} />
+        : p.team && (() => {
+          // Same stacked bar as the Đội tab: tín hiệu tốt · tín hiệu cũ · chưa vào ca.
+          const stale = Math.min(p.team.stale, p.team.checkedIn), good = Math.max(0, p.team.checkedIn - stale);
+          const keys = [['Tín hiệu tốt', good, fresh.ring], ['Tín hiệu cũ', stale, c.warningText], ['Chưa vào ca', p.team.notCheckedIn, c.line]] as const;
+          const parts = keys.filter(([, n]) => n > 0);
+          return <View style={s.stack} accessible accessibilityLabel={`Đội hôm nay: ${p.team.checkedIn} trên ${p.team.total} đã vào ca, tín hiệu cũ ${p.team.stale}, chưa vào ca ${p.team.notCheckedIn}`}>
+            <Text><CountUp value={p.team.checkedIn} format={String} style={s.teamNum} /><Text style={s.teamOf}>/{p.team.total} đã vào ca</Text></Text>
+            <View style={s.teamBar}>{parts.length ? parts.map(([k, n, color]) => <View key={k} style={{ flex: n, backgroundColor: color }} />) : <View style={{ flex: 1, backgroundColor: c.surfaceSunken }} />}</View>
+            <View style={[s.row, { flexWrap: 'wrap', columnGap: sp.s4 }]}>{keys.map(([k, n, color]) =>
+              <View key={k} style={s.teamKey}><View style={[s.teamDot, { backgroundColor: color }]} /><Text style={s.note}>{k} {n}</Text></View>)}</View>
+          </View>;
+        })()}
+      <Text style={s.note}>Theo phạm vi phòng/đội bạn được giao, cùng số liệu với màn Đội.</Text>
+    </View></Card></ScreenReveal>,
+    // Counts of work items: plain white tiles (counts take no tint).
+    finance: () => p.finance !== undefined && <ScreenReveal fill={false} delay={next()}><View style={s.section}>
+      <View style={s.row}>
+        <Text style={[s.h2, { flex: 1 }]} accessibilityRole="header">Kế toán hôm nay</Text>
+        <Button title="Mở Kế toán" variant="ghost" size="sm" onPress={() => p.onNavigate(financeRoute)} />
+      </View>
+      {/* Chụp hóa đơn (B116 GĐ1): the accountant's biggest job on the phone, one press from Hôm nay */}
+      <Button title="Chụp hóa đơn" size="lg" icon={<Camera size={20} color={c.onNavy} />} onPress={() => p.onNavigate('ReceiptCapture')}
+        accessibilityLabel="Chụp hóa đơn, máy tự tìm dòng ACB" testID="home-receipt" />
+      <Text style={s.receiptHint}>Máy tự đọc số tiền và tìm dòng ACB.</Text>
+      {p.financeError ? <StateView kind="error" title="Chưa tải được việc kế toán." onRetry={p.onRetryFinance} />
+        : !p.finance ? <Skeleton height={96} borderRadius={theme.radius.tile} />
+        : <View style={s.tileRow}>
+          {([['Việc cần xử lý', p.finance.tasks], ['Thiếu chứng từ', p.finance.missing],
+            ...(p.finance.adjustments === null ? [] : [['Điều chỉnh lương chờ duyệt', p.finance.adjustments]])] as [string, number][]).map(([k, n]) =>
+            <FigureTile key={k} label={k} value={n} format={String} onPress={() => p.onNavigate(financeRoute)} accessibilityLabel={`${k}: ${n}, mở Kế toán`} style={s.tileCell} />)}
+        </View>}
+    </View></ScreenReveal>,
+  };
 
   return <View style={s.page}>
     <View style={s.top}>
@@ -219,54 +271,8 @@ export default function HomeDashboard(p: HomeDashboardProps) {
       <Text style={s.note}>Chấm đỏ: có phiếu lương / bảng công mới hơn lần xem gần nhất.</Text>
     </View>
 
-    <ScreenReveal fill={false} delay={next()}><View style={s.section}>
-      <Text style={s.h2} accessibilityRole="header">Việc hôm nay</Text>
-      {p.todos === null ? <StateView kind="loading" skeletonRows={2} title="Đang tải việc hôm nay…" />
-        : p.todoError ? <StateView kind="error" title="Chưa tải được việc hôm nay." onRetry={p.onRetryTodos} />
-        : !p.todos.length ? <Card><View style={s.doneRow}><View style={[s.doneDot, { backgroundColor: fresh.tealTint }]}><ListChecks size={18} color={fresh.teal} /></View><Text style={[s.sub, { flex: 1 }]}>Không có việc nào đang chờ bạn hôm nay.</Text></View></Card>
-        : <View style={s.panel}>{p.todos.map((todo, i) => <ListRow key={todo.key} first={i === 0} icon={todoIcon[todo.key] || ListChecks} tint={todoTint[todo.key]} title={todo.title} subtitle={todo.sub}
-            right={<Chip tone={todo.tone} label={String(todo.count)} style={s.countChip} />} chevron={false} onPress={() => p.onNavigate(todo.route)} accessibilityLabel={`${todo.title}, ${todo.count}. ${todo.sub}`} />)}</View>}
-    </View></ScreenReveal>
-
-    {(p.team || p.teamError) && <ScreenReveal fill={false} delay={next()}><Card padding="lg"><View style={s.stack}>
-      <View style={s.row}>
-        <Text style={[s.h2, { flex: 1 }]} accessibilityRole="header">Đội hôm nay</Text>
-        <Button title="Mở tab Đội" variant="ghost" size="sm" onPress={() => p.onNavigate('ManagerDashboardTab')} />
-      </View>
-      {p.teamError ? <StateView kind="error" title="Chưa tải được số liệu đội." onRetry={p.onRetryTeam} />
-        : p.team && (() => {
-          // Same stacked bar as the Đội tab: tín hiệu tốt · tín hiệu cũ · chưa vào ca.
-          const stale = Math.min(p.team.stale, p.team.checkedIn), good = Math.max(0, p.team.checkedIn - stale);
-          const keys = [['Tín hiệu tốt', good, fresh.ring], ['Tín hiệu cũ', stale, c.warningText], ['Chưa vào ca', p.team.notCheckedIn, c.line]] as const;
-          const parts = keys.filter(([, n]) => n > 0);
-          return <View style={s.stack} accessible accessibilityLabel={`Đội hôm nay: ${p.team.checkedIn} trên ${p.team.total} đã vào ca, tín hiệu cũ ${p.team.stale}, chưa vào ca ${p.team.notCheckedIn}`}>
-            <Text><CountUp value={p.team.checkedIn} format={String} style={s.teamNum} /><Text style={s.teamOf}>/{p.team.total} đã vào ca</Text></Text>
-            <View style={s.teamBar}>{parts.length ? parts.map(([k, n, color]) => <View key={k} style={{ flex: n, backgroundColor: color }} />) : <View style={{ flex: 1, backgroundColor: c.surfaceSunken }} />}</View>
-            <View style={[s.row, { flexWrap: 'wrap', columnGap: sp.s4 }]}>{keys.map(([k, n, color]) =>
-              <View key={k} style={s.teamKey}><View style={[s.teamDot, { backgroundColor: color }]} /><Text style={s.note}>{k} {n}</Text></View>)}</View>
-          </View>;
-        })()}
-      <Text style={s.note}>Theo phạm vi phòng/đội bạn được giao, cùng số liệu với tab Đội.</Text>
-    </View></Card></ScreenReveal>}
-
-    {/* Counts of work items: plain white tiles (counts take no tint). */}
-    {p.finance !== undefined && <ScreenReveal fill={false} delay={next()}><View style={s.section}>
-      <View style={s.row}>
-        <Text style={[s.h2, { flex: 1 }]} accessibilityRole="header">Kế toán hôm nay</Text>
-        <Button title="Mở Kế toán" variant="ghost" size="sm" onPress={() => p.onNavigate(financeRoute)} />
-      </View>
-      {/* Chụp hóa đơn (B116 GĐ1): the accountant's biggest job on the phone, one press from Hôm nay */}
-      <Button title="Chụp hóa đơn" size="lg" icon={<Camera size={20} color={c.onNavy} />} onPress={() => p.onNavigate('ReceiptCapture')}
-        accessibilityLabel="Chụp hóa đơn, máy tự tìm dòng ACB" testID="home-receipt" />
-      <Text style={s.receiptHint}>Máy tự đọc số tiền và tìm dòng ACB.</Text>
-      {p.financeError ? <StateView kind="error" title="Chưa tải được việc kế toán." onRetry={p.onRetryFinance} />
-        : !p.finance ? <Skeleton height={96} borderRadius={theme.radius.tile} />
-        : <View style={s.tileRow}>
-          {([['Việc cần xử lý', p.finance.tasks], ['Thiếu chứng từ', p.finance.missing],
-            ...(p.finance.adjustments === null ? [] : [['Điều chỉnh lương chờ duyệt', p.finance.adjustments]])] as [string, number][]).map(([k, n]) =>
-            <FigureTile key={k} label={k} value={n} format={String} onPress={() => p.onNavigate(financeRoute)} accessibilityLabel={`${k}: ${n}, mở Kế toán`} style={s.tileCell} />)}
-        </View>}
-    </View></ScreenReveal>}
+    {/* B116: the work cards in the person's order (homeCards); a card without data is not drawn */}
+    {(p.cards || ['todos', 'team', 'finance']).map(k => <Fragment key={k}>{cardViews[k]()}</Fragment>)}
 
     <ScreenReveal fill={false} delay={next()}><View style={s.section}>
       <View style={s.row}>

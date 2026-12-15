@@ -177,7 +177,9 @@ function LinkRow({ label, value, Icon, onPress }: { label: string; value?: strin
   );
 }
 
-export default function ManagerDashboardScreen({ navigation }: any) {
+export default function ManagerDashboardScreen({ navigation, route }: any) {
+  // a tab for quản lý; the stack route Team for the owner (opened from Hôm nay), with a back arrow
+  const asTab = route?.name !== 'Team';
   const [employees, setEmployees] = useState<EmployeeItem[]>([]);
   const [stats, setStats] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -305,11 +307,11 @@ export default function ManagerDashboardScreen({ navigation }: any) {
   );
 
 
-  const goHome = () => navigation.navigate('HomeTab');
+  const goHome = () => (asTab ? navigation.navigate('HomeTab') : navigation.goBack());
 
   return (
     <ScreenReveal><SafeAreaView style={styles.container} edges={['left', 'right']}>
-      <ScreenHeader title="Đội" subtitle={`Giám sát đội ngũ · ${scopeText}`} right={segment === 'monitor' ? refreshButton : undefined} />
+      <ScreenHeader title="Đội" subtitle={`Giám sát đội ngũ · ${scopeText}`} right={segment === 'monitor' ? refreshButton : undefined} onBack={asTab ? undefined : () => navigation.goBack()} />
 
       {segment === 'directory' ? (
         <StaffDirectory header={top} onLeave={goHome} leaveLabel="Quay lại Hôm nay" />

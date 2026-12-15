@@ -287,7 +287,7 @@ const notFound = () => { const e = new Error('404'); e.response = { status: 404,
   const navSrc = fs.readFileSync(src('navigation/AppNavigator.tsx'), 'utf8');
   for (const r of ['QuickEntry', 'AdvancePay', 'Documents', 'EntryDetail']) assert.match(navSrc, new RegExp(`<Stack.Screen name="${r}"`));
   const home = fs.readFileSync(src('screens/HomeScreen.tsx'), 'utf8');
-  assert.match(home, /route: role === 'ACCOUNTANT' \? 'FinanceTab' : 'Finance'/);
+  assert.match(home, /route: 'FinanceTab' \}\)/, 'accountant and owner both have the Kế toán tab (B116)');
   const Dash = require(src('components/home/HomeDashboard.tsx')).default;
   const base = { name: 'Lê Kế Toán', status: 'NO_SHIFT', elapsed: '00h 00m', online: true, pending: 0, locationPermission: true, loading: false, canStart: false,
     salaryUnread: false, payrollUnread: false, showStaff: false, notices: [], todos: [], onStart() {}, onRefresh() {}, onNavigate() {}, now: Date.parse('2026-11-06T03:00:00Z') };

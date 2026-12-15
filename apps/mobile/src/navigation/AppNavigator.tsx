@@ -20,6 +20,7 @@ import AppBackground from '../components/ui/AppBackground';
 import PushNotificationsBridge from '../components/PushNotificationsBridge';
 import { AppLockGate } from '../components/AppLock';
 import ShiftPrivacyBridge from '../components/ShiftPrivacyBridge';
+import { BOSS_ROLES, roleGroups } from './roleGroups';
 
 // Screens
 import TermsGate from '../components/TermsGate';
@@ -75,18 +76,21 @@ const TAB_META: Record<TabKey, { name: string; title: string }> = {
 const TAB_SCREENS: Record<TabKey, React.ComponentType<any>> = {
   team: ManagerDashboardScreen, home: HomeScreen, finance: FinanceScreen, shift: TrackingScreen, tasks: TasksScreen, pay: SalaryListScreen, me: ProfileScreen,
 };
-export const TEAM_ROLES = ['MANAGER', 'ADMIN', 'SUPER_ADMIN', 'IT'];
+export const TEAM_ROLES = BOSS_ROLES;
 export { BottomTabBar, TabIcon, PAY_BADGE_SUFFIX } from './TabBar';
 
 /**
- * Staff (USER/STAFF/EMPLOYEE/…): Hôm nay · Ca làm · Công việc · Lương · Tôi. Team roles: Đội first, Lương inside Tôi.
- * ACCOUNTANT (Giai đoạn 3): Hôm nay · Kế toán · Ca làm · Công việc · Tôi, Lương inside Tôi.
+ * One app, Hôm nay first for everyone, at most 5 tabs (B116): Hôm nay · [the role's tab] · Ca làm · Công việc · Tôi.
+ * Staff: the role's tab is Lương. Quản lý (MANAGER/ADMIN/IT): Đội. Kế toán: Kế toán. Lương lives in Tôi when it has no tab.
+ * The owner (SUPER_ADMIN) is quản lý and kế toán: Kế toán gets the tab (reminders open it as a tab) and Đội opens from
+ * Hôm nay's "Đội hôm nay" card as the stack route Team. Ca làm and Công việc stay tabs for all: shift start, push and
+ * assign flows open them by tab name.
  */
 export function tabsForRole(role?: string | null): TabSpec[] {
-  const r = String(role || '').toUpperCase();
-  const keys: TabKey[] = TEAM_ROLES.includes(r) ? ['team', 'home', 'shift', 'tasks', 'me']
-    : r === 'ACCOUNTANT' ? ['home', 'finance', 'shift', 'tasks', 'me']
-    : ['home', 'shift', 'tasks', 'pay', 'me'];
+  const g = roleGroups(role);
+  const own: TabKey = g.includes('accounting') ? 'finance' : g.includes('boss') ? 'team' : 'pay';
+  // staff keep the order they know (Lương fourth); a work tab (Kế toán, Đội) sits next to Hôm nay
+  const keys: TabKey[] = own === 'pay' ? ['home', 'shift', 'tasks', 'pay', 'me'] : ['home', own, 'shift', 'tasks', 'me'];
   // The "new payslip" dot sits on the tab that leads to Lương: the tab itself, or Tôi when Lương lives there.
   const payOn: TabKey = keys.includes('pay') ? 'pay' : 'me';
   return keys.map(key => ({ key, ...TAB_META[key], payBadge: key === payOn }));
@@ -173,7 +177,7 @@ function TabNavigator() {
 
   return (
     <Tab.Navigator
-      key={tabs[0].key}
+      key={tabs.map(t => t.key).join()}
       tabBar={(props) => <BottomTabBar {...props} />}
       screenOptions={{
         headerShown: false,
@@ -230,6 +234,8 @@ export default function AppNavigator({
         <Stack.Screen name="MyTimesheet" component={MyTimesheetScreen} />
         <Stack.Screen name="Notifications" component={NotificationsScreen} />
         <Stack.Screen name="Finance" component={FinanceScreen} />
+        {/* Đội for a role whose tabs have no room for it (the owner): opened from Hôm nay's "Đội hôm nay" card. */}
+        <Stack.Screen name="Team" component={ManagerDashboardScreen} />
         <Stack.Screen name="TeamMap" component={TeamMapScreen} />
         <Stack.Screen name="MapPick" component={MapPickScreen} />
         <Stack.Screen name="LeaveScreen" component={LeaveScreen} />
