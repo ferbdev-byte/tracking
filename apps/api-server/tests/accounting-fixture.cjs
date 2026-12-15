@@ -33,6 +33,8 @@ module.exports = async function accountingFixture(seed = false) {
   // Notification is a stand-in only so 20261113 can add its two columns. The three skipped migrations touch tables this fixture
   // does not model (Checkin/Attendance, payroll items, Task) and no accounting write path reads them.
   await db.exec('CREATE TABLE "Notification" (id TEXT PRIMARY KEY);');
+  // AuditLog predates the replayed migrations; bank match/unmatch write to it inside their transaction (B116 GĐ1).
+  await db.exec('CREATE TABLE "AuditLog" (id TEXT PRIMARY KEY,"organizationId" TEXT,"actorUserId" TEXT,action TEXT,"resourceType" TEXT,"resourceId" TEXT,metadata TEXT,"ipAddress" TEXT,"timestamp" TIMESTAMPTZ NOT NULL DEFAULT NOW());');
   const SKIPPED_NON_ACCOUNTING = new Set(['20261101090000_backfill_missing_columns', '20261102090000_payroll_adjustments', '20261110090000_task_assignment']);
   const migrationsDir = path.join(root, 'prisma/migrations');
   for (const name of fs.readdirSync(migrationsDir).filter((d) => /^\d/.test(d) && d >= '20261030090000' && !SKIPPED_NON_ACCOUNTING.has(d)).sort())
