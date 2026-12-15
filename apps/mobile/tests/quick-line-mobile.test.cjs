@@ -182,7 +182,7 @@ const writes = () => http.calls.filter(c => c.method === 'post').map(c => c.url.
     assert.deepEqual(create, { id: ENTRY, kind: 'EXPENSE', title: 'Mua dầu máy cắt sắt', noParty: true, category: 'Vận hành / lương / tạm ứng', workplace: '', amount: '350000', date: TODAY, dueDate: '', note: 'Ghi nhanh: chi 350k mua dầu máy cắt sắt tiền mặt', missingDocumentReason: 'Chưa có chứng từ khi ghi; bổ sung sau.' });
     assert.deepEqual(post, { action: 'POST', version: 1, note: '' });
     assert.deepEqual(pay, { id: PAY, version: 2, amount: '350000', date: TODAY, method: 'CASH', reference: 'PC-20261106-ABCDEF', note: '', bankBalanceAfter: '' });
-    assert.deepEqual(out, { entryId: ENTRY, paid: true });
+    assert.deepEqual(out, { entryId: ENTRY, paid: true, waitingOwner: false });
     http.calls = [];
     await E.recordQuickLine(r, { entryId: ENTRY, payId: PAY });
     assert.deepEqual(writes(), [], 'a second press writes nothing');
@@ -224,6 +224,9 @@ const writes = () => http.calls.filter(c => c.method === 'post').map(c => c.url.
     const done = Card.doneText(plan('chi 350k mua dầu máy cắt sắt tiền mặt').record, true);
     assert.equal(done, 'Đã lưu và ghi nhận “Mua dầu máy cắt sắt”, đã ghi lần chi 350.000 đ (tiền mặt).');
     assert.ok(!/đã chuyển tiền|đã nhận tiền/i.test(done));
+    const asked = Card.doneText(plan('chi 6tr sửa xe tiền mặt').record, false, true);
+    assert.match(asked, /gửi xin chi 6\.000\.000 đ/);
+    assert.match(asked, /chờ chủ công ty duyệt/);
     const hub = fs.readFileSync(path.join(__dirname, '../src/screens/FinanceScreen.tsx'), 'utf8');
     assert.ok(hub.includes('<QuickLineCard navigation={navigation} />'), 'on the Kế toán hub');
     assert.ok(hub.includes('title="Ghi khoản"'), '"Ghi khoản" stays for the full forms');
