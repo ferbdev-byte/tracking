@@ -51,7 +51,11 @@ export const WEB_ADMIN_ROLES = ['ADMIN', 'IT', 'SUPER_ADMIN', 'ACCOUNTANT'];
  * their RBAC row carries the permission, so a changed browser cannot reach them. Runs after loadAuthContext.
  */
 export const requireWebAdmin = (req: AuthRequest, res: Response, next: NextFunction) => {
-  const currentRole = (req as any).authUser?.role;
+  // The JWT carries the account's role code (ADMIN, SUPER_ADMIN, ACCOUNTANT...), the same value the web admin checks.
+  // authUser.role is the RBAC role's display name, which need not be one of these codes, so it is only a fallback.
+  const tokenRole = String(req.user?.role || '').toUpperCase();
+  const ctxRole = String((req as any).authUser?.role || '').toUpperCase();
+  const currentRole = WEB_ADMIN_ROLES.includes(tokenRole) ? tokenRole : ctxRole;
   if (!currentRole) {
     return res.status(401).json({ error: 'Unauthorized' });
   }
