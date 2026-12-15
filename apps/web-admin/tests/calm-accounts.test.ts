@@ -66,6 +66,7 @@ const base = (): Props => ({
   retention: { onOpen: noop, drawer: { open: false, days: '30', error: '', success: '', isDeleting: false, onDaysChange: noop, onSubmit: noop, onClose: noop } },
   scheduleUserId: 'u-sa',
   scheduleEmployeeName: 'Võ Ngọc Cường',
+  onScheduleUserChange: noop,
 });
 const render = (patch: (p: Props) => void = () => {}) => {
   const p = base();
@@ -178,18 +179,23 @@ assert.ok(matrixSrc.includes('Không có tính năng khớp') && matrixSrc.inclu
 assert.ok(!matrixSrc.includes('#38bdf8') && !matrixSrc.includes('bg-emerald-400'), 'màu qua token');
 console.log('✓ 7. Ma trận quyền: 11 dòng, 5 cột, chú giải, câu 403 giữ nguyên; rỗng khi tìm không khớp');
 
-// 8. Tab Lịch ca & Giờ rảnh: hai khối nhận cùng accounts[0] (OA-135 ĐANG HỎNG giữ), lưới T2–T6 8–11/13–16, Tổng, Lưu giờ rảnh, bộ xung đột
+// 8. Tab Lịch ca & Giờ rảnh: ô chọn nhân viên (OA-135, B116 sửa: trước luôn là accounts[0]), lưới T2–T6 8–11/13–16, Tổng, Lưu giờ rảnh, bộ xung đột
 html = render((p) => { p.activeTab = 'SCHEDULE'; });
 assert.ok(html.includes('Đăng ký giờ sẵn sàng làm việc (Võ Ngọc Cường)') && html.includes('Nhấn hoặc kéo chuột qua các ô'));
+assert.ok(html.includes('aria-label="Chọn nhân viên để xem lịch ca"') && html.includes('>Nhân viên</span>'), 'ô chọn nhân viên có nhãn');
+for (const opt of ['Võ Ngọc Cường', 'admin1', 'Hoàng E']) assert.ok(html.includes(`<span>${opt}</span>`), `lựa chọn ${opt}`);
+html = render((p) => { p.activeTab = 'SCHEDULE'; p.scheduleUserId = 'u-emp'; p.scheduleEmployeeName = 'Hoàng E'; });
+assert.ok(html.includes('Đăng ký giờ sẵn sàng làm việc (Hoàng E)'), 'khối giờ rảnh theo người được chọn');
 assert.equal(count(html, 'data-slot-index='), 40, '5 ngày × 8 giờ');
 assert.ok(html.includes('aria-label="T2 lúc 8:00"') && html.includes('aria-label="T6 lúc 16:00"') && !html.includes('lúc 12:00'));
 assert.ok(html.includes('Tổng: 0 giờ') && html.includes('Lưu giờ rảnh') && html.includes('Đã đồng bộ máy chủ'));
 assert.ok(html.includes('Xử lý xung đột ca làm việc (Shift Conflict Resolver)'));
 const pageSrc = fs.readFileSync(path.resolve(__dirname, '../src/app/accounts/page.tsx'), 'utf-8');
-assert.equal(count(pageSrc, 'accounts[0]?.'), 3, 'userId + tên từ accounts[0] như hôm nay');
+assert.equal(count(pageSrc, 'accounts[0]?.'), 0, 'không còn gắn cứng accounts[0]');
+assert.ok(pageSrc.includes('accounts.find((a) => a.id === scheduleUserId) ?? accounts[0]') && pageSrc.includes('scheduleUserId={scheduleAccount?.id}') && pageSrc.includes('onScheduleUserChange={setScheduleUserId}'), 'người được chọn, mặc định người đầu danh sách');
 const availSrc = fs.readFileSync(path.resolve(__dirname, '../src/components/ui/LucianWeeklyAvailability.tsx'), 'utf-8');
 assert.ok(availSrc.includes("method: 'PUT'") && availSrc.includes('slots: payloadSlots') && availSrc.includes('const HOURS = [8, 9, 10, 11, 13, 14, 15, 16]'), 'cách lưu (thay thế toàn bộ) và lưới giữ nguyên');
-console.log('✓ 8. Lịch ca & Giờ rảnh: accounts[0], lưới 40 ô, lưu PUT thay thế toàn bộ giữ nguyên (ĐANG HỎNG giữ ý định)');
+console.log('✓ 8. Lịch ca & Giờ rảnh: chọn được nhân viên (OA-135), lưới 40 ô, lưu PUT thay thế toàn bộ giữ nguyên');
 
 // 9. Tab Lưu trữ dữ liệu (khóa): thẻ + nút → drawer cùng form; fetch vẫn bị comment
 html = render((p) => { p.activeTab = 'RETENTION'; });

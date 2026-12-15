@@ -4,6 +4,7 @@ import { parseScan } from "./receiptScan";
 const today = "2026-11-02";
 const alert = {
   kind: "BALANCE_ALERT",
+  direction: "OUT",
   amount: "-1500000",
   date: "2026-11-01",
   reference: "FT26305ABC123",
@@ -46,6 +47,7 @@ assert.strictEqual(parseScan({ ...alert, bankBalanceAfter: "-200000" }, today).b
 // Ảnh không phải chứng từ / dữ liệu rác: trống hết
 assert.deepStrictEqual(parseScan({ ...alert, kind: "OTHER" }, today), {
   kind: "OTHER",
+  direction: null,
   amount: null,
   date: null,
   reference: null,
@@ -56,3 +58,9 @@ assert.strictEqual(parseScan("garbage", today).kind, "OTHER");
 assert.strictEqual(parseScan({ ...alert, kind: "HACK" }, today).amount, null);
 
 console.log("receiptScan parseScan: OK");
+
+// Hướng tiền: chỉ nhận IN / OUT, còn lại để trống
+assert.strictEqual(parseScan({ ...alert, direction: "IN" }, today).direction, "IN");
+assert.strictEqual(parseScan({ ...alert, direction: "+" }, today).direction, null);
+assert.strictEqual(parseScan({ ...alert, direction: undefined }, today).direction, null);
+console.log("receiptScan direction: OK");

@@ -32,6 +32,9 @@ export default function AccountManagement() {
   const [userInfo, setUserInfo] = useState<{username: string, role: string} | null>(null);
   const { showToast } = useToast();
   const [activeTab, setActiveTab] = useState<AccountsTab>('ACCOUNTS');
+  // OA-135: lịch ca của người được chọn; chưa chọn (hoặc người đó không còn trong danh sách) thì người đầu danh sách.
+  const [scheduleUserId, setScheduleUserId] = useState('');
+  const scheduleAccount = accounts.find((a) => a.id === scheduleUserId) ?? accounts[0];
   const [auditModalConfig, setAuditModalConfig] = useState<{
     isOpen: boolean;
     title: string;
@@ -429,8 +432,9 @@ export default function AccountManagement() {
             },
           },
         }}
-        scheduleUserId={accounts[0]?.id}
-        scheduleEmployeeName={accounts[0]?.fullName || accounts[0]?.username || 'Nhân sự hiện trường'}
+        scheduleUserId={scheduleAccount?.id}
+        scheduleEmployeeName={scheduleAccount?.fullName || scheduleAccount?.username || 'Nhân sự hiện trường'}
+        onScheduleUserChange={setScheduleUserId}
       />
 
       {/* Confirm Modal (OA-116 ĐANG HỎNG: mount chết, giữ nguyên) */}

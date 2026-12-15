@@ -28,7 +28,7 @@ import * as cofounder from "../services/bank/cofounder";
 import * as funding from "../services/bank/funding";
 import { maskBankRow, seesPrivateDetail } from "../services/accounting/privacy";
 import * as cashbook from "../services/accounting/cashbook";
-import { afterAction } from "../services/accounting/notify";
+import { afterAction, afterMatch } from "../services/accounting/notify";
 import { scanEnabled, scanReceipt } from "../services/accounting/receiptScan";
 import { logUnexpected } from "../utils/safeErrorLog";
 import * as salaryAdvance from "../services/accounting/salaryAdvance";
@@ -875,7 +875,12 @@ router.post(
     };
     // checked first (nothing is uploaded for a refused or repeated document), then the bytes go to the company's Google Drive
     // when connected (else, or if Drive fails, into the row) with no record locked, then the short transaction checks again.
-    if ((await prisma.$transaction(check)) === "same") return res.status(200).json({ success: true, already: true });
+    // The web reads the receipt right after saving it: answer with the document id and the record's new version.
+    const saved = async () => {
+      const row = (await prisma.$queryRaw<any[]>`SELECT d."id",e."version" FROM "AccountingDocument" d JOIN "AccountingEntry" e ON e."id"=d."entryId" AND e."organizationId"=d."organizationId" WHERE d."entryId"=${id} AND d."organizationId"=${user.organizationId} AND d."sha256"=${digest} LIMIT 1`)[0];
+      return { id: row ? String(row.id) : null, version: row ? Number(row.version) : null };
+    };
+    if ((await prisma.$transaction(check)) === "same") return res.status(200).json({ success: true, already: true, ...(await saved()) });
     const at = await fileStore.save(prisma, user.organizationId, { bytes: b, name, mime });
     let already = false;
     try {
@@ -899,7 +904,7 @@ router.post(
       throw error;
     }
     if (already) await fileStore.discard(prisma, user.organizationId, at).catch(() => undefined);
-    return res.status(already ? 200 : 201).json({ success: true, already });
+    return res.status(already ? 200 : 201).json({ success: true, already, ...(await saved()) });
   }),
 );
 /** A record's document and where its bytes are: on the document itself (uploaded on the record) or on the stored file it links. */
@@ -1047,6 +1052,6 @@ router.get("/bank/feed",safe(async(req,res)=>res.json(serialize(await bankFeed.f
 router.post("/bank/:id/confirm",safe(async(req,res)=>res.json(await prisma.$transaction(tx=>bankFeed.confirm(tx,actor(req),req.params.id,req.body),{timeout:30000}))));
 router.post("/bank/:id/create-entry",safe(async(req,res)=>res.status(201).json(await prisma.$transaction(tx=>posting.createEntryFromLine(tx,actor(req),req.params.id,req.body)))));
 router.get("/bank/:id/candidates",safe(async(req,res)=>res.json(serialize(await posting.candidatesFor(prisma,actor(req).organizationId,req.params.id,actor(req).role)))));
-router.post("/bank/:id/match",safe(async(req,res)=>res.json(await prisma.$transaction(tx=>bank.matchMovement(tx,actor(req),req.params.id,req.body)))));
+router.post("/bank/:id/match",safe(async(req,res)=>{const result=await prisma.$transaction(tx=>bank.matchMovement(tx,actor(req),req.params.id,req.body));void afterMatch(prisma,actor(req),String(req.params.id));return res.json(result);}));
 router.post("/bank/:id/unmatch",safe(async(req,res)=>res.json(await prisma.$transaction(tx=>bank.unmatchMovement(tx,actor(req),req.params.id,req.body)))));
 export default router;
