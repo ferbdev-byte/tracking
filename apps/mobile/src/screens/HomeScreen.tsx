@@ -1,5 +1,6 @@
 import HomeDashboard, { FinanceToday, TeamToday, Todo } from '../components/home/HomeDashboard';
 import { sendKept } from '../accounting/receiptFlow';
+import { homeCards, teamRoute } from '../navigation/roleGroups';
 import { FINANCE_ROLES, getAccountingTasks, getMissingDocuments, getPendingAdjustments, hubKey, openTaskCount, prefetchHub } from '../api/finance';
 import { share } from '../api/cacheFirst';
 import React, { useState, useEffect, useCallback, useRef } from "react";
@@ -319,7 +320,7 @@ export default function HomeScreen({ navigation }: any) {
         role === 'SUPER_ADMIN' ? share(hubKey(user?.id, 'adjustments'), getPendingAdjustments).then(list => list.length) : Promise.resolve(null),
       ]);
       if (!isMounted.current) return;
-      setFinance({ tasks: openTaskCount(groups), missing: missing.length, adjustments, route: role === 'ACCOUNTANT' ? 'FinanceTab' : 'Finance' });
+      setFinance({ tasks: openTaskCount(groups), missing: missing.length, adjustments, route: 'FinanceTab' }); // every accounting role has the Kế toán tab (B116)
       setFinanceError(false);
       prefetchHub(user?.id, role);
     } catch (e: any) {
@@ -400,6 +401,7 @@ export default function HomeScreen({ navigation }: any) {
           salary={salary} timesheet={timesheet} payError={payError}
           team={team} teamError={teamError} onRetryTeam={loadTeam}
           finance={finance} financeError={financeError} onRetryFinance={loadFinance}
+          cards={homeCards(profile?.role)} teamRoute={teamRoute(profile?.role)}
           onCheckin={handleCheckinPress} timeline={timeline} route={route} routeCheckins={routeCheckins} weekStarts={weekStarts}
           onStart={handleStartPress} onRefresh={refresh} onNavigate={route => { hapticFeedback.touch(); navigation.navigate(route); }} />
       </Animated.View>

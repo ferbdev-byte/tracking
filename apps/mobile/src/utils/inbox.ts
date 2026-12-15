@@ -25,6 +25,7 @@ export function inboxDestination(type: string, resourceId?: string | null): Dest
   if (type === 'LEAVE_DECISION') return { screen: 'LeaveScreen', params: { tab: 'mine' } };
   // Kế toán, đợt 5: resourceId is the reminder's kind
   if (type === 'ACCOUNTING_REMINDER') return resourceId === 'MISSING_DOCUMENT' ? { screen: 'Documents' } : resourceId === 'BANK_FEED' ? { screen: 'BankFeed' } : { screen: 'MainTabs', params: { screen: 'FinanceTab' } };
+  if (type === 'ACCOUNTING_REVIEW' || type === 'ACCOUNTING_CASH') return { screen: 'MainTabs', params: { screen: 'FinanceTab' } };
   // Chụp hóa đơn (B116 GĐ1): the bell keeps no line, so "Vừa chi" opens the camera and the machine finds the line
   if (type === 'ACCOUNTING_BANK_OUT') return { screen: 'ReceiptCapture' };
   return null;

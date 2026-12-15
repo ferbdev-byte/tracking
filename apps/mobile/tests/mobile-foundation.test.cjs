@@ -43,9 +43,9 @@ assert.equal(nav.CUSTOM_TAB_BAR_HEIGHT, TAB_BAR_HEIGHT, 'one tab-bar height toke
 
 // --- Tabs by role (IA §1, §5.1)
 const STAFF = ['HomeTab', 'TrackingTab', 'TasksTab', 'PayTab', 'ProfileTab'];
-const TEAM = ['ManagerDashboardTab', 'HomeTab', 'TrackingTab', 'TasksTab', 'ProfileTab'];
+const TEAM = ['HomeTab', 'ManagerDashboardTab', 'TrackingTab', 'TasksTab', 'ProfileTab'];
 const ACCOUNTANT = ['HomeTab', 'FinanceTab', 'TrackingTab', 'TasksTab', 'ProfileTab'];
-for (const role of ['ACCOUNTANT', 'accountant']) {
+for (const role of ['ACCOUNTANT', 'accountant', 'SUPER_ADMIN']) {
   // Giai đoạn 3: the accountant's daily work gets its own tab; Lương moves into Tôi (like team roles)
   const tabs = nav.tabsForRole(role);
   assert.deepEqual(tabs.map(t => t.name), ACCOUNTANT, `accountant tabs for ${role}`);
@@ -58,10 +58,11 @@ for (const role of ['USER', 'STAFF', 'EMPLOYEE', 'user', undefined, null, '']) {
   assert.deepEqual(tabs.map(t => t.title), ['Hôm nay', 'Ca làm', 'Công việc', 'Lương', 'Tôi']);
   assert.deepEqual(tabs.filter(t => t.payBadge).map(t => t.name), ['PayTab'], 'new-payslip dot on Lương');
 }
-for (const role of ['MANAGER', 'ADMIN', 'SUPER_ADMIN', 'IT', 'manager']) {
+// B116: Hôm nay first for everyone; the owner (SUPER_ADMIN) is quản lý and kế toán, so it has the accountant's tabs above
+for (const role of ['MANAGER', 'ADMIN', 'IT', 'manager']) {
   const tabs = nav.tabsForRole(role);
   assert.deepEqual(tabs.map(t => t.name), TEAM, `team tabs for ${role}`);
-  assert.deepEqual(tabs.map(t => t.title), ['Đội', 'Hôm nay', 'Ca làm', 'Công việc', 'Tôi']);
+  assert.deepEqual(tabs.map(t => t.title), ['Hôm nay', 'Đội', 'Ca làm', 'Công việc', 'Tôi']);
   assert.deepEqual(tabs.filter(t => t.payBadge).map(t => t.name), ['ProfileTab'], 'Lương lives in Tôi for team roles');
 }
 
@@ -84,7 +85,7 @@ for (const file of walk(srcRoot).filter(f => /\.tsx?$/.test(f) && !/backup/i.tes
 // --- Bottom tab bar: labels, roles, selection, spoken badge, press behaviour.
 function tabProps(names, index, badgeOn) {
   const routes = names.map(name => ({ key: `${name}-k`, name }));
-  const descriptors = Object.fromEntries(routes.map(r => [r.key, { options: { title: nav.tabsForRole(names[0] === 'HomeTab' ? 'USER' : 'MANAGER').find(t => t.name === r.name).title, tabBarBadge: r.name === badgeOn ? 'MỚI' : undefined } }]));
+  const descriptors = Object.fromEntries(routes.map(r => [r.key, { options: { title: nav.tabsForRole(names.includes('ManagerDashboardTab') ? 'MANAGER' : 'USER').find(t => t.name === r.name).title, tabBarBadge: r.name === badgeOn ? 'MỚI' : undefined } }]));
   const calls = [];
   const navigation = { emit: e => { calls.push(['emit', e.type, e.target]); return { defaultPrevented: false }; }, navigate: (name) => calls.push(['navigate', name]) };
   return { props: { state: { index, routes }, descriptors, navigation }, calls };
