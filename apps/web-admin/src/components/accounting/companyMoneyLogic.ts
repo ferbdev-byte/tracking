@@ -12,6 +12,13 @@ export type KeptAccount = {
   keeperUserId?: string | null; keeperName?: string | null; version: number;
 };
 
+/**
+ * B116 GĐ1: the bank accounts this person keeps. Outside the SUPER_ADMIN, the keeper imports the ACB file of these accounts and
+ * matches their lines on /accounting/bank; every other account stays read only. Same rule as the server's isKeptBy (keeper.ts).
+ */
+export const keptAccountIds = (accounts: Pick<KeptAccount, "id" | "type" | "bookTreatment" | "isActive" | "keeperUserId">[], userId: string) =>
+  userId ? accounts.filter((a) => a.type === "BANK" && a.bookTreatment === "COMPANY" && a.isActive === true && a.keeperUserId === userId).map((a) => a.id) : [];
+
 export type MoneyCard = {
   accountId: string;
   title: string;

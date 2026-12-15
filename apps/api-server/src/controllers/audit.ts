@@ -169,6 +169,13 @@ function generateSummary(action: string, metadata: any): string {
     case 'AUTH_LOGIN_FAILED':
     case 'SETTINGS_UPDATE':
       return securitySummary(action, metadata);
+    // B116 GĐ1: the keeper's work on the ACB account, readable for the owner
+    case 'ACCOUNTING_BANK_IMPORT':
+      return `Nhập file ACB: ${Number(metadata.imported) || 0} dòng mới, ${Number(metadata.duplicate) || 0} dòng đã có`;
+    case 'ACCOUNTING_BANK_MATCH':
+      return 'Ghép dòng ACB với khoản đã ghi';
+    case 'ACCOUNTING_BANK_UNMATCH':
+      return 'Gỡ ghép dòng ACB';
     default:
       return action;
   }

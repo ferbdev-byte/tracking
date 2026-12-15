@@ -41,7 +41,7 @@ test("every page belongs to one tab; the statement list sits under Biến độn
 });
 
 test("sub-tabs per role: the accountant never gets an owner page, the owner gets the bank work under Tiền công ty", () => {
-  assert.deepEqual(pagesFor("feed", false).map((p) => p.label), ["Biến động", "Sao kê công ty (chỉ xem)"]);
+  assert.deepEqual(pagesFor("feed", false).map((p) => p.label), ["Biến động", "Sao kê công ty"]);
   assert.deepEqual(pagesFor("feed", true).map((p) => p.label), ["Biến động"], "one page: no sub-tab row for the owner");
   assert.deepEqual(pagesFor("owed", false).map((p) => p.label), ["Ứng tiền", "Công nợ", "Trả lương"]);
   assert.deepEqual(pagesFor("papers", false).map((p) => p.label), ["Chứng từ & dữ liệu", "Hợp đồng"]);
