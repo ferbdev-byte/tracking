@@ -28,7 +28,7 @@ Module.prototype.require = function (id: string) {
   if (id.endsWith('lib/motion')) return { useGSAP: () => {}, animateTableRows: () => {}, animateModalEnter: () => null };
   if (id.endsWith('providers/ToastProvider')) return { useToast: () => ({ showToast() {} }) };
   if (id.endsWith('components/ConfirmModal')) return Stub('confirm');
-  if (/(TimesheetImportModal|SalaryProfileImportModal|SlipSalaryItemsModal|SalaryFilesUploadModal|PayrollGuide)$/.test(id)) return Stub(id.split('/').pop()!);
+  if (/(TimesheetImportModal|SalaryProfileImportModal|SlipSalaryItemsModal|SalaryFilesUploadModal|PayrollGuide|PayrollPreparation)$/.test(id)) return Stub(id.split('/').pop()!);
   return originalRequire.apply(this, arguments as any);
 };
 const WorkPayWorkspace = require('../src/components/payroll/WorkPayWorkspace').default;
@@ -124,8 +124,9 @@ assert.ok(read('components/payroll/TimesheetImportModal.tsx').includes('standard
 const detail = read('app/payroll/[id]/page.tsx');
 assert.ok(!detail.includes('Số ngày trong tháng - 2') && detail.includes('standardWorkDays(period.year, period.month)') && detail.includes('STANDARD_WORK_DAYS_RULE'), 'PD: công chuẩn = ngày trong tháng − 4 theo kỳ');
 assert.ok(detail.includes('<PayrollAdjustments periodId={periodId}'), 'PD có khu Điều chỉnh lương');
-assert.ok(detail.includes('data?.signedUrl') && detail.includes('res.readySlips') && detail.includes("salaryFileType === 'pdf'"), 'luồng file phiếu lương giữ nguyên (ĐANG HỎNG, không sửa)');
-assert.ok(read('components/payroll/SalaryFilesUploadModal.tsx').includes('uploadResult.matched'), 'SFU giữ hợp đồng cũ');
+assert.ok(detail.includes('data?.url') && !detail.includes('signedUrl') && detail.includes('res.newlyPublishedCount') && !detail.includes('res.readySlips') && !detail.includes("salaryFileType === 'pdf'"), 'B116: xem trước đọc data.url, câu báo phát hành đọc đúng trường máy chủ, nhãn PDF theo kiểu MIME');
+assert.ok(detail.includes('<PayrollPreparation') && detail.includes("onPublish={isSuperAdmin ?"), 'B116: nút Tính phiếu lương mở hộp chuẩn bị; chỉ SUPER_ADMIN gửi được');
+assert.ok(read('components/payroll/SalaryFilesUploadModal.tsx').includes('uploadResult.matched'), 'SFU giữ hợp đồng của modal (payrollApi tự đổi tên trường máy chủ)');
 for (const f of ['components/payroll/WorkPayWorkspace.tsx', 'components/payroll/PayrollPeriods.tsx', 'components/payroll/DailyReconciliation.tsx', 'components/TimesheetExportModal.tsx', 'app/payroll/[id]/page.tsx']) assert.ok(!/text-white|bg-slate-|bg-black\/|backdrop-blur/.test(read(f).replace(/message=\{[\s\S]*?\}\n\s*confirmText/g, '')), `${f} không còn class tối (ngoài message ConfirmModal portal)`);
 console.log('✓ 7. Nguồn: bỏ CSS kế toán + fp-legacy, hợp đồng URL, công chuẩn = ngày trong tháng − 4 ở cả hai lối vào, luồng ĐANG HỎNG giữ nguyên');
 

@@ -56,6 +56,7 @@ import TimesheetImportModal from '@/components/payroll/TimesheetImportModal';
 import SalaryFilesUploadModal from '@/components/payroll/SalaryFilesUploadModal';
 import SlipSalaryItemsModal from '@/components/payroll/SlipSalaryItemsModal';
 import SalaryProfileImportModal from '@/components/payroll/SalaryProfileImportModal';
+import PayrollPreparation from '@/components/payroll/PayrollPreparation';
 import PayrollGuide from '@/components/payroll/PayrollGuide';
 import PayrollAdjustments from '@/components/payroll/PayrollAdjustments';
 import PayrollSteps from '@/components/payroll/PayrollSteps';
@@ -113,6 +114,7 @@ export default function PayrollPeriodDetailPage() {
   // Modal xem/sửa khoản mục & import hồ sơ lương (ACCOUNTANT + SUPER_ADMIN)
   const [selectedSlipForItems, setSelectedSlipForItems] = useState<PayrollSlipItem | null>(null);
   const [isSalaryProfileModalOpen, setIsSalaryProfileModalOpen] = useState(false);
+  const [isPreparationOpen, setIsPreparationOpen] = useState(false);
 
   // Revoke Modal với input bắt buộc lý do
   const [isRevokeModalOpen, setIsRevokeModalOpen] = useState(false);
@@ -197,8 +199,8 @@ export default function PayrollPeriodDetailPage() {
     setPreviewingSlipId(slipId);
     try {
       const data = await getSalaryFilePreviewUrlApi(slipId);
-      if (data?.signedUrl) {
-        window.open(data.signedUrl, '_blank');
+      if (data?.url) {
+        window.open(data.url, '_blank', 'noopener');
       } else {
         showToast('Không lấy được đường dẫn xem trước file', 'error');
       }
@@ -247,7 +249,9 @@ export default function PayrollPeriodDetailPage() {
     try {
       const res = await publishSalaryPeriodApi(periodId);
       showToast(
-        `Phát hành phiếu lương thành công! (${res.readySlips} phiếu có file được phát hành, ${res.missingSlips} nhân viên chưa có file)`,
+        res.alreadyPublished
+          ? 'Phiếu lương kỳ này đã phát hành trước đó. Không gửi lại thông báo.'
+          : `Đã phát hành phiếu lương cho ${res.newlyPublishedCount} nhân viên.${res.missingFileSlipCount > 0 ? ` ${res.missingFileSlipCount} người chưa có phiếu nên chưa được gửi.` : ''}`,
         'success'
       );
       setIsPublishSalaryModalOpen(false);
@@ -444,6 +448,19 @@ export default function PayrollPeriodDetailPage() {
             <Banknote size={15} aria-hidden="true" />
             Hồ sơ lương
           </button>
+
+          {/* Tính phiếu lương từ hồ sơ lương: chỉ khi bảng công và phiếu lương còn nháp (máy chủ cũng chặn). */}
+          {canPrepare && period.status === 'DRAFT' && (period.salaryStatus ?? 'DRAFT') === 'DRAFT' && (
+            <button
+              type="button"
+              onClick={() => setIsPreparationOpen(true)}
+              disabled={isSubmittingAction || (period.slips?.length || 0) === 0}
+              className="calm-btn"
+            >
+              <FileCheck2 size={15} aria-hidden="true" />
+              Tính phiếu lương
+            </button>
+          )}
 
           {/* Nút Đính kèm phiếu lương (File) */}
           {canPrepare && (
@@ -701,9 +718,9 @@ export default function PayrollPeriodDetailPage() {
                         <div className="py-row" style={{ gap: 6, flexWrap: 'nowrap' }}>
                           {hasFile ? (
                             <>
-                              <Chip tone={slip.salaryFileType === 'pdf' ? 'danger' : 'info'}>
-                                {slip.salaryFileType === 'pdf' ? <FileText size={13} aria-hidden="true" style={{ verticalAlign: '-2px', marginRight: 4 }} /> : <FileImage size={13} aria-hidden="true" style={{ verticalAlign: '-2px', marginRight: 4 }} />}
-                                {slip.salaryFileType === 'pdf' ? 'PDF' : 'Ảnh'}
+                              <Chip tone={/pdf/i.test(slip.salaryFileType || '') ? 'danger' : 'info'}>
+                                {/pdf/i.test(slip.salaryFileType || '') ? <FileText size={13} aria-hidden="true" style={{ verticalAlign: '-2px', marginRight: 4 }} /> : <FileImage size={13} aria-hidden="true" style={{ verticalAlign: '-2px', marginRight: 4 }} />}
+                                {/pdf/i.test(slip.salaryFileType || '') ? 'PDF' : 'Ảnh'}
                               </Chip>
                               <button
                                 type="button"
@@ -1065,6 +1082,18 @@ export default function PayrollPeriodDetailPage() {
             setSelectedSlipForItems(null);
             await fetchDetail();
           }}
+        />
+      )}
+
+      {/* Tính phiếu lương: kế toán lưu nháp; chỉ SUPER_ADMIN có nút gửi luôn cho nhân viên. */}
+      {isPreparationOpen && (
+        <PayrollPreparation
+          key={period.id}
+          periodId={period.id}
+          onClose={() => setIsPreparationOpen(false)}
+          onSaved={() => { void fetchDetail(); showToast('Đã lưu phiếu lương nháp. Kiểm tra rồi phát hành khi sẵn sàng.', 'success'); }}
+          onPublish={isSuperAdmin ? () => publishSalaryPeriodApi(period.id) : undefined}
+          onSent={() => { void fetchDetail(); }}
         />
       )}
 

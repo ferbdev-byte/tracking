@@ -39,6 +39,7 @@ import {
   rejectAdminAdjustment,
   cancelAdminAdjustment
 } from '../controllers/payroll';
+import { payrollRun } from '../controllers/payrollRun';
 
 const salaryFileUpload = multer({
   storage: multer.memoryStorage(),
@@ -146,6 +147,8 @@ adminPayrollRouter.post('/adjustments/:id/cancel', cancelAdminAdjustment);
 adminPayrollRouter.post('/import-timesheet',  importTimesheet);
 adminPayrollRouter.post('/periods/:id/salary-files',  salaryFileUpload.array('files', 100), uploadAdminSalaryFiles);
 adminPayrollRouter.post('/periods/:id/assign-salary-file',  assignAdminSalaryFile);
+// Tính phiếu lương nháp từ hồ sơ lương: xem trước rồi lưu đúng bản đã xem (chỉ kỳ còn nháp).
+adminPayrollRouter.post('/periods/:id/prepare-salary', payrollRun);
 adminPayrollRouter.post('/periods/:id/salary-slips',  saveAdminSalarySlip);
 adminPayrollRouter.post('/periods/:id/salary-slips/batch',  saveAdminSalarySlipsBatch);
 adminPayrollRouter.post('/slips/:slipId/salary-file',  salaryFileUpload.single('file'), replaceAdminSalarySlipFile);
