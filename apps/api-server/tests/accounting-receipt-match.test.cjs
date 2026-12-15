@@ -20,8 +20,6 @@ const { randomUUID, randomBytes } = require('node:crypto');
   const shift = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10);
   const maker = actors.maker, owner = actors.checker;
   const notKeeper = { id: 'user', organizationId: 'org-a', role: 'ACCOUNTANT' };
-  // AuditLog is a Prisma-schema table, not in the accounting migrations: a stand-in with the columns these writes use
-  await db.exec(`CREATE TABLE IF NOT EXISTS "AuditLog" ("id" TEXT PRIMARY KEY,"organizationId" TEXT,"actorUserId" TEXT,"action" TEXT,"resourceType" TEXT,"resourceId" TEXT,"metadata" JSONB,"timestamp" TIMESTAMPTZ NOT NULL DEFAULT NOW())`);
 
   // the company account (fixture) is kept by the accountant "maker"
   const account = (await db.query(`UPDATE "AccountingAccount" SET "keeperUserId"='maker' WHERE "organizationId"='org-a' RETURNING "id"`)).rows[0].id;
