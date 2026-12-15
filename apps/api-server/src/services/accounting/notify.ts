@@ -1,5 +1,5 @@
 import { Prisma } from "@prisma/client";
-import { currentBalance } from "./cashbook";
+import { currentBalance, ledger } from "./cashbook";
 import type { Actor } from "./workflow";
 type DB = Pick<Prisma.TransactionClient, "$queryRaw" | "$executeRaw">;
 type Push = (
@@ -123,6 +123,53 @@ export async function afterAction(
       `Biến động số dư: ${sign}${vnd(m.amount)}`,
       parts.filter(Boolean).join(" · "),
       { entryId, movementId: m.id },
+      deliver,
+    );
+  } catch (error) {
+    console.error("[accounting] Notify failed:", (error as Error)?.message);
+  }
+}
+
+/**
+ * Sau khi ghép một dòng sao kê ACB với khoản đã ghi: so số dư ACB in trên dòng với số dư sổ quỹ tại đúng khoản đó,
+ * như cột "Lệch" của sổ quỹ. Không ai phải gõ số dư nữa. Sổ quỹ là sổ của một tài khoản, nên chỉ so khi công ty có
+ * đúng một tài khoản ngân hàng đứng tên công ty (tránh báo nhầm). Chỉ báo khi lệch. Không bao giờ làm hỏng thao tác ghép.
+ */
+export async function afterMatch(
+  db: DB,
+  actor: Actor,
+  bankTransactionId: string,
+  deliver?: { push: Push; emit: Emit },
+) {
+  try {
+    const line = (
+      await db.$queryRaw<
+        any[]
+      >`SELECT b."movementId",b."balanceAfter"::text AS "balanceAfter",a."type",a."holderType" FROM "AccountingBankTransaction" b JOIN "AccountingAccount" a ON a."id"=b."accountId" AND a."organizationId"=b."organizationId" WHERE b."id"=${bankTransactionId} AND b."organizationId"=${actor.organizationId}`
+    )[0];
+    if (!line?.movementId || line.balanceAfter === null || line.type !== "BANK" || line.holderType !== "COMPANY") return;
+    const banks = await db.$queryRaw<
+      { n: number }[]
+    >`SELECT COUNT(*)::int AS n FROM "AccountingAccount" WHERE "organizationId"=${actor.organizationId} AND "type"='BANK' AND "holderType"='COMPANY' AND "isActive"=TRUE`;
+    if (Number(banks[0]?.n) !== 1) return;
+    const m = (
+      await db.$queryRaw<
+        any[]
+      >`SELECT m."entryId",m."date"::text AS date,e."title",e."party",e."category" FROM "AccountingMovement" m JOIN "AccountingEntry" e ON e."id"=m."entryId" AND e."organizationId"=m."organizationId" WHERE m."id"=${line.movementId} AND m."organizationId"=${actor.organizationId}`
+    )[0];
+    if (!m) return;
+    const book = await ledger(db, actor.organizationId, { from: m.date, to: m.date });
+    const row = book.rows.find((r: any) => r.id === line.movementId);
+    if (!row?.balanceAfter) return; // trước ngày đầu kỳ, đã đảo, hoặc chưa đặt sổ quỹ
+    const diff = BigInt(line.balanceAfter) - BigInt(row.balanceAfter);
+    if (diff === BigInt(0)) return;
+    await send(
+      db,
+      actor,
+      "ACCOUNTING_CASH",
+      `LỆCH ngân hàng ${vnd(diff)}`,
+      [m.category, m.title, m.party, `ACB báo ${vnd(line.balanceAfter)}`, `Sổ quỹ ${vnd(row.balanceAfter)}`].filter(Boolean).join(" · "),
+      { entryId: m.entryId, movementId: line.movementId, bankTransactionId },
       deliver,
     );
   } catch (error) {

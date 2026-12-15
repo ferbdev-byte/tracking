@@ -3,6 +3,7 @@ import { useState } from "react";
 import { inputStyle, money } from "./types";
 type Scan = {
   kind: "TRANSFER_RECEIPT" | "BALANCE_ALERT" | "OTHER";
+  direction: "IN" | "OUT" | null;
   amount: string | null;
   date: string | null;
   reference: string | null;
@@ -22,13 +23,19 @@ export default function ReceiptScan({
   entryId,
   version,
   expected,
+  incoming,
   onRead,
 }: {
   request: (path: string, options?: RequestInit) => Promise<Response>;
   entryId: string;
   version: number;
   expected: string;
-  onRead: (fields: Record<string, string>, version: number) => void;
+  incoming: boolean;
+  onRead: (
+    fields: Record<string, string>,
+    version: number,
+    doc: { id: string; name: string; mime: string },
+  ) => void;
 }) {
   const [busy, setBusy] = useState(false),
     [message, setMessage] = useState(""),
@@ -43,15 +50,20 @@ export default function ReceiptScan({
     }
     setBusy(true);
     let saved: { id: string; version: number } | null = null;
+    const doc = (id: string) => ({ id, name: file.name, mime: file.type });
     try {
       const body = new FormData();
       body.append("file", file);
       body.append("version", String(version));
-      saved = await (
+      const answer = await (
         await request(`/entries/${entryId}/documents`, { method: "POST", body })
       ).json();
+      // The server answers with the saved document id and the record's new version; without them nothing can be read.
+      if (typeof answer?.id !== "string" || !Number.isInteger(answer?.version))
+        throw Error("Máy chủ chưa trả mã ảnh. Tải lại trang để xem chứng từ.");
+      saved = { id: answer.id, version: answer.version };
       const scan: Scan = await (
-        await request(`/documents/${saved!.id}/scan`, {
+        await request(`/documents/${saved.id}/scan`, {
           method: "POST",
           signal: AbortSignal.timeout(45000),
         })
@@ -61,9 +73,10 @@ export default function ReceiptScan({
           ([key, value]) => key in LABELS && typeof value === "string",
         ),
       ) as Record<string, string>;
-      onRead(fields, saved!.version);
-      if (scan.kind === "OTHER" || !Object.keys(fields).length)
-        setWarning(
+      onRead(fields, saved.version, doc(saved.id));
+      const warnings: string[] = [];
+      if (!Object.keys(fields).length)
+        warnings.push(
           "Đã lưu ảnh làm chứng từ nhưng không nhận ra biên lai / tin nhắn. Nhập tay.",
         );
       else
@@ -73,16 +86,22 @@ export default function ReceiptScan({
             .join(", ")}. Kiểm tra lại từng ô trước khi xác nhận.`,
         );
       if (fields.amount && fields.amount !== expected)
-        setWarning(
-          `Số tiền trên ảnh ${money(fields.amount)} khác số còn phải chi ${money(expected)}.`,
+        warnings.push(
+          `Số tiền trên ảnh ${money(fields.amount)} khác số còn phải ${incoming ? "thu" : "chi"} ${money(expected)}.`,
         );
+      if (scan.direction && (scan.direction === "IN") !== incoming)
+        warnings.push(
+          `Ảnh cho thấy tiền ${scan.direction === "IN" ? "VÀO" : "RA"} tài khoản, nhưng hồ sơ này là khoản ${incoming ? "thu" : "chi"}. Kiểm tra lại ảnh.`,
+        );
+      setWarning(warnings.join(" "));
     } catch (e) {
       // Ảnh đã lưu thì vẫn phải cập nhật version, nếu không lần xác nhận sau sẽ báo xung đột.
-      if (saved) onRead({}, saved.version);
+      if (saved) onRead({}, saved.version, doc(saved.id));
+      const reason = e instanceof Error ? e.message : "lỗi không rõ.";
       setWarning(
-        `${saved ? "Đã lưu ảnh làm chứng từ nhưng chưa đọc được" : "Chưa tải được ảnh"}: ${
-          e instanceof Error ? e.message : "lỗi không rõ"
-        }. Nhập tay.`,
+        saved
+          ? `Đã lưu ảnh làm chứng từ. ${reason}`
+          : `Chưa tải được ảnh: ${reason} Nhập tay.`,
       );
     } finally {
       setBusy(false);

@@ -470,9 +470,10 @@ export interface AccountsPageViewProps {
   createDrawer: Omit<CreateAccountDrawerProps, 'departments' | 'teams'>;
   resetDrawer: ResetPasswordDrawerProps;
   retention: RetentionPanelProps;
-  /** OA-135 (ĐANG HỎNG, giữ ý định): cả hai khối Lịch ca nhận `accounts[0]`. */
+  /** OA-135 (B116 sửa): người đang xem lịch ca, chọn ở ô "Nhân viên"; mặc định người đầu danh sách. */
   scheduleUserId?: string;
   scheduleEmployeeName: string;
+  onScheduleUserChange: (userId: string) => void;
 }
 
 const TAB_PREFIX = 'acc';
@@ -502,6 +503,7 @@ export function AccountsPageView({
   retention,
   scheduleUserId,
   scheduleEmployeeName,
+  onScheduleUserChange,
 }: AccountsPageViewProps) {
   return (
     <div ref={motionScope} data-fp-motion-scope className="calm-org-page">
@@ -580,6 +582,16 @@ export function AccountsPageView({
 
         {activeTab === 'SCHEDULE' && (
           <div {...tabPanelProps(TAB_PREFIX, 'SCHEDULE')} className="calm-org-schedule">
+            <div style={{ flexBasis: '100%' }}>
+              <span className="calm-org-label">Nhân viên</span>
+              <LucianCustomSelect
+                value={scheduleUserId ?? ''}
+                onChange={onScheduleUserChange}
+                options={accounts.map((a) => ({ value: a.id, label: a.fullName || a.username }))}
+                ariaLabel="Chọn nhân viên để xem lịch ca"
+                className="w-full md:w-72"
+              />
+            </div>
             <div>
               <LucianWeeklyAvailability userId={scheduleUserId} employeeName={scheduleEmployeeName} />
             </div>
