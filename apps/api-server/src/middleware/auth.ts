@@ -45,6 +45,8 @@ export const requireAdmin = (req: AuthRequest, res: Response, next: NextFunction
 
 /** Roles that may open the web admin; same list as canUseWebAdmin in apps/web-admin/src/lib/auth.ts. */
 export const WEB_ADMIN_ROLES = ['ADMIN', 'IT', 'SUPER_ADMIN', 'ACCOUNTANT'];
+/** Every role code an account can hold (User.role). */
+const ROLE_CODES = [...WEB_ADMIN_ROLES, 'MANAGER', 'EMPLOYEE', 'USER'];
 
 /**
  * Routes used only by the web admin: the server refuses other roles (MANAGER, EMPLOYEE, USER, custom roles) even when
@@ -55,7 +57,8 @@ export const requireWebAdmin = (req: AuthRequest, res: Response, next: NextFunct
   // authUser.role is the RBAC role's display name, which need not be one of these codes, so it is only a fallback.
   const tokenRole = String(req.user?.role || '').toUpperCase();
   const ctxRole = String((req as any).authUser?.role || '').toUpperCase();
-  const currentRole = WEB_ADMIN_ROLES.includes(tokenRole) ? tokenRole : ctxRole;
+  // A token naming any known code decides (a MANAGER token is refused even if its role row is named "ADMIN").
+  const currentRole = ROLE_CODES.includes(tokenRole) ? tokenRole : ctxRole;
   if (!currentRole) {
     return res.status(401).json({ error: 'Unauthorized' });
   }
