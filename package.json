@@ -12,7 +12,8 @@
   "scripts": {
     "dev:api": "npm run dev --workspace=@tracking/api-server",
     "dev:web": "npm run dev --workspace=web-admin",
-    "dev:mobile": "npm run start --workspace=mobile"
+    "dev:mobile": "npm run start --workspace=mobile",
+    "test:all": "npm run build --workspace=@tracking/shared-types && node scripts/test-all.cjs"
   },
   "dependencies": {
     "browserslist": "^4.29.0",
