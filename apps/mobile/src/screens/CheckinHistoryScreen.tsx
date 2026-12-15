@@ -73,7 +73,7 @@ export default function CheckinHistoryScreen({ navigation, route }: any) {
 
   return (
     <ScreenReveal><SafeAreaView style={styles.container} edges={['left', 'right']}>
-      <ScreenHeader title="Lịch sử check-in & ca" onBack={() => navigation.goBack()} backLabel={fromShift ? 'Quay lại Ca làm' : 'Quay lại'} />
+      <ScreenHeader guide="CheckinHistory" title="Lịch sử check-in & ca" onBack={() => navigation.goBack()} backLabel={fromShift ? 'Quay lại Ca làm' : 'Quay lại'} />
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         <Text style={styles.note}>Check-in và ca của bạn trên máy này, theo ngày, mới nhất trước. Bản ghi đã đồng bộ giữ 7 ngày, ảnh đã đồng bộ xoá khỏi máy sau 24 giờ; bản ghi chưa gửi được giữ tới khi gửi xong.</Text>
         {state === 'loading' ? <StateView kind="loading" title="Đang tải lịch sử…" />

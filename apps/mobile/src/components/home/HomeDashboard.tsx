@@ -15,6 +15,7 @@ import { SHIFT_HOURS, SHIFT_TIMES, privacyDay, trackingWindowOpen } from '../../
 import { theme, fresh } from '../../theme';
 import type { TintName } from '../../theme/designTokens';
 import type { HomeCard } from '../../navigation/roleGroups';
+import ScreenPurpose from '../ui/ScreenPurpose';
 
 interface Notice { id: string; title: string; body?: string; kind?: string; onPress: () => void }
 export interface Todo { key: string; count: number; tone: ChipTone; title: string; sub: string; route: string }
@@ -201,6 +202,7 @@ export default function HomeDashboard(p: HomeDashboardProps) {
         {unread > 0 && <View style={s.count}><Text style={s.countText}>{unread > 9 ? '9+' : unread}</Text></View>}
       </AnimatedButton>
     </View>
+    <ScreenPurpose guide="Home" style={{ paddingHorizontal: 0, marginTop: -sp.s3, marginBottom: 0 }} />
     {!p.online && <View style={s.offline} accessibilityRole="alert"><CloudOff size={18} color={c.warningText} /><Text style={s.offlineText}>Ngoại tuyến{p.pending ? ` · ${p.pending} mục chờ đồng bộ` : ''}. Dữ liệu được giữ trên thiết bị.</Text></View>}
 
     {/* Chấm công: the screen's first and largest answer — how is my shift today, and the one thing to do now */}

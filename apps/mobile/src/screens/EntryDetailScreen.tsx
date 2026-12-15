@@ -113,7 +113,7 @@ export default function EntryDetailScreen({ navigation, route }: any) {
 
   return (
     <ScreenReveal><SafeAreaView style={s.container} edges={['left', 'right']}>
-      <ScreenHeader title={e?.title || 'Hồ sơ'} subtitle={e ? KIND_TEXT[e.kind] || e.kind : undefined} onBack={() => navigation.goBack()} />
+      <ScreenHeader guide="EntryDetail" title={e?.title || 'Hồ sơ'} subtitle={e ? KIND_TEXT[e.kind] || e.kind : undefined} onBack={() => navigation.goBack()} />
       <ScrollView contentContainerStyle={s.content} showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void load(); }} tintColor={c.navy} />}>
         {view === undefined && !error ? <StateView kind="loading" title="Đang tải hồ sơ…" />

@@ -91,6 +91,7 @@ import { gpsLocallyPaused } from '../services/DeveloperGpsPrivacyState';
 import { CUSTOM_TAB_BAR_HEIGHT } from "../navigation/AppNavigator";
 import { hapticFeedback } from "../utils/haptics";
 import { shrinkCheckinPhoto } from "../utils/checkinPhoto";
+import ScreenPurpose from '../components/ui/ScreenPurpose';
 
 if (
   Platform.OS === "android" &&
@@ -1791,6 +1792,7 @@ export default function TrackingScreen({ navigation, route }: any) {
             <History size={22} color={c.ink} />
           </AnimatedButton>
         </View>
+        <ScreenPurpose guide="Tracking" style={{ paddingHorizontal: sp.s4 }} />
         <ScrollView
           contentContainerStyle={[styles.scrollContent, { paddingBottom: bottomOffsetWithTabBar + 24 }]}
           showsVerticalScrollIndicator={false}

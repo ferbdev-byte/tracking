@@ -32,7 +32,7 @@ export default function MapPickScreen({ navigation }: any) {
 
   return (
     <ScreenReveal><SafeAreaView style={s.container} edges={['left', 'right']}>
-      <ScreenHeader title="Chọn điểm cần đến" subtitle="Chạm lên bản đồ để đặt điểm" onBack={() => navigation.goBack()} />
+      <ScreenHeader guide="MapPick" title="Chọn điểm cần đến" subtitle="Chạm lên bản đồ để đặt điểm" onBack={() => navigation.goBack()} />
       <View style={s.body}>
         <LeafletMap style={{ flex: 1 }} options={{ places: mapPlaces(places), pick, pickMode: true, center }} onPick={p => { setPick(p); setError(null); }} />
         <TextInput style={s.input} value={name} onChangeText={t => { setName(t); setError(null); }} maxLength={120} placeholder="Tên điểm, ví dụ: Đại lý Minh Phát" placeholderTextColor={theme.colors.inkSubtle} accessibilityLabel="Tên điểm cần đến" />

@@ -289,7 +289,7 @@ export function PayrollSection({ navigation, params, title, onNewChange }: { nav
 export default function PayrollListScreen({ navigation, route }: any) {
   return (
     <ScreenReveal><SafeAreaView style={styles.safeArea} edges={['left', 'right']}>
-      <ScreenHeader
+      <ScreenHeader guide="PayrollList"
         title="Bảng công của tôi"
         subtitle="Chỉ bảng công của bạn, đã phát hành"
         onBack={() => { hapticFeedback.touch(); navigation.goBack(); }}

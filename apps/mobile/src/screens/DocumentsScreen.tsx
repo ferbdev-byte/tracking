@@ -91,7 +91,7 @@ export default function DocumentsScreen({ navigation }: any) {
 
   return (
     <ScreenReveal><SafeAreaView style={s.container} edges={['left', 'right']}>
-      <ScreenHeader title="Chụp chứng từ" subtitle="Chụp ảnh, chọn hồ sơ, bấm Gửi" onBack={() => navigation.goBack()} />
+      <ScreenHeader guide="Documents" title="Chụp chứng từ" subtitle="Chụp ảnh, chọn hồ sơ, bấm Gửi" onBack={() => navigation.goBack()} />
       <ScrollView contentContainerStyle={s.content} showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void load(); }} tintColor={c.navy} />}>
         {notice ? <Text style={[s.strong, { color: c.successText }]} accessibilityRole="alert">{notice}</Text> : null}

@@ -11,11 +11,13 @@ import { pickReceiptPhoto, sendError } from '../utils/receiptPhoto';
 import { isConnectionError } from '../api/accountingEntry';
 import { findLines, pairReceipt, readReceipt, uploadReceiptPage, type AcbLine, type Reading } from '../api/receiptCapture';
 import { forgetPhotos, keepReceipt, keptCount, lineText, MAX_PAGES, money, readingRows, sendKept } from '../accounting/receiptFlow';
+import { SCREEN_GUIDES } from '../utils/screenGuides';
 
 const c = theme.colors, t = theme.typography, sp = theme.spacing;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 type Step = 'shoot' | 'busy' | 'pick' | 'done';
-export const PURPOSE = 'Màn này để chụp hóa đơn. Máy tự đọc số tiền và tìm dòng ACB khớp.';
+// the header's "Màn này để …" line (B116: every screen has one, from utils/screenGuides.ts)
+export const PURPOSE = `Màn này để ${SCREEN_GUIDES.ReceiptCapture.purpose}.`;
 
 /**
  * Chụp hóa đơn (B116 GĐ1, Đề xuất 5): take every page → "Xong, gửi" → the machine reads it and shows the ACB line it matches →
@@ -110,9 +112,8 @@ export default function ReceiptCaptureScreen({ navigation, route }: any) {
 
   return (
     <ScreenReveal><SafeAreaView style={s.container} edges={['left', 'right']}>
-      <ScreenHeader title="Chụp hóa đơn" onBack={() => navigation.goBack()} />
+      <ScreenHeader guide="ReceiptCapture" title="Chụp hóa đơn" onBack={() => navigation.goBack()} />
       <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-        <Text style={s.text}>{PURPOSE}</Text>
         {pushLine ? <Text style={s.box} testID="receipt-push-line">Khoản vừa chi{pushAmount ? ` ${money(pushAmount)}` : ''}. Ảnh sẽ lưu vào khoản này.</Text> : null}
         {kept ? <Text style={s.text}>Còn {kept} hóa đơn giữ trên máy, tự gửi khi có mạng.</Text> : null}
         {error ? <Text style={s.error} accessibilityRole="alert">{error}</Text> : null}

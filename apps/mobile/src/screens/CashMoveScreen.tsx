@@ -101,7 +101,7 @@ export default function CashMoveScreen({ navigation, route }: any) {
 
   return (
     <ScreenReveal><SafeAreaView style={s.container} edges={['left', 'right']}>
-      <ScreenHeader title={w.title} subtitle="Chuyển nội bộ, không phải thu chi" onBack={() => navigation.goBack()} />
+      <ScreenHeader guide="CashMove" title={w.title} subtitle="Chuyển nội bộ, không phải thu chi" onBack={() => navigation.goBack()} />
       <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <Text style={s.hint}>{w.help}</Text>
         {cash ? <Text style={s.body}>Tiền mặt theo sổ hiện có: <Text style={s.strong}>{money(cash.balance)}</Text></Text> : null}

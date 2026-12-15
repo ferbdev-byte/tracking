@@ -108,7 +108,7 @@ export default function AssignTaskScreen({ navigation, route }: any) {
 
   return (
     <ScreenReveal><SafeAreaView style={s.container} edges={['left', 'right']}>
-      <ScreenHeader title="Giao việc mới" subtitle="Người nhận được thông báo ngay" onBack={() => navigation.goBack()} />
+      <ScreenHeader guide="AssignTask" title="Giao việc mới" subtitle="Người nhận được thông báo ngay" onBack={() => navigation.goBack()} />
       <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <Card style={s.gap}>
           <Text style={s.label} nativeID="lbl-name">Việc cần làm</Text>

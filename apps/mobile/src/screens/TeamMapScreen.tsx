@@ -62,7 +62,7 @@ export default function TeamMapScreen({ navigation }: any) {
 
   return (
     <ScreenReveal><SafeAreaView style={s.container} edges={['left', 'right']}>
-      <ScreenHeader title="Bản đồ đội" subtitle={list ? `${markers.length} người đang hiện${hidden ? ` · ${hidden} không có vị trí` : ''}` : 'Đang tải…'} onBack={() => navigation.goBack()} right={refresh} />
+      <ScreenHeader guide="TeamMap" title="Bản đồ đội" subtitle={list ? `${markers.length} người đang hiện${hidden ? ` · ${hidden} không có vị trí` : ''}` : 'Đang tải…'} onBack={() => navigation.goBack()} right={refresh} />
       <View style={s.body}>
         {error && !list?.length ? <StateView kind={errorStatus(error) === 403 ? 'noPermission' : 'error'} error={error} title="Không tải được vị trí đội" onRetry={load} />
           : <LeafletMap style={{ flex: 1 }} options={{ markers, places: mapPlaces(places) }} onOpen={id => setDetail(list?.find(e => e.id === id) || null)} />}

@@ -311,7 +311,7 @@ export default function ManagerDashboardScreen({ navigation, route }: any) {
 
   return (
     <ScreenReveal><SafeAreaView style={styles.container} edges={['left', 'right']}>
-      <ScreenHeader title="Đội" subtitle={`Giám sát đội ngũ · ${scopeText}`} right={segment === 'monitor' ? refreshButton : undefined} onBack={asTab ? undefined : () => navigation.goBack()} />
+      <ScreenHeader guide="Team" title="Đội" subtitle={`Giám sát đội ngũ · ${scopeText}`} right={segment === 'monitor' ? refreshButton : undefined} onBack={asTab ? undefined : () => navigation.goBack()} />
 
       {segment === 'directory' ? (
         <StaffDirectory header={top} onLeave={goHome} leaveLabel="Quay lại Hôm nay" />

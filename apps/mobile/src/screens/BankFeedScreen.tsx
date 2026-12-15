@@ -337,7 +337,7 @@ export default function BankFeedScreen({ navigation }: any) {
 
   return (
     <ScreenReveal><SafeAreaView style={s.container} edges={['left', 'right']}>
-      <ScreenHeader title="Biến động ACB" subtitle="Tiền ra vào tài khoản, tự về" onBack={() => navigation.goBack()} />
+      <ScreenHeader guide="BankFeed" title="Biến động ACB" subtitle="Tiền ra vào tài khoản, tự về" onBack={() => navigation.goBack()} />
       <ScrollView contentContainerStyle={s.content} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void load(); }} tintColor={c.navy} />}>
         {feed === null && !loadError ? <><Skeleton height={120} borderRadius={theme.radius.card} /><Skeleton height={220} borderRadius={theme.radius.card} /></>

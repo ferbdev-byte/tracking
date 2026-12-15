@@ -13,7 +13,10 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, TextInput, Image, Linking, AppState } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CommonActions, useFocusEffect } from '@react-navigation/native';
-import { CalendarClock, Landmark, CalendarDays, FileText, History, Contact, Banknote, FileSpreadsheet, UserCog, Lock, Smartphone, Bell, ShieldCheck, LifeBuoy, Wrench, Calendar, ChevronRight } from 'lucide-react-native';
+import { CalendarClock, Landmark, CalendarDays, FileText, History, Contact, Banknote, FileSpreadsheet, UserCog, Lock, Smartphone, Bell, ShieldCheck, LifeBuoy, Wrench, Calendar, ChevronRight, ALargeSmall, BookOpen } from 'lucide-react-native';
+import { TEXT_SIZE, TEXT_SIZES, TextSizeKey } from '../theme/textScale';
+import { applyTextSize } from '../services/TextSizeService';
+import { openFirstRunGuide } from '../components/FirstRunGuide';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
 import { getAuthToken } from '../services/TokenStorage';
@@ -80,7 +83,15 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
 export default function ProfileScreen({ navigation }: any) {
   const isDeveloper = useDeveloperAccess();
   const [developerToolsVisible, setDeveloperToolsVisible] = useState(false);
-  const [sheet, setSheet] = useState<null | 'password' | 'privacy' | 'logout' | 'sessions' | 'edit' | 'exempt' | 'support'>(null);
+  const [sheet, setSheet] = useState<null | 'password' | 'privacy' | 'logout' | 'sessions' | 'edit' | 'exempt' | 'support' | 'text'>(null);
+  const [textNote, setTextNote] = useState<string | null>(null);
+  const sizeNow = TEXT_SIZES.find(z => z.key === TEXT_SIZE)!;
+  const pickSize = async (key: TextSizeKey) => {
+    if (key === TEXT_SIZE) { setSheet(null); return; }
+    const result = await applyTextSize(key);
+    if (result === 'reopen') setTextNote('Đã lưu. Tắt app rồi mở lại để thấy chữ mới.');
+    if (result === 'no-store') setTextNote('Bản app này chưa lưu được cỡ chữ. Cập nhật app rồi thử lại.');
+  };
   useEffect(() => { if (!isDeveloper) setDeveloperToolsVisible(false); }, [isDeveloper]);
   const [profile, setProfile] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -214,7 +225,7 @@ export default function ProfileScreen({ navigation }: any) {
     <SafeAreaView style={st.container} edges={['top', 'left', 'right']}>
       <ScreenReveal>
         <ScrollView style={st.scroll} contentContainerStyle={st.scrollContent} showsVerticalScrollIndicator={false}>
-          <ScreenHeader title="Tôi" subtitle="Hồ sơ cá nhân, lương, cài đặt" style={st.header} inset={false} />
+          <ScreenHeader guide="Profile" title="Tôi" subtitle="Hồ sơ cá nhân, lương, cài đặt" style={st.header} inset={false} />
 
           {loadError ? <StateView kind="error" error={loadError} style={st.block}
             title={loadKind === 'error' ? 'Chưa tải được hồ sơ mới nhất' : undefined}
@@ -291,7 +302,9 @@ export default function ProfileScreen({ navigation }: any) {
 
           <Group title="Cài đặt ứng dụng">
             <View>
-              <Row icon={Bell} title="Thông báo đẩy" subtitle={pushCopy.sub} right={<Chip tone={pushCopy.tone} label={pushCopy.chip} accessibilityLabel={`Thông báo đẩy: ${pushCopy.chip}`} />} />
+              <Row icon={ALargeSmall} title="Cỡ chữ" subtitle={`Đang dùng: ${sizeNow.title}`} onPress={() => { setTextNote(null); setSheet('text'); }} />
+            <Row icon={BookOpen} title="Xem lại hướng dẫn" subtitle="Hướng dẫn 1 phút khi mới dùng app" onPress={openFirstRunGuide} />
+            <Row icon={Bell} title="Thông báo đẩy" subtitle={pushCopy.sub} right={<Chip tone={pushCopy.tone} label={pushCopy.chip} accessibilityLabel={`Thông báo đẩy: ${pushCopy.chip}`} />} />
               {push === 'off' ? <View style={st.rowAction}><Button variant="secondary" title="Mở cài đặt thông báo của máy" onPress={() => { void Linking.openSettings(); }} /></View> : null}
             </View>
             <Row icon={ShieldCheck} title="Quyền riêng tư" subtitle="Bảo vệ vị trí sau giờ làm" onPress={() => setSheet('privacy')} />
@@ -337,6 +350,15 @@ export default function ProfileScreen({ navigation }: any) {
           <Button title="Cập nhật mật khẩu" onPress={handleChangePassword} loading={passwordLoading} />
           <Text style={st.cap}>Tối thiểu 8 ký tự, khác mật khẩu cũ; tối đa 5 lần thử / 10 phút. Thiết bị khác vẫn giữ đăng nhập — đăng xuất từng phiên ở "Thiết bị & phiên đăng nhập".</Text>
         </ScrollView>
+      </Sheet>
+
+      <Sheet visible={sheet === 'text'} onClose={() => setSheet(null)} title="Cỡ chữ" closeLabel="Đóng cỡ chữ">
+        <View style={st.sheetBody}>
+          <Text style={st.body}>Chọn cỡ chữ dễ đọc nhất. App sẽ tự mở lại để đổi chữ.</Text>
+          {TEXT_SIZES.map(z => <Button key={z.key} title={z.title} variant={z.key === TEXT_SIZE ? 'primary' : 'secondary'}
+            accessibilityLabel={z.key === TEXT_SIZE ? `${z.title}, đang dùng` : z.title} onPress={() => void pickSize(z.key)} />)}
+          {textNote ? <Text style={st.body} accessibilityRole="alert">{textNote}</Text> : null}
+        </View>
       </Sheet>
 
       <Sheet visible={sheet === 'privacy'} onClose={() => setSheet(null)} title="Quyền riêng tư" closeLabel="Đóng quyền riêng tư">

@@ -79,7 +79,7 @@ export default function MyTimesheetScreen({ navigation }: any) {
 
   return (
     <ScreenReveal><SafeAreaView style={st.container} edges={['left', 'right']}>
-      <ScreenHeader title="Ngày công của tôi" subtitle="Đi làm, đi trễ, tăng ca theo từng ngày" onBack={() => navigation.goBack()} />
+      <ScreenHeader guide="MyTimesheet" title="Ngày công của tôi" subtitle="Đi làm, đi trễ, tăng ca theo từng ngày" onBack={() => navigation.goBack()} />
       <ScrollView contentContainerStyle={st.content} showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(ym.y, ym.m); }} tintColor={c.navy} />}>
         <View style={st.monthRow}>
