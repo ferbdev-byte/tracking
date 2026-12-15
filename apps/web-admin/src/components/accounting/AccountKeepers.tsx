@@ -251,7 +251,7 @@ export default function AccountKeepers() {
             <p className={release.money?.value ? "acct-warn" : "acct-info"} style={{ margin: 0 }}>
               {release.money ? release.money.text : "Đang tính tiền công ty còn trong tài khoản…"}
             </p>
-            <p style={{ margin: 0 }}>Trước khi thôi giao, nhờ {release.account.keeperName ?? "người giữ"} chuyển trả số tiền công ty còn lại về tài khoản công ty (hoặc người cấp tiền), rồi mới bấm Thôi giao.</p>
+            <p style={{ margin: 0 }}>Trước khi thôi giao, nhờ {release.account.keeperName ?? "người giữ"} chuyển trả số tiền công ty còn lại về tài khoản công ty (hoặc người nạp tiền), rồi mới bấm Thôi giao.</p>
             <p className="acct-muted" style={{ margin: 0 }}>{KEEPER_STAYS}</p>
             <p className="acct-caption" style={{ margin: 0 }}>Tài khoản đang nối tự động bằng mã API của người giữ: tạm dừng hoặc ngắt kết nối ở “Nâng cao” bên dưới.</p>
             <label className="acct-label">Lý do thôi giao

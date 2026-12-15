@@ -108,7 +108,7 @@ export async function create(tx: DB, actor: Actor, input: any) {
   const direction = String(input?.direction ?? "");
   if (!FITS[direction]) throw new AccountingError("Chưa rõ quy tắc cho tiền vào hay tiền ra.", 400);
   if (!FITS[direction].includes(label))
-    throw new AccountingError(direction === "IN" ? "Tiền vào không thể là chi phí, mua hàng hay tạm ứng." : "Tiền ra không thể là tiền cấp, doanh thu hay hoàn ứng.", 400);
+    throw new AccountingError(direction === "IN" ? "Tiền vào không thể là chi phí, mua hàng hay tạm ứng." : "Tiền ra không thể là tiền nạp, doanh thu hay hoàn ứng.", 400);
   const pattern = fold(input?.pattern);
   if (pattern.length < 4 || pattern.length > 120)
     throw new AccountingError("Ghi cụm chữ có trong nội dung giao dịch, từ 4 đến 120 ký tự (ví dụ: phi sms).", 400, { code: "RULE_PATTERN" });

@@ -64,7 +64,7 @@ const account = over => ({ id: 'acc-1', name: 'ACB Kế toán', bankName: 'ACB',
 
 (async () => {
   // ---------- words, groups, amounts ----------
-  assert.deepEqual(B.LABEL_TEXT, { PURCHASE: 'Mua hàng', EXPENSE: 'Chi phí', ADVANCE: 'Ứng tiền', REVENUE: 'Tiền thu', FUNDING: 'Tiền cấp', INTERNAL_TRANSFER: 'Chuyển giữa tài khoản', ADVANCE_RETURN: 'Hoàn ứng' });
+  assert.deepEqual(B.LABEL_TEXT, { PURCHASE: 'Mua hàng', EXPENSE: 'Chi phí', ADVANCE: 'Ứng tiền', REVENUE: 'Tiền thu', FUNDING: 'Tiền nạp', INTERNAL_TRANSFER: 'Chuyển giữa tài khoản', ADVANCE_RETURN: 'Hoàn ứng' });
   assert.deepEqual(B.PURPOSES.OUT, ['PURCHASE', 'EXPENSE', 'ADVANCE', 'INTERNAL_TRANSFER'], 'money out: never income, funding or a refund');
   assert.deepEqual(B.PURPOSES.IN, ['REVENUE', 'FUNDING', 'ADVANCE_RETURN', 'INTERNAL_TRANSFER']);
   for (const k of Object.keys(B.LABEL_TEXT)) assert.ok(B.LABEL_HINT[k], `${k} has a one-line hint`);
@@ -180,7 +180,7 @@ const account = over => ({ id: 'acc-1', name: 'ACB Kế toán', bankName: 'ACB',
   assert.deepEqual([settled.state, settled.entryId, settled.missingPaper, settled.suggestion], ['DONE', ENTRY, true, null]);
   assert.equal(B.settledLine(line({ direction: 'IN' }), { lineId: LINE, classification: 'FUNDING', entryId: null, ruleId: null, replay: false }).missingPaper, false);
   assert.equal(B.doneWords({ ...settled, entryTitle: null, entryParty: 'Bên A' }), 'Đã ghi sổ: Mua hàng · Bên A');
-  assert.equal(B.doneWords({ classification: 'FUNDING', entryId: null, entryTitle: null, entryParty: null }), 'Đã xác nhận: Tiền cấp');
+  assert.equal(B.doneWords({ classification: 'FUNDING', entryId: null, entryTitle: null, entryParty: null }), 'Đã xác nhận: Tiền nạp');
   assert.equal(B.doneWords({ classification: 'EXPENSE', entryId: ENTRY, entryTitle: 'Phí SMS', entryParty: '(Không có đối tượng)' }), 'Đã ghi sổ: Chi phí “Phí SMS”');
   for (const w of [B.doneWords(settled), B.doneWords({ classification: 'REVENUE', entryId: ENTRY, entryTitle: 'x', entryParty: null })]) assert.doesNotMatch(w, /đã chuyển|đã nhận tiền/i);
   assert.deepEqual(B.filterParties([BEN_A, { id: 'p2', name: 'Nhà xe Thành Công' }], 'thanh cong').map(p => p.id), ['p2'], 'search without accents');
@@ -192,7 +192,7 @@ const account = over => ({ id: 'acc-1', name: 'ACB Kế toán', bankName: 'ACB',
   const w = render(h(Screen.LineCard, props({ choice: { ...first, classification: 'PURCHASE' } })));
   for (const s of ['−350.000 đ', '07/11 · 09:12', 'MUA HANG BEN A', 'Khoản này là gì?', 'Mua hàng', 'Chi phí', 'Ứng tiền', 'Chuyển giữa tài khoản', 'Bên A', 'Máy tìm thấy tên này trong nội dung',
     'Lần sau tự nhận khoản giống thế này', 'Máy nhớ chữ “ben a”', 'Xác nhận']) assert.ok(w.includes(s), s);
-  assert.ok(!w.includes('Tiền thu') && !w.includes('Tiền cấp'), 'money out shows only the out purposes');
+  assert.ok(!w.includes('Tiền thu') && !w.includes('Tiền nạp'), 'money out shows only the out purposes');
   // (react-native-web drops accessibilityState on a Touchable's child; the native view gets it) the chosen one carries the tick
   assert.equal((w.match(/lucide-check"/g) || []).length, 1, 'one purpose is marked');
   assert.match(w, /aria-label="Mua hàng: Trả tiền mua hàng" role="radio"(?:(?!role="radio")[\s\S])*lucide-check"/, 'the chosen purpose is marked');
@@ -201,7 +201,7 @@ const account = over => ({ id: 'acc-1', name: 'ACB Kế toán', bankName: 'ACB',
   assert.ok(adv.includes('Người nhận tiền ứng (bắt buộc)') && adv.includes('Chọn người nhận tiền ứng'));
   assert.match(adv, /aria-label="Xác nhận: Chọn người nhận tiền ứng\."/, 'the button says what is missing');
   const inward = render(h(Screen.LineCard, props({ line: line({ direction: 'IN', amount: '100000000', description: 'LE THANH DUY CHUYEN TIEN' }), choice: { classification: null, party: null, remember: false } })));
-  for (const s of ['+100.000.000 đ', 'Tiền thu', 'Tiền cấp', 'Hoàn ứng', 'Chuyển giữa tài khoản']) assert.ok(inward.includes(s), s);
+  for (const s of ['+100.000.000 đ', 'Tiền thu', 'Tiền nạp', 'Hoàn ứng', 'Chuyển giữa tài khoản']) assert.ok(inward.includes(s), s);
   const m = render(h(Screen.LineCard, props({ line: machine, choice: B.initialChoice(machine) })));
   for (const s of ['Máy nhận là', 'Mua hàng · Bên A', 'Sửa', 'Xác nhận']) assert.ok(m.includes(s), s);
   assert.ok(!m.includes('Khoản này là gì?'), 'as the machine said: no purpose grid until "Sửa"');
@@ -210,7 +210,7 @@ const account = over => ({ id: 'acc-1', name: 'ACB Kế toán', bankName: 'ACB',
   for (const s of ['Đã ghi sổ: Mua hàng · Bên A', 'Chụp hóa đơn', 'Chọn ảnh', 'thiếu chứng từ']) assert.ok(done.includes(s), s);
   assert.ok(!done.includes('Khoản này là gì?'));
   const noRecord = render(h(Screen.LineCard, props({ line: line({ direction: 'IN' }), settled: { result: { lineId: LINE, classification: 'FUNDING', entryId: null, ruleId: null, replay: false }, party: null } })));
-  assert.ok(noRecord.includes('Đã xác nhận: Tiền cấp') && !noRecord.includes('Chụp hóa đơn'), 'no record, no paper to ask for');
+  assert.ok(noRecord.includes('Đã xác nhận: Tiền nạp') && !noRecord.includes('Chụp hóa đơn'), 'no record, no paper to ask for');
   const dr = render(h(Screen.DoneRow, { line: line({ state: 'DONE', classification: 'EXPENSE', entryId: ENTRY, entryTitle: 'Phí SMS', missingPaper: true, suggestion: null }), onAttached: noop }));
   for (const s of ['Đã ghi sổ: Chi phí “Phí SMS”', 'Thiếu hóa đơn', 'Chụp hóa đơn']) assert.ok(dr.includes(s), s);
   assert.ok(render(h(Screen.AccountCard, { a: account() })).includes('Đang nhận tự động'));

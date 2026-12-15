@@ -703,7 +703,7 @@ async function main() {
     assert.equal(weak.status, 409); assert.equal(weak.json.code, 'WEAK_EVIDENCE');
     assert.equal((await bi('sa', 'POST', '/funding/confirm', { outTxId: o, inTxId: d, confirm: true, note: 'khác tiền' })).json.code, 'AMOUNT_DIFFERS');
     assert.equal((await bi('sa', 'POST', '/funding/confirm', { outTxId: o, inTxId: o, confirm: true, note: 'x' })).status, 400);
-    const ok = await bi('sa', 'POST', '/funding/confirm', { outTxId: o, inTxId: i, confirm: true, note: 'Đã gọi hỏi co-founder, đúng là tiền cấp', acknowledgeWeak: true });
+    const ok = await bi('sa', 'POST', '/funding/confirm', { outTxId: o, inTxId: i, confirm: true, note: 'Đã gọi hỏi co-founder, đúng là tiền nạp', acknowledgeWeak: true });
     assert.equal(ok.status, 201); assert.equal(ok.json.status, 'CONFIRMED');
     assert.equal(JSON.parse((await db.auditLog.findFirstOrThrow({ where: { organizationId: org.id, action: 'BANK_FUNDING_CONFIRM', resourceId: ok.json.id } })).metadata!).weakAcknowledged, true);
   });

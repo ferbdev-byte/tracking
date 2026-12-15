@@ -70,11 +70,11 @@ const metrics = (over: Partial<Metrics> = {}): Metrics => ({
 });
 
 test("company money: numbers only from the API; book money never presented as a verified bank balance", () => {
-  assert.equal(companyMoney(null, "Tiền đã được cấp"), null);
-  assert.equal(companyMoney(metrics({ hasCompanyAccount: false }), "Tiền đã được cấp"), null, "no account: the screen says so instead of numbers");
-  const f = companyMoney(metrics(), "Tiền Lê Thanh Duy đã cấp")!;
+  assert.equal(companyMoney(null, "Tiền đã nạp"), null);
+  assert.equal(companyMoney(metrics({ hasCompanyAccount: false }), "Tiền đã nạp"), null, "no account: the screen says so instead of numbers");
+  const f = companyMoney(metrics(), "Tiền Lê Thanh Duy đã nạp")!;
   assert.deepEqual(f.map((x) => x.key), ["funded", "spent", "left", "open"]);
-  assert.equal(f[0].label, "Tiền Lê Thanh Duy đã cấp");
+  assert.equal(f[0].label, "Tiền Lê Thanh Duy đã nạp");
   assert.equal(f[1].value, null, "a figure that cannot be computed has no number");
   assert.equal(f[1].note, "Còn dòng chưa phân loại.", "…and says why");
   assert.match(f[2].label, /theo sổ/);

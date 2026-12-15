@@ -47,7 +47,7 @@ export async function createEntryFromLine(tx: DB, actor: Actor, lineId: string, 
   const plan = POSTABLE[line.classification];
   if (!plan) {
     const why = line.classification === "UNCLASSIFIED" ? "Phân loại giao dịch trước (doanh thu, chi phí, mua hàng hoặc tạm ứng)."
-      : line.classification === "FUNDING" ? "Tiền cấp không phải thu/chi: ghi nhận ở phần tiền cấp, không tạo hồ sơ thu/chi."
+      : line.classification === "FUNDING" ? "Tiền nạp không phải thu/chi: ghi nhận ở phần tiền nạp, không tạo hồ sơ thu/chi."
       : line.classification === "ADVANCE_RETURN" ? "Tiền hoàn ứng không phải doanh thu: hãy khớp với khoản hoàn ứng đã ghi (Quyết toán → Đã nhận hoàn tiền), không tạo khoản thu mới."
       : line.classification === "PERSONAL" ? "Khoản riêng của chủ tài khoản không tạo hồ sơ công ty."
       : "Chuyển nội bộ không phải thu/chi: không tạo hồ sơ thu/chi.";

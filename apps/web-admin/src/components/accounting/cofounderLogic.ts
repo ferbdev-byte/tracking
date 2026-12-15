@@ -37,7 +37,7 @@ export function pipelineStages(p: Pipeline) {
     { key: "typed", label: "Nhập từ sao kê", count: p.typed, hint: "Do kế toán nhập từ sao kê, chưa có xác minh tự động." },
     { key: "unclassified", label: "Chưa phân loại", count: p.unclassified, hint: "Chưa biết là gì." },
     { key: "classified", label: "Đã phân loại, chưa ghi sổ", count: p.classified, hint: "Đã có loại thu/chi nhưng chưa có hồ sơ." },
-    { key: "funding", label: "Tiền cấp / chuyển nội bộ", count: p.funding + p.internalTransfer, hint: "Không phải thu/chi nên không cần hồ sơ." },
+    { key: "funding", label: "Tiền nạp / chuyển nội bộ", count: p.funding + p.internalTransfer, hint: "Không phải thu/chi nên không cần hồ sơ." },
     { key: "reconciled", label: "Đã đối soát với hồ sơ", count: p.reconciled, hint: "Đã gắn với một hồ sơ nội bộ." },
     { key: "booked", label: "Đã ghi sổ", count: p.booked, hint: "Hồ sơ đã ghi nhận và chưa bị đảo." },
   ];

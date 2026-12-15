@@ -26,13 +26,13 @@ export interface ConfirmResult { lineId: string; classification: string; entryId
 
 /** The words of the web for each purpose (docs/accounting-bank-feed/THIET-KE.md). */
 export const LABEL_TEXT: Record<string, string> = {
-  PURCHASE: 'Mua hàng', EXPENSE: 'Chi phí', ADVANCE: 'Ứng tiền', REVENUE: 'Tiền thu', FUNDING: 'Tiền cấp',
+  PURCHASE: 'Mua hàng', EXPENSE: 'Chi phí', ADVANCE: 'Ứng tiền', REVENUE: 'Tiền thu', FUNDING: 'Tiền nạp',
   INTERNAL_TRANSFER: 'Chuyển giữa tài khoản', ADVANCE_RETURN: 'Hoàn ứng',
 };
 /** One short line under each purpose button, so nobody has to guess what it means. */
 export const LABEL_HINT: Record<string, string> = {
   PURCHASE: 'Trả tiền mua hàng', EXPENSE: 'Xăng dầu, sửa chữa, phí…', ADVANCE: 'Đưa trước cho người đi làm việc', REVENUE: 'Khách trả tiền',
-  FUNDING: 'Người cấp tiền chuyển vào', INTERNAL_TRANSFER: 'Tiền công ty chuyển qua lại', ADVANCE_RETURN: 'Người nhận ứng trả lại tiền',
+  FUNDING: 'Người nạp tiền chuyển vào', INTERNAL_TRANSFER: 'Tiền công ty chuyển qua lại', ADVANCE_RETURN: 'Người nhận ứng trả lại tiền',
 };
 /** The purposes a line can have, by the way the money went (the server refuses the others). */
 export const PURPOSES: Record<'IN' | 'OUT', string[]> = {

@@ -74,7 +74,7 @@ export default function MoneyOverview() {
     <section className="acct-card" aria-labelledby="money-none">
       <h2 id="money-none" className="acct-h2">{NO_BANK_ACCOUNT}</h2>
       <p className="acct-caption mt-1">{NO_BANK_ACCOUNT_HELP}</p>
-      <p className="acct-caption mt-1">Chủ khai báo tài khoản ACB của kế toán là “Tài khoản cá nhân kế toán · dùng thu/chi hộ công ty”, kèm số dư đầu ngày D, phần tiền công ty trong số dư đó và ngày D. Sau đó các số tiền đã cấp, đã chi và đang quản lý mới tính được.</p>
+      <p className="acct-caption mt-1">Chủ khai báo tài khoản ACB của kế toán là “Tài khoản cá nhân kế toán · dùng thu/chi hộ công ty”, kèm số dư đầu ngày D, phần tiền công ty trong số dư đó và ngày D. Sau đó các số tiền đã nạp, đã chi và đang quản lý mới tính được.</p>
       <Link href="/accounting/accounts" className="acct-btn mt-2">Mở Thiết lập › Tài khoản</Link>
     </section>
   );
@@ -105,7 +105,7 @@ export default function MoneyOverview() {
             {acc?.account.lastImportAt ? ` · nhập lần cuối ${new Date(acc.account.lastImportAt).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" })}` : ""}
           </p>
         </div>
-        <div className="acct-seg" role="group" aria-label="Kỳ của số tiền đã cấp và đã chi">
+        <div className="acct-seg" role="group" aria-label="Kỳ của số tiền đã nạp và đã chi">
           {CHOICES.map(([k, label]) => <button key={k} type="button" aria-pressed={choice === k} onClick={() => setChoice(k)}>{label}</button>)}
         </div>
       </div>
@@ -127,12 +127,12 @@ export default function MoneyOverview() {
 
       <section className="acct-card acct-flow" aria-label="Sơ đồ dòng tiền">
         <div className="acct-flow-node">
-          <p className="acct-caption">Người cấp tiền{funder?.last4 ? ` · …${funder.last4}` : ""}</p>
+          <p className="acct-caption">Người nạp tiền{funder?.last4 ? ` · …${funder.last4}` : ""}</p>
           <p className="acct-strong">{funderLabel(giver)}</p>
           <p className="acct-caption">Đã cấp trong kỳ</p>
           <p className="acct-flow-amount acct-num">{money(m.s1.amount)}</p>
         </div>
-        <div className="acct-flow-arrow" aria-hidden="true"><span className="acct-caption">tiền cấp</span><span className="acct-flow-line" /><span className="acct-caption">{m.s1.lines} lần</span></div>
+        <div className="acct-flow-arrow" aria-hidden="true"><span className="acct-caption">tiền nạp</span><span className="acct-flow-line" /><span className="acct-caption">{m.s1.lines} lần</span></div>
         <div className="acct-flow-node acct-flow-node--mid">
           <p className="acct-caption">Tài khoản kế toán{acc?.account.last4 ? ` · …${acc.account.last4}` : ""}</p>
           <p className="acct-strong">Đang giữ cho công ty</p>

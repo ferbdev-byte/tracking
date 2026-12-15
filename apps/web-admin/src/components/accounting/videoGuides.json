@@ -42,16 +42,16 @@
           "at": 44.5
         }
       ],
-      "result": "Tài khoản đã có trong danh sách. Bước tiếp theo: thêm tài khoản cấp tiền, rồi giao tài khoản cho kế toán giữ."
+      "result": "Tài khoản đã có trong danh sách. Bước tiếp theo: thêm tài khoản nạp tiền, rồi giao tài khoản cho kế toán giữ."
     },
     {
       "id": "them-tk-cap-tien",
-      "title": "Thêm tài khoản của người cấp tiền",
+      "title": "Thêm tài khoản của người nạp tiền",
       "who": "owner",
       "sections": [
         "settings"
       ],
-      "summary": "Khai báo tài khoản ACB của Lê Thanh Duy là nguồn cấp tiền cho kế toán.",
+      "summary": "Khai báo tài khoản ACB của Lê Thanh Duy là nguồn nạp tiền cho kế toán.",
       "video": "/guides/videos/them-tk-cap-tien.webm",
       "poster": "/guides/videos/them-tk-cap-tien.jpg",
       "duration": 42,
@@ -61,7 +61,7 @@
           "at": 3.4
         },
         {
-          "text": "Gõ tên dễ nhớ, ngân hàng ACB và 4 số cuối tài khoản của người cấp tiền.",
+          "text": "Gõ tên dễ nhớ, ngân hàng ACB và 4 số cuối tài khoản của người nạp tiền.",
           "at": 6.9
         },
         {
@@ -69,15 +69,15 @@
           "at": 16.7
         },
         {
-          "text": "Cách tính vào sổ công ty: chọn “Nguồn cấp tiền”. Tiền từ đây chuyển sang kế toán là tiền cấp, không phải doanh thu.",
+          "text": "Cách tính vào sổ công ty: chọn “Nguồn nạp tiền”. Tiền từ đây chuyển sang kế toán là tiền nạp, không phải doanh thu.",
           "at": 24
         },
         {
-          "text": "Bấm “Lưu tài khoản”. Tài khoản hiện trong danh sách với cách tính “Nguồn cấp tiền”.",
+          "text": "Bấm “Lưu tài khoản”. Tài khoản hiện trong danh sách với cách tính “Nguồn nạp tiền”.",
           "at": 32.3
         }
       ],
-      "result": "Tiền từ tài khoản này chuyển sang kế toán sẽ được ghi là tiền cấp, không phải doanh thu."
+      "result": "Tiền từ tài khoản này chuyển sang kế toán sẽ được ghi là tiền nạp, không phải doanh thu."
     },
     {
       "id": "giao-nguoi-giu",

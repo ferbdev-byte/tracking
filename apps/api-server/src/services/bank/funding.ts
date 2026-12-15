@@ -79,16 +79,16 @@ async function lockLine(tx: DB, org: string, id: string) {
   return rows[0];
 }
 const free = async (tx: DB, line: any) => {
-  if (line.movementId) throw new AccountingError(`Giao dịch ${line.reference} đã đối soát với hồ sơ thu/chi nên không phải tiền cấp.`, 409);
-  if (!["UNCLASSIFIED", "FUNDING"].includes(line.classification)) throw new AccountingError(`Giao dịch ${line.reference} đã được phân loại là “${line.classification}”. Đổi loại trước nếu đây là tiền cấp.`, 409);
+  if (line.movementId) throw new AccountingError(`Giao dịch ${line.reference} đã đối soát với hồ sơ thu/chi nên không phải tiền nạp.`, 409);
+  if (!["UNCLASSIFIED", "FUNDING"].includes(line.classification)) throw new AccountingError(`Giao dịch ${line.reference} đã được phân loại là “${line.classification}”. Đổi loại trước nếu đây là tiền nạp.`, 409);
   const used = await tx.$queryRaw<any[]>`SELECT "id" FROM "AccountingFundingTransfer" WHERE "outTxId"=${line.id} OR "inTxId"=${line.id}`;
-  if (used.length) throw new AccountingError(`Giao dịch ${line.reference} đã thuộc một khoản tiền cấp khác.`, 409);
+  if (used.length) throw new AccountingError(`Giao dịch ${line.reference} đã thuộc một khoản tiền nạp khác.`, 409);
 };
 /** Linking a held line as funding re-labels it (and so reveals it): without proof that it is the funder's own transfer, only the SUPER_ADMIN may do it. */
 function guardPrivate(actor: Actor, lines: any[], strong: boolean) {
   if (strong || seesPrivateDetail(actor.role)) return;
   if (lines.some((l) => l && isProtectedLine(l)))
-    throw new AccountingError(`${PRIVATE_LINE_MESSAGE} Chỉ ghép làm tiền cấp khi hai chân có cùng mã tham chiếu ngân hàng; nếu không, để SUPER_ADMIN xác nhận.`, 403, { code: "PRIVATE_LINE_OWNER_ONLY" });
+    throw new AccountingError(`${PRIVATE_LINE_MESSAGE} Chỉ ghép làm tiền nạp khi hai chân có cùng mã tham chiếu ngân hàng; nếu không, để SUPER_ADMIN xác nhận.`, 403, { code: "PRIVATE_LINE_OWNER_ONLY" });
 }
 
 async function markFunding(tx: DB, actor: Actor, line: any, transferId: string) {
@@ -104,7 +104,7 @@ async function markFunding(tx: DB, actor: Actor, line: any, transferId: string) 
  * One leg → PENDING_VERIFICATION, waiting for the other end (e.g. the accountant's account is not connected).
  */
 export async function confirm(tx: DB, actor: Actor, input: any) {
-  if (input?.confirm !== true) throw new AccountingError("Xác nhận rằng bạn đã kiểm tra hai giao dịch là cùng một lần chuyển tiền cấp.", 400);
+  if (input?.confirm !== true) throw new AccountingError("Xác nhận rằng bạn đã kiểm tra hai giao dịch là cùng một lần chuyển tiền nạp.", 400);
   const note = text(input?.note, 500);
   const outId = input?.outTxId ? uuid(input.outTxId) : null;
   const inId = input?.inTxId ? uuid(input.inTxId) : null;
@@ -144,7 +144,7 @@ export async function confirm(tx: DB, actor: Actor, input: any) {
 export async function complete(tx: DB, actor: Actor, id: string, input: any) {
   if (input?.confirm !== true) throw new AccountingError("Cần xác nhận đã kiểm tra.", 400);
   const rows = await tx.$queryRaw<any[]>`SELECT * FROM "AccountingFundingTransfer" WHERE "id"=${uuid(id)} AND "organizationId"=${actor.organizationId} FOR UPDATE`;
-  if (!rows.length) throw new AccountingError("Không tìm thấy khoản tiền cấp.", 404);
+  if (!rows.length) throw new AccountingError("Không tìm thấy khoản tiền nạp.", 404);
   const t = rows[0];
   if (t.status !== "PENDING_VERIFICATION") throw new AccountingError("Khoản này đã được xác nhận.", 409);
   const outId = t.outTxId ?? (input?.outTxId ? uuid(input.outTxId) : null);
@@ -169,7 +169,7 @@ export async function complete(tx: DB, actor: Actor, id: string, input: any) {
 export async function dissolve(tx: DB, actor: Actor, id: string, input: any) {
   const reason = text(input?.reason, 300);
   const rows = await tx.$queryRaw<any[]>`SELECT * FROM "AccountingFundingTransfer" WHERE "id"=${uuid(id)} AND "organizationId"=${actor.organizationId} FOR UPDATE`;
-  if (!rows.length) throw new AccountingError("Không tìm thấy khoản tiền cấp.", 404);
+  if (!rows.length) throw new AccountingError("Không tìm thấy khoản tiền nạp.", 404);
   const t = rows[0];
   await tx.$executeRaw`DELETE FROM "AccountingFundingTransfer" WHERE "id"=${t.id}`;
   await audit(tx, actor, "BANK_FUNDING_REJECT", t.id, { reason, previousStatus: t.status, outTxId: t.outTxId, inTxId: t.inTxId, amount: String(t.amount) });
@@ -253,7 +253,7 @@ export async function flowSummary(db: DB, org: string, opts: { from: string; to:
     spent: companyAccounts ? { amount: spent.spent, lines: spent.lines } : null,
     unsettled: companyAccounts ? (funded - spentAmount).toString() : null,
     unsettledNote: companyAccounts
-      ? "Chưa quyết toán = tiền đã cấp (đã xác nhận) trừ tiền đã chi (phân loại chi phí hoặc đã đối soát) trên các tài khoản được khai báo tính vào sổ công ty."
+      ? "Chưa quyết toán = tiền đã nạp (đã xác nhận) trừ tiền đã chi (phân loại chi phí hoặc đã đối soát) trên các tài khoản được khai báo tính vào sổ công ty."
       : "Chưa tính được: chưa có tài khoản nào được SUPER_ADMIN khai báo là tính vào sổ công ty.",
     accounts: perAccount.map((a) => ({ ...a, balanceGaps: gapOf.get(a.accountId) ?? 0 })),
     quality: { unverifiedProviderLines: quality.unverified, testExcludedProviderLines: quality.testExcluded, balanceGaps: [...gapOf.values()].reduce((x: number, y: number) => x + y, 0) },

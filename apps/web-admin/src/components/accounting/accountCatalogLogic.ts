@@ -24,13 +24,13 @@ export const holderLabels: Record<Account["holderType"], string> = {
 export const treatmentLabels: Record<Account["bookTreatment"], string> = {
   UNDECIDED: "Chưa quyết định",
   COMPANY: "Dùng thu/chi hộ công ty (tài khoản kế toán)",
-  FUNDING_SOURCE: "Nguồn cấp tiền (không phải thu/chi công ty)",
+  FUNDING_SOURCE: "Nguồn nạp tiền (không phải thu/chi công ty)",
   OUTSIDE_BOOKS: "Ngoài sổ công ty",
 };
 export const treatmentHelp: Record<Account["bookTreatment"], string> = {
   UNDECIDED: "Có thể nhập sao kê nhưng chưa tính vào báo cáo thu/chi nào.",
-  COMPANY: "Kế toán nhận tiền cấp và chi cho công ty qua tài khoản này. Chủ sở hữu vẫn là cá nhân; chỉ phần tiền công ty được tính vào sổ nội bộ.",
-  FUNDING_SOURCE: "Tiền từ tài khoản này chuyển cho kế toán được ghi là tiền cấp, không phải doanh thu.",
+  COMPANY: "Kế toán nhận tiền nạp và chi cho công ty qua tài khoản này. Chủ sở hữu vẫn là cá nhân; chỉ phần tiền công ty được tính vào sổ nội bộ.",
+  FUNDING_SOURCE: "Tiền từ tài khoản này chuyển cho kế toán được ghi là tiền nạp, không phải doanh thu.",
   OUTSIDE_BOOKS: "Không tính vào thu/chi và số dư công ty.",
 };
 

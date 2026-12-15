@@ -170,7 +170,7 @@ export async function cofounderSummary(db: DB, org: string, opts: { from: string
   if (conflicts.n) discrepancies.push({ code: "PROVIDER_CONFLICT", count: conflicts.n, message: "Có giao dịch từ nhà cung cấp trùng mã nhưng khác nội dung so với dữ liệu đã có." });
   if (flow.quality.unverifiedProviderLines) discrepancies.push({ code: "UNVERIFIED_LINES", count: flow.quality.unverifiedProviderLines, message: "Có giao dịch nhận được nhưng nhà cung cấp chưa xác nhận: chưa được tính vào số liệu." });
   if (flow.quality.balanceGaps) discrepancies.push({ code: "BALANCE_GAP", count: flow.quality.balanceGaps, message: "Số dư sau giao dịch không liền mạch: có thể thiếu giao dịch." });
-  if (flow.funding.pendingCount) discrepancies.push({ code: "FUNDING_PENDING", count: flow.funding.pendingCount, amount: flow.funding.pendingVerification, message: "Tiền cấp đang chờ xác minh với chân bên kia." });
+  if (flow.funding.pendingCount) discrepancies.push({ code: "FUNDING_PENDING", count: flow.funding.pendingCount, amount: flow.funding.pendingVerification, message: "Tiền nạp đang chờ xác minh với chân bên kia." });
   const connections = connectionRows.map((c: any) => ({
     id: c.id, accountName: c.accountName, provider: c.provider, environment: c.environment, status: c.status, state: c.health.state, verified: c.health.verified, sync: c.health.sync, alerts: c.health.alerts.map((a: any) => ({ code: a.code, level: a.level })),
   }));
@@ -188,7 +188,7 @@ export async function cofounderSummary(db: DB, org: string, opts: { from: string
     remaining: hasCompany ? {
       amount: (fundedAmount - BigInt(outAll.amount)).toString(),
       totalOut: outAll.amount,
-      explanation: "Tiền cấp còn lại = tiền đã cấp trừ toàn bộ tiền ra khỏi tài khoản công ty (chi phí, mua hàng, tạm ứng và tiền ra chưa phân loại). Chuyển nội bộ không tính vì tiền vẫn ở trong công ty.",
+      explanation: "Tiền nạp còn lại = tiền đã nạp trừ toàn bộ tiền ra khỏi tài khoản công ty (chi phí, mua hàng, tạm ứng và tiền ra chưa phân loại). Chuyển nội bộ không tính vì tiền vẫn ở trong công ty.",
     } : { amount: null, reason: "Chưa tính được: chưa có tài khoản nào được SUPER_ADMIN xác định là tính vào sổ công ty." },
     unsettled: hasCompany ? {
       amount: (fundedAmount - BigInt(finalSpend)).toString(),
@@ -199,7 +199,7 @@ export async function cofounderSummary(db: DB, org: string, opts: { from: string
       // whatever else sits between the two measures (for example cash returned by a person who held an advance), so the parts always add up
       other: (fundedAmount - BigInt(finalSpend) - (fundedAmount - BigInt(outAll.amount)) - BigInt(advancesOutstanding) - BigInt(unclassOut.amount)).toString(),
       unclassifiedOut: unclassOut.amount,
-      explanation: "Còn chưa quyết toán = tiền đã cấp trừ chi phí và mua hàng đã phân loại và phần tạm ứng đã quyết toán thành chi phí. Trong số này có thể gồm tiền còn giữ, tạm ứng chưa quyết toán và tiền ra chưa phân loại.",
+      explanation: "Còn chưa quyết toán = tiền đã nạp trừ chi phí và mua hàng đã phân loại và phần tạm ứng đã quyết toán thành chi phí. Trong số này có thể gồm tiền còn giữ, tạm ứng chưa quyết toán và tiền ra chưa phân loại.",
     } : { amount: null, reason: "Chưa tính được: chưa có tài khoản nào được SUPER_ADMIN xác định là tính vào sổ công ty." },
     pipeline: pipe,
     discrepancies,

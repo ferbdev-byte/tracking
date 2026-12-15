@@ -30,14 +30,14 @@ test("the name comes from the funding-source profile; without one the label stay
 
   const none = funderFrom([{ bookTreatment: "COMPANY", holderNote: "Kế toán A" }]);
   assert.equal(none.name, null); assert.equal(none.configured, false);
-  assert.equal(funderLabel(none), "Người cấp tiền");
-  assert.match(funderHint(none)!, /Chưa cấu hình người cấp tiền/);
+  assert.equal(funderLabel(none), "Người nạp tiền");
+  assert.match(funderHint(none)!, /Chưa cấu hình người nạp tiền/);
 
   const noName = funderFrom([{ bookTreatment: "FUNDING_SOURCE", holderNote: "  " }]);
   assert.equal(noName.name, null); assert.match(funderHint(noName)!, /chưa ghi tên chủ tài khoản/);
 
   const two = funderFrom([PROFILE, { bookTreatment: "FUNDING_SOURCE", holderNote: "Người khác" }]);
-  assert.equal(two.name, null); assert.equal(two.many, true); assert.equal(funderLabel(two), "Người cấp tiền");
+  assert.equal(two.name, null); assert.equal(two.many, true); assert.equal(funderLabel(two), "Người nạp tiền");
 
   const stopped = funderFrom([{ ...PROFILE, isActive: false }]);
   assert.equal(stopped.name, null, "an inactive profile is not used");
@@ -47,19 +47,19 @@ test("the name comes from the funding-source profile; without one the label stay
 
 test("money-from-the-funder labels carry the configured name, or a neutral one", () => {
   const f = funderFrom([PROFILE]);
-  assert.equal(fundedTitle(f), "Tiền Lê Thanh Duy đã cấp");
+  assert.equal(fundedTitle(f), "Tiền Lê Thanh Duy đã nạp");
   assert.equal(receivedFrom(f), "Tiền nhận từ Lê Thanh Duy");
   assert.equal(fundingArrived(f), "Lê Thanh Duy vừa chuyển tiền");
   assert.equal(funderInText(f), "Lê Thanh Duy");
   assert.equal(classLabelFor("FUNDING", f), "Tiền nhận từ Lê Thanh Duy");
   assert.equal(classLabelFor("EXPENSE", f), classLabels.EXPENSE, "other labels are unchanged");
   const n = funderFrom([]);
-  assert.equal(fundedTitle(n), "Tiền đã được cấp");
-  assert.equal(receivedFrom(n), "Tiền nhận từ người cấp tiền");
-  assert.equal(fundingArrived(n), "Người cấp tiền vừa chuyển tiền");
-  assert.equal(classLabels.FUNDING, "Tiền nhận từ người cấp tiền");
-  assert.match(labelMeaning.FUNDING, /người cấp tiền/);
-  assert.equal(WANTS.find((w) => w.key === "funding")!.title, "Người cấp tiền vừa chuyển tiền");
+  assert.equal(fundedTitle(n), "Tiền đã nạp");
+  assert.equal(receivedFrom(n), "Tiền nhận từ người nạp tiền");
+  assert.equal(fundingArrived(n), "Người nạp tiền vừa chuyển tiền");
+  assert.equal(classLabels.FUNDING, "Tiền nhận từ người nạp tiền");
+  assert.match(labelMeaning.FUNDING, /người nạp tiền/);
+  assert.equal(WANTS.find((w) => w.key === "funding")!.title, "Người nạp tiền vừa chuyển tiền");
 });
 
 test("no accounting screen or owner report shows 'sếp', 'co-founder' or 'đồng sáng lập', and none hardcodes the funder's name", () => {
@@ -90,7 +90,7 @@ test("each screen that talks about funding reads the configured profile", () => 
   for (const s of ["useFunder()", "fundedTitle(giver)", "funderLabel(giver)", "funderHint(giver)"]) assert.ok(read("MoneyOverview.tsx").includes(s), s);
   const has = (n: string, parts: string[]) => { const t = read(n); for (const s of parts) assert.ok(t.includes(s), `${n}: ${s}`); };
   has("MyWork.tsx", ["useFunder()", "FUNDING_CONFIRM", "fundingArrived(giver)", "funderInText(giver)"]);
-  has("CofounderDashboard.tsx", ["useFunder()", "giver.name ? `1. Tiền ${giver.name} đã cấp cho kế toán`", "funderInText(giver)"]);
+  has("CofounderDashboard.tsx", ["useFunder()", "giver.name ? `1. Tiền ${giver.name} đã nạp cho kế toán`", "funderInText(giver)"]);
   has("BankWorklist.tsx", ["useFunder()", "receivedFrom(giver)", "classLabelFor(k, giver)"]);
   has("BankReconciliation.tsx", ["useFunder()", "classLabelFor(k,giver)"]);
   has("CashflowLive.tsx", ["useFunder()", "funderInText(giver)", "funderLabel(giver)"]);

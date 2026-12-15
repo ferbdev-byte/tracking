@@ -30,7 +30,7 @@ export const PURPOSE_WORDS: Record<string, string> = {
   EXPENSE: "Chi phí",
   ADVANCE: "Ứng tiền",
   REVENUE: "Tiền thu",
-  FUNDING: "Tiền cấp",
+  FUNDING: "Tiền nạp",
   INTERNAL_TRANSFER: "Chuyển giữa tài khoản",
   ADVANCE_RETURN: "Hoàn ứng",
   CASH_DEPOSIT: "Nộp tiền mặt",
@@ -43,9 +43,9 @@ export const PURPOSE_WORDS: Record<string, string> = {
  */
 export const CASH_DEPOSIT = "CASH_DEPOSIT";
 export const CASH_WITHDRAWAL = "CASH_WITHDRAWAL";
-/** "Tiền cấp" names who gives the money (the configured funder, or the neutral "Người cấp tiền"); never a nickname. */
+/** "Tiền nạp" names who gives the money (the configured funder, or the neutral "Người nạp tiền"); never a nickname. */
 export const purposeLabel = (code: string, funder?: Funder | null) =>
-  code === "FUNDING" ? `Tiền cấp (${funder ? funderLabel(funder) : FUNDER_NEUTRAL})` : PURPOSE_WORDS[code] ?? code;
+  code === "FUNDING" ? `Tiền nạp (${funder ? funderLabel(funder) : FUNDER_NEUTRAL})` : PURPOSE_WORDS[code] ?? code;
 
 /**
  * The purposes offered for a line, by the direction of the money (the server refuses a label that does not fit it).

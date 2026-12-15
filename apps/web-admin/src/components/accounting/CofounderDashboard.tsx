@@ -82,7 +82,7 @@ export default function CofounderDashboard() {
       <header className="acct-head">
         <div>
           <p className="acct-eyebrow">Kế toán › Báo cáo</p>
-          <h1 id={`${uid}-t`} className="acct-title">Báo cáo: tiền đã cấp, đã chi và đang quản lý</h1>
+          <h1 id={`${uid}-t`} className="acct-title">Báo cáo: tiền đã nạp, đã chi và đang quản lý</h1>
           <p className="acct-lead">Chỉ gồm giao dịch thật (nhập từ sao kê hoặc đã xác minh với nhà cung cấp) mà chủ tài khoản cho phép chia sẻ. Giao dịch giữ kín và dữ liệu thử nghiệm không có trong đây.</p>
         </div>
         <div className="acct-actions">
@@ -99,7 +99,7 @@ export default function CofounderDashboard() {
       {data && fresh && (
         <>
           <div className="acct-grid-4">
-            <Card title={giver.name ? `1. Tiền ${giver.name} đã cấp cho kế toán` : "1. Tổng tiền đã cấp cho kế toán"} id={`${uid}-1`}>
+            <Card title={giver.name ? `1. Tiền ${giver.name} đã nạp cho kế toán` : "1. Tổng tiền đã nạp cho kế toán"} id={`${uid}-1`}>
               <p className="acct-metric-value" data-testid="funded">{money(data.funded.amount)}</p>
               <p className="acct-caption">{data.funded.lines} khoản tiền vào được xác nhận là tiền nhận từ {funderInText(giver)}. Không phải doanh thu.</p>
               {funderHint(giver) && <p className="acct-warn-text text-xs">{funderHint(giver)}</p>}
@@ -119,7 +119,7 @@ export default function CofounderDashboard() {
             <Card title="Tiền công ty còn lại" id={`${uid}-r`}>
               {figures && (() => { const f = figure(figures.s4.amount, figures.s4.blockers); return f.value !== null ? (<>
                 <p className="acct-metric-value acct-navy" data-testid="held">{f.value}</p>
-                <p className="acct-caption">Tiền công ty đầu kỳ + đã cấp + thu về − đã chi ra. Không lấy từ số dư ngân hàng vì tài khoản có thể có tiền riêng.</p>
+                <p className="acct-caption">Tiền công ty đầu kỳ + đã nạp + thu về − đã chi ra. Không lấy từ số dư ngân hàng vì tài khoản có thể có tiền riêng.</p>
               </>) : (<>
                 <p className="acct-warn text-sm" data-testid="held-reason">{f.reason}</p>
                 {figures.s4.certainThrough && figures.s4.certainAmount && <p className="acct-caption mt-1">Đến hết {dateLabel(figures.s4.certainThrough)} (đủ dữ liệu): {money(figures.s4.certainAmount)}</p>}

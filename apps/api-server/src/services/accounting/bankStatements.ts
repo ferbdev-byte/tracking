@@ -17,7 +17,7 @@ export const CLASSIFICATIONS = ["UNCLASSIFIED", "FUNDING", "REVENUE", "EXPENSE",
 /** Which statement direction each label can describe (UNCLASSIFIED, INTERNAL_TRANSFER and PERSONAL fit both). */
 const ONLY_IN = ["FUNDING", "REVENUE", "ADVANCE_RETURN"];
 const ONLY_OUT = ["EXPENSE", "PURCHASE", "ADVANCE"];
-const LABEL_VI: Record<string, string> = { FUNDING: "tiền cấp", REVENUE: "doanh thu", ADVANCE_RETURN: "thu hồi tạm ứng", EXPENSE: "chi phí", PURCHASE: "mua hàng", ADVANCE: "tạm ứng" };
+const LABEL_VI: Record<string, string> = { FUNDING: "tiền nạp", REVENUE: "doanh thu", ADVANCE_RETURN: "thu hồi tạm ứng", EXPENSE: "chi phí", PURCHASE: "mua hàng", ADVANCE: "tạm ứng" };
 /** A personal line that looks like an unrecorded company payment needs a written reason (same amount, same direction, ±10 days). */
 const SUSPECT_DAYS = 10;
 export const MAX_ROWS = 500;

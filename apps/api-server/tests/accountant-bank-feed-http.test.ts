@@ -176,7 +176,7 @@ async function main() {
   const duyOut = txn(cDuy, 'out', 100_000_000, 'Chuyen tien cho ke toan');
   const duyMine = txn(cDuy, 'out', 1_200_000, 'Tien hoc cua con');
 
-  await test('Biến động tự về: quy tắc tự nhận ngay khi poll (tiền cấp, phí lò đốt); dòng lạ chờ người; không tự ghi hồ sơ nào', async () => {
+  await test('Biến động tự về: quy tắc tự nhận ngay khi poll (tiền nạp, phí lò đốt); dòng lạ chờ người; không tự ghi hồ sơ nào', async () => {
     await poll(cKeToan); await poll(cDuy);
     assert.equal((await line(fund.reference_number)).classification, 'FUNDING');
     const l = await line(lo.reference_number);

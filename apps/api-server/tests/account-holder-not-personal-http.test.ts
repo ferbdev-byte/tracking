@@ -135,7 +135,7 @@ async function main() {
     assert.equal(pair.strength, 'STRONG');
     const denied = await call('acct', 'POST', '/bank-integration/funding/confirm', { outTxId: L.out, inTxId: L.in, confirm: true, note: 'thử' });
     assert.equal(denied.status, 403, denied.text);
-    const body = { outTxId: L.out, inTxId: L.in, confirm: true, note: 'Tiền cấp cho kế toán' };
+    const body = { outTxId: L.out, inTxId: L.in, confirm: true, note: 'Tiền nạp cho kế toán' };
     const both = await Promise.all([call('sa', 'POST', '/bank-integration/funding/confirm', body), call('sa', 'POST', '/bank-integration/funding/confirm', body)]);
     assert.deepEqual(both.map((r) => r.status).sort(), [201, 409], both.map((r) => r.text).join(' | '));
     assert.equal(await count`SELECT COUNT(*)::int AS n FROM "AccountingFundingTransfer" WHERE "organizationId"=${org.id}`, 1);

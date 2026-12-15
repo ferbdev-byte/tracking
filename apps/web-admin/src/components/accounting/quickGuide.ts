@@ -13,7 +13,7 @@ export const QUICK_GUIDE: GuideSection[] = [
     steps: [
       "Mở Kế toán. Trang đầu tiên là “Hôm nay”. Cột bên trái (trên điện thoại: hàng trên cùng) là các mục, mỗi mục một màu và một dòng nói mục đó dùng để làm gì.",
       "Các ô lớn ở đầu trang cho biết việc chính: biến động chờ xác nhận, khoản thiếu hóa đơn, ứng chưa quyết toán, công nợ đến hạn, lương chờ ghi chi. Bấm ô để đến đúng chỗ làm.",
-      "Xem cột bên phải: “Số theo sổ” (tạm ứng chưa quyết toán, cảnh báo). Chủ công ty thấy thêm “Tiền công ty” theo ngân hàng: tiền đã cấp, đã chi, còn lại, việc chưa đối soát.",
+      "Xem cột bên phải: “Số theo sổ” (tạm ứng chưa quyết toán, cảnh báo). Chủ công ty thấy thêm “Tiền công ty” theo ngân hàng: tiền đã nạp, đã chi, còn lại, việc chưa đối soát.",
       "Làm danh sách “Việc cần xử lý” từ trên xuống. Mỗi dòng có một nút đưa đến đúng chỗ cần làm. Việc xong sẽ tự ẩn.",
       "Cần ghi một khoản mới: dùng các nút ở “Bắt đầu một việc” bên phải.",
     ],
@@ -52,7 +52,7 @@ export const QUICK_GUIDE: GuideSection[] = [
     title: "Biến động ACB: tiền ra vào tự về",
     steps: [
       "Vào “Biến động ACB”. Giao dịch của tài khoản bạn giữ tự về từ ngân hàng: không cần chụp màn hình, không cần gõ lại.",
-      "Nhóm “Chờ xác nhận”: bấm nút cho biết đây là khoản gì (Mua hàng, Chi phí, Ứng tiền, Tiền thu, Tiền cấp, Chuyển giữa tài khoản), xem lại người nhận hoặc người trả, rồi bấm “Xác nhận”.",
+      "Nhóm “Chờ xác nhận”: bấm nút cho biết đây là khoản gì (Mua hàng, Chi phí, Ứng tiền, Tiền thu, Tiền nạp, Chuyển giữa tài khoản), xem lại người nhận hoặc người trả, rồi bấm “Xác nhận”.",
       "Để nguyên dấu “Lần sau tự nhận khoản giống thế này”: lần sau máy tự nhận khoản giống vậy và đưa vào nhóm “Máy đã nhận”.",
       "Nhóm “Máy đã nhận”: xem lại rồi bấm “Xác nhận tất cả”, hoặc bấm “Đổi” ở dòng máy nhận chưa đúng.",
       "Có hóa đơn thì bấm “Gắn hóa đơn”. Chưa có vẫn ghi được: hồ sơ ghi “thiếu chứng từ”, gắn sau.",

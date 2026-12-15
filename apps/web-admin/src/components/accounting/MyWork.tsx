@@ -348,7 +348,7 @@ export default function MyWork({ request, onOpenEntry, onSeeAll, onWant, onOpenM
             {/* bank money (funded, spent, left, not reconciled) is the SUPER_ADMIN's; the accountant sees the figures of the books only */}
             {!isOwner ? null : company ? company.map((f) => <FigureTile key={f.key} f={f} />) : hasBank === false ? (
               <div className="acct-metric acct-money-none" role="status">
-                <p className="acct-metric-label">Tiền đã cấp · đã chi · còn lại · chưa đối soát</p>
+                <p className="acct-metric-label">Tiền đã nạp · đã chi · còn lại · chưa đối soát</p>
                 <p className="acct-strong" style={{ margin: "4px 0 0" }}>{NO_BANK_ACCOUNT}</p>
                 <p className="acct-metric-note">Các số này cần tài khoản ngân hàng. {NO_BANK_ACCOUNT_HELP}</p>
                 {isOwner && <Link href="/accounting/accounts" className={`${buttonStyle} acct-btn--sm mt-2`}>Mở Thiết lập › Tài khoản</Link>}

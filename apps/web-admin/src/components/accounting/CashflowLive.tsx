@@ -87,7 +87,7 @@ export default function CashflowLive() {
     setBusy(true); setError("");
     try {
       await call("/funding/confirm", { outTxId: picked.out.id, inTxId: picked.in.id, confirm: sure, note, acknowledgeWeak: ack });
-      setNotice("Đã xác nhận tiền cấp. Đây không phải doanh thu hay chi phí, và chưa tạo khoản thu/chi nào.");
+      setNotice("Đã xác nhận tiền nạp. Đây không phải doanh thu hay chi phí, và chưa tạo khoản thu/chi nào.");
       setPicked(null); setNote(""); setSure(false); setAck(false);
       await load();
     } catch (e) {
@@ -125,7 +125,7 @@ export default function CashflowLive() {
 
       <section className="acct-card" aria-labelledby="cashflow-funding" id="tien-cap">
         <div className="acct-card-head">
-          <h2 id="cashflow-funding" className="acct-h2">Đề xuất ghép tiền cấp (cần bạn xác nhận)</h2>
+          <h2 id="cashflow-funding" className="acct-h2">Đề xuất ghép tiền nạp (cần bạn xác nhận)</h2>
           <label className="acct-check acct-caption"><input type="checkbox" checked={weak} onChange={(e) => setWeak(e.target.checked)} /> Hiện cả gợi ý yếu (chỉ trùng số tiền và thời gian)</label>
         </div>
         <p className="acct-caption">Hệ thống không tự ghép. Chỉ gợi ý khi có bằng chứng; trùng số tiền thôi thì chưa đủ.</p>
@@ -145,11 +145,11 @@ export default function CashflowLive() {
             ))}
           </ul>
         )}
-        {singles.length > 0 && <p className="acct-caption mt-3">{singles.length} giao dịch tiền ra đã gắn nhãn tiền cấp nhưng chưa có chân nhận.</p>}
+        {singles.length > 0 && <p className="acct-caption mt-3">{singles.length} giao dịch tiền ra đã gắn nhãn tiền nạp nhưng chưa có chân nhận.</p>}
       </section>
 
       {picked && (
-        <Drawer open onClose={() => { if (!busy) setPicked(null); }} title="Xác nhận đây là cùng một lần chuyển tiền cấp" width={480} footer={
+        <Drawer open onClose={() => { if (!busy) setPicked(null); }} title="Xác nhận đây là cùng một lần chuyển tiền nạp" width={480} footer={
           <>
             <button type="button" className={primaryStyle} disabled={busy || !sure || !note.trim() || (picked.strength === "WEAK" && !ack)} onClick={() => void confirmPair()}>{busy ? "Đang lưu…" : "Xác nhận"}</button>
             <button type="button" className={buttonStyle} disabled={busy} onClick={() => setPicked(null)}>Đóng</button>
@@ -159,14 +159,14 @@ export default function CashflowLive() {
             <p className="acct-strong">{money(picked.out.amount)}: {picked.out.accountName} → {picked.in.accountName}</p>
             {picked.strength === "WEAK" && <label className="acct-check acct-warn-text"><input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} /> Tôi hiểu đây chỉ là trùng số tiền và thời gian, và tôi đã tự kiểm chứng (ví dụ hỏi {funderInText(giver)}).</label>}
             <label className="acct-label">Ghi căn cứ<input aria-label="Căn cứ" className={inputStyle} value={note} onChange={(e) => setNote(e.target.value)} placeholder={`Ví dụ: ${funderLabel(giver)} xác nhận đã chuyển cấp quỹ`} /></label>
-            <label className="acct-check"><input type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} /> Tôi đã kiểm tra hai giao dịch là cùng một lần chuyển. Tiền cấp không phải doanh thu hay chi phí.</label>
+            <label className="acct-check"><input type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} /> Tôi đã kiểm tra hai giao dịch là cùng một lần chuyển. Tiền nạp không phải doanh thu hay chi phí.</label>
           </div>
         </Drawer>
       )}
 
       <section className="acct-card" aria-labelledby="cashflow-transfers">
-        <h2 id="cashflow-transfers" className="acct-h2">Lịch sử tiền cấp</h2>
-        {loaded && transfers.length === 0 && <div className="mt-2"><StateBlock kind="empty" title="Chưa có tiền cấp" message="Chưa có khoản tiền cấp nào." /></div>}
+        <h2 id="cashflow-transfers" className="acct-h2">Các lần nạp tiền</h2>
+        {loaded && transfers.length === 0 && <div className="mt-2"><StateBlock kind="empty" title="Chưa có tiền nạp" message="Chưa có khoản tiền nạp nào." /></div>}
         {transfers.length > 0 && (
           <ul className="acct-list mt-2 text-sm">
             {transfers.map((t) => <li key={t.id}><span className="acct-strong acct-num">{money(t.amount)}</span> · {t.outAccount ?? "chưa có chân chuyển đi"} → {t.inAccount ?? "chưa có chân nhận"} · {t.status === "CONFIRMED" ? `đã xác nhận${t.confirmedAt ? ` ${dateLabel(t.confirmedAt)}` : ""}` : "chờ xác minh chân còn lại"}</li>)}

@@ -8,7 +8,7 @@ export const canPost = (label: string) => (POSTABLE_LABELS as readonly string[])
 /** One plain sentence per label, shown next to the choice so nobody has to guess what it does to the books. */
 export const labelMeaning: Record<string, string> = {
   UNCLASSIFIED: "Chưa biết khoản này là gì. Chưa tính vào đâu.",
-  FUNDING: "Tiền người cấp tiền chuyển cho kế toán để chi cho công ty. Không phải doanh thu, không phải chi phí.",
+  FUNDING: "Tiền người nạp tiền chuyển cho kế toán để chi cho công ty. Không phải doanh thu, không phải chi phí.",
   REVENUE: "Tiền khách trả. Có thể tạo hồ sơ thu.",
   EXPENSE: "Chi phí hoạt động. Có thể tạo hồ sơ chi.",
   PURCHASE: "Mua hàng, vật tư. Có thể tạo hồ sơ chi (mục đích Mua hàng).",
@@ -78,7 +78,7 @@ export const reasonLabels: Record<string, string> = {
 /** Plain explanations of the server's refusal codes, with what to do next. */
 export const postErrors: Record<string, string> = {
   ALREADY_RECONCILED: "Giao dịch này đã có hồ sơ (có thể người khác vừa tạo). Tải lại để xem.",
-  NOT_POSTABLE: "Loại hiện tại không tạo hồ sơ thu/chi. Phân loại lại hoặc dùng phần tiền cấp / chuyển nội bộ.",
+  NOT_POSTABLE: "Loại hiện tại không tạo hồ sơ thu/chi. Phân loại lại hoặc dùng phần tiền nạp / chuyển nội bộ.",
   BOOK_TREATMENT_REQUIRED: "Tài khoản này chưa được chủ công ty xác định là tính vào sổ công ty nên chưa ghi thu/chi.",
   ACCOUNT_REQUIRED: "Giao dịch chưa gắn với tài khoản trong danh mục.",
   REQUEST_ID_USED: "Yêu cầu trùng mã với một hồ sơ khác. Mở lại hộp thoại rồi thử lại.",
