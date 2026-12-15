@@ -1,4 +1,5 @@
 import HomeDashboard, { FinanceToday, TeamToday, Todo } from '../components/home/HomeDashboard';
+import { sendKept } from '../accounting/receiptFlow';
 import { FINANCE_ROLES, getAccountingTasks, getMissingDocuments, getPendingAdjustments, hubKey, openTaskCount, prefetchHub } from '../api/finance';
 import { share } from '../api/cacheFirst';
 import React, { useState, useEffect, useCallback, useRef } from "react";
@@ -310,6 +311,8 @@ export default function HomeScreen({ navigation }: any) {
       const role = String(user?.role || '').toUpperCase();
       if (!FINANCE_ROLES.includes(role)) { if (isMounted.current) { setFinance(undefined); setFinanceError(false); } return; }
       if (isMounted.current) setFinance(prev => prev ?? null);
+      // Chụp hóa đơn (B116 GĐ1): receipts kept on this phone without network go now, in the background
+      void sendKept(user?.id || null).catch(() => {});
       // Same requests (and kept answers) as the Kế toán hub, so opening it right after shows these at once.
       const [groups, missing, adjustments] = await Promise.all([
         share(hubKey(user?.id, 'tasks'), getAccountingTasks), share(hubKey(user?.id, 'missing'), getMissingDocuments),

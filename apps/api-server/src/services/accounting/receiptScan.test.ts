@@ -16,6 +16,7 @@ const alert = {
 assert.deepStrictEqual(parseScan(alert, today), {
   ...alert,
   amount: "1500000",
+  seller: null,
 });
 
 // Biên lai chuyển khoản: luôn bỏ số dư
@@ -53,8 +54,14 @@ assert.deepStrictEqual(parseScan({ ...alert, kind: "OTHER" }, today), {
   reference: null,
   note: null,
   bankBalanceAfter: null,
+  seller: null,
 });
 assert.strictEqual(parseScan("garbage", today).kind, "OTHER");
+
+// B116 GĐ1: hóa đơn mua hàng — tổng tiền, ngày, người bán; không có số dư. Người bán chỉ nhận ở hóa đơn.
+const invoice = parseScan({ kind: "INVOICE", direction: null, amount: "8500000", date: "2026-11-01", reference: "0001234", note: null, bankBalanceAfter: "99", seller: " Cửa hàng vật tư (mẫu) " }, today);
+assert.deepStrictEqual([invoice.kind, invoice.amount, invoice.date, invoice.seller, invoice.bankBalanceAfter], ["INVOICE", "8500000", "2026-11-01", "Cửa hàng vật tư (mẫu)", null]);
+assert.strictEqual(parseScan({ ...alert, seller: "Ai đó" }, today).seller, null);
 assert.strictEqual(parseScan({ ...alert, kind: "HACK" }, today).amount, null);
 
 console.log("receiptScan parseScan: OK");

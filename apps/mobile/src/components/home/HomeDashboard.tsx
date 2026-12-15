@@ -255,6 +255,10 @@ export default function HomeDashboard(p: HomeDashboardProps) {
         <Text style={[s.h2, { flex: 1 }]} accessibilityRole="header">Kế toán hôm nay</Text>
         <Button title="Mở Kế toán" variant="ghost" size="sm" onPress={() => p.onNavigate(financeRoute)} />
       </View>
+      {/* Chụp hóa đơn (B116 GĐ1): the accountant's biggest job on the phone, one press from Hôm nay */}
+      <Button title="Chụp hóa đơn" size="lg" icon={<Camera size={20} color={c.onNavy} />} onPress={() => p.onNavigate('ReceiptCapture')}
+        accessibilityLabel="Chụp hóa đơn, máy tự tìm dòng ACB" testID="home-receipt" />
+      <Text style={s.receiptHint}>Máy tự đọc số tiền và tìm dòng ACB.</Text>
       {p.financeError ? <StateView kind="error" title="Chưa tải được việc kế toán." onRetry={p.onRetryFinance} />
         : !p.finance ? <Skeleton height={96} borderRadius={theme.radius.tile} />
         : <View style={s.tileRow}>
@@ -301,6 +305,7 @@ export default function HomeDashboard(p: HomeDashboardProps) {
 }
 const c = theme.colors, t = theme.typography, sp = theme.spacing;
 const s = StyleSheet.create({
+  receiptHint: { ...t.bodyLg, color: c.inkMuted },
   page: { paddingHorizontal: 18, paddingTop: sp.s4, gap: 20 },
   top: { flexDirection: 'row', alignItems: 'flex-start', gap: sp.s3 },
   date: { ...t.caption, color: c.inkMuted },

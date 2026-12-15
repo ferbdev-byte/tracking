@@ -7,6 +7,7 @@
 import axios from 'axios';
 import { getAuthToken } from '../services/TokenStorage';
 import { share } from './cacheFirst';
+import type { TaskItem } from '../accounting/taskActions';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL || 'https://tracking-ih70.onrender.com';
 const auth = async () => ({ Authorization: `Bearer ${await getAuthToken()}` });
@@ -14,7 +15,7 @@ export const FINANCE_ROLES = ['ACCOUNTANT', 'SUPER_ADMIN'];
 
 export interface CashRow { direction: 'IN' | 'OUT'; method: string; amount: string }
 export interface OpenFigures { review: number; adjustments: number; payment: number; advanceBalance: string; overdue: number; receivable: string; payable: string }
-export interface TaskGroup { id: string; title: string; hint: string; owner: string; total: number; items: { id: string; title: string; party?: string | null; amount?: string | null }[] }
+export interface TaskGroup { id: string; title: string; hint: string; owner: string; total: number; items: TaskItem[] }
 export interface Adjustment {
   id: string; status: string; reason: string; requestedById: string; originalNetSalary: number; deltaNetSalary: number; proposedNetSalary: number;
   createdAt: string; employeeName?: string | null; periodName?: string | null; requesterName?: string | null;

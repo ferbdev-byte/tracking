@@ -6,6 +6,7 @@ import { history, type Actor } from "./workflow";
 import { resolveParty } from "./parties";
 import { requirePrivateAccess } from "./privacy";
 import { likelyCashTransfer } from "./cash";
+import { attachPaired } from "./receiptMatch";
 
 /**
  * M2: the accountant turns ONE verified bank line into ONE income/expense record, in ONE database transaction, with no separate approver
@@ -100,6 +101,8 @@ export async function createEntryFromLine(tx: DB, actor: Actor, lineId: string, 
   await tx.$executeRaw`INSERT INTO "AccountingBankHistory" ("id","organizationId","transactionId","actorId","action","detail") VALUES (${randomUUID()},${actor.organizationId},${line.id},${actor.id},'CREATE_ENTRY',${JSON.stringify({ entryId, movementId, kind: plan.kind, classification: line.classification })}::jsonb)`;
   await history(tx, actor, entryId, "BANK_MATCH", { transactionId: line.id, reference: line.reference, note: "Tạo từ chính giao dịch này" });
   await tx.$executeRaw`INSERT INTO "AuditLog" ("id","organizationId","actorUserId","action","resourceType","resourceId","metadata") VALUES (${randomUUID()},${actor.organizationId},${actor.id},'ACCOUNTING_BANK_CREATE_ENTRY','AccountingEntry',${entryId},${JSON.stringify({ role: actor.role, result: "SUCCESS", bankTransactionId: line.id, kind: plan.kind, amount: String(amount) })})`;
+  // Chụp hóa đơn (B116 GĐ1): receipt photos paired with this line on the phone become the new record's documents
+  await attachPaired(tx as Prisma.TransactionClient, actor, line.id, entryId);
   return { entryId, movementId, replay: false };
 }
 

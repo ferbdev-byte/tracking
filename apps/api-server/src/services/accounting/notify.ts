@@ -131,6 +131,40 @@ export async function afterAction(
 }
 
 /**
+ * Chụp hóa đơn (B116 GĐ1): an ACB line of money out that just arrived (proven by the bank's API and visible to the company)
+ * is pushed to the keeper of its account: "Vừa chi X đ · Bấm để chụp hóa đơn." The push opens the camera for that line.
+ * Only lines dated today or yesterday (a first catch-up of old history sends nothing), only labels that need a receipt, never
+ * personal money, only an active keeper. Runs after the lines are committed and never fails the caller.
+ */
+export async function afterSpend(
+  db: DB,
+  lineIds: string[],
+  deliver?: { push: Push; emit: Emit },
+) {
+  if (!lineIds.length) return 0;
+  try {
+    const rows = await db.$queryRaw<
+      { id: string; amount: string; keeperUserId: string }[]
+    >`SELECT b."id",b."amount"::text AS amount,a."keeperUserId"
+      FROM "AccountingBankTransaction" b
+      JOIN "AccountingAccount" a ON a."id"=b."accountId" AND a."organizationId"=b."organizationId"
+      JOIN "User" u ON u."id"=a."keeperUserId" AND u."organizationId"=a."organizationId" AND u."isActive"=TRUE
+      WHERE b."id"=ANY(${lineIds}::text[]) AND b."direction"='OUT'
+        AND b."visibility"='SHARED' AND b."isSandbox"=FALSE AND b."scope"='REAL' AND b."verification"='VERIFIED'
+        AND b."classification" IN ('UNCLASSIFIED','EXPENSE','PURCHASE','ADVANCE')
+        AND a."type"='BANK' AND a."bookTreatment"='COMPANY' AND a."isActive"=TRUE
+        AND b."date">=((NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date-1)`;
+    const d = deliver ?? defaults();
+    for (const r of rows)
+      await d.push(r.keeperUserId, `Vừa chi ${vnd(r.amount)}`, "Bấm để chụp hóa đơn.", { type: "ACCOUNTING_BANK_OUT", lineId: r.id, amount: r.amount });
+    return rows.length;
+  } catch (error) {
+    console.error("[accounting] Notify failed:", (error as Error)?.message);
+    return 0;
+  }
+}
+
+/**
  * Sau khi ghép một dòng sao kê ACB với khoản đã ghi: so số dư ACB in trên dòng với số dư sổ quỹ tại đúng khoản đó,
  * như cột "Lệch" của sổ quỹ. Không ai phải gõ số dư nữa. Sổ quỹ là sổ của một tài khoản, nên chỉ so khi công ty có
  * đúng một tài khoản ngân hàng đứng tên công ty (tránh báo nhầm). Chỉ báo khi lệch. Không bao giờ làm hỏng thao tác ghép.

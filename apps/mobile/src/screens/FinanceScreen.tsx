@@ -26,6 +26,7 @@ import { forget, peek, share } from '../api/cacheFirst';
 import { dayLabel } from '../api/salaryAdvance';
 import { getInboxFiles, groupDigits, InboxFile, loadUnsent, QUICK_TEXT, Unsent } from '../api/accountingEntry';
 import QuickLineCard from '../components/QuickLineCard';
+import { DESK_ONLY, taskAction } from '../accounting/taskActions';
 
 const c = theme.colors;
 type Me = { id: string | null; role: string | null };
@@ -103,20 +104,40 @@ export function MonthTiles({ cash, open }: { cash: CashRow[]; open: OpenFigures 
   );
 }
 
-export function TaskGroups({ groups }: { groups: TaskGroup[] }) {
-  if (!groups.length) return <Card><Text style={[s.strong, { color: c.successText }]}>Không có việc kế toán nào đang chờ.</Text></Card>;
+/**
+ * Việc cần làm (B116 GĐ1): the same list as the web's Việc của tôi, one button per job (taskAction picks the screen and the
+ * words). A job the phone has no screen for says it is done on the computer.
+ */
+export function TaskGroups({ groups, onGo }: { groups: TaskGroup[]; onGo?: (route: string, params?: object) => void }) {
+  if (!groups.length) return <Card><Text style={[s.jobTitle, { color: c.successText }]}>Không có việc kế toán nào đang chờ.</Text></Card>;
   return (
-    <Card padding="xs">
-      {groups.map((g, i) => (
-        <View key={g.id} style={[s.task, i > 0 && s.taskLine]} accessible accessibilityLabel={`${g.title}: ${g.total}`}>
-          <View style={s.count}><Text style={s.countText}>{g.total}</Text></View>
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={s.strong}>{g.title}</Text>
-            {g.items[0] ? <Text style={s.hint} numberOfLines={1}>Gần nhất: {g.items[0].title}{g.items[0].amount ? ` · ${vnd(g.items[0].amount, false)}` : ''}</Text> : null}
-          </View>
-        </View>
-      ))}
-    </Card>
+    <View style={s.gap}>
+      {groups.map(g => {
+        const desk = g.items.some(it => !taskAction(g.id, it));
+        return (
+          <Card key={g.id} padding="xs">
+            <View style={s.task} accessible accessibilityRole="header" accessibilityLabel={`${g.title}: ${g.total} việc`}>
+              <View style={s.count}><Text style={s.countText}>{g.total}</Text></View>
+              <Text style={[s.jobTitle, { flex: 1 }]}>{g.title}</Text>
+            </View>
+            {g.items.map(it => {
+              const a = taskAction(g.id, it);
+              const money = it.amount ? `${vnd(it.amount, false)} đ` : '';
+              return (
+                <View key={it.id} style={[s.job, s.taskLine]}>
+                  <Text style={s.jobTitle} numberOfLines={2}>{it.title}</Text>
+                  {money || it.party ? <Text style={s.jobText} numberOfLines={1}>{[money, it.party].filter(Boolean).join(' · ')}</Text> : null}
+                  {a ? <Button title={a.label} size="lg" variant="secondary" style={{ alignSelf: 'flex-start' }} onPress={() => onGo?.(a.route, a.params)}
+                    accessibilityLabel={`${a.label}: ${it.title}${money ? `, ${money}` : ''}`} /> : null}
+                </View>
+              );
+            })}
+            {g.total > g.items.length ? <Text style={[s.jobText, s.jobMore]}>Còn {g.total - g.items.length} việc cùng loại.</Text> : null}
+            {desk ? <Text style={[s.jobText, s.jobMore]}>{DESK_ONLY}</Text> : null}
+          </Card>
+        );
+      })}
+    </View>
   );
 }
 
@@ -384,9 +405,9 @@ export default function FinanceScreen({ navigation, route }: any) {
           {summary === null ? <Skeleton height={232} borderRadius={theme.radius.card} />
             : summary.ok ? <MonthTiles cash={summary.value.cash} open={summary.value.open} /> : <Text style={s.error}>Chưa tải được số liệu tháng.</Text>}
 
-          <Text style={s.section} accessibilityRole="header">Việc kế toán đang có</Text>
+          <Text style={s.section} accessibilityRole="header">Việc cần làm</Text>
           {tasks === null ? <Skeleton height={120} borderRadius={theme.radius.card} />
-            : tasks.ok ? <TaskGroups groups={tasks.value} /> : <Text style={s.error}>Chưa tải được việc kế toán.</Text>}
+            : tasks.ok ? <TaskGroups groups={tasks.value} onGo={go} /> : <Text style={s.error}>Chưa tải được việc kế toán.</Text>}
           <Text style={s.hint}>Đối soát sao kê, nhập Excel, sửa hồ sơ và báo cáo làm trên web Kế toán.</Text>
         </>}
       </ScrollView>
@@ -427,6 +448,11 @@ const s = StyleSheet.create({
   tileCell: { flex: 1 },
   task: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.s3, padding: theme.spacing.s3, minHeight: 56 },
   taskLine: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line },
+  // Việc cần làm (B116 GĐ1): 16 px and up, one button per job
+  job: { gap: theme.spacing.xs, padding: theme.spacing.s3 },
+  jobTitle: { ...theme.typography.h3, color: c.ink },
+  jobText: { ...theme.typography.bodyLg, color: c.inkMuted },
+  jobMore: { paddingHorizontal: theme.spacing.s3, paddingBottom: theme.spacing.s3 },
   count: { minWidth: 32, height: 32, borderRadius: theme.radius.pill, paddingHorizontal: 8, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center' },
   countText: { ...theme.typography.bodyStrong, color: c.ink, fontVariant: ['tabular-nums'] },
   sheetHint: { marginBottom: theme.spacing.sm },

@@ -340,7 +340,7 @@ export function normalizeWords(s: string) {
 export async function list(db: Reader, actor: Actor, which: "waiting" | "all") {
   if (!(await hasFiles(db))) return [];
   const waiting = which === "waiting" ? Prisma.sql` AND NOT EXISTS (SELECT 1 FROM "AccountingDocument" d WHERE d."fileId"=f."id" AND d."organizationId"=f."organizationId")` : Prisma.empty;
-  return db.$queryRaw<any[]>`SELECT f."id",f."name",f."mime",COALESCE(octet_length(f."content"),f."byteSize")::int AS size,f."source",f."createdAt",
+  return db.$queryRaw<any[]>`SELECT f."id",f."name",f."mime",COALESCE(octet_length(f."content"),f."byteSize")::int AS size,f."source",f."createdAt",f."bankTransactionId",
       COALESCE(NULLIF(TRIM(u."fullName"),''),u."username") AS "uploadedByName",
       COALESCE((SELECT json_agg(json_build_object('entryId',d."entryId",'title',e."title",'amount',e."amount"::text) ORDER BY d."createdAt")
         FROM "AccountingDocument" d JOIN "AccountingEntry" e ON e."id"=d."entryId" AND e."organizationId"=d."organizationId"
