@@ -1,15 +1,17 @@
 import { GoogleGenAI } from "@google/genai";
 import { AccountingError } from "./rules";
 export interface ScanResult {
-  kind: "TRANSFER_RECEIPT" | "BALANCE_ALERT" | "OTHER";
+  kind: "TRANSFER_RECEIPT" | "BALANCE_ALERT" | "INVOICE" | "OTHER";
   direction: "IN" | "OUT" | null;
   amount: string | null;
   date: string | null;
   reference: string | null;
   note: string | null;
   bankBalanceAfter: string | null;
+  /** B116 GĐ1: the seller's name printed on a purchase invoice (hóa đơn); null for the other kinds. */
+  seller: string | null;
 }
-const KINDS = ["TRANSFER_RECEIPT", "BALANCE_ALERT", "OTHER"] as const;
+const KINDS = ["TRANSFER_RECEIPT", "BALANCE_ALERT", "INVOICE", "OTHER"] as const;
 const nullable = { anyOf: [{ type: "string" }, { type: "null" }] };
 const SCHEMA = {
   type: "object",
@@ -21,18 +23,20 @@ const SCHEMA = {
     reference: nullable,
     note: nullable,
     bankBalanceAfter: nullable,
+    seller: nullable,
   },
-  required: ["kind", "direction", "amount", "date", "reference", "note", "bankBalanceAfter"],
+  required: ["kind", "direction", "amount", "date", "reference", "note", "bankBalanceAfter", "seller"],
   additionalProperties: false,
 };
-const PROMPT = `Ảnh là biên lai chuyển khoản hoặc tin nhắn/thông báo biến động số dư của ngân hàng Việt Nam (thường là ACB). Đọc và trả JSON:
-- kind: TRANSFER_RECEIPT nếu là biên lai/màn hình chuyển khoản thành công; BALANCE_ALERT nếu là tin nhắn/thông báo biến động số dư; OTHER nếu không phải hai loại trên.
+const PROMPT = `Ảnh là biên lai chuyển khoản, tin nhắn/thông báo biến động số dư của ngân hàng Việt Nam (thường là ACB), hoặc hóa đơn mua hàng. Đọc và trả JSON:
+- kind: TRANSFER_RECEIPT nếu là biên lai/màn hình chuyển khoản thành công; BALANCE_ALERT nếu là tin nhắn/thông báo biến động số dư; INVOICE nếu là hóa đơn, phiếu bán hàng, biên nhận của người bán; OTHER nếu không phải ba loại trên.
 - direction: IN nếu tiền vào tài khoản (nhận tiền, dấu +); OUT nếu tiền ra (chuyển đi, dấu -); null nếu không rõ.
-- amount: số tiền giao dịch, VND, chỉ gồm chữ số, không dấu, không phân cách (VD 1500000).
-- date: ngày giao dịch dạng YYYY-MM-DD.
-- reference: mã giao dịch / số tham chiếu / số bút toán, đúng như in trên ảnh.
+- amount: số tiền giao dịch (với hóa đơn: tổng tiền phải trả), VND, chỉ gồm chữ số, không dấu, không phân cách (VD 1500000).
+- date: ngày giao dịch (với hóa đơn: ngày in trên hóa đơn) dạng YYYY-MM-DD.
+- reference: mã giao dịch / số tham chiếu / số bút toán / số hóa đơn, đúng như in trên ảnh.
 - note: nội dung chuyển khoản / diễn giải.
 - bankBalanceAfter: số dư sau giao dịch, VND, chỉ chữ số (có dấu - nếu âm). Chỉ điền khi ảnh ghi rõ số dư sau giao dịch.
+- seller: tên người bán / cửa hàng in trên hóa đơn. Chỉ điền khi kind là INVOICE.
 Ô nào không thấy trên ảnh, bị che, mờ, hoặc bạn không chắc chắn từng chữ số thì để null. Không suy đoán, không tự tính.`;
 const EMPTY = {
   direction: null,
@@ -41,6 +45,7 @@ const EMPTY = {
   reference: null,
   note: null,
   bankBalanceAfter: null,
+  seller: null,
 };
 // Kiểm lại kết quả của mô hình: giá trị sai dạng thì để trống, không sửa hộ.
 export function parseScan(raw: unknown, today: string): ScanResult {
@@ -56,6 +61,7 @@ export function parseScan(raw: unknown, today: string): ScanResult {
     reference = str(r.reference),
     note = str(r.note),
     balance = str(r.bankBalanceAfter),
+    seller = str(r.seller),
     validDay =
       /^\d{4}-\d{2}-\d{2}$/.test(day) &&
       new Date(day + "T00:00:00Z").toISOString().startsWith(day) &&
@@ -72,6 +78,7 @@ export function parseScan(raw: unknown, today: string): ScanResult {
       kind === "BALANCE_ALERT" && /^-?(0|[1-9]\d{0,11})$/.test(balance)
         ? balance
         : null,
+    seller: kind === "INVOICE" && seller ? seller.slice(0, 200) : null,
   };
 }
 let client: GoogleGenAI | null = null;

@@ -256,7 +256,7 @@ const account = over => ({ id: 'acc-1', name: 'ACB Kế toán', bankName: 'ACB',
   const hub = render(h(Fin.default, { navigation: { navigate() {}, goBack() {} }, route: { name: 'FinanceTab' } }));
   for (const p of Object.values(Hub.HUB_PARTS)) { assert.ok(hub.includes(p.title), p.title); assert.ok(hub.includes(p.purpose), p.purpose); }
   for (const s of ['Ghi nhanh', 'aria-label="Ghi khoản: chọn chi, thu, ứng lương, ứng tiền công việc hoặc chụp chứng từ"', 'aria-label="Mở Biến động ACB"', 'aria-label="Ứng lương"', 'aria-label="Ứng tiền công việc"',
-    'Chứng từ còn thiếu', 'aria-label="Chụp và gắn chứng từ vào hồ sơ"', 'Điều chỉnh lương chờ', 'Số liệu tháng', 'Việc kế toán đang có']) assert.ok(hub.includes(s), s);
+    'Chứng từ còn thiếu', 'aria-label="Chụp và gắn chứng từ vào hồ sơ"', 'Điều chỉnh lương chờ', 'Số liệu tháng', 'Việc cần làm']) assert.ok(hub.includes(s), s);
   const order2 = ['Biến động ACB', 'Thu chi', 'Ứng và công nợ', 'Giấy tờ'].map(t => hub.indexOf(t));
   assert.deepEqual([...order2].sort((a, b) => a - b), order2, 'the parts in order: bank, cash, advances, papers');
   const finSrc = fs.readFileSync(src('screens/FinanceScreen.tsx'), 'utf8');

@@ -3,6 +3,7 @@ import { Prisma, PrismaClient } from "@prisma/client";
 import { adapterFor, bankHttp, NormalizedTxn, sameBank } from "./providers";
 import { decryptSecret, accountHash } from "./secrets";
 import { classifyNewLines } from "../accounting/bankRules";
+import { afterSpend } from "../accounting/notify";
 import type { Actor } from "../accounting/workflow";
 
 /**
@@ -127,6 +128,7 @@ export async function processInbox(db: PrismaClient, opts: { limit?: number; now
     ? await db.$queryRaw<{ id: string }[]>`SELECT "id" FROM "BankWebhookInbox" WHERE "status"='RECEIVED' AND "nextAttemptAt"<=${now} ORDER BY "receivedAt" LIMIT ${limit}`
     : await db.$queryRaw<{ id: string }[]>`SELECT "id" FROM "BankWebhookInbox" WHERE "status"='RECEIVED' AND "nextAttemptAt"<=NOW() ORDER BY "receivedAt" LIMIT ${limit}`;
   const out = { processed: 0, duplicate: 0, conflict: 0, rejected: 0, retried: 0, failed: 0 };
+  const fresh: string[] = [];
   for (const { id } of ids) {
     try {
       const result = await db.$transaction(async (tx) => {
@@ -137,6 +139,7 @@ export async function processInbox(db: PrismaClient, opts: { limit?: number; now
         return r;
       });
       if (!result) continue;
+      if (result.status === "PROCESSED" && result.transactionId) fresh.push(result.transactionId);
       if (result.status === "PROCESSED") out.processed++;
       else if (result.status === "DUPLICATE") out.duplicate++;
       else if (result.status === "CONFLICT") out.conflict++;
@@ -152,6 +155,8 @@ export async function processInbox(db: PrismaClient, opts: { limit?: number; now
       } else out.retried++;
     }
   }
+  // Chụp hóa đơn (B116 GĐ1): money out that is already proven (polled lines) is pushed to the account's keeper, after commit
+  await afterSpend(db, fresh);
   return out;
 }
 
@@ -275,9 +280,11 @@ export async function verifyPending(db: PrismaClient, connectionId: string, opts
     await new Promise((r) => setTimeout(r, 400)); // 3 requests/second at most
   }
   let verified = 0, mismatched = 0;
+  const proven: string[] = [];
   for (const line of lines) {
     const hit = facts.map((f) => ({ f, r: sameFact(line, f, c) })).find((x) => x.r.ok);
     if (hit && !hit.f.suspectedTest) {
+      const before = verified;
       verified += await db.$transaction(async (tx) => {
         // the provider's UUID is recorded as PROOF; it is not (and never was) the webhook's numeric id
         const done = await tx.$executeRaw`UPDATE "AccountingBankTransaction" SET "verification"='VERIFIED',"isSandbox"=FALSE,"apiTxnId"=${hit.f.providerTxnId} WHERE "id"=${line.id} AND "verification"='UNVERIFIED'`;
@@ -286,8 +293,11 @@ export async function verifyPending(db: PrismaClient, connectionId: string, opts
           await classifyNewLines(tx, { id: c.grantedBy ?? c.createdBy, organizationId: c.organizationId, role: "SUPER_ADMIN" } as Actor, c.accountId, [line.id], "provider");
         return done;
       });
+      if (verified > before) proven.push(line.id);
     } else mismatched++;
   }
+  // a webhook line becomes real only here: its "Vừa chi" push goes now (after commit), never for an unproven line
+  await afterSpend(db, proven);
   return { checked: lines.length, verified, mismatched };
 }
 

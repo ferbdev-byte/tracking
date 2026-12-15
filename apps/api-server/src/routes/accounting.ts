@@ -31,6 +31,7 @@ import { maskBankRow, seesPrivateDetail } from "../services/accounting/privacy";
 import * as cashbook from "../services/accounting/cashbook";
 import { afterAction, afterMatch } from "../services/accounting/notify";
 import { scanEnabled, scanReceipt } from "../services/accounting/receiptScan";
+import * as receiptMatch from "../services/accounting/receiptMatch";
 import { logUnexpected } from "../utils/safeErrorLog";
 import * as salaryAdvance from "../services/accounting/salaryAdvance";
 import * as entryImport from "../services/accounting/entryImport";
@@ -832,6 +833,14 @@ router.get("/files/:id", safe(async (req, res) => {
   return res.send(f.content);
 }));
 router.post("/files/:id/link", safe(async (req, res) => res.json(await prisma.$transaction((tx) => files.link(tx, actor(req), req.params.id, req.body)))));
+// Chụp hóa đơn (B116 GĐ1): read one inbox photo and find the ACB lines it could pay for; the lines for a typed amount; pair a
+// photo with one line ("Đúng, lưu"). Unpaired photos stay in the inbox ("Chờ ghép"). Nothing here records money.
+router.post("/files/:id/scan", documentLimiter, safe(async (req, res) => {
+  if (!scanEnabled()) throw new AccountingError("Chưa bật đọc ảnh chứng từ.", 503);
+  return res.json(serialize(await receiptMatch.scanFile(prisma, actor(req), req.params.id, scanReceipt)));
+}));
+router.get("/receipt-matches", safe(async (req, res) => res.json({ data: serialize(await receiptMatch.candidates(prisma, actor(req), { amount: req.query.amount, date: req.query.date })) })));
+router.post("/files/:id/pair", safe(async (req, res) => res.json(await prisma.$transaction((tx) => receiptMatch.pair(tx, actor(req), req.params.id, req.body)))));
 router.post(
   "/entries/:id/documents",
   documentLimiter,
