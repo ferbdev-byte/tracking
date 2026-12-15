@@ -14,6 +14,7 @@ import {
   text,
   date,
 } from "../services/accounting/rules";
+import { requireKeeperOrOwner } from "../services/accounting/keeper";
 import * as bank from "../services/accounting/bank";
 import * as statements from "../services/accounting/bankStatements";
 import * as workflow from "../services/accounting/workflow";
@@ -86,7 +87,20 @@ export function requireAccountingOwner(req: AuthorizedRequest, res: Response, ne
  * Người giữ tài khoản (07/11/2026): besides reading (GET /bank), an ACCOUNTANT may work the movements of the bank account they
  * keep — the feed, one-press confirm, labelling, a rule, a record from a line. Each service checks the keeper on every line.
  */
-const KEEPER_ROUTES: Array<[string, RegExp]> = [["POST", /^\/classify$/], ["POST", /^\/rules$/], ["POST", /^\/[^/]+\/create-entry$/], ["POST", /^\/[^/]+\/confirm$/]];
+// B116 GĐ1: the keeper also imports the ACB file of the account they keep and matches / unmatches its lines (the owner sees it all
+// in the audit log). Each handler or service below checks the account of the file or the line against the keeper.
+const KEEPER_ROUTES: Array<[string, RegExp]> = [["POST", /^\/classify$/], ["POST", /^\/rules$/], ["POST", /^\/[^/]+\/create-entry$/], ["POST", /^\/[^/]+\/confirm$/],
+  ["POST", /^\/import\/preview$/], ["POST", /^\/import$/], ["GET", /^\/imports$/], ["GET", /^\/[^/]+\/candidates$/], ["POST", /^\/[^/]+\/match$/], ["POST", /^\/[^/]+\/unmatch$/]];
+type AuthUser = NonNullable<AuthorizedRequest["authUser"]>;
+/** Outside the SUPER_ADMIN, only the keeper of the line's account works the line. */
+async function requireLineKeeper(db: Pick<Prisma.TransactionClient, "$queryRaw">, user: AuthUser, lineId: unknown) {
+  if (isAccountingOwner(user.role)) return;
+  const line = (await db.$queryRaw<any[]>`SELECT "accountId" FROM "AccountingBankTransaction" WHERE "id"=${uuid(lineId)} AND "organizationId"=${user.organizationId}`)[0];
+  await requireKeeperOrOwner(db, user, line?.accountId);
+}
+/** A manual match or unmatch goes to the audit log the owner reads (Nhật ký), with who did it. No amount, no content. */
+const auditBank = (tx: Prisma.TransactionClient, user: AuthUser, action: "ACCOUNTING_BANK_MATCH" | "ACCOUNTING_BANK_UNMATCH", lineId: string, movementId: unknown) =>
+  tx.$executeRaw`INSERT INTO "AuditLog" ("id","organizationId","actorUserId","action","resourceType","resourceId","metadata") VALUES (${randomUUID()},${user.organizationId},${user.id},${action},'AccountingBankTransaction',${lineId},${JSON.stringify({ role: user.role, result: "SUCCESS", movementId: movementId ? String(movementId) : null })})`;
 router.use("/bank", (req, res, next) => {
   // the read-only list, and the feed (empty for an accountant who keeps no account)
   if (req.method === "GET" && (req.path === "/" || req.path === "/feed")) return next();
@@ -1047,7 +1061,12 @@ router.post("/bank/import",safe(async(req,res)=>{
  if(n>0)throw new AccountingError("Chọn tài khoản ngân hàng đã khai báo để nhập sao kê.",400,{code:"ACCOUNT_REQUIRED"});
  return res.status(201).json(await prisma.$transaction(tx=>bank.importStatement(tx,user,req.body),{timeout:30000}));
 }));
-router.get("/bank/imports",safe(async(req,res)=>res.json({data:await statements.listImports(prisma,actor(req).organizationId,typeof req.query.accountId==="string"&&req.query.accountId?req.query.accountId:undefined)})));
+router.get("/bank/imports",safe(async(req,res)=>{
+ const accountId=typeof req.query.accountId==="string"&&req.query.accountId?req.query.accountId:undefined;
+ // the keeper sees the import log of the account they keep only
+ if(!isAccountingOwner(actor(req).role))await requireKeeperOrOwner(prisma,actor(req),accountId?uuid(accountId):null);
+ return res.json({data:await statements.listImports(prisma,actor(req).organizationId,accountId)});
+}));
 router.post("/bank/classify",safe(async(req,res)=>res.json(await prisma.$transaction(tx=>statements.classify(tx,actor(req),req.body)))));
 router.get("/bank/worklist",safe(async(req,res)=>res.json(await cofounder.worklist(prisma,actor(req).organizationId,{accountId:req.query.accountId?uuid(req.query.accountId):null,role:actor(req).role}))));
 /* Làm lại Kế toán, đợt 3: "Ghép chắc chắn" — the sure pairs (read only), and matching only the pairs the person confirms. */
@@ -1060,7 +1079,7 @@ router.post("/bank/rules/:id/disable",safe(async(req,res)=>res.json(await prisma
 router.get("/bank/feed",safe(async(req,res)=>res.json(serialize(await bankFeed.feed(prisma,actor(req),{accountId:typeof req.query.accountId==="string"&&req.query.accountId?req.query.accountId:null})))));
 router.post("/bank/:id/confirm",safe(async(req,res)=>res.json(await prisma.$transaction(tx=>bankFeed.confirm(tx,actor(req),req.params.id,req.body),{timeout:30000}))));
 router.post("/bank/:id/create-entry",safe(async(req,res)=>res.status(201).json(await prisma.$transaction(tx=>posting.createEntryFromLine(tx,actor(req),req.params.id,req.body)))));
-router.get("/bank/:id/candidates",safe(async(req,res)=>res.json(serialize(await posting.candidatesFor(prisma,actor(req).organizationId,req.params.id,actor(req).role)))));
-router.post("/bank/:id/match",safe(async(req,res)=>{const result=await prisma.$transaction(tx=>bank.matchMovement(tx,actor(req),req.params.id,req.body));void afterMatch(prisma,actor(req),String(req.params.id));return res.json(result);}));
-router.post("/bank/:id/unmatch",safe(async(req,res)=>res.json(await prisma.$transaction(tx=>bank.unmatchMovement(tx,actor(req),req.params.id,req.body)))));
+router.get("/bank/:id/candidates",safe(async(req,res)=>{await requireLineKeeper(prisma,actor(req),req.params.id);return res.json(serialize(await posting.candidatesFor(prisma,actor(req).organizationId,req.params.id,actor(req).role)));}));
+router.post("/bank/:id/match",safe(async(req,res)=>{const user=actor(req);const result=await prisma.$transaction(async tx=>{await requireLineKeeper(tx,user,req.params.id);const r=await bank.matchMovement(tx,user,req.params.id,req.body);await auditBank(tx,user,"ACCOUNTING_BANK_MATCH",String(req.params.id),req.body?.movementId);return r;});void afterMatch(prisma,user,String(req.params.id));return res.json(result);}));
+router.post("/bank/:id/unmatch",safe(async(req,res)=>{const user=actor(req);return res.json(await prisma.$transaction(async tx=>{await requireLineKeeper(tx,user,req.params.id);const before=(await tx.$queryRaw<any[]>`SELECT "movementId" FROM "AccountingBankTransaction" WHERE "id"=${uuid(req.params.id)} AND "organizationId"=${user.organizationId}`)[0];const r=await bank.unmatchMovement(tx,user,req.params.id,req.body);await auditBank(tx,user,"ACCOUNTING_BANK_UNMATCH",String(req.params.id),before?.movementId);return r;}));}));
 export default router;

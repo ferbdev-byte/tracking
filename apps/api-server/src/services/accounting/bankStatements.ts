@@ -82,10 +82,13 @@ function withReference(p: ReturnType<typeof parseRow>, accountId: string, ordina
 
 async function loadAccount(db: DB, actor: Actor, accountId: unknown) {
   const id = uuid(accountId);
-  const rows = await db.$queryRaw<any[]>`SELECT "id","name","type","isActive","holderType" FROM "AccountingAccount" WHERE "id"=${id} AND "organizationId"=${actor.organizationId}`;
+  const rows = await db.$queryRaw<any[]>`SELECT "id","name","type","isActive","holderType","bookTreatment","keeperUserId" FROM "AccountingAccount" WHERE "id"=${id} AND "organizationId"=${actor.organizationId}`;
   if (!rows.length) throw new AccountingError("Không tìm thấy tài khoản trong danh mục.", 404);
+  // B116 GĐ1: outside the SUPER_ADMIN, only the keeper imports, and only the account they keep (its lines are no secret to them).
+  const keeper = isKeptBy(rows[0], actor.id);
+  if (!seesPrivateDetail(actor.role) && !keeper) throw keeperError();
   // Privacy: comparing a file with the stored lines of a personal account (new / duplicate / conflict) would confirm guessed private content.
-  if (rows[0].holderType === "PERSONAL" && !seesPrivateDetail(actor.role))
+  if (rows[0].holderType === "PERSONAL" && !seesPrivateDetail(actor.role) && !keeper)
     throw new AccountingError("Sao kê tài khoản cá nhân do SUPER_ADMIN nhập (để giữ kín các giao dịch riêng).", 403, { code: "PRIVATE_ACCOUNT_OWNER_ONLY" });
   if (!rows[0].isActive) throw new AccountingError("Tài khoản này đã ngừng dùng. Bật lại trước khi nhập sao kê.", 409);
   if (rows[0].type !== "BANK") throw new AccountingError("Quỹ tiền mặt không có sao kê ngân hàng.", 400);

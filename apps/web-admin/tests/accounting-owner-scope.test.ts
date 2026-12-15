@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { dayChecks, monthChecks, type Tasks, type TaskGroup } from "../src/components/accounting/myWorkLogic";
 import { firstSteps } from "../src/components/accounting/overviewLogic";
 import { ACCOUNTING_TABS, tabsFor, pagesFor, tabOf } from "../src/components/accounting/accountingTabs";
+import { keptAccountIds } from "../src/components/accounting/companyMoneyLogic";
 
 let passed = 0;
 const test = (name: string, fn: () => void) => { fn(); passed++; console.log(`PASS: ${name}`); };
@@ -79,15 +80,15 @@ test("recording a payment or a refund: the accountant's form never asks for the 
   assert.ok(/if \(!isAccountingOwner\(role\)\)\s*return \(\s*<p className="acct-caption"[^>]*>\s*Không bắt buộc\. Chủ công ty dùng số này để đối chiếu với sổ quỹ\./.test(w), "the accountant sees a neutral hint, not 'chưa tải được số dư'");
 });
 
-test("the statement list is read-only for the accountant: no import, no label change, no match, no selection, no balance column (owner 06/11/2026)", () => {
+test("the statement list is read-only for the accountant, except the keeper of an account: import and match there only (owner 06/11/2026, B116 GĐ1)", () => {
   const b = src("components/accounting/BankReconciliation.tsx");
   assert.ok(b.includes("const readOnly=!isAccountingOwner(useClientRole());"), "read-only until the role is known to be SUPER_ADMIN");
-  assert.ok(b.includes('{!readOnly&&<><button type="button" className={primaryStyle} onClick={openImport}>Nhập sao kê</button>'), "no import button");
-  assert.ok(b.includes("<Drawer open={importOpen&&!readOnly}"), "the import drawer never opens (not even from #nhap-sao-ke)");
+  assert.ok(b.includes('{(!readOnly||keeper)&&<><button type="button" className={primaryStyle} onClick={openImport}>Nhập sao kê</button>'), "import button for the owner and the keeper only");
+  assert.ok(b.includes("<Drawer open={importOpen&&(!readOnly||keeper)}"), "the import drawer never opens for a non-keeper (not even from #nhap-sao-ke)");
   assert.ok(b.includes("{!readOnly&&picked.length>0&&"), "no bulk labelling");
   assert.ok(b.includes('readOnly?<span>{labelOf(r.classification||"UNCLASSIFIED")}</span>:<select'), "the label is text, not a select");
   assert.ok(b.includes("{!readOnly&&<td className=\"acct-td-num\">{r.balanceAfter!=null?money(r.balanceAfter):\"\"}</td>}"), "no balance column");
-  assert.ok(b.includes("{!readOnly&&<td><button type=\"button\" disabled={busy}"), "no match / unmatch button");
+  assert.ok(b.includes("{(!readOnly||keeper)&&<td>{canWork(r)&&<button type=\"button\" disabled={busy}"), "match / unmatch only on lines the person may work");
   assert.ok(b.includes('{!readOnly&&<Link href="/accounting/worklist"'), "no link to the work list");
   assert.ok(b.includes("Giao dịch cá nhân không có trong danh sách và các tổng này."));
   // no "Sao kê cần xử lý" / "Nhập sao kê & đối soát" sub-tabs for the accountant: they live under the owner-only Tiền công ty
