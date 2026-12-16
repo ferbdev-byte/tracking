@@ -365,7 +365,7 @@ const notFound = () => { const e = new Error('404'); e.response = { status: 404,
   assert.match(qeSrc, /await dropUnsent\(ids\.entryId\)/);
   assert.match(fs.readFileSync(src('screens/FinanceScreen.tsx'), 'utf8'), /go\('QuickEntry', \{ kind: u\.form\.kind, resume: u\.ids\.entryId \}\)/);
   const docSrc = fs.readFileSync(src('screens/DocumentsScreen.tsx'), 'utf8');
-  for (const s of ['Lưu chờ gắn sau', 'Hoặc chọn chứng từ đã lưu chờ gắn', 'Gắn vào hồ sơ', 'chưa sao lưu offline']) assert.ok(docSrc.includes(s), s);
+  for (const s of ['Lưu chờ gắn sau', 'Hoặc chọn chứng từ đã lưu chờ gắn', 'Gắn vào hồ sơ', 'chưa có bản sao trên máy']) assert.ok(docSrc.includes(s), s);
   assert.match(render(h(Detail.DocRow, { doc: { id: 'x', name: 'bang-ke.xlsx', mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', createdAt: '2026-11-06T02:00:00Z' } })), /Excel · mở trên web/);
   ok('screens: lost connection keeps the entry and "Gửi tiếp" resumes it; inbox files can be chosen and linked; Excel/Word named');
 

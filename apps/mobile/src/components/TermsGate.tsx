@@ -76,7 +76,7 @@ export default function TermsGate({ children }: { children: React.ReactNode }) {
     <ScrollView contentContainerStyle={s.content}>
       <View style={s.card}>
         <View style={s.head}>
-          <View style={s.brand}><ShieldCheck color={theme.colors.navy} size={20} /><Text style={s.eyebrow}>FieldPulse · Quyền riêng tư</Text></View>
+          <View style={s.brand}><ShieldCheck color={theme.colors.navy} size={20} /><Text style={s.eyebrow}>BLS HUB · Quyền riêng tư</Text></View>
           <Text accessibilityRole="header" style={s.title}>Minh bạch trước.{'\n'}Đồng hành sau.</Text>
           <Text style={s.intro}>Điều khoản sử dụng & thông báo xử lý dữ liệu cá nhân. Vui lòng đọc trước khi tiếp tục.</Text>
         </View>
@@ -97,7 +97,7 @@ export default function TermsGate({ children }: { children: React.ReactNode }) {
         </View>}
         <View style={s.block}>
           <Pressable accessibilityRole="button" disabled={busy} onPress={() => void logout()} style={[s.button, s.danger]}><Text style={s.dangerText}>Không đồng ý · Đăng xuất</Text></Pressable>
-          <Text style={s.note}>Khi chưa đồng ý: chấm công, GPS, đồng bộ, heartbeat và thông báo đẩy đều chưa chạy.</Text>
+          <Text style={s.note}>Khi chưa đồng ý: chấm công, GPS, đồng bộ, tín hiệu báo máy còn chạy và thông báo đẩy đều chưa chạy.</Text>
         </View>
       </View>
     </ScrollView>

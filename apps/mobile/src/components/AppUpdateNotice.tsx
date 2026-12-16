@@ -10,7 +10,7 @@ import { markInAppReload } from '../services/TokenStorage';
 const CHECK_UPDATE = 'fieldpulse:check-update';
 type Mode = 'checking' | 'downloading' | 'ready' | 'current' | 'error' | 'unavailable' | 'installing';
 const copy: Record<Mode, [string, string]> = {
-  checking: ['Đang kiểm tra bản mới', 'Chờ một chút, FieldPulse đang tìm bản cập nhật phù hợp.'],
+  checking: ['Đang kiểm tra bản mới', 'Chờ một chút, app đang tìm bản cập nhật phù hợp.'],
   downloading: ['Đang tải bản cập nhật', 'Bạn có thể đóng bảng này và tiếp tục sử dụng ứng dụng.'],
   ready: ['Bản mới đã sẵn sàng', 'Khởi động lại ứng dụng để áp dụng các cải tiến mới.'],
   current: ['Đã kiểm tra xong', 'Chưa có bản cập nhật mới cho phiên bản bạn đang dùng.'],

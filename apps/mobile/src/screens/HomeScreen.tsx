@@ -1,6 +1,6 @@
 import HomeDashboard, { FinanceToday, TeamToday, Todo } from '../components/home/HomeDashboard';
 import { sendKept } from '../accounting/receiptFlow';
-import { homeCards, teamRoute } from '../navigation/roleGroups';
+import { DIRECTORY_ROLES, homeCards, teamRoute } from '../navigation/roleGroups';
 import { FINANCE_ROLES, getAccountingTasks, getMissingDocuments, getPendingAdjustments, hubKey, openTaskCount, prefetchHub } from '../api/finance';
 import { share } from '../api/cacheFirst';
 import React, { useState, useEffect, useCallback, useRef } from "react";
@@ -393,7 +393,7 @@ export default function HomeScreen({ navigation }: any) {
         <HomeDashboard ownerId={profile?.id} name={profile?.fullName || profile?.username || 'Bạn'} avatarUrl={profile?.avatarUrl}
           status={shiftStatus} elapsed={elapsedTime} online={isOnline} pending={queueCount} locationPermission={hasLocationPerm} loading={isLoading && !profile}
           canStart={canStartAttendance(now, profile?.role || '')}
-          salaryUnread={hasUnreadSalary} payrollUnread={hasUnreadPayroll} showStaff={profile?.role !== 'EMPLOYEE'}
+          salaryUnread={hasUnreadSalary} payrollUnread={hasUnreadPayroll} showStaff={DIRECTORY_ROLES.includes(String(profile?.role || '').toUpperCase())}
           notices={notices} noticeError={noticeError} onRetryNotices={checkPayrollAlerts}
           todos={todos} todoError={todoError} onRetryTodos={loadTodos}
           now={now} unreadCount={unreadCount} shiftStart={shiftStart} breakMinutes={breakMinutes} overtimeStart={overtimeStart}

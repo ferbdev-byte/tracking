@@ -138,7 +138,7 @@ export default function DiagnosticModal({ visible, onClose }: DiagnosticModalPro
 
   const handleClear = () => {
     if (!getDeveloperAccess()) return;
-    Alert.alert('Xóa nhật ký chẩn đoán', 'Bạn có chắc chắn muốn xóa toàn bộ log chẩn đoán?', [
+    Alert.alert('Xóa nhật ký chẩn đoán', 'Bạn có chắc chắn muốn xóa toàn bộ nhật ký chẩn đoán?', [
       { text: 'Hủy', style: 'cancel' },
       {
         text: 'Xóa',
@@ -239,7 +239,7 @@ export default function DiagnosticModal({ visible, onClose }: DiagnosticModalPro
               <View style={styles.logTerminal}>
                 <ScrollView nestedScrollEnabled style={styles.logScroll} contentContainerStyle={styles.logContent} accessibilityLabel="Nhật ký kỹ thuật, cuộn để xem thêm">
                 {logs.length === 0 ? (
-                  <Text style={styles.emptyLogText}>Chưa có log nào được ghi nhận.</Text>
+                  <Text style={styles.emptyLogText}>Chưa có dòng nhật ký nào.</Text>
                 ) : (
                   logs.slice(-50).map((log, index) => (
                     <Text key={index} selectable style={styles.logLine}>
@@ -254,9 +254,9 @@ export default function DiagnosticModal({ visible, onClose }: DiagnosticModalPro
 
             <View style={styles.footer}>
               <Button title="Sao chép / Chia sẻ" onPress={handleCopy} style={{ flex: 1 }} />
-              <Button variant="danger" title="Xóa log" onPress={handleClear} style={{ flex: 1 }} />
+              <Button variant="danger" title="Xóa nhật ký" onPress={handleClear} style={{ flex: 1 }} />
             </View>
-            <Text style={styles.textMuted}>Báo cáo không chứa tọa độ và không chứa log thô. Mất quyền giữa chừng thì chặn chia sẻ. Log tự xoá khi đăng nhập / đăng xuất.</Text>
+            <Text style={styles.textMuted}>Báo cáo không chứa tọa độ và không chứa nhật ký thô. Mất quyền giữa chừng thì chặn chia sẻ. Nhật ký tự xoá khi đăng nhập / đăng xuất.</Text>
           </>}
         </ScrollView>
       </SafeAreaView>
