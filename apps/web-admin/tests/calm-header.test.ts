@@ -89,15 +89,15 @@ assert.equal(getRoleAvatarTone('ADMIN'), 'default');
 assert.equal(getRoleAvatarTone('ACCOUNTANT'), 'default');
 console.log('✓ 4. Nút Menu tài khoản: aria-haspopup/aria-expanded; màu avatar theo vai trò');
 
-// 5. Menu 4 mục đúng nhãn + thứ tự (SH-058…061)
+// 5. Menu 5 mục (thêm Mã hai lớp, B116 GĐ3) đúng nhãn + thứ tự (SH-058…061)
 const menuHtml = renderToStaticMarkup(React.createElement(CalmAccountMenu, { open: true, onSelect: () => {} }));
 assert.ok(menuHtml.includes('role="menu"'));
-assert.equal(count(menuHtml, 'role="menuitem"'), 4);
+assert.equal(count(menuHtml, 'role="menuitem"'), 5);
 const labels = Array.from(menuHtml.matchAll(/role="menuitem"[^>]*>(?:<svg[^]*?<\/svg>)?([^<]+)</g)).map((m) => m[1].trim().replace(/&amp;/g, '&'));
-assert.deepEqual(labels, ['Cài đặt hệ thống', 'Hỗ trợ & Tài liệu', 'Thiết bị & phiên đăng nhập', 'Đăng xuất']);
-assert.deepEqual(ACCOUNT_MENU_ITEMS.map((i: { action: string }) => i.action), ['settings', 'support', 'sessions', 'logout']);
+assert.deepEqual(labels, ['Cài đặt hệ thống', 'Hỗ trợ & Tài liệu', 'Thiết bị & phiên đăng nhập', 'Mã hai lớp khi đăng nhập', 'Đăng xuất']);
+assert.deepEqual(ACCOUNT_MENU_ITEMS.map((i: { action: string }) => i.action), ['settings', 'support', 'sessions', 'twofactor', 'logout']);
 assert.equal(renderToStaticMarkup(React.createElement(CalmAccountMenu, { open: false, onSelect: () => {} })), '', 'đóng → không render');
-console.log('✓ 5. Menu tài khoản 4 mục đúng nhãn/thứ tự, không render khi đóng');
+console.log('✓ 5. Menu tài khoản 5 mục đúng nhãn/thứ tự, không render khi đóng');
 
 // 6. Hợp đồng hành vi (chuỗi là hành vi được ma trận khoá): logout thu hồi phiên server, sự kiện mở palette, Esc + click ngoài
 const src = fs.readFileSync(path.resolve(__dirname, '../src/components/calm/CalmHeader.tsx'), 'utf-8');

@@ -379,16 +379,14 @@ export function SettingsModalView({
             {/* TAB: SECURITY */}
             {activeTab === 'security' && (
               <>
-                {/* 2FA: Disabled with Coming Soon */}
-                <div className="calm-dlg-row calm-dlg-row--disabled">
+                {/* B116 GĐ3: mã hai lớp do mỗi người tự bật; không có công tắc bật hộ */}
+                <div className="calm-dlg-row">
                   <div className="calm-dlg-row-main">
-                    <div className="calm-dlg-row-title" id="settings-2fa-label">Bắt buộc Xác thực 2 Lớp (2FA)</div>
+                    <div className="calm-dlg-row-title" id="settings-2fa-label">Mã hai lớp (ứng dụng xác thực)</div>
                     <div className="calm-dlg-row-desc">
-                      Xác thực qua ứng dụng Authenticator (TOTP). Tính năng đang phát triển và chưa kích hoạt để tránh khóa nhầm tài khoản.
+                      Mỗi người tự bật ở menu tài khoản › Mã hai lớp khi đăng nhập. Không ai bị bật hộ. Quản trị cao nhất và Kế toán đã bật thì không tắt được; chưa bật thì được nhắc.
                     </div>
                   </div>
-                  <span className="calm-dlg-chip calm-dlg-chip--mute">Sắp ra mắt</span>
-                  <button type="button" role="switch" aria-checked={false} disabled aria-labelledby="settings-2fa-label" className="calm-dlg-switch" />
                 </div>
 
                 {/* B116 GĐ3: the disabled "Đăng xuất hàng loạt" row is hidden: sessions are revoked one by one below. */}

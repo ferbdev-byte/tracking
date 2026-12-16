@@ -1,3 +1,4 @@
+import { getTwoFactor, setupTwoFactor, enableTwoFactor, disableTwoFactor, renewRecoveryCodes, resetTwoFactor } from '../controllers/twoFactor';
 import accountingRouter from './accounting';
 import bankIntegrationRouter from './bankIntegration';
 import websiteRouter from './website';
@@ -101,6 +102,15 @@ router.post('/auth/me/avatar', avatarUpload.single('avatar'), uploadMyAvatar);
 router.post('/auth/me/push-token', savePushToken);
 router.delete('/auth/me/push-token', removePushToken);
 router.post('/auth/password/change', changePassword);
+// B116 GĐ3: mã hai lớp. Mỗi người tự bật; giới hạn lượt thử như đăng nhập.
+const twoFactorLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 20, standardHeaders: true, legacyHeaders: false,
+  message: { error: 'Thử quá nhiều lần. Đợi 15 phút rồi thử lại.' } });
+router.get('/auth/2fa', getTwoFactor);
+router.post('/auth/2fa/setup', twoFactorLimiter, setupTwoFactor);
+router.post('/auth/2fa/enable', twoFactorLimiter, enableTwoFactor);
+router.post('/auth/2fa/disable', twoFactorLimiter, disableTwoFactor);
+router.post('/auth/2fa/recovery', twoFactorLimiter, renewRecoveryCodes);
+router.post('/auth/2fa/reset/:userId', twoFactorLimiter, resetTwoFactor);
 
 router.get('/files/checkins/:checkinId/url', getCheckinUrl);
 

@@ -82,9 +82,9 @@ html = renderSettings({ activeTab: 'notifications' });
 assert.ok(html.includes('Push Notifications (Expo Mobile)') && html.includes('>Tự động<') && html.includes('Theo quyền thiết bị'));
 assert.ok(!html.includes('Email Báo Cáo Tuần'), 'B116 GĐ3: no switch for a weekly email the server never sends');
 html = renderSettings({ activeTab: 'security' });
-assert.ok(html.includes('Bắt buộc Xác thực 2 Lớp (2FA)') && html.includes('Thu hồi từng phiên'));
+assert.ok(html.includes('Mã hai lớp (ứng dụng xác thực)') && !html.includes('Bắt buộc Xác thực 2 Lớp (2FA)') && html.includes('Thu hồi từng phiên'));
 assert.ok(!html.includes('Đăng xuất hàng loạt') && !html.includes('JWT không trạng thái'), 'B116 GĐ3: the disabled force-logout row (wrong since sessions exist) is hidden');
-console.log('✓ 1c. Tab Bản đồ (switch geofence), Thông báo (placeholder), Bảo mật (2FA / Force logout vô hiệu)');
+console.log('✓ 1c. Tab Bản đồ (switch geofence), Thông báo, Bảo mật (mã hai lớp tự bật, thu hồi từng phiên)');
 
 const settingsSrc = src('components/SettingsModal.tsx');
 assert.ok(settingsSrc.includes('/api/v1/admin/settings`)') && settingsSrc.includes("method: 'PUT'") && settingsSrc.includes('body: JSON.stringify(settings)'), 'GET/PUT /admin/settings toàn bộ object');

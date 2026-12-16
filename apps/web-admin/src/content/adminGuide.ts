@@ -554,7 +554,7 @@ export const ADMIN_GUIDE_DATA: GuideChapter[] = [
             ['Bật cảnh báo Geofence Real-time (Bản đồ)', 'Hoạt động', 'Bật thì trang báo (chuông, bản đồ) khi nhân viên đang trong ca ra khỏi mọi vùng đã vẽ. Tắt thì không báo.'],
             ['Provider Bản đồ (Bản đồ)', 'Cố định', 'Mặc định hiển thị bản đồ kết hợp ảnh vệ tinh, chưa có tùy chọn chuyển đổi nhà cung cấp bản đồ khác.'],
             ['Thông báo đẩy di động (Thông báo)', 'Hoạt động', 'Gửi thông báo đẩy trực tiếp đến thiết bị di động của nhân viên khi có thông báo mới.'],
-            ['Xác thực 2 Lớp - 2FA (Bảo mật)', 'Sắp ra mắt', 'Tính năng đang trong quá trình phát triển (hiển thị nhãn Sắp ra mắt).'],
+            ['Mã hai lớp (menu tài khoản)', 'Đang dùng', 'Mỗi người tự bật bằng ứng dụng xác thực, nhận 8 mã khôi phục. Quản trị cao nhất và Kế toán đã bật thì không tắt được; chưa bật thì được nhắc khi đăng nhập.'],
             ['Thu hồi phiên đăng nhập (Bảo mật)', 'Hoạt động', 'Thu hồi từng phiên ở menu tài khoản › Thiết bị & phiên đăng nhập, hoặc trang Quản lý phiên (/sessions).'],
             ['Giám sát Máy chủ (Máy chủ)', 'Hoạt động', 'Hiển thị dữ liệu đo lường trực tiếp: Tải CPU, RAM, độ trễ cơ sở dữ liệu, thời gian hoạt động và lịch sử tiến trình tự động checkout lúc 17:30. Tự động thăm dò mỗi 10 giây khi mở tab Máy chủ. Yêu cầu quyền quản lý hệ thống.']
           ]
