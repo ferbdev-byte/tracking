@@ -12,6 +12,7 @@ import { gpsCollectionPaused } from '../services/DeveloperGpsPrivacy';
 import { sanitizeUserForViewer } from '../utils/sanitizeUser';
 import { logAuditEvent } from '../utils/auditLogger';
 import { roleCode } from '../utils/roleCode';
+import { checkLoginCode, TOTP_MUST_KEEP } from './twoFactor';
 
 type SessionUser = Prisma.UserGetPayload<{ include: { rbacRole: true; orgDepartment: true; team: true; organization: true } }>;
 export async function issueAuthSession(user: SessionUser, deviceLabel?: string) {
@@ -64,7 +65,7 @@ export const login = async (req: Request, res: Response) => {
   if (!parsed.success) {
     return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid username or password' });
   }
-  const { username, password } = parsed.data;
+  const { username, password, totpCode } = parsed.data;
   try {
     // Exact match ignoring case. Prisma sends `equals` + `mode: 'insensitive'` as ILIKE, where `_`, `%` and `\`
     // are pattern characters (so `sa_x` also matched `SABX`). Login happens before any organisation is known, so
@@ -110,9 +111,19 @@ export const login = async (req: Request, res: Response) => {
       return res.status(401).json({ error: 'Invalid username or password' });
     }
 
+    // Mã hai lớp: chỉ người đã tự bật mới phải nhập. Chưa bật thì vào như cũ (SUPER_ADMIN, ACCOUNTANT được nhắc trên web).
+    const second = await checkLoginCode(user.id, totpCode);
+    if (second === 'required') {
+      return res.status(401).json({ error: 'Nhập mã 6 số trong ứng dụng xác thực.', code: 'TOTP_REQUIRED' });
+    }
+    if (second === 'invalid') {
+      logAuditEvent({ req, actor, action: 'AUTH_TOTP_FAILED', resourceType: 'User', resourceId: user.id, metadata: { device } });
+      return res.status(401).json({ error: 'Mã chưa đúng hoặc đã dùng. Nhập mã mới trong ứng dụng.', code: 'TOTP_INVALID' });
+    }
+
     const session = await issueAuthSession(user, req.get('X-Device-Label') || req.get('User-Agent'));
-    logAuditEvent({ req, actor, action: 'AUTH_LOGIN', resourceType: 'User', resourceId: user.id, metadata: { device } });
-    res.json(session);
+    logAuditEvent({ req, actor, action: 'AUTH_LOGIN', resourceType: 'User', resourceId: user.id, metadata: { device, ...(second === 'off' ? {} : { totp: second }) } });
+    res.json(second === 'off' && TOTP_MUST_KEEP.has(roleCode(user)) ? { ...session, totpReminder: true } : session);
   } catch (error) {
     res.status(500).json({ error: 'Internal server error' });
   }

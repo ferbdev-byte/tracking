@@ -14,6 +14,7 @@ import {
   ScrollView,
   TouchableWithoutFeedback,
   Keyboard,
+  TextInput,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -39,6 +40,8 @@ export default function LoginScreen({ navigation }: { navigation: any }) {
   const [registerOpen, setRegisterOpen] = useState(false);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  // Mã hai lớp: chỉ hiện ô khi máy chủ báo tài khoản đã bật (TOTP_REQUIRED); null = chưa cần
+  const [totpCode, setTotpCode] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [showSlowWarning, setShowSlowWarning] = useState(false);
@@ -142,14 +145,16 @@ export default function LoginScreen({ navigation }: { navigation: any }) {
       const response = username.includes('@')
         ? { data: await loginWithEmail(username, password) }
         : await axios.post(`${API_URL}/api/v1/auth/login`,
-          { username: username.trim(), password }, { timeout: 60000, headers: { 'X-Device-Label': sessionDeviceLabel() } });
+          { username: username.trim(), password, ...(totpCode ? { totpCode: totpCode.trim() } : {}) }, { timeout: 60000, headers: { 'X-Device-Label': sessionDeviceLabel() } });
       await acceptSession(response.data);
     } catch (error: any) {
       cardRef.current?.triggerShake();
 
       let errorMsg = username.includes('@') ? identityError(error) : 'Không thể kết nối đến máy chủ. Vui lòng kiểm tra lại mạng.';
       if (error.response && !username.includes('@')) {
-        if (error.response.status === 401) errorMsg = 'Tên đăng nhập hoặc mật khẩu không chính xác.';
+        const totp = ['TOTP_REQUIRED', 'TOTP_INVALID'].includes(error.response.data?.code);
+        if (totp) { setTotpCode(''); errorMsg = error.response.data?.error || 'Nhập mã 6 số trong ứng dụng xác thực.'; }
+        else if (error.response.status === 401) errorMsg = 'Tên đăng nhập hoặc mật khẩu không chính xác.';
         else if (error.response.status === 403) errorMsg = 'Tài khoản của bạn đã bị vô hiệu hóa.';
         else errorMsg = 'Đã có lỗi xảy ra từ hệ thống. Vui lòng thử lại sau.';
       } else if (error.code === 'ECONNABORTED') {
@@ -196,6 +201,12 @@ export default function LoginScreen({ navigation }: { navigation: any }) {
                 isSuccess={isSuccess}
                 notice={notice}
               >
+                {totpCode !== null && <View style={form.field}>
+                  <Text style={form.label}>Mã 6 số trong ứng dụng xác thực</Text>
+                  <TextInput value={totpCode} onChangeText={setTotpCode} style={form.input} keyboardType="number-pad" autoComplete="one-time-code"
+                    textContentType="oneTimeCode" accessibilityLabel="Mã 6 số trong ứng dụng xác thực" />
+                  <Text style={form.note}>Gõ mã rồi bấm Đăng nhập lại. Mất điện thoại thì gõ một mã khôi phục.</Text>
+                </View>}
                 <View style={form.divider}><View style={form.rule} /><Text style={form.note}>hoặc</Text><View style={form.rule} /></View>
                 <Button variant="secondary" title="Tiếp tục bằng Google" disabled={loading || isSuccess} onPress={handleGoogle} />
                 <View style={styles.links}>

@@ -3,10 +3,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { roleLabel } from './roleLabel';
 import { usePathname, useRouter } from 'next/navigation';
-import { Activity, HelpCircle, Home, LogOut, MonitorSmartphone, Search, Settings } from '@/icons';
+import { Activity, HelpCircle, Home, LogOut, MonitorSmartphone, Search, Settings, ShieldCheck } from '@/icons';
 import { getUserInfo, logoutCurrentSession } from '@/lib/auth';
 import NotificationCenter from '@/components/NotificationCenter';
 import MySessionsDialog from '@/components/MySessionsDialog';
+import TwoFactorDialog from '@/components/TwoFactorDialog';
 import SettingsModal from '@/components/SettingsModal';
 import SupportModal from '@/components/SupportModal';
 import { getMonogram } from './monogram';
@@ -41,12 +42,13 @@ export function getRouteTitle(pathname: string): string {
   return ROUTE_TITLES[root] ?? 'Bảng điều khiển';
 }
 
-export type AccountMenuAction = 'settings' | 'support' | 'sessions' | 'logout';
+export type AccountMenuAction = 'settings' | 'support' | 'sessions' | 'twofactor' | 'logout';
 
 export const ACCOUNT_MENU_ITEMS: Array<{ action: AccountMenuAction; label: string; icon: React.ElementType }> = [
   { action: 'settings', label: 'Cài đặt hệ thống', icon: Settings },
   { action: 'support', label: 'Hỗ trợ & Tài liệu', icon: HelpCircle },
   { action: 'sessions', label: 'Thiết bị & phiên đăng nhập', icon: MonitorSmartphone },
+  { action: 'twofactor', label: 'Mã hai lớp khi đăng nhập', icon: ShieldCheck },
   { action: 'logout', label: 'Đăng xuất', icon: LogOut },
 ];
 
@@ -93,6 +95,10 @@ export function CalmHeader() {
   const [showSettings, setShowSettings] = useState(false);
   const [showSupport, setShowSupport] = useState(false);
   const [showSessions, setShowSessions] = useState(false);
+  const [showTwoFactor, setShowTwoFactor] = useState(false);
+  // Máy chủ gắn totpReminder khi SUPER_ADMIN, ACCOUNTANT đăng nhập mà chưa bật mã hai lớp: nhắc, không chặn
+  const [remindTotp, setRemindTotp] = useState(false);
+  useEffect(() => { setRemindTotp(sessionStorage.getItem('nhac-ma-hai-lop') === '1'); }, []);
   const profileRef = useRef<HTMLDivElement>(null);
 
   // Đọc một lần sau khi mount (như Header.tsx hôm nay: không phản ứng đổi tài khoản)
@@ -124,6 +130,7 @@ export function CalmHeader() {
     if (action === 'settings') setShowSettings(true);
     else if (action === 'support') setShowSupport(true);
     else if (action === 'sessions') setShowSessions(true);
+    else if (action === 'twofactor') setShowTwoFactor(true);
     else if (action === 'logout') {
       // Đường duy nhất thu hồi phiên máy chủ (SH-061)
       void logoutCurrentSession().finally(() => { window.location.href = '/login'; });
@@ -203,6 +210,16 @@ export function CalmHeader() {
       </div>
 
       <MySessionsDialog open={showSessions} onClose={() => setShowSessions(false)} />
+      <TwoFactorDialog open={showTwoFactor} onClose={() => { setShowTwoFactor(false); setRemindTotp(false); }} />
+      {remindTotp && !showTwoFactor && (
+        <div role="status" className="fp-calm" style={{ position: 'fixed', left: 16, right: 16, bottom: 16, zIndex: 60, maxWidth: 560, margin: '0 auto', padding: '12px 16px',
+          fontSize: 16, lineHeight: '24px', background: 'var(--calm-surface, #fff)', border: '1px solid var(--calm-border, #d4d4d8)', borderRadius: 12,
+          boxShadow: '0 4px 16px rgba(0,0,0,.12)', display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+          <span style={{ flex: '1 1 240px' }}>Tài khoản của bạn nên bật mã hai lớp để giữ an toàn. Chưa bật vẫn dùng bình thường.</span>
+          <button type="button" className="calm-dlg-btn" onClick={() => setShowTwoFactor(true)}>Bật ngay</button>
+          <button type="button" className="calm-dlg-btn calm-dlg-btn--sm" onClick={() => { sessionStorage.removeItem('nhac-ma-hai-lop'); setRemindTotp(false); }}>Để sau</button>
+        </div>
+      )}
       <SettingsModal open={showSettings} onClose={() => setShowSettings(false)} />
       <SupportModal open={showSupport} onClose={() => setShowSupport(false)} />
     </header>

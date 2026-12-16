@@ -42,7 +42,7 @@ const ACCOUNT_ACTIONS = [
 /** Mobile support reports: SUPER_ADMIN and IT are the recipients, so both can audit them. */
 const SUPPORT_ACTIONS = ['SUPPORT_REPORT'];
 /** Logins and settings changes (B116): SUPER_ADMIN and IT. */
-const SECURITY_ACTIONS =['AUTH_LOGIN', 'AUTH_LOGIN_FAILED', 'SETTINGS_UPDATE'];
+const SECURITY_ACTIONS =['AUTH_LOGIN', 'AUTH_LOGIN_FAILED', 'SETTINGS_UPDATE', 'AUTH_TOTP_FAILED', 'AUTH_TOTP_ENABLE', 'AUTH_TOTP_DISABLE', 'AUTH_TOTP_RECOVERY_RENEW', 'AUTH_TOTP_RESET'];
 /** Labels shared with controllers/support.ts (kept here so audit does not load the push SDK). */
 export const SUPPORT_CATEGORY_LABELS = { BUG: 'Báo lỗi', FEEDBACK: 'Góp ý', ACCOUNT: 'Tài khoản', OTHER: 'Hỗ trợ khác' } as const;
 
@@ -192,6 +192,11 @@ function generateSummary(action: string, metadata: any): string {
     case 'AUTH_LOGIN':
     case 'AUTH_LOGIN_FAILED':
     case 'SETTINGS_UPDATE':
+    case 'AUTH_TOTP_FAILED':
+    case 'AUTH_TOTP_ENABLE':
+    case 'AUTH_TOTP_DISABLE':
+    case 'AUTH_TOTP_RECOVERY_RENEW':
+    case 'AUTH_TOTP_RESET':
       return securitySummary(action, metadata);
     // B116 GĐ1: the keeper's work on the ACB account, readable for the owner
     case 'ACCOUNTING_BANK_IMPORT':
@@ -207,9 +212,18 @@ function generateSummary(action: string, metadata: any): string {
 
 const TASK_STATUS_VI: Record<string, string> = { PENDING: 'Chưa làm', IN_PROGRESS: 'Đang làm', COMPLETED: 'Xong', CANCELLED: 'Huỷ' };
 
+const TOTP_VI: Record<string, string> = {
+  AUTH_TOTP_FAILED: 'Đăng nhập sai mã hai lớp',
+  AUTH_TOTP_ENABLE: 'Bật mã hai lớp',
+  AUTH_TOTP_DISABLE: 'Tắt mã hai lớp',
+  AUTH_TOTP_RECOVERY_RENEW: 'Lấy mã khôi phục mới',
+  AUTH_TOTP_RESET: 'Gỡ mã hai lớp của người khác',
+};
+
 function securitySummary(action: string, metadata: any): string {
   if (action === 'AUTH_LOGIN') return 'Đăng nhập';
   if (action === 'AUTH_LOGIN_FAILED') return 'Đăng nhập sai mật khẩu';
+  if (TOTP_VI[action]) return TOTP_VI[action];
   const keys = Array.isArray(metadata?.keys) ? metadata.keys.slice(0, 5).join(', ') : '';
   return keys ? `Đổi cài đặt: ${keys}` : 'Đổi cài đặt';
 }

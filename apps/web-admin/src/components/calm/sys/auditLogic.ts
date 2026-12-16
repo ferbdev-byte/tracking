@@ -47,6 +47,11 @@ export const ACTION_CONFIG: Record<string, { label: string; tone: ChipTone }> = 
   AUTH_LOGIN: { label: 'Đăng nhập', tone: 'info' },
   AUTH_LOGIN_FAILED: { label: 'Đăng nhập sai mật khẩu', tone: 'warn' },
   SETTINGS_UPDATE: { label: 'Đổi cài đặt', tone: 'info' },
+  AUTH_TOTP_FAILED: { label: 'Đăng nhập sai mã hai lớp', tone: 'warn' },
+  AUTH_TOTP_ENABLE: { label: 'Bật mã hai lớp', tone: 'info' },
+  AUTH_TOTP_DISABLE: { label: 'Tắt mã hai lớp', tone: 'warn' },
+  AUTH_TOTP_RECOVERY_RENEW: { label: 'Lấy mã khôi phục mới', tone: 'info' },
+  AUTH_TOTP_RESET: { label: 'Gỡ mã hai lớp của người khác', tone: 'danger' },
   DEPARTMENT_CREATE: { label: 'Tạo phòng', tone: 'info' },
   DEPARTMENT_UPDATE: { label: 'Đổi tên phòng', tone: 'info' },
   DEPARTMENT_DELETE: { label: 'Xóa phòng', tone: 'danger' },
@@ -109,7 +114,12 @@ export function getActionOptionsByRole(role?: string): Array<{ value: string; la
     options.push(
       { value: 'AUTH_LOGIN', label: 'Đăng nhập' },
       { value: 'AUTH_LOGIN_FAILED', label: 'Đăng nhập sai mật khẩu' },
-      { value: 'SETTINGS_UPDATE', label: 'Đổi cài đặt' }
+      { value: 'SETTINGS_UPDATE', label: 'Đổi cài đặt' },
+      { value: 'AUTH_TOTP_FAILED', label: 'Đăng nhập sai mã hai lớp' },
+      { value: 'AUTH_TOTP_ENABLE', label: 'Bật mã hai lớp' },
+      { value: 'AUTH_TOTP_DISABLE', label: 'Tắt mã hai lớp' },
+      { value: 'AUTH_TOTP_RECOVERY_RENEW', label: 'Lấy mã khôi phục mới' },
+      { value: 'AUTH_TOTP_RESET', label: 'Gỡ mã hai lớp của người khác' }
     );
   }
 
