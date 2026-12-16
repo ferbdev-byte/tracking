@@ -73,7 +73,7 @@ export function AdjustmentCard({ a, me, onDone }: { a: Adjustment; me: Me; onDon
           <Button title={rejecting ? 'Gửi từ chối' : 'Từ chối'} variant="outline" style={{ flex: 1 }} onPress={() => act('reject')} loading={busy === 'reject'} disabled={!!busy} accessibilityLabel={`${rejecting ? 'Gửi từ chối' : 'Từ chối'} điều chỉnh của ${a.employeeName || 'nhân viên'}`} />
           <Button title="Duyệt" style={{ flex: 1 }} onPress={() => act('approve')} loading={busy === 'approve'} disabled={!!busy} accessibilityLabel={`Duyệt điều chỉnh của ${a.employeeName || 'nhân viên'}`} />
         </View>
-      ) : <Text style={s.hint}>{me.role === 'SUPER_ADMIN' ? 'Bạn lập yêu cầu này nên không tự duyệt được.' : 'Chờ chủ (SUPER_ADMIN) duyệt.'}</Text>}
+      ) : <Text style={s.hint}>{me.role === 'SUPER_ADMIN' ? 'Bạn lập yêu cầu này nên không tự duyệt được.' : 'Chờ chủ công ty duyệt.'}</Text>}
     </Card>
   );
 }

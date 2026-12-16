@@ -38,7 +38,7 @@ const getErrorMsg = (e: any, url: string) => {
     console.warn(`API Error [${url}]:`, e.response?.data || e.message);
   }
   if (isNetworkError(e)) {
-    return 'Server đang khởi động, vui lòng đợi và thử lại sau ít phút.';
+    return 'Máy chủ đang khởi động, vui lòng đợi và thử lại sau ít phút.';
   }
   return 'Không thể tải dữ liệu, vui lòng thử lại sau.';
 };
@@ -306,7 +306,7 @@ export default function LeaveScreen({ navigation, route }: any) {
         } else if (status === 429) {
           msg = 'Máy chủ đang bận, vui lòng thử lại sau ít phút.';
         } else if (isNetworkOrTimeout) {
-          msg = 'Server đang khởi động hoặc mạng yếu, vui lòng thử lại.';
+          msg = 'Máy chủ đang khởi động hoặc mạng yếu, vui lòng thử lại.';
         }
         hapticFeedback.error();
         setSubmitError(msg);
@@ -333,7 +333,7 @@ export default function LeaveScreen({ navigation, route }: any) {
       setCancelError(
         status === 400 ? 'Không thể hủy đơn: đơn không còn ở trạng thái Chờ duyệt.'
           : status === 403 ? 'Không thể hủy đơn: chỉ hủy được đơn của chính bạn.'
-          : isNetworkError(e) ? 'Không thể hủy đơn: server đang khởi động hoặc mạng yếu, vui lòng thử lại.'
+          : isNetworkError(e) ? 'Không thể hủy đơn: máy chủ đang khởi động hoặc mạng yếu, vui lòng thử lại.'
           : 'Không thể hủy đơn, vui lòng thử lại sau.'
       );
     } finally {

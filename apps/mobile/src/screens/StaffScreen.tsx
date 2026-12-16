@@ -18,7 +18,7 @@ const getErrorMsg = (e: any, url: string) => {
     console.warn(`API Error [${url}]:`, e.response?.data || e.message);
   }
   if (isNetworkError(e)) {
-    return 'Server đang khởi động, vui lòng đợi và thử lại sau ít phút.';
+    return 'Máy chủ đang khởi động, vui lòng đợi và thử lại sau ít phút.';
   }
   return 'Không thể tải dữ liệu, vui lòng thử lại sau.';
 };
@@ -29,7 +29,7 @@ export const staffFromResponse = (body: unknown): any[] =>
 
 const ROLE_LABELS: Record<string, string> = {
   EMPLOYEE: 'Nhân viên', USER: 'Nhân viên', STAFF: 'Nhân viên',
-  MANAGER: 'Quản lý', ADMIN: 'Quản trị viên', SUPER_ADMIN: 'Super Admin', IT: 'IT', ACCOUNTANT: 'Kế toán',
+  MANAGER: 'Quản lý', ADMIN: 'Quản trị viên', SUPER_ADMIN: 'Chủ công ty', IT: 'IT', ACCOUNTANT: 'Kế toán',
 };
 /** Real role first (rbacRole.name, or the flattened roleName), legacy `role` last. */
 export function staffRoleLabel(person: any): string {

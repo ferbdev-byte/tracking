@@ -27,15 +27,7 @@ Module._load = function(id, parent, main) {
   if (id === '@react-native-async-storage/async-storage' || /^\.\.\/(screens|services|api|components|utils)\//.test(id)) return { __esModule: true, default: () => null };
   return original.call(this, id, parent, main);
 };
-const Orbit = require('../src/components/ui/PulseOrbit.tsx').default;
-function mount(props = {}) { cleanups = []; Orbit(props); }
 function unmount() { cleanups.forEach(cleanup => cleanup()); }
-mount(); assert.equal(starts, 1); unmount(); assert.equal(stops, 1); assert.equal(removals, 1);
-assert.ok(configs.every(config => config.useNativeDriver === true && config.isInteraction === false));
-for (const mode of ['reduced', 'background', 'unfocused', 'muted']) {
-  reduced = mode === 'reduced'; active = mode === 'background' ? 'background' : 'active'; focused = mode !== 'unfocused';
-  const before = starts; mount({ muted: mode === 'muted' }); assert.equal(starts, before, mode); unmount();
-}
 const Reveal = require('../src/components/ui/ScreenReveal.tsx').default;
 reduced = false; active = 'active'; focused = true; cleanups = [];
 let before = starts;

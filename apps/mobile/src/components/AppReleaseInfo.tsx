@@ -19,7 +19,7 @@ export default function AppReleaseInfo() {
       <Text style={s.linkText}>Ghi chú phát hành</Text>
     </Pressable>
     {notesOpen && <View style={s.notes}>
-      <Text style={s.body}>Cải tiến mới: bảo vệ phiên đăng nhập, quản lý riêng từng phiên và giảm dữ liệu nhạy cảm trong log. Quản lý phiên cần server đã bật hỗ trợ.</Text>
+      <Text style={s.body}>Cải tiến mới: bảo vệ phiên đăng nhập, quản lý riêng từng phiên và giảm dữ liệu nhạy cảm trong nhật ký. Quản lý phiên cần máy chủ đã bật hỗ trợ.</Text>
       <Text style={s.body}>Không cần xóa dữ liệu app để cập nhật. Nếu bản mới gặp lỗi, giữ dữ liệu và gửi mã bản cập nhật cho IT; việc quay lại bản trước do IT phát hành.</Text>
     </View>}
   </View>;

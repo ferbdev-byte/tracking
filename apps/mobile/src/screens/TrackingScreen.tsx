@@ -1705,7 +1705,7 @@ export default function TrackingScreen({ navigation, route }: any) {
             <Text style={styles.successText} accessibilityRole="alert">
               {successSynced
                 ? "Đã Check-in"
-                : "Đã lưu offline, chưa gửi lên server"}
+                : "Đã lưu trên máy, chưa gửi lên máy chủ"}
             </Text>
             <Text style={[styles.sub, { textAlign: "center" }]}>{successSynced ? "Ảnh và vị trí đã gửi lên máy chủ." : "Sẽ tự gửi khi có mạng. Xem trạng thái ở Nhật ký hoạt động."}</Text>
           </SafeAreaView>

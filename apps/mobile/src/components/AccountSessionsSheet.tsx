@@ -18,7 +18,7 @@ export default function AccountSessionsSheet({ visible, onClose }: { visible: bo
     try {
       const data = await readAccountSessions();
       if (request.current === current && generation === getDeveloperGeneration()) setRows(data);
-    } catch { if (request.current === current) setError('Chưa tải được phiên. Kiểm tra mạng hoặc cập nhật server rồi thử lại.'); }
+    } catch { if (request.current === current) setError('Chưa tải được phiên. Kiểm tra mạng rồi thử lại.'); }
     finally { if (request.current === current) setBusy(false); }
   }
   useEffect(() => {

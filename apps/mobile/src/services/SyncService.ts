@@ -196,7 +196,7 @@ export const logout = async () => {
     Alert.alert('Phiên hiện tại đã bị khóa', 'Chưa xác nhận xóa hết thông tin đăng nhập trên máy. Vui lòng thử đăng xuất lại khi bộ nhớ hoạt động bình thường trước khi giao máy cho người khác.');
   } else if (!serverRevoked) {
     const { Alert } = await import('react-native');
-    Alert.alert('Đã đăng xuất trên máy', 'Chưa xác nhận thu hồi phiên trên server do mất mạng hoặc server chưa hỗ trợ. Khi có mạng, đăng nhập lại và kiểm tra Thiết bị & phiên đăng nhập để thu hồi phiên cũ.');
+    Alert.alert('Đã đăng xuất trên máy', 'Chưa xác nhận thu hồi phiên trên máy chủ do mất mạng hoặc máy chủ chưa hỗ trợ. Khi có mạng, đăng nhập lại và kiểm tra Thiết bị & phiên đăng nhập để thu hồi phiên cũ.');
   }
 };
 

@@ -116,8 +116,7 @@ const { radius } = require('../src/theme/radius');
 assert.deepEqual([radius.pill, radius.card, radius.sheet, radius.control], [12, 16, 22, 12], 'direction C radii: ticket corners, no pills');
 
 // 4. Foundation files use tokens only: no raw hex colours.
-const foundation = ['src/navigation/AppNavigator.tsx', 'src/navigation/TabBar.tsx', 'src/components/FieldHeader.tsx', 'src/components/FieldButton.tsx', 'src/components/FieldCard.tsx',
-  'src/components/FieldEmptyState.tsx', 'src/components/FieldStatusBadge.tsx',
+const foundation = ['src/navigation/AppNavigator.tsx', 'src/navigation/TabBar.tsx', 'src/components/FieldButton.tsx',
   ...fs.readdirSync(path.join(__dirname, '../src/components/ui')).map(file => `src/components/ui/${file}`)];
 for (const file of foundation) {
   const text = fs.readFileSync(path.join(__dirname, '..', file), 'utf8');

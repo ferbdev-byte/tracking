@@ -9,6 +9,6 @@ vm.runInNewContext(ts.transpileModule(fs.readFileSync(path.join(root,'src/servic
  await api.revokeAccountSession('../other');assert.ok(requests.at(-1)[0].endsWith('..%2Fother'));
  status=0;assert.equal(await api.revokeCurrentServerSession('old-token'),true);status=401;assert.equal(await api.revokeCurrentServerSession('old-token'),true);status=503;assert.equal(await api.revokeCurrentServerSession('old-token'),false);
  token=null;await assert.rejects(()=>api.readAccountSessions());
- const sync=fs.readFileSync(path.join(root,'src/services/SyncService.ts'),'utf8');assert.ok(sync.includes('revokeCurrentServerSession(previousToken)'));assert.ok(sync.includes('Chưa xác nhận thu hồi phiên trên server'));
+ const sync=fs.readFileSync(path.join(root,'src/services/SyncService.ts'),'utf8');assert.ok(sync.includes('revokeCurrentServerSession(previousToken)'));assert.ok(sync.includes('Chưa xác nhận thu hồi phiên trên máy chủ'));
  console.log('PASS: private session reads, device label, account-switch discard, encoded IDs, remote logout and offline/legacy-server feedback');
 })().catch(e=>{console.error(e);process.exitCode=1});

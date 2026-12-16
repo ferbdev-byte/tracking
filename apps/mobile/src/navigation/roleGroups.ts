@@ -8,6 +8,8 @@ export type RoleGroup = 'field' | 'accounting' | 'boss';
 export const BOSS_ROLES = ['MANAGER', 'ADMIN', 'SUPER_ADMIN', 'IT'];
 /** Kế toán on the phone (same list as FINANCE_ROLES in api/finance). */
 export const ACCOUNTING_ROLES = ['ACCOUNTANT', 'SUPER_ADMIN'];
+/** Danh bạ nhân sự: the same roles see it on Tôi and as the "Nhân sự" shortcut on Hôm nay. */
+export const DIRECTORY_ROLES = ['MANAGER', 'ADMIN', 'SUPER_ADMIN', 'IT', 'ACCOUNTANT'];
 
 export function roleGroups(role?: string | null): RoleGroup[] {
   const r = String(role || '').toUpperCase();

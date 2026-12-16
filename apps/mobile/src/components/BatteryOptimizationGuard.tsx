@@ -50,7 +50,7 @@ export default function BatteryOptimizationGuard({ shiftActive }: Props) {
   return (
     <Sheet visible={visible} onClose={() => dismiss(false)} title="Cần tắt tiết kiệm pin" closeLabel="Đóng, nhắc lại lần sau">
       <View style={styles.body}>
-        <Text style={styles.subtitle}>Để GPS hoạt động liên tục khi tắt màn hình, cho phép FieldPulse chạy không giới hạn pin (Không tối ưu).</Text>
+        <Text style={styles.subtitle}>Để GPS hoạt động liên tục khi tắt màn hình, cho phép BLS HUB chạy không giới hạn pin (Không tối ưu).</Text>
         <View style={styles.steps}>
           {STEPS.map((step, i) => (
             <View key={step} style={styles.stepRow}>
