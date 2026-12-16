@@ -189,6 +189,13 @@ export default function HomeDashboard(p: HomeDashboardProps) {
             <FigureTile key={k} label={k} value={n} format={String} onPress={() => p.onNavigate(financeRoute)} accessibilityLabel={`${k}: ${n}, mở Kế toán`} style={s.tileCell} />)}
         </View>}
     </View></ScreenReveal>,
+    // Văn phòng (B116 GĐ2): send a paper to the accountant, one press from Hôm nay
+    docs: () => <ScreenReveal fill={false} delay={next()}><View style={s.section}>
+      <Text style={s.h2} accessibilityRole="header">Giấy tờ cho kế toán</Text>
+      <Button title="Gửi giấy tờ" size="lg" icon={<Camera size={20} color={c.onNavy} />} onPress={() => p.onNavigate('SendDocument')}
+        accessibilityLabel="Gửi giấy tờ, chụp ảnh rồi gửi cho kế toán" testID="home-send-document" />
+      <Text style={s.receiptHint}>Chụp hóa đơn, giấy tờ rồi gửi cho kế toán.</Text>
+    </View></ScreenReveal>,
   };
 
   return <View style={s.page}>

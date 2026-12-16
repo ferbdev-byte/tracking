@@ -46,7 +46,7 @@ export const requireAdmin = (req: AuthRequest, res: Response, next: NextFunction
 /** Roles that may open the web admin; same list as canUseWebAdmin in apps/web-admin/src/lib/auth.ts. */
 export const WEB_ADMIN_ROLES = ['ADMIN', 'IT', 'SUPER_ADMIN', 'ACCOUNTANT'];
 /** Every role code an account can hold (User.role). */
-const ROLE_CODES = [...WEB_ADMIN_ROLES, 'MANAGER', 'EMPLOYEE', 'USER'];
+const ROLE_CODES = [...WEB_ADMIN_ROLES, 'MANAGER', 'OFFICE', 'EMPLOYEE', 'USER'];
 
 /**
  * Routes used only by the web admin: the server refuses other roles (MANAGER, EMPLOYEE, USER, custom roles) even when

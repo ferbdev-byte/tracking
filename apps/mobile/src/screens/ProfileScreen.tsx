@@ -35,7 +35,7 @@ const API_URL = process.env.EXPO_PUBLIC_API_URL || 'https://tracking-ih70.onrend
 // MS-077: the server sends the effective role in upper case (rbacRole.name or legacy role).
 const ROLE_LABELS: Record<string, string> = {
   USER: 'Nhân viên', STAFF: 'Nhân viên', EMPLOYEE: 'Nhân viên', MANAGER: 'Quản lý', ADMIN: 'Quản trị viên',
-  SUPER_ADMIN: 'Quản trị cấp cao', IT: 'Kỹ thuật viên IT', ACCOUNTANT: 'Kế toán',
+  SUPER_ADMIN: 'Quản trị cấp cao', IT: 'Kỹ thuật viên IT', ACCOUNTANT: 'Kế toán', OFFICE: 'Văn phòng',
 };
 export function roleLabel(role?: string | null) {
   const key = String(role || '').trim().toUpperCase();

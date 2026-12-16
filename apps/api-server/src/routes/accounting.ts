@@ -51,6 +51,8 @@ export function requireAccounting(
   res: Response,
   next: NextFunction,
 ) {
+  // B116 GĐ2: Văn phòng (OFFICE) only drops a paper into the inbox (POST /files); every other accounting route stays closed.
+  if (req.authUser?.role === "OFFICE" && req.method === "POST" && req.path === "/files") return next();
   if (!req.authUser || !ACCOUNTING_ROLES.includes(req.authUser.role))
     return res
       .status(403)
@@ -805,10 +807,13 @@ router.post(
   safe(async (req, res) => {
     if (!req.file) throw new AccountingError("Chọn tệp chứng từ.", 400);
     const b = req.body || {};
-    const meta = { kind: b.kind, partyId: b.partyId, docDate: b.docDate, note: b.note, contractId: b.contractId, expiresAt: b.expiresAt }; // optional description (kho tài liệu)
+    const office = actor(req).role === "OFFICE";
+    // Văn phòng writes a note only: it may not tie the paper to a partner or contract it cannot see
+    const meta = office ? { note: b.note } : { kind: b.kind, partyId: b.partyId, docDate: b.docDate, note: b.note, contractId: b.contractId, expiresAt: b.expiresAt }; // optional description (kho tài liệu)
     // `store` uploads to Google Drive (when connected) first, then writes the row in its own short transaction
     const result = await files.store(prisma, actor(req), req.file!, b.source === "MOBILE" ? "MOBILE" : "WEB", meta);
-    return res.status(result.already ? 200 : 201).json(result);
+    // the same bytes sent again answer with the stored row (someone else's description): Văn phòng only learns it was kept
+    return res.status(result.already ? 200 : 201).json(office ? { id: result.id, already: result.already } : result);
   }),
 );
 // Lưu trữ (owner 09/11/2026): the SUPER_ADMIN connects the company's Google Drive once; new documents are then kept there.

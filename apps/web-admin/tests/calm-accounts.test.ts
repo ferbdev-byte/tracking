@@ -144,7 +144,11 @@ assert.equal(logic.roleDisplayText('SUPER_ADMIN'), 'SUPER ADMIN');
 assert.equal(logic.roleDisplayText('EMPLOYEE'), 'USER');
 // Kế toán (owner decision 2026-11-05): SUPER_ADMIN cấp được qua form; SUPER_ADMIN/IT không bao giờ có trong danh sách
 assert.equal(logic.roleDisplayText('ACCOUNTANT'), 'KẾ TOÁN');
-assert.deepEqual(logic.ASSIGNABLE_ROLE_OPTIONS.map((o: { value: string }) => o.value), ['USER', 'MANAGER', 'ADMIN', 'ACCOUNTANT']);
+assert.deepEqual(logic.ASSIGNABLE_ROLE_OPTIONS.map((o: { value: string }) => o.value), ['USER', 'OFFICE', 'MANAGER', 'ADMIN', 'ACCOUNTANT']);
+// Văn phòng (B116 GĐ2): cấp được qua form, nói rõ không xem sổ quỹ, ngân hàng
+assert.equal(logic.roleDisplayText('OFFICE'), 'VĂN PHÒNG');
+assert.equal(logic.assignableRoleValue('OFFICE'), 'OFFICE');
+assert.match(logic.roleHint('OFFICE'), /gửi giấy tờ cho kế toán[\s\S]*Không xem sổ quỹ, ngân hàng/);
 assert.equal(logic.assignableRoleValue('EMPLOYEE'), 'USER');
 assert.equal(logic.assignableRoleValue('ACCOUNTANT'), 'ACCOUNTANT');
 assert.equal(logic.assignableRoleValue('IT'), '');

@@ -1,5 +1,5 @@
 /** Role codes the server compares against (requireAccounting, payroll, website, scopes, sockets...). */
-export const ROLE_CODES = ['SUPER_ADMIN', 'IT', 'ADMIN', 'ACCOUNTANT', 'MANAGER', 'EMPLOYEE'];
+export const ROLE_CODES = ['SUPER_ADMIN', 'IT', 'ADMIN', 'ACCOUNTANT', 'MANAGER', 'OFFICE', 'EMPLOYEE'];
 
 // The account form stores 'USER' for an employee; the system RBAC row is called 'EMPLOYEE', which checks have always seen.
 const norm = (v?: string | null) => (v === 'USER' ? 'EMPLOYEE' : v || '');

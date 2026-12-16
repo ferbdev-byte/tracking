@@ -147,6 +147,11 @@ export const SCREEN_GUIDES = {
     'Đúng khoản thì bấm “Đúng, lưu”, sai thì bấm “Không phải”.',
     'Không khớp khoản nào thì bấm “Để vào Chờ ghép”.',
   ] },
+  SendDocument: { title: 'Gửi giấy tờ', purpose: 'gửi ảnh giấy tờ cho kế toán', steps: [
+    'Bấm “Chụp giấy tờ”. Ảnh đã chụp sẵn thì bấm “Chọn ảnh”.',
+    'Xem ảnh có rõ chữ không. Mờ thì bấm “Chụp lại”.',
+    'Bấm “Gửi cho kế toán”.',
+  ] },
   VideoGuide: { title: 'Video hướng dẫn', purpose: 'xem video chỉ cách làm việc kế toán', steps: [
     'Bấm vào khung video để xem.',
     'Chạm một bước bên dưới để tua video tới đó.',
@@ -161,6 +166,7 @@ export function guidePages(role?: string | null): GuidePage[] {
   const g = roleGroups(role);
   const own: string[] = [];
   if (g.includes('field')) own.push('Tab Công việc: việc được giao cho bạn.', 'Tab Lương: phiếu lương, bảng công, ứng lương.');
+  if (g.includes('office')) own.push('Gửi giấy tờ: bấm “Gửi giấy tờ” trên Hôm nay, chụp rồi gửi cho kế toán.');
   if (g.includes('accounting')) own.push('Tab Kế toán: chụp hóa đơn, ghi khoản, xem tiền ra vào.');
   if (g.includes('boss')) own.push(teamRoute(role) === 'Team' ? 'Đội: bấm “Mở Đội” trên Hôm nay để xem ai đang làm.' : 'Tab Đội: ai đang làm, ai cần gọi.');
   if (!g.includes('field')) own.push(g.includes('boss') ? 'Tab Công việc: việc được giao và việc bạn giao.' : 'Tab Công việc: việc được giao cho bạn.');

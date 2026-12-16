@@ -4,6 +4,7 @@ export const ROLE_LABELS: Record<string, string> = {
   ADMIN: 'Quản trị viên',
   MANAGER: 'Quản lý',
   ACCOUNTANT: 'Kế toán',
+  OFFICE: 'Văn phòng',
   IT: 'Kỹ thuật (IT)',
   USER: 'Nhân viên',
   EMPLOYEE: 'Nhân viên',

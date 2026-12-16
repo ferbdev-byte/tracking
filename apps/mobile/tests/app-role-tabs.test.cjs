@@ -46,7 +46,7 @@ const meta = navSrc.slice(navSrc.indexOf('const TAB_META'), navSrc.indexOf('cons
 const tabsForRole = new Function('roleGroups', ts.transpileModule(`${meta}\n${tabsFn.replace('export ', '')}\nreturn tabsForRole;`, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText)(G.roleGroups);
 const names = role => tabsForRole(role).map(t => t.name);
 
-const ROLES = ['USER', 'EMPLOYEE', 'STAFF', 'ACCOUNTANT', 'MANAGER', 'ADMIN', 'IT', 'SUPER_ADMIN', '', null];
+const ROLES = ['USER', 'EMPLOYEE', 'STAFF', 'OFFICE', 'ACCOUNTANT', 'MANAGER', 'ADMIN', 'IT', 'SUPER_ADMIN', '', null];
 // ---------- groups ----------
 assert.deepEqual(G.roleGroups('USER'), ['field']);
 assert.deepEqual(G.roleGroups('employee'), ['field']);
@@ -125,5 +125,26 @@ assert.match(read('screens/ProfileScreen.tsx'), /DIRECTORY_ROLES\.includes\(role
 assert.match(read('screens/ProfileScreen.tsx'), /import \{ DIRECTORY_ROLES \} from '\.\.\/navigation\/roleGroups'/);
 for (const r of ['USER', 'EMPLOYEE', 'STAFF']) assert.ok(!G.DIRECTORY_ROLES.includes(r), `${r} sees no Nhân sự`);
 ok('Nhân sự on Hôm nay and Danh bạ on Tôi: one role list');
+
+// ---------- Văn phòng (B116 GĐ2): staff tabs, Gửi giấy tờ first on Hôm nay, no accounting or team ----------
+assert.deepEqual(G.roleGroups('OFFICE'), ['field', 'office']);
+assert.deepEqual(G.roleGroups('office'), ['field', 'office']);
+assert.deepEqual(names('OFFICE'), names('USER'), 'Văn phòng keeps the staff tabs: Ca làm, Công việc, Lương');
+assert.deepEqual([...G.homeCards('OFFICE')], ['docs', 'todos']);
+for (const r of ['USER', 'ACCOUNTANT', 'MANAGER', 'SUPER_ADMIN']) assert.ok(!G.homeCards(r).includes('docs'), `${r} has no Gửi giấy tờ card`);
+const office = renderToStaticMarkup(h(Dash, { ...base, cards: G.homeCards('OFFICE') }));
+assert.ok(at(office, 'Gửi giấy tờ') < at(office, 'Việc hôm nay'), 'Gửi giấy tờ before Việc hôm nay');
+assert.doesNotMatch(office, /Đội hôm nay|Kế toán hôm nay|home-receipt/, 'no team or accounting card');
+assert.match(read('components/home/HomeDashboard.tsx'), /onPress=\{\(\) => p\.onNavigate\('SendDocument'\)\}/);
+assert.match(navSrc, /<Stack.Screen name="SendDocument" component=\{SendDocumentScreen\} \/>/, 'the Gửi giấy tờ button opens a registered screen');
+const sendSrc = read('screens/SendDocumentScreen.tsx');
+assert.match(sendSrc, /saveToInbox\(uri\)/, 'sends through the inbox upload, the one accounting route open to Văn phòng');
+assert.deepEqual([...sendSrc.matchAll(/^import .* from '\.\.\/api\/[^']+';$/gm)].map(m => m[0]), ["import { saveToInbox } from '../api/accountingEntry';"], 'calls no other API (inbox list, cash book, bank are refused to Văn phòng)');
+for (const b of ['Chụp giấy tờ', 'Chọn ảnh', 'Chụp lại', 'Gửi cho kế toán']) assert.ok(sendSrc.includes(`title="${b}"`) || sendSrc.includes(`'${b}'`), `button ${b} named in the guide is on the screen`);
+const guides = require(src('utils/screenGuides.ts'));
+assert.ok(guides.SCREEN_GUIDES.SendDocument, 'Xem cách làm for Gửi giấy tờ');
+assert.ok(guides.guidePages('OFFICE')[2].lines.some(l => l.includes('Gửi giấy tờ')) && guides.guidePages('OFFICE')[2].lines.some(l => l.includes('Tab Lương')));
+assert.ok(!guides.guidePages('USER')[2].lines.some(l => l.includes('Gửi giấy tờ')));
+ok('Văn phòng: staff tabs, Gửi giấy tờ on Hôm nay, a screen that only uploads');
 
 console.log(`${passed} role tab checks passed`);

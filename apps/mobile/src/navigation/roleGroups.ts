@@ -1,9 +1,12 @@
 /**
  * Vai trên điện thoại (B116, cấu trúc lại app): ba nhóm việc theo vai trong mã. Một người có thể ở hai nhóm và thấy gộp
- * (SUPER_ADMIN là quản lý và kế toán). Văn phòng chưa có vai trong mã: dùng nhóm hiện trường cho tới khi máy chủ có vai riêng.
+ * (SUPER_ADMIN là quản lý và kế toán). Văn phòng (OFFICE, B116 GĐ2) làm mọi việc của nhân viên (ca, công việc, lương) và
+ * thêm "Gửi giấy tờ" cho kế toán.
  * Pure: no React, no storage. The server still decides what each person may read or do.
  */
-export type RoleGroup = 'field' | 'accounting' | 'boss';
+export type RoleGroup = 'field' | 'office' | 'accounting' | 'boss';
+/** Văn phòng: the staff tabs plus Gửi giấy tờ on Hôm nay (the server opens only the upload of accounting to this role). */
+export const OFFICE_ROLES = ['OFFICE'];
 /** Đội, duyệt nghỉ, báo cáo của đội (same list as the old TEAM_ROLES). */
 export const BOSS_ROLES = ['MANAGER', 'ADMIN', 'SUPER_ADMIN', 'IT'];
 /** Kế toán on the phone (same list as FINANCE_ROLES in api/finance). */
@@ -13,6 +16,7 @@ export const DIRECTORY_ROLES = ['MANAGER', 'ADMIN', 'SUPER_ADMIN', 'IT', 'ACCOUN
 
 export function roleGroups(role?: string | null): RoleGroup[] {
   const r = String(role || '').toUpperCase();
+  if (OFFICE_ROLES.includes(r)) return ['field', 'office'];
   const groups = ([[BOSS_ROLES, 'boss'], [ACCOUNTING_ROLES, 'accounting']] as const).filter(([list]) => list.includes(r)).map(([, g]) => g as RoleGroup);
   return groups.length ? groups : ['field'];
 }
@@ -23,7 +27,7 @@ export function teamRoute(role?: string | null): 'ManagerDashboardTab' | 'Team' 
   return g.includes('boss') && !g.includes('accounting') ? 'ManagerDashboardTab' : 'Team';
 }
 
-export type HomeCard = 'todos' | 'team' | 'finance';
+export type HomeCard = 'todos' | 'team' | 'finance' | 'docs';
 /**
  * Order of the work cards on Hôm nay, under the shift card: the person's main job first. A boss sees Việc hôm nay (leave to
  * approve) before the team; the accountant sees Kế toán first; the owner (both) sees approvals, then Kế toán, then the team.
@@ -34,5 +38,6 @@ export function homeCards(role?: string | null): HomeCard[] {
   if (g.includes('boss') && g.includes('accounting')) return ['todos', 'finance', 'team'];
   if (g.includes('accounting')) return ['finance', 'todos'];
   if (g.includes('boss')) return ['todos', 'team'];
+  if (g.includes('office')) return ['docs', 'todos'];
   return ['todos'];
 }
