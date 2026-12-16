@@ -17,7 +17,7 @@ import { getMyTimesheet } from '../controllers/admin/timesheet-reports.controlle
 import { getPlaces } from '../controllers/geofences';
 import { processLocationBatch } from '../controllers/locations';
 import { processCheckin, processCheckinBatch, getCheckinUrl, serveLocalFile } from '../controllers/checkins';
-import { startShift, endShift, getCurrentShift, startBreak, endBreak, startOvertime } from '../controllers/attendance';
+import { startShift, endShift, getCurrentShift, getMyShiftPlan, startBreak, endBreak, startOvertime } from '../controllers/attendance';
 import { processHeartbeat } from '../controllers/tracking';
 import { createLeave, getLeaves, updateLeaveStatus, cancelLeave, bulkUpdateLeaveStatus } from '../controllers/leave';
 import { createDailyReport, getDailyReports } from '../controllers/report';
@@ -122,6 +122,7 @@ router.post('/location/batch', processLocationBatch);
 router.post('/checkins', checkinUploadLimiter, upload.single('photo'), requirePermission('checkin.create'), processCheckin);
 router.post('/checkins/batch', requirePermission('checkin.create'), processCheckinBatch);
 router.get('/attendance/current', getCurrentShift);
+router.get('/attendance/my-shift-plan', getMyShiftPlan);
 router.post('/attendance/start', startShift);
 router.post('/attendance/end', endShift);
 router.post('/attendance/break/start', startBreak);

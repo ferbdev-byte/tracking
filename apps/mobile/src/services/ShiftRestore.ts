@@ -5,7 +5,7 @@ import { startHeartbeatService } from './HeartbeatService';
 import { startSyncInterval } from './SyncService';
 import { startBackgroundTracking } from './BackgroundTasks';
 import { getAuthToken } from './TokenStorage';
-import { privacyDay } from './ShiftPrivacy';
+import { privacyDay, saveShiftPlan, loadShiftPlan, SHIFT_TIMES } from './ShiftPrivacy';
 
 export const NAV_BOOT_KEY = 'nav_boot_in_progress';
 export const NAV_BOOT_STEP_KEY = 'nav_boot_last_step';
@@ -26,6 +26,7 @@ export async function syncShiftFromServer(userId: string): Promise<boolean> {
   if (__DEV__) console.log(`[PERF][${t0}] syncShiftFromServer started`);
   try {
     const currentStatus = await AsyncStorage.getItem(ATTENDANCE_STATUS_KEY);
+    await loadShiftPlan(); // B116: the saved shift applies even before (or without) the network
 
     const token = await getAuthToken();
     if (!token) return false;
@@ -52,9 +53,11 @@ export async function syncShiftFromServer(userId: string): Promise<boolean> {
       await AsyncStorage.setItem(ATTENDANCE_STATUS_KEY, serverStatus);
       const startMs = new Date(shift.startTime).getTime();
       await AsyncStorage.setItem(ATTENDANCE_START_TIME_KEY, startMs.toString());
+      // B116: the open shift follows the copy the server kept at start; none = the fixed day.
+      await saveShiftPlan(shift.shiftPlan ?? null);
       if (shift.breaks) {
         await AsyncStorage.setItem('attendance_shift_breaks', JSON.stringify(shift.breaks));
-        const afternoon = privacyDay(startMs) + 46800000;
+        const afternoon = privacyDay(startMs) + SHIFT_TIMES.afternoon;
         const resumed = shift.breaks.find((b: { endTime?: string }) => b.endTime && Date.parse(b.endTime) >= afternoon);
         if (resumed) {
           const confirmedAt = resumed.reason?.startsWith('PRIVACY_LUNCH|') ? Date.parse(resumed.reason.slice('PRIVACY_LUNCH|'.length)) : Date.parse(resumed.endTime);
@@ -67,7 +70,9 @@ export async function syncShiftFromServer(userId: string): Promise<boolean> {
       console.log('[ShiftRestore] Restored shift from server, status:', serverStatus, 'startTime:', shift.startTime);
       DeviceEventEmitter.emit('shift_restored');
       return true;
-    } else if (currentStatus && currentStatus !== 'NO_SHIFT' && currentStatus !== 'ENDED') {
+    }
+    if (!shift) await refreshMyShiftPlan(token);
+    if (currentStatus && currentStatus !== 'NO_SHIFT' && currentStatus !== 'ENDED') {
       // Server has closed the shift (auto-cutoff at 17:30 or 22:00) — sync local to ENDED
       console.log('[ShiftRestore] Server has no open shift, syncing local state to ENDED');
       await AsyncStorage.setItem(ATTENDANCE_STATUS_KEY, 'ENDED');
@@ -83,6 +88,23 @@ export async function syncShiftFromServer(userId: string): Promise<boolean> {
     console.warn('[ShiftRestore] syncShiftFromServer failed (non-blocking):', e);
     return false;
   }
+}
+
+/**
+ * B116: no open shift, so the next Vào ca follows the person's assigned shift (or the fixed day when none).
+ * Older servers without this route answer 404: keep what is saved. Never throws.
+ */
+async function refreshMyShiftPlan(token: string) {
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
+    const response = await fetch(`${API_URL}/api/v1/attendance/my-shift-plan`, { headers: { Authorization: `Bearer ${token}` }, signal: controller.signal });
+    clearTimeout(timer);
+    if (!response.ok) return;
+    const json = await response.json();
+    if (await getAuthToken() !== token) return;
+    await saveShiftPlan(json?.data ?? null);
+  } catch { /* keep the saved plan */ }
 }
 
 /**
