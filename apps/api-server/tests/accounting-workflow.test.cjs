@@ -1,7 +1,6 @@
 // ACCOUNTING_TEST_PGLITE points to an isolated @electric-sql/pglite installation; no production DB connection is used.
 const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), vm = require('node:vm'), ts = require('typescript');
 const { randomUUID } = require('node:crypto');
-const { PGlite } = require(process.env.ACCOUNTING_TEST_PGLITE || '@electric-sql/pglite');
 const root = path.resolve(__dirname, '..'), modules = new Map();
 function load(file) {
   const target = path.resolve(file); if (modules.has(target)) return modules.get(target);
@@ -12,7 +11,7 @@ function load(file) {
 }
 const service = load(path.join(root, 'src/services/accounting/workflow.ts'));
 const rules = load(path.join(root, 'src/services/accounting/rules.ts'));
-const db = new PGlite();
+let db; // set from accounting-fixture.cjs below
 const actor = { id: 'maker', organizationId: 'org-a', role: 'ACCOUNTANT' }, approver = { id: 'checker', organizationId: 'org-a', role: 'SUPER_ADMIN' }, outsider = { id: 'outsider', organizationId: 'org-b', role: 'IT' };
 function adapter(client) {
   const sql = (input, values) => Array.isArray(input) ? { text: input.reduce((s, part, i) => s + (i ? '$' + i : '') + part, ''), values } : { text: input.text, values: input.values };
@@ -26,12 +25,8 @@ async function transition(id, action, who, note = '') { const e = await get(id);
 async function approved(kind = 'INCOME') { const input = request({ kind, dueDate: ['RECEIVABLE', 'PAYABLE'].includes(kind) ? '2026-11-10' : '', missingDocumentReason: 'Fixture pending document' }); await run(service.create, actor, input); await transition(input.id, 'SUBMIT', actor); await transition(input.id, 'APPROVE', approver); return input.id; }
 async function payment(id, value, reference = randomUUID()) { const e = await get(id); const input = { id: randomUUID(), version: e.version, amount: value, date: '2026-10-30', method: 'BANK', reference, note: 'Fixture payment' }; await run(service.pay, actor, id, input); return input; }
 (async () => {
-  await db.exec('CREATE TABLE "Organization" (id TEXT PRIMARY KEY); CREATE TABLE "User" (id TEXT PRIMARY KEY,"organizationId" TEXT,"fullName" TEXT,username TEXT); CREATE TABLE "PayrollPeriod"(id TEXT PRIMARY KEY,name TEXT,year INT,month INT); CREATE TABLE "PayrollSlip"(id TEXT PRIMARY KEY,"organizationId" TEXT,"userId" TEXT,"periodId" TEXT,"netSalary" BIGINT,"salaryStatus" TEXT);');
-  await db.exec(`INSERT INTO "Organization" VALUES ('org-a'),('org-b'); INSERT INTO "User" VALUES ('maker','org-a','Fixture maker','maker'),('checker','org-a','Fixture checker','checker'),('outsider','org-b','Fixture outsider','outsider');`);
-  await db.exec(fs.readFileSync(path.join(root, 'prisma/migrations/20261030090000_internal_accounting/migration.sql'), 'utf8'));
-  await db.exec(fs.readFileSync(path.join(root, 'prisma/migrations/20261102120000_accounting_parties/migration.sql'), 'utf8'));
-  // goods lines on records (09/11/2026): create/edit read and write AccountingEntryItem
-  await db.exec(fs.readFileSync(path.join(root, 'prisma/migrations/20261122090000_accounting_goods_cash/migration.sql'), 'utf8'));
+  // Every migration, like production (a hand-picked list missed AccountingAccount, which bank payments now need), plus one company bank account.
+  ({ db } = await require('./accounting-fixture.cjs')(false));
   for (const v of ['0', '-1', '1.2', '01', '1000000000000', 1000]) assert.throws(() => rules.amount(v));
   const draft = request({ status: 'APPROVED' }); await run(service.create, actor, draft); assert.equal((await get(draft.id)).status, 'DRAFT');
   await assert.rejects(run(service.entry, outsider, draft.id), /Không tìm/);
@@ -78,7 +73,8 @@ async function payment(id, value, reference = randomUUID()) { const e = await ge
   await transition(salary.id, 'REFRESH_PAYROLL', actor, 'Fixture changed payroll'); assert.equal((await get(salary.id)).status,'DRAFT'); assert.equal(String((await get(salary.id)).amount),'6000');
   assert.throws(()=>rules.actualDate('2099-12-31'));
   const history = await db.query('SELECT COUNT(*)::int n FROM "AccountingHistory"'); assert.ok(history.rows[0].n >= 25);
-  const rls = await db.query('SELECT count(*)::int n FROM pg_class WHERE relname LIKE \'Accounting%\' AND relkind=\'r\' AND relrowsecurity'); assert.equal(rls.rows[0].n, 7, 'every accounting table, including AccountingParty (Phase 2), has row level security');
+  const rls = await db.query('SELECT count(*)::int n, count(*) FILTER (WHERE NOT relrowsecurity)::int off, string_agg(relname, \', \') FILTER (WHERE NOT relrowsecurity) names FROM pg_class WHERE relname LIKE \'Accounting%\' AND relkind=\'r\'');
+  assert.ok(rls.rows[0].n >= 7); assert.equal(rls.rows[0].off, 0, 'every accounting table, including AccountingParty (Phase 2), has row level security; missing: ' + rls.rows[0].names);
   console.log('PASS: real embedded PostgreSQL migration, state guards, no self approval, tenant isolation, partial payments, exact retries, duplicate references, stale parallel writes, advance settlement, correction audit and immutable payroll-source checks');
   await db.close();
-})().catch(async error => { console.error(error); await db.close(); process.exitCode = 1; });
+})().catch(async error => { console.error(error); await db?.close(); process.exitCode = 1; });

@@ -155,7 +155,7 @@ export function AssignedList({ list, now, filter, onFilter, onOpen }: { list: As
           {shown.map((t, i) => {
             const st = assignedTone(t, now);
             const sub = t.status === 'COMPLETED'
-              ? `${t.assigneeName} · Xong ${formatVnTime(t.completedAt)}${t.photoCount ? ` · ${t.photoCount} ảnh` : ''}`
+              ? `${t.assigneeName} · Xong ${formatVnTime(t.completedAt, now)}${t.photoCount ? ` · ${t.photoCount} ảnh` : ''}`
               : `${t.assigneeName} · ${dueLabel(t, now)}`;
             return (
               <TouchableOpacity key={t.id} onPress={() => onOpen(t)} style={[styles.aRow, i > 0 && styles.aRowLine]} accessibilityRole="button" accessibilityLabel={`${t.name}, ${sub}, ${st.label}`} accessibilityHint="Mở chi tiết việc đã giao">
@@ -192,7 +192,7 @@ export function AssignedDetail({ task, now }: { task: AssignedTask; now: number 
       {task.description ? <Text style={styles.rejectedText}>{task.description}</Text> : null}
       {task.status === 'COMPLETED' ? (
         <View style={{ gap: theme.spacing.sm }}>
-          <Text style={styles.doneTitle}>Báo xong lúc {formatVnTime(task.completedAt)}</Text>
+          <Text style={styles.doneTitle}>Báo xong lúc {formatVnTime(task.completedAt, now)}</Text>
           {task.completionNote ? <Text style={styles.rejectedText}>"{task.completionNote}"</Text> : null}
           {photos === null ? <Text style={styles.hint}>Đang tải ảnh…</Text> : photos.length ? (
             <View style={styles.photos}>{photos.map((u, i) => <Image key={u} source={{ uri: u }} style={styles.photo} accessibilityLabel={`Ảnh báo xong ${i + 1}`} />)}</View>

@@ -6,6 +6,19 @@ import { prisma } from '../src/db';
 
 console.log('\n=== RUNNING LOCATION BATCH RETRYABLE & NO-SHIFT TESTS ===\n');
 
+// Pin "now" to 10/12/2026 12:00 VN. The cases use "yesterday 08:01"; by the real clock that point is older than
+// LOCATION_MAX_AGE_HOURS (36 h) after 20:01 and the next-day points lie in the future before 10:00.
+const FIXED_NOW = Date.parse('2026-12-10T12:00:00.000+07:00');
+const RealDate = Date;
+class FixedDate extends RealDate {
+  constructor(...args: any[]) {
+    if (args.length === 0) super(FIXED_NOW);
+    else super(...(args as [string]));
+  }
+  static now() { return FIXED_NOW; }
+}
+globalThis.Date = FixedDate as DateConstructor;
+
 // Khởi tạo mock socket server cho test
 initSocket(http.createServer());
 

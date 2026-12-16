@@ -5,8 +5,10 @@ const original = Module.prototype.require;
 const requests: { url: string; signal: AbortSignal }[] = [];
 let deny = false, delay = false, release: (() => void) | undefined;
 const deviceReads: string[] = [];
+// DeveloperTools loads the probe with a dynamic import(), which skips Module.prototype.require; both loaders read require.cache.
+const probePath = require.resolve('../src/services/DeveloperDeviceProbe');
+require.cache[probePath] = { id: probePath, filename: probePath, loaded: true, exports: { readDeveloperDeviceProbe: async (kind: string) => { deviceReads.push(kind); return [['Probe', kind]]; } } } as unknown as NodeModule;
 Module.prototype.require = function(id: string) {
-  if (id === './DeveloperDeviceProbe') return { readDeveloperDeviceProbe: async (kind: string) => { deviceReads.push(kind); return [['Probe', kind]]; } };
   if (id === './TokenStorage') return { getAuthToken: async () => 'test-token' };
   if (id === 'axios') return { isAxiosError: (error: any) => !!error?.response, get: async (url: string, options: any) => {
     requests.push({ url, signal: options.signal });

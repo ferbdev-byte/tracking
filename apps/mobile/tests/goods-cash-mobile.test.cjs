@@ -320,7 +320,7 @@ const conflict = (code, error) => { const e = new Error(String(code)); e.respons
     assert.match(accountant, /Gồm 5\.000\.000 đ tiền mặt đếm được đầu ngày 07\/11\/2026, cộng trừ các khoản tiền mặt ghi từ ngày đó\. 2 khoản tiền mặt trước ngày đó/);
     assert.doesNotMatch(accountant, /Khai tiền mặt đầu kỳ|Sửa tiền mặt đầu kỳ/, 'the accountant never gets the form');
     const notYet = text(render(h(Fin.CashCard, { cash: { ok: true, value: { ...cashData, balance: '-1500000', opening: null } }, onMove: () => {} })));
-    assert.match(notYet, /Chưa khai tiền mặt đầu kỳ: đếm tiền trong quỹ rồi báo chủ \(SUPER_ADMIN\)/);
+    assert.match(notYet, /Chưa khai tiền mặt đầu kỳ: đếm tiền trong quỹ rồi báo chủ công ty/);
     assert.match(notYet, /hoặc tiền mặt có sẵn từ trước khi dùng sổ \(khai ở “Khai tiền mặt đầu kỳ”\)/);
     const ownerHtml = text(render(h(Fin.CashCard, { cash: { ok: true, value: { ...cashData, opening: null } }, onMove: () => {}, owner: true })));
     assert.match(ownerHtml, /Khai tiền mặt đầu kỳ/);

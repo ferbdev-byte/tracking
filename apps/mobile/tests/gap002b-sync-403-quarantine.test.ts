@@ -86,7 +86,8 @@ Module.prototype.require = function(id: string) {
   if (id === 'react-native') return { Platform: { OS: 'ios', select: (o: any) => o.ios ?? o.default }, AppState: { currentState: 'active', addEventListener: () => ({ remove() {} }) }, NativeModules: {}, Alert: { alert: () => {} }, AppStateStatus: {} };
   if (id === 'expo-constants') return { __esModule: true, default: { executionEnvironment: 'bare' }, ExecutionEnvironment: { StoreClient: 'storeClient', Bare: 'bare', Standalone: 'standalone' } };
   if (id === 'expo-secure-store') return { isAvailableAsync: async () => true, getItemAsync: async () => 'mock-jwt-token', setItemAsync: async () => {}, deleteItemAsync: async () => {} };
-  if (id === 'expo-notifications') return new Proxy({}, { get: () => async () => undefined });
+  // Own keys, not a Proxy: `import * as Notifications` copies only the module's own keys.
+  if (id === 'expo-notifications') return { AndroidImportance: {}, AndroidNotificationVisibility: {}, SchedulableTriggerInputTypes: {}, ...Object.fromEntries(['setNotificationHandler', 'setNotificationChannelAsync', 'getPermissionsAsync', 'requestPermissionsAsync', 'getExpoPushTokenAsync', 'dismissAllNotificationsAsync', 'getAllScheduledNotificationsAsync', 'cancelScheduledNotificationAsync', 'clearLastNotificationResponseAsync', 'scheduleNotificationAsync'].map(k => [k, async () => undefined])) };
   if (id === 'axios') return {
     interceptors: { request: { use() { return 0; } }, response: { use(onOk: any, onErr: any) { (global as any).__axiosErrHandler = onErr; return 0; } } },
     post: async (url: string, data: any) => {
@@ -121,8 +122,9 @@ global.FormData = class FormData {
 } as any;
 
 // NOW IMPORT MODULES
-import { insertCheckin, initCheckinDatabase, getUnsyncedCheckins } from '../src/services/CheckinQueue';
-import { syncCheckins } from '../src/services/SyncService';
+// require, not import: imports are hoisted above the mocks and would load the real react-native.
+const { insertCheckin, initCheckinDatabase, getUnsyncedCheckins } = require('../src/services/CheckinQueue');
+const { syncCheckins } = require('../src/services/SyncService');
 
 let testsFailed = 0;
 const assert = (cond: boolean, msg: string) => {

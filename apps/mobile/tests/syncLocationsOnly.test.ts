@@ -10,7 +10,10 @@ let startFailStatus = 500;
 let shouldReturn409ForBatch = false;
 let batch409AcceptedEventIds: string[] = [];
 
+// tsx (esbuild) makes a module's exports read-only getters, so the queues below are writable copies served to SyncService by name.
+const writable: Record<string, any> = {};
 Module.prototype.require = function(id: string) {
+  if (String(id).startsWith('.') && writable[String(id).split('/').pop()!]) return writable[String(id).split('/').pop()!];
   if (id === '@react-native-async-storage/async-storage') {
     return {
       getItem: async (k: string) => {
@@ -76,7 +79,8 @@ Module.prototype.require = function(id: string) {
   }
 
   if (id === 'expo-secure-store') return { isAvailableAsync: async () => true, getItemAsync: async () => 'mock-jwt-token', setItemAsync: async () => {}, deleteItemAsync: async () => {} };
-  if (id === 'expo-notifications') return new Proxy({}, { get: () => async () => undefined });
+  // Own keys, not a Proxy: `import * as Notifications` copies only the module's own keys.
+  if (id === 'expo-notifications') return { AndroidImportance: {}, AndroidNotificationVisibility: {}, SchedulableTriggerInputTypes: {}, ...Object.fromEntries(['setNotificationHandler', 'setNotificationChannelAsync', 'getPermissionsAsync', 'requestPermissionsAsync', 'getExpoPushTokenAsync', 'dismissAllNotificationsAsync', 'getAllScheduledNotificationsAsync', 'cancelScheduledNotificationAsync', 'clearLastNotificationResponseAsync', 'scheduleNotificationAsync'].map(k => [k, async () => undefined])) };
   if (id === 'axios') {
     return {
       interceptors: { request: { use: () => 0 }, response: { use: () => 0 } },
@@ -115,8 +119,10 @@ Module.prototype.require = function(id: string) {
   return originalRequire.apply(this, arguments);
 };
 
+const writableCopy = (rel: string) => (writable[rel.split('/').pop()!] = { ...require(rel) });
+
 // Mock LocationQueue
-const LocationQueue = require('../src/services/LocationQueue');
+const LocationQueue = writableCopy('../src/services/LocationQueue');
 LocationQueue.getUnsyncedLocations = async (userId: string) => {
   return mockLocations.filter(l => {
     if (l.userId !== userId || l.synced !== 0) return false;
@@ -143,7 +149,7 @@ LocationQueue.applyLocationRetryableBackoff = async (eventIds: string[]) => {
 };
 LocationQueue.incrementLocationRetries = LocationQueue.applyLocationRetryableBackoff;
 
-const Database = require('../src/services/Database');
+const Database = writableCopy('../src/services/Database');
 Database.resetQuarantinedRecords = async () => {
   for (const loc of mockLocations) {
     if (loc.synced === 0 && loc.nextRetryAt) {
@@ -154,7 +160,7 @@ Database.resetQuarantinedRecords = async () => {
 
 // Mock AttendanceQueue
 let mockAttendances: any[] = [];
-const AttendanceQueue = require('../src/services/AttendanceQueue');
+const AttendanceQueue = writableCopy('../src/services/AttendanceQueue');
 AttendanceQueue.getUnsyncedAttendances = async (userId: string) => {
   return mockAttendances.filter(a => a.userId === userId && a.synced === 0);
 };
