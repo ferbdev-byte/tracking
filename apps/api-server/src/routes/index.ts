@@ -1,3 +1,4 @@
+import { getTwoFactor, setupTwoFactor, enableTwoFactor, disableTwoFactor, renewRecoveryCodes, resetTwoFactor } from '../controllers/twoFactor';
 import accountingRouter from './accounting';
 import bankIntegrationRouter from './bankIntegration';
 import websiteRouter from './website';
@@ -189,7 +190,6 @@ router.get('/it-guides/:id/:kind', itGuideFile);
 
 // Payroll System (Giai đoạn 1: Backend API & Database)
 import payrollRouter, { adminPayrollRouter } from './payroll';
-import { getTwoFactor, setupTwoFactor, enableTwoFactor, disableTwoFactor, renewRecoveryCodes, resetTwoFactor } from '../controllers/twoFactor';
 router.use('/admin/payroll', adminPayrollRouter);
 router.use('/payroll', payrollRouter);
 
