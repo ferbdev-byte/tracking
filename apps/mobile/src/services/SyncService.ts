@@ -15,6 +15,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { EventEmitter } from 'eventemitter3';
 import { cleanOldData, resetQuarantinedRecords } from './Database';
 import { clearDiagnosticData, appendDiagnosticLog, recordDiagnosticSync } from './DiagnosticHelper';
+import { offlineOutsideSiteMessage } from '../utils/siteMessage';
 
 const logSyncDiag = (msg: string, isError = false) => {
   if (isError) {
@@ -216,6 +217,18 @@ export const handleUnauthorized = async (error?: any) => {
   await logout();
 };
 
+/** Tells the person their offline start landed outside the work site: a dialog when the app is open, else a notification. Never throws. */
+export const tellOutsideSite = async (site: { name?: string | null; distanceMeters?: number | null }) => {
+  try {
+    const message = offlineOutsideSiteMessage(site);
+    // Loaded lazily: this module also runs in background tasks, where no dialog can be shown.
+    const { Alert, AppState } = await import('react-native');
+    if (AppState.currentState === 'active') { Alert.alert('Ngoài công trình', message); return; }
+    const Notifications = await import('expo-notifications');
+    await Notifications.scheduleNotificationAsync({ content: { title: 'Ngoài công trình', body: message, data: { type: 'START_OUTSIDE_SITE' }, sound: 'default' }, trigger: null });
+  } catch { /* the flag is already on the server; the manager still sees it */ }
+};
+
 export const syncAttendances = async (userId: string, timeoutMs = 10000) => {
   try {
     const events: any[] = await getUnsyncedAttendances(userId);
@@ -256,6 +269,9 @@ export const syncAttendances = async (userId: string, timeoutMs = 10000) => {
           resetSyncBackoff();
           if (evt.type === 'START') {
             await resetQuarantinedRecords();
+            // B116 GĐ2: a start queued offline gets its site check only now; only a 201 carries it.
+            const site = response.data?.data?.site;
+            if (site?.status === 'OUTSIDE') await tellOutsideSite(site);
           }
         }
       } catch (innerError: any) {
