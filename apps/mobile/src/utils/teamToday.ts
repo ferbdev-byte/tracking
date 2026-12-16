@@ -3,7 +3,9 @@
  * the one-line card summary and the employee detail. Inputs are the /admin/employees rows and the /leaves list the
  * tab already loads; nothing here reads a location (privacy-hidden people stay a separate group).
  */
-import { privacyDay, SHIFT_TIMES as T } from '../services/ShiftPrivacy';
+import { privacyDay } from '../services/ShiftPrivacy';
+// Team members' own assigned shifts are not on this phone: the nudge keeps the fixed day (B116), never the viewer's shift.
+import { FIXED_DAY as T } from './trackingPolicy';
 import { vnTime } from './homeToday';
 
 export interface TeamEmployee {

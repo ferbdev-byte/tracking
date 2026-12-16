@@ -1,48 +1,54 @@
-// KEEP IN SYNC with apps/api-server/src/utils/trackingPolicy.ts
+// KEEP IN SYNC with apps/api-server/src/utils/trackingPolicy.ts (fixed day) and shiftPrivacy.ts (privacyDay with a plan, hoursPolicy)
 
 export type TrackingPolicy = 'ALLOWED' | 'BEFORE_WORK' | 'LUNCH_BREAK' | 'AFTER_WORK';
+
+/** Mốc trong ngày, ms tính từ 00:00 giờ Việt Nam. FIXED_DAY là ngày cố định của công ty (người chưa gán ca). */
+export const FIXED_DAY = Object.freeze({
+  start: 27000000,        // 07:30 mở vào ca + GPS
+  admissionEnd: 29700000, // 08:15 hết khung vào ca (IT bỏ qua)
+  late: 29700000,         // sau 08:15 là vào trễ
+  lunch: 41400000,        // 11:30 GPS nghỉ trưa
+  afternoon: 46800000,    // 13:00 GPS chiều (cần xác nhận)
+  overtimeOpen: 61200000, // 17:00 mở đăng ký tăng ca
+  end: 63000000,          // 17:30 ca tự kết thúc
+  overtimeEnd: 79200000,  // 22:00 tăng ca tự kết thúc
+});
+export type DayHours = { -readonly [K in keyof typeof FIXED_DAY]: number };
+/** Mốc đang dùng: ngày cố định, hoặc ca được gán của người đang đăng nhập (B116, ShiftPrivacy.applyShiftPlan đổi tại chỗ). */
+export const DAY: DayHours = { ...FIXED_DAY };
+
+const offsetOf = (time: number) => (time + 25200000) % 86400000;
+
+function policyIn(day: DayHours, input: string | number | Date): TrackingPolicy {
+  const time = new Date(input).getTime();
+  if (isNaN(time)) return 'AFTER_WORK';
+  const off = offsetOf(time);
+  if (off < day.start) return 'BEFORE_WORK';
+  if (off >= day.lunch && off < day.afternoon) return 'LUNCH_BREAK';
+  if (off >= day.end) return 'AFTER_WORK';
+  return 'ALLOWED';
+}
+
 export function canStartAttendance(input: string | number | Date, role: string): boolean {
   if (role === 'IT') return true;
   const time = new Date(input).getTime();
   if (!Number.isFinite(time)) return false;
-  const seconds = ((time + 25200000) % 86400000) / 1000;
-  return seconds >= 27000 && seconds <= 29700;
+  const off = offsetOf(time);
+  return off >= DAY.start && off <= DAY.admissionEnd;
 }
 
 export function getTrackingPolicy(input: string | number | Date, shiftStatus?: string): TrackingPolicy {
-  const d = new Date(input);
-  if (isNaN(d.getTime())) return 'AFTER_WORK';
+  return policyIn(DAY, input);
+}
 
-  const ms = d.getTime() + 7 * 3600 * 1000;
-  const t = new Date(ms);
-  
-  const h = t.getUTCHours();
-  const m = t.getUTCMinutes();
-  const s = t.getUTCSeconds();
-  
-  const timeInSeconds = h * 3600 + m * 60 + s;
-  
-  if (timeInSeconds < 27000) return 'BEFORE_WORK'; // < 07:30
-  if (timeInSeconds >= 41400 && timeInSeconds < 46800) return 'LUNCH_BREAK'; // 11:30 - 13:00
-
-  if (timeInSeconds >= 63000) return 'AFTER_WORK'; // >= 17:30
-  
-  return 'ALLOWED';
+/** Giờ cố định 07:30–11:30, 13:00–17:30, không theo ca được gán: theo dõi không cần ca (backend canTrackLiveAt). */
+export function getFixedTrackingPolicy(input: string | number | Date): TrackingPolicy {
+  return policyIn(FIXED_DAY, input);
 }
 
 export function isLateStart(input: string | number | Date, attendanceMode?: string): boolean {
   if (attendanceMode === 'EXEMPT') return false;
-  const d = new Date(input);
-  if (isNaN(d.getTime())) return false;
-
-  const ms = d.getTime() + 7 * 3600 * 1000;
-  const t = new Date(ms);
-  
-  const h = t.getUTCHours();
-  const m = t.getUTCMinutes();
-  const s = t.getUTCSeconds();
-  
-  const timeInSeconds = h * 3600 + m * 60 + s;
-  
-  return timeInSeconds > 29700; // > 08:15:00
+  const time = new Date(input).getTime();
+  if (isNaN(time)) return false;
+  return Math.floor(offsetOf(time) / 1000) * 1000 > DAY.late; // whole seconds, as before (> 08:15:00)
 }

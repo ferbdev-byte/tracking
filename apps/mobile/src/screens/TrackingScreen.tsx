@@ -87,7 +87,7 @@ import { isReduceMotionEnabled } from "../theme/motion";
 import AnimatedButton from "../components/AnimatedButton";
 import BatteryOptimizationGuard from "../components/BatteryOptimizationGuard";
 import DiagnosticModal from "../components/DiagnosticModal";
-import { canCollectLocation, confirmAfternoonResume, overtimeRegistrationOpen, overtimeStartOf, readOvertimeStart, SHIFT_HOURS, trackingWindowOpen } from '../services/ShiftPrivacy';
+import { canCollectLocation, confirmAfternoonResume, overtimeRegistrationOpen, overtimeStartOf, readOvertimeStart, saveShiftPlan, SHIFT_HOURS, trackingWindowOpen } from '../services/ShiftPrivacy';
 import { gpsLocallyPaused } from '../services/DeveloperGpsPrivacyState';
 import { CUSTOM_TAB_BAR_HEIGHT } from "../navigation/AppNavigator";
 import { hapticFeedback } from "../utils/haptics";
@@ -822,7 +822,7 @@ export default function TrackingScreen({ navigation, route }: any) {
   const handleStartShift = async () => {
     if (!user) return;
     if (!canStartAttendance(Date.now(), user.role || '')) {
-      Alert.alert('Khung giờ vào ca', 'Chỉ được bắt đầu ca từ 07:30 đến 08:15. Trường hợp ngoại lệ cần quản lý đối soát.');
+      Alert.alert('Khung giờ vào ca', `Chỉ được bắt đầu ca từ ${SHIFT_HOURS.admission.replace('–', ' đến ')}. Trường hợp ngoại lệ cần quản lý đối soát.`);
       return;
     }
     hapticFeedback.action();
@@ -924,6 +924,7 @@ export default function TrackingScreen({ navigation, route }: any) {
           if (res.data?.data?.startEventId) {
             eventId = res.data.data.startEventId;
             isSynced = 1;
+            await saveShiftPlan(res.data.data.shiftPlan ?? null); // B116: this shift follows the server's copy of the assigned shift
           }
           const site = res.data?.data?.site;
           if (site?.status === 'OUTSIDE') Alert.alert('Ngoài công trình', outsideSiteMessage(site));
@@ -935,7 +936,9 @@ export default function TrackingScreen({ navigation, route }: any) {
           );
           const status = (apiErr as any)?.response?.status;
           if (status && [400, 403, 409, 422].includes(status)) {
-            Alert.alert('Chưa được vào ca', (apiErr as any).response?.data?.error || 'Cần quản lý kiểm tra yêu cầu vào ca.');
+            const body = (apiErr as any).response?.data;
+            if (body?.code === 'ATTENDANCE_START_WINDOW') await saveShiftPlan(body.plan ?? null); // the server's current shift for this person
+            Alert.alert('Chưa được vào ca', body?.error || 'Cần quản lý kiểm tra yêu cầu vào ca.');
             return;
           }
           isSynced = 0;

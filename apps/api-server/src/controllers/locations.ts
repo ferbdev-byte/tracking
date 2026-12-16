@@ -5,7 +5,7 @@ import { socketService } from '../services/SocketService';
 import { AuthorizedRequest } from '../middleware/authorization';
 import { locationBatchSchema } from '../utils/validation';
 import { isPointInGeofence } from '../utils/geo';
-import { getTrackingPolicy } from '../utils/trackingPolicy';
+import { hoursPolicy } from '../utils/shiftPrivacy';
 import { canTrackLiveAt } from '../utils/liveTrackingPrivacy';
 import { closeExpiredShift } from '../utils/shiftExpiry';
 import { readGpsPrivacyEvents, isPausedAt, withGpsWrite } from '../services/DeveloperGpsPrivacy';
@@ -93,7 +93,7 @@ export const processLocationBatch = async (req: AuthorizedRequest, res: Response
       // 2. Điểm không được theo dõi. Bỏ hẳn (báo accepted để mobile xóa queue, không lưu) khi:
       //    ngoài giờ/nghỉ trưa (trừ tăng ca đã được nhận ở trên), developer tạm dừng GPS, trong khoảng tạm rời ca,
       //    quá LOCATION_MAX_AGE_HOURS, hoặc ngoài cửa sổ của một ca ĐÃ ĐÓNG cùng ngày.
-      const policy = getTrackingPolicy(loc.deviceTime);
+      const policy = hoursPolicy(loc.deviceTime, relevantAttendances); // B116: an assigned shift's own hours, else the fixed day
       const devPaused = gpsPrivacy.at(-1)?.action === 'DEV_GPS_PAUSE' || isPausedAt(gpsPrivacy, locTime);
       const isInsideBreak = relevantAttendances.some(att => att.breaks?.some(brk => locTime >= brk.startTime.getTime() && locTime <= (brk.endTime ?? now).getTime()));
       const isTooOld = locTime < (now.getTime() - LOCATION_MAX_AGE_MS);

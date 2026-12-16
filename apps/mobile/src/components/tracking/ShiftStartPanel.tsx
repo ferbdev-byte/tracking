@@ -17,7 +17,7 @@ export default function ShiftStartPanel({ loading, loadingStep, allowTrackingWit
 }) {
   const H = SHIFT_HOURS;
   const rows: [string, string, typeof Clock][] = [
-    ['Vào ca', `${H.admission} · ${isIT ? 'IT không giới hạn' : 'sau 08:15 tính đi muộn (chấm công linh hoạt không tính)'}`, Clock],
+    ['Vào ca', `${H.admission} · ${isIT ? 'IT không giới hạn' : `sau ${H.late} tính đi muộn (chấm công linh hoạt không tính)`}`, Clock],
     ['GPS ghi', `${H.morning}, ${H.afternoon}`, MapPin],
     ['Nghỉ trưa', `${H.lunch} · GPS và chấm công tạm nghỉ; buổi chiều cần bấm "Tiếp tục làm việc"`, Coffee],
     ['Kết thúc', `${H.end} · ca tự kết thúc, GPS dừng`, Flag],

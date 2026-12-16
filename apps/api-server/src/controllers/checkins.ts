@@ -5,7 +5,7 @@ import { checkinSingleSchema, checkinBatchSchema } from '../utils/validation';
 import { AuthorizationService } from '../services/AuthorizationService';
 import { AuthorizedRequest } from '../middleware/authorization';
 import { getTrackingPolicy } from '../utils/trackingPolicy';
-import { canTrackShiftAt } from '../utils/shiftPrivacy';
+import { canTrackShiftAt, hoursPolicy } from '../utils/shiftPrivacy';
 import { uploadCheckinPhotoBuffer, getSignedUrl, deleteStorageObject, describeError } from '../utils/storage';
 import { rejectGpsPoint, readGpsPrivacyEvents, isPausedAt, withGpsWrite } from '../services/DeveloperGpsPrivacy';
 import crypto from 'crypto';
@@ -32,7 +32,13 @@ export const processCheckin = async (req: AuthorizedRequest, res: Response) => {
   const { eventId, userId, latitude, longitude, accuracy, deviceTime, type } = validationResult.data;
 
   if (getTrackingPolicy(deviceTime) !== 'ALLOWED') {
-    return res.status(403).json({ error: 'Ngoài giờ check-in' });
+    // B116: outside the fixed day, a shift started on an assigned plan may still be inside its own hours.
+    const when = new Date(deviceTime);
+    const running = type === 'OVERTIME' ? null : await (async () => prisma.attendance.findFirst({
+      where: { userId, startTime: { lte: when }, OR: [{ endTime: null }, { endTime: { gte: when } }] },
+      select: { startTime: true, endTime: true, shiftPlan: true },
+    }))().catch(() => null);
+    if (hoursPolicy(deviceTime, running ? [running] : []) !== 'ALLOWED') return res.status(403).json({ error: 'Ngoài giờ check-in' });
   }
 
   // Every check below is independent: run the reads together (one DB round trip instead of ~8 in a row) and,
@@ -263,7 +269,7 @@ export const processCheckinBatch = async (req: AuthorizedRequest, res: Response)
     const privacy = new Map(await Promise.all(userIds.map(async id => [id, await readGpsPrivacyEvents(authUser.organizationId, id)] as const)));
     const intentionallySkippedEventIds: string[] = [];
     const timeFilteredCheckins = checkins.filter(chk => {
-      if (getTrackingPolicy(chk.deviceTime) !== 'ALLOWED' || privacy.get(chk.userId)?.at(-1)?.action === 'DEV_GPS_PAUSE' || isPausedAt(privacy.get(chk.userId) || [], new Date(chk.deviceTime).getTime())) {
+      if (hoursPolicy(chk.deviceTime, attendances.filter(a => a.userId === chk.userId)) !== 'ALLOWED' || privacy.get(chk.userId)?.at(-1)?.action === 'DEV_GPS_PAUSE' || isPausedAt(privacy.get(chk.userId) || [], new Date(chk.deviceTime).getTime())) {
         if (chk.eventId) intentionallySkippedEventIds.push(chk.eventId);
         return false;
       }

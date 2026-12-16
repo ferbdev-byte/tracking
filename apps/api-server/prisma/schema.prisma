@@ -349,6 +349,8 @@ model Attendance {
   endAccuracy     Float?
   serverTimestamp DateTime         @default(now())
   lastHeartbeatAt DateTime?
+  /// B116: copy of the assigned shift plan at start (minutes from 00:00). NULL = fixed day 07:30-17:30.
+  shiftPlan       Json?
 
   // [NEW]
   organizationId  String

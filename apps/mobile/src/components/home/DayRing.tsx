@@ -3,6 +3,7 @@ import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
 import type { RingModel } from '../../utils/homeToday';
 import { useReduceMotion } from '../../theme/motion';
 import { theme, fresh } from '../../theme';
+import { SHIFT_HOURS, SHIFT_TIMES } from '../../services/ShiftPrivacy';
 
 const TICKS = 40;
 
@@ -24,7 +25,8 @@ export default function DayRing({ model, elapsed, active, children }: {
     const animation = Animated.timing(grow, { toValue: 1, duration: 620, easing: Easing.out(Easing.cubic), useNativeDriver: true, isInteraction: false });
     animation.start(); return () => animation.stop();
   }, [grow, reduceMotion, model.from, model.to]);
-  const label = `Ca hôm nay: ${active ? `đã làm ${elapsed}, ${model.caption}` : model.caption}. Vòng tính từ 07:30 tới ${model.endLabel}, nghỉ trưa 11:30–13:00.`;
+  const lunchText = SHIFT_TIMES.lunch < SHIFT_TIMES.afternoon ? `, nghỉ trưa ${SHIFT_HOURS.lunch}` : '';
+  const label = `Ca hôm nay: ${active ? `đã làm ${elapsed}, ${model.caption}` : model.caption}. Vòng tính từ ${SHIFT_HOURS.start} tới ${model.endLabel}${lunchText}.`;
   const ticks = Array.from({ length: TICKS }, (_, i) => {
     const at = ((i + 0.5) / TICKS) * 100;
     const lunch = at >= model.lunchFrom && at < model.lunchTo;
@@ -37,8 +39,8 @@ export default function DayRing({ model, elapsed, active, children }: {
       {ticks.map(tick => <View key={tick.key} style={[s.tick, tick.lunch && s.tickLunch, tick.worked && s.tickWorked]} />)}
     </Animated.View>
     <View style={s.ends}>
-      <Text style={s.end}>07:30</Text>
-      <Text style={s.end}>nghỉ trưa</Text>
+      <Text style={s.end}>{SHIFT_HOURS.start}</Text>
+      {SHIFT_TIMES.lunch < SHIFT_TIMES.afternoon && <Text style={s.end}>nghỉ trưa</Text>}
       <Text style={s.end}>{model.endLabel}</Text>
     </View>
   </View>;
