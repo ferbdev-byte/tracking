@@ -43,6 +43,7 @@ export default function ChamCongPage() {
   const [notice, setNotice] = useState<Notice>(null);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [totpCode, setTotpCode] = useState<string | null>(null);   // null: chưa cần mã hai lớp
   const [big, setBig] = useState(false);
   const [leaves, setLeaves] = useState<Leave[] | null>(null);
   const [leaveOpen, setLeaveOpen] = useState(false);
@@ -116,16 +117,20 @@ export default function ChamCongPage() {
     e.preventDefault();
     setBusy('Đang đăng nhập...');
     setNotice(null);
-    const res = await call('/api/v1/auth/login', { method: 'POST', body: JSON.stringify({ username: username.trim(), password }) });
+    const res = await call('/api/v1/auth/login', { method: 'POST', body: JSON.stringify({ username: username.trim(), password, ...(totpCode ? { totpCode } : {}) }) });
     setBusy('');
     if (res.status === 200 && res.body?.token) {
       localStorage.setItem(PUNCH_TOKEN_KEY, res.body.token);
       setTokenState(res.body.token);
       setPassword('');
+      setTotpCode(null);
       await load(res.body.token);
       return;
     }
+    const totp = res.body?.code === 'TOTP_REQUIRED' || res.body?.code === 'TOTP_INVALID';
+    if (totp) setTotpCode('');
     const text = res.status === null ? 'Không kết nối được. Kiểm tra mạng rồi thử lại.'
+      : totp ? (res.body?.error || 'Nhập mã 6 số trong ứng dụng xác thực.')
       : res.status === 401 ? 'Sai tên đăng nhập hoặc mật khẩu.'
       : res.status === 403 ? 'Tài khoản đã bị khóa. Báo quản lý.'
       : res.status === 429 ? 'Nhập sai nhiều lần. Chờ ít phút rồi thử lại.'
@@ -244,6 +249,13 @@ export default function ChamCongPage() {
                 <span className="font-semibold">Mật khẩu</span>
                 <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required style={{ minHeight: 48 }} className="rounded-xl border border-stone-300 bg-white px-4 text-[17px]" />
               </label>
+              {totpCode !== null && (
+                <label className="flex flex-col gap-1">
+                  <span className="font-semibold">Mã 6 số trong ứng dụng xác thực</span>
+                  <input value={totpCode} onChange={(e) => setTotpCode(e.target.value)} autoComplete="one-time-code" inputMode="numeric" required style={{ minHeight: 48 }} className="rounded-xl border border-stone-300 bg-white px-4 text-[17px]" />
+                  <span className="text-[15px] text-stone-600">Mất điện thoại thì nhập một mã khôi phục.</span>
+                </label>
+              )}
               <button type="submit" disabled={!!busy} style={{ minHeight: 56 }} className="rounded-xl bg-teal-700 text-lg font-bold text-white disabled:opacity-60">{busy || 'Đăng nhập'}</button>
             </form>
           )

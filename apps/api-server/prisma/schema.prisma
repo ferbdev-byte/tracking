@@ -1107,3 +1107,18 @@ model AccountingAccount {
   @@unique([organizationId, statementKey], map: "AccountingAccount_org_statement")
   @@index([organizationId, isActive], map: "AccountingAccount_org_active")
 }
+
+// B116 GĐ3: mã hai lớp. Đọc, ghi bằng SQL trong controllers/twoFactor.ts; bảng riêng để dòng User không mang bí mật.
+model UserTotp {
+  userId         String    @id
+  organizationId String
+  secret         String?
+  pendingSecret  String?
+  pendingAt      DateTime?
+  enabledAt      DateTime?
+  lastStep       Int?
+  recovery       String[]  @default([])
+  updatedAt      DateTime  @default(now())
+
+  @@index([organizationId], map: "UserTotp_org")
+}

@@ -35,6 +35,9 @@ export default function LoginPage() {
   const router = useRouter();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  // Mã hai lớp: chỉ hiện ô này khi máy chủ báo tài khoản đã bật (TOTP_REQUIRED)
+  const [needTotp, setNeedTotp] = useState(false);
+  const [totpCode, setTotpCode] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
@@ -93,12 +96,13 @@ export default function LoginPage() {
       const res = await fetch(`${API_URL}/api/v1/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username, password }),
+        body: JSON.stringify(needTotp ? { username, password, totpCode } : { username, password }),
       });
 
       const data = await res.json();
 
       if (!res.ok) {
+        if (data.code === 'TOTP_REQUIRED' || data.code === 'TOTP_INVALID') { setNeedTotp(true); setTotpCode(''); }
         setError(data.error || 'Đăng nhập thất bại');
         setIsErrorFlash(true);
         setCardShake(true);
@@ -124,6 +128,7 @@ export default function LoginPage() {
       // Success trigger 3D camera warp dive (~700ms)
       setIsSuccess(true);
       setToken(data.token, rememberMe);
+      if (data.totpReminder) sessionStorage.setItem('nhac-ma-hai-lop', '1');
 
       // Transition smoothly within 750ms
       // ACCOUNTANT has no dashboard: go straight to accounting, so the dashboard never mounts and calls APIs it may not use
@@ -247,6 +252,24 @@ export default function LoginPage() {
                 onFocusChange={setIsPasswordFocused}
               />
             </div>
+
+            {needTotp && (
+              <div className="login-form-stagger">
+                <SciFiInput
+                  id="totp-code"
+                  type="text"
+                  label="Mã 6 số trong ứng dụng xác thực"
+                  value={totpCode}
+                  onChange={setTotpCode}
+                  placeholder="123456"
+                  icon={<Lock size={14} />}
+                  autoComplete="one-time-code"
+                  required
+                  hasError={hasError}
+                />
+                <p className="calm-login-hint">Mất điện thoại thì nhập một mã khôi phục (dạng XXXXX-XXXXX).</p>
+              </div>
+            )}
 
             {/* Remember Me (SH-034) */}
             <div className="login-form-stagger">
