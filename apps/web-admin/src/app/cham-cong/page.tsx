@@ -3,32 +3,13 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import {
-  DEVICE_LABEL, NO_FIX, PENDING_KEY, PUNCH_LABEL, PUNCH_PATH, PUNCH_TOKEN_KEY, actionsFor, clockText, outcomeOf, pendingFor, punchBody, refusalText,
+  NO_FIX, PENDING_KEY, PUNCH_LABEL, PUNCH_PATH, PUNCH_TOKEN_KEY, actionsFor, clockText, outcomeOf, pendingFor, punchBody, refusalText,
   type PendingPunch, type PunchKind, type ShiftNow,
 } from '../../lib/chamCong';
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+import { call } from '../../lib/staffApi';
 
 interface Me { id: string; fullName?: string | null; username: string }
 type Notice = { tone: 'ok' | 'warn' | 'bad'; text: string; guide?: boolean } | null;
-
-/** fetch with a timeout that older iPhones understand (no AbortSignal.timeout); null status = no answer. */
-async function call(path: string, init: RequestInit, token?: string | null): Promise<{ status: number | null; body: any }> {
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 15000);
-  try {
-    const res = await fetch(`${API_URL}${path}`, {
-      ...init,
-      signal: ctrl.signal,
-      headers: { 'Content-Type': 'application/json', 'X-Device-Label': DEVICE_LABEL, ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-    });
-    return { status: res.status, body: await res.json().catch(() => null) };
-  } catch {
-    return { status: null, body: null };
-  } finally {
-    clearTimeout(timer);
-  }
-}
 
 /** The place at the moment of the press. 'denied' blocks the punch (as in the app); no fix sends the punch without a place. */
 function placeNow(): Promise<{ latitude: number; longitude: number; accuracy: number } | 'denied' | null> {
@@ -224,7 +205,8 @@ export default function ChamCongPage() {
           </section>
         )}
 
-        <footer className="mt-auto pt-4 text-base">
+        <footer className="mt-auto flex flex-col gap-2 pt-4 text-base">
+          {me ? <Link href="/cong-viec" className="font-semibold text-teal-800 underline">Xem việc được giao (Công việc)</Link> : null}
           <Link href="/cham-cong/huong-dan" className="font-semibold text-teal-800 underline">Cách đưa trang này ra màn hình chính iPhone</Link>
         </footer>
       </div>
