@@ -33,7 +33,7 @@ const codeAt = (key: string, offset = 0) => hotp(base32Decode(key), stepAt(Date.
 
 async function turnOn(): Promise<{ key: string; recovery: string[] }> {
   let res = response();
-  await setupTwoFactor(me(), res);
+  await setupTwoFactor({ ...me(), body: { password: PASSWORD } }, res);
   const key = res.json.mock.calls[0][0].key.replace(/ /g, '');
   res = response();
   await enableTwoFactor({ ...me(), body: { code: codeAt(key) } }, res);
@@ -52,9 +52,9 @@ beforeEach(() => {
   db.$executeRaw.mockImplementation(async (s: TemplateStringsArray, ...v: any[]) => {
     const q = s.join('?');
     if (q.includes('INSERT INTO "UserTotp"')) { row = { secret: null, enabledAt: null, lastStep: null, recovery: [], ...row, pendingSecret: v[2], pendingAt: new Date() }; return 1; }
-    if (q.includes('"enabledAt" = NOW()')) {
-      if (!row || row.enabledAt || row.pendingSecret !== v[3]) return 0;
-      row = { ...row, secret: row.pendingSecret, pendingSecret: null, pendingAt: null, enabledAt: new Date(), lastStep: v[0], recovery: v[1] }; return 1;
+    if (q.includes('"enabledAt" = COALESCE(')) {
+      if (!row || row.pendingSecret !== v[3]) return 0;
+      row = { ...row, secret: row.pendingSecret, pendingSecret: null, pendingAt: null, enabledAt: row.enabledAt || new Date(), lastStep: v[0], recovery: v[1] }; return 1;
     }
     if (q.includes('"lastStep" IS NULL OR')) { if (row.lastStep !== null && row.lastStep >= v[0]) return 0; row.lastStep = v[0]; return 1; }
     if (q.includes('array_remove')) { if (!row.recovery.includes(v[0])) return 0; row.recovery = row.recovery.filter((h: string) => h !== v[0]); return 1; }
@@ -88,7 +88,11 @@ test('chưa bật: đăng nhập như cũ; mới bấm "Bật" mà chưa nhập 
   await login(loginReq(), res);
   expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ token: expect.any(String) }));
   expect(res.json.mock.calls[0][0].totpReminder).toBeUndefined();
-  await setupTwoFactor(me(), response());
+  res = response();
+  await setupTwoFactor({ ...me(), body: { password: 'sai' } }, res);
+  expect(res.status).toHaveBeenCalledWith(400);                       // lấy khoá phải có mật khẩu
+  expect(row).toBeNull();
+  await setupTwoFactor({ ...me(), body: { password: PASSWORD } }, response());
   res = response();
   await login(loginReq(), res);
   expect(res.json.mock.calls[0][0].token).toEqual(expect.any(String));
@@ -169,7 +173,11 @@ test('SUPER_ADMIN, ACCOUNTANT không tự tắt; vai khác tắt được khi c�
 
 test('chỉ SUPER_ADMIN gỡ mã hai lớp của người khác cùng công ty, không gỡ của mình', async () => {
   await turnOn();
-  const asRole = (role: string, id = 'u-boss') => ({ authUser: { id, organizationId: 'org-a', role }, params: { userId: 'u-1' }, get: () => undefined } as any);
+  const asRole = (role: string, id = 'u-boss', password = PASSWORD) => ({ authUser: { id, organizationId: 'org-a', role }, params: { userId: 'u-1' }, body: { password }, get: () => undefined } as any);
+  let bad = response();
+  await resetTwoFactor(asRole('SUPER_ADMIN', 'u-boss', 'sai'), bad);
+  expect(bad.status).toHaveBeenCalledWith(400);
+  expect(row).not.toBeNull();
   let res = response();
   await resetTwoFactor(asRole('IT'), res);
   expect(res.status).toHaveBeenCalledWith(403);
@@ -183,4 +191,27 @@ test('chỉ SUPER_ADMIN gỡ mã hai lớp của người khác cùng công ty, 
   expect(sql.slice(1)).toEqual(['u-1', 'org-a']);
   await settle();
   expect(audits()).toContain('AUTH_TOTP_RESET');
+});
+
+test('SUPER_ADMIN mất điện thoại: dùng mã khôi phục gắn máy mới, mã hai lớp vẫn bật suốt', async () => {
+  user = mkUser('SUPER_ADMIN');
+  const { key: oldKey, recovery } = await turnOn();
+  let res = response();
+  await setupTwoFactor({ ...me(), body: { password: PASSWORD } }, res);           // đã bật: thiếu mã thì không cho
+  expect(res.status).toHaveBeenCalledWith(400);
+  res = response();
+  await setupTwoFactor({ ...me(), body: { password: PASSWORD, code: recovery[0] } }, res);
+  const newKey = res.json.mock.calls[0][0].key.replace(/ /g, '');
+  expect(row.enabledAt).toBeTruthy();
+  res = response();
+  await login(loginReq(codeAt(oldKey, 1)), res);                                   // trước khi xác nhận, máy cũ vẫn là khoá
+  expect(res.json.mock.calls[0][0].token).toEqual(expect.any(String));
+  res = response();
+  await enableTwoFactor({ ...me(), body: { code: codeAt(newKey, 1) } }, res);
+  expect(res.json.mock.calls[0][0].recoveryCodes).toHaveLength(8);
+  res = response();
+  await login(loginReq(recovery[1]), res);                                         // bộ mã cũ hết dùng
+  expect(res.json.mock.calls[0][0].code).toBe('TOTP_INVALID');
+  expect(openSecret(row.secret)!.equals(base32Decode(newKey))).toBe(true);        // khoá đã là của máy mới
+  expect(openSecret(row.secret)!.equals(base32Decode(oldKey))).toBe(false);
 });

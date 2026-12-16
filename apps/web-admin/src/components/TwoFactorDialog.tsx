@@ -60,18 +60,23 @@ export default function TwoFactorDialog({ open, onClose }: { open: boolean; onCl
         }}>Xác nhận và bật</button>
       </> : !status.enabled ? <>
         <p style={{ margin: 0 }}>Trạng thái: <b>chưa bật</b>.{status.mustKeep ? ' Vai của bạn giữ tiền hoặc quyền cao nhất: nên bật. Bật rồi thì không tắt được.' : ' Bật hay không là tuỳ bạn.'}</p>
-        <button type="button" disabled={busy} className="calm-dlg-btn" onClick={async () => { const d = await call('setup'); if (d?.key) setSetup(d); }}>Bật mã hai lớp</button>
+        <label style={{ display: 'grid', gap: 4 }}>Mật khẩu đăng nhập
+          <input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} style={input} /></label>
+        <button type="button" disabled={busy || !password} className="calm-dlg-btn" onClick={async () => { const d = await call('setup', { password }); if (d?.key) { setPassword(''); setSetup(d); } }}>Bật mã hai lớp</button>
       </> : <>
         <p style={{ margin: 0 }}>Trạng thái: <b>đã bật</b>. Còn {status.recoveryLeft} mã khôi phục.</p>
-        <label style={{ display: 'grid', gap: 4 }}>Mã 6 số trong ứng dụng
-          <input inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} style={input} /></label>
-        <button type="button" disabled={busy || code.length !== 6} className="calm-dlg-btn" onClick={async () => {
+        <label style={{ display: 'grid', gap: 4 }}>Mã 6 số trong ứng dụng (hoặc một mã khôi phục)
+          <input autoComplete="one-time-code" maxLength={11} value={code} onChange={(e) => setCode(e.target.value.trim())} style={input} /></label>
+        <button type="button" disabled={busy || code.length < 6} className="calm-dlg-btn" onClick={async () => {
           const d = await call('recovery', { code }); if (d?.recoveryCodes) { setCode(''); setCodes(d.recoveryCodes); }
         }}>Lấy 8 mã khôi phục mới</button>
+        <label style={{ display: 'grid', gap: 4 }}>Mật khẩu (để đổi điện thoại hoặc tắt)
+          <input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} style={input} /></label>
+        <button type="button" disabled={busy || code.length < 6 || !password} className="calm-dlg-btn" onClick={async () => {
+          const d = await call('setup', { password, code }); if (d?.key) { setCode(''); setPassword(''); setSetup(d); }
+        }}>Đổi điện thoại</button>
         {!status.mustKeep && <>
-          <label style={{ display: 'grid', gap: 4 }}>Mật khẩu (để tắt)
-            <input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} style={input} /></label>
-          <button type="button" disabled={busy || code.length !== 6 || !password} className="calm-dlg-btn calm-dlg-btn--danger-outline" onClick={async () => {
+          <button type="button" disabled={busy || code.length < 6 || !password} className="calm-dlg-btn calm-dlg-btn--danger-outline" onClick={async () => {
             const d = await call('disable', { code, password }); if (d) { setCode(''); setPassword(''); setRefresh((n) => n + 1); }
           }}>Tắt mã hai lớp</button>
         </>}
