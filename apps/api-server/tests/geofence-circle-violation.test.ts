@@ -33,6 +33,9 @@ let geofences: any[] = [];
 (prisma as any).$queryRaw = async () => [];
 (prisma as any).$transaction = async (fn: any) => (typeof fn === 'function' ? fn(prisma) : []);
 (prisma.geofence as any).findMany = async () => geofences;
+// "Bật cảnh báo Geofence" (Cài đặt hệ thống): no row means on, as for every organization before the switch was read.
+let alertSetting: { value: unknown } | null = null;
+(prisma.systemSetting as any).findUnique = async ({ where }: any) => (where.organizationId_key.key === 'maps.geofenceAlerts' ? alertSetting : null);
 (prisma.location as any).createMany = async ({ data }: any) => ({ count: data.length });
 
 // Long Xuyên, An Giang. 0.001° latitude ≈ 111 m.
@@ -84,6 +87,14 @@ async function main() {
   await test('Vùng tròn thiếu bán kính không được coi là "ở trong vùng"', async () => {
     geofences = [{ ...circle, radius: null }];
     assert.equal((await send(CENTER.lat, CENTER.lng, 'evt-no-radius')).length, 1);
+  });
+  await test('Cài đặt tắt cảnh báo Geofence: ra khỏi vùng cũng không báo; bật lại thì báo', async () => {
+    geofences = [circle];
+    alertSetting = { value: false };
+    assert.equal((await send(CENTER.lat + 0.005, CENTER.lng, 'evt-off')).length, 0);
+    alertSetting = { value: true };
+    assert.equal((await send(CENTER.lat + 0.005, CENTER.lng, 'evt-on')).length, 1);
+    alertSetting = null;
   });
   await test('Tổ chức chưa có vùng nào: không báo', async () => {
     geofences = [];

@@ -80,6 +80,13 @@ export function formatUptime(seconds: number) {
   return `${mins}m ${seconds % 60}s`;
 }
 
+/** Why a save was refused, in plain words. The server's own Vietnamese messages are shown as they are. */
+export function saveError(status: number, error?: string | null): string {
+  if (error && /[à-ỹ]/i.test(error)) return `Lưu cài đặt thất bại: ${error}`;
+  if (status === 403) return 'Lưu cài đặt thất bại: tài khoản này không được đổi cài đặt hệ thống.';
+  return 'Lưu cài đặt thất bại. Thử lại sau ít phút.';
+}
+
 /**
  * Modal Cài đặt hệ thống (SH-170…183) — Calm Enterprise theo ShellDialogs › Modal Cài đặt.
  * Giữ nguyên: GET/PUT /admin/settings, tab "Máy chủ" chỉ developer (devFetch /admin/system/health, poll 10 s),
@@ -90,11 +97,10 @@ export default function SettingsModal({ open, onClose }: { open: boolean; onClos
   const isDeveloper = useDeveloperAccess();
   const [activeTab, setActiveTab] = useState<SettingsTabId>('general');
   const [mounted, setMounted] = useState(false);
+  // Only what the server reads (api utils/orgSettings SETTING_KEYS). The name comes from the server, so a failed load
+  // never saves the default name over the organization's real one.
   const [settings, setSettings] = useState<Record<string, any>>({
-    'company.name': BRANDING.name,
-    'system.timezone': BRANDING.defaultTimezone,
     'maps.geofenceAlerts': true,
-    'maps.provider': 'ArcGIS Hybrid & OSM',
   });
   const [isSaving, setIsSaving] = useState(false);
   const [healthData, setHealthData] = useState<SystemHealthData | null>(null);
@@ -179,14 +185,20 @@ export default function SettingsModal({ open, onClose }: { open: boolean; onClos
   const handleSave = async () => {
     try {
       setIsSaving(true);
-      await authFetch(`${API_URL}/api/v1/admin/settings`, {
+      const res = await authFetch(`${API_URL}/api/v1/admin/settings`, {
         method: 'PUT',
         body: JSON.stringify(settings),
       });
+      // A refusal (wrong value, no permission) must not close the window as if it had been saved.
+      if (!res.ok) {
+        const body = await res.json().catch(() => null);
+        alert(saveError(res.status, body?.error));
+        return;
+      }
       onClose();
     } catch (err) {
       console.error('Failed to save settings', err);
-      alert('Lưu cài đặt thất bại');
+      alert('Lưu cài đặt thất bại. Kiểm tra mạng rồi thử lại.');
     } finally {
       setIsSaving(false);
     }
@@ -291,11 +303,14 @@ export function SettingsModalView({
                     <input
                       id="settings-company-name"
                       type="text"
-                      value={settings['company.name'] || BRANDING.name}
+                      value={settings['company.name'] ?? ''}
+                      placeholder={BRANDING.name}
+                      maxLength={100}
                       onChange={(e) => handleChange('company.name', e.target.value)}
                       className="calm-dlg-input"
                       style={{ maxWidth: 360 }}
                     />
+                    <div className="calm-dlg-caption" style={{ marginTop: 2 }}>Tên này hiện trên app, báo cáo và trang Tổ chức.</div>
                   </div>
                 </div>
 
@@ -323,7 +338,7 @@ export function SettingsModalView({
                 <div className="calm-dlg-row">
                   <div className="calm-dlg-row-main">
                     <div className="calm-dlg-row-title" id="settings-geofence-alerts-label">Bật cảnh báo Geofence Real-time</div>
-                    <div className="calm-dlg-row-desc">Hệ thống sẽ gửi push notification khi nhân viên ra khỏi vùng vẽ.</div>
+                    <div className="calm-dlg-row-desc">Báo trên trang này (chuông và bản đồ) khi nhân viên đang trong ca ra khỏi mọi vùng đã vẽ. Tắt thì không báo nữa.</div>
                   </div>
                   <button
                     type="button"
@@ -357,16 +372,7 @@ export function SettingsModalView({
                   <span className="calm-dlg-chip calm-dlg-chip--ok">Tự động</span>
                   <span className="calm-dlg-chip calm-dlg-chip--mute">Theo quyền thiết bị</span>
                 </div>
-
-                {/* Email report: Disabled with Coming Soon */}
-                <div className="calm-dlg-row calm-dlg-row--disabled">
-                  <div className="calm-dlg-row-main">
-                    <div className="calm-dlg-row-title" id="settings-email-report-label">Email Báo Cáo Tuần</div>
-                    <div className="calm-dlg-row-desc">Tự động tổng hợp và gửi báo cáo chấm công tuần qua SMTP/SendGrid.</div>
-                  </div>
-                  <span className="calm-dlg-chip calm-dlg-chip--mute">Sắp ra mắt</span>
-                  <button type="button" role="switch" aria-checked={false} disabled aria-labelledby="settings-email-report-label" className="calm-dlg-switch" />
-                </div>
+                {/* B116 GĐ3: "Email Báo Cáo Tuần" (Sắp ra mắt, nothing behind it) is hidden until the server sends such a report. */}
               </>
             )}
 
@@ -383,17 +389,7 @@ export function SettingsModalView({
                   </div>
                 </div>
 
-                {/* Force Logout: Disabled with explanation (SH-180: copy giữ nguyên) */}
-                <div className="calm-dlg-row">
-                  <div className="calm-dlg-row-main">
-                    <div className="calm-dlg-row-title">Đăng xuất hàng loạt (Force Logout All)</div>
-                    <div className="calm-dlg-row-desc">
-                      Hệ thống hiện dùng JWT không trạng thái (stateless). Tính năng thu hồi phiên tức thời sẽ khả dụng khi bổ sung bảng Session / Token Blacklist.
-                    </div>
-                  </div>
-                  <span className="calm-dlg-chip calm-dlg-chip--mute">Sắp ra mắt</span>
-                  <button type="button" disabled className="calm-dlg-btn calm-dlg-btn--sm">Vô hiệu hóa</button>
-                </div>
+                {/* B116 GĐ3: the disabled "Đăng xuất hàng loạt" row is hidden: sessions are revoked one by one below. */}
                 <div className="calm-dlg-caption">Thu hồi từng phiên: menu tài khoản › Thiết bị & phiên đăng nhập.</div>
               </>
             )}

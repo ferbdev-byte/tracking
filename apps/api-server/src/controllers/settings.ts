@@ -6,6 +6,7 @@ import { getIo, getIO } from '../services/SocketService';
 import { AuthorizedRequest } from '../middleware/authorization';
 import { logAuditEvent } from '../utils/auditLogger';
 import { getLastAutoCheckoutRun } from '../jobs/cron';
+import { SETTING_KEYS } from '../utils/orgSettings';
 
 export const getSystemHealth = async (req: AuthorizedRequest, res: Response) => {
   try {
@@ -83,6 +84,18 @@ export const getSystemHealth = async (req: AuthorizedRequest, res: Response) => 
   }
 };
 
+/** The form's settings as the server uses them (SETTING_KEYS): the organization's real name and the geofence switch. */
+async function readSettings(organizationId: string) {
+  const [org, rows] = await Promise.all([
+    prisma.organization.findUnique({ where: { id: organizationId }, select: { name: true } }),
+    prisma.systemSetting.findMany({ where: { organizationId, key: { in: [...SETTING_KEYS] } } }),
+  ]);
+  const map: Record<string, unknown> = { 'maps.geofenceAlerts': true };
+  for (const row of rows) map[row.key] = row.value;
+  if (org) map['company.name'] = org.name;
+  return map;
+}
+
 export const getSettings = async (req: AuthorizedRequest, res: Response) => {
   try {
     const organizationId = req.authUser?.organizationId;
@@ -90,16 +103,7 @@ export const getSettings = async (req: AuthorizedRequest, res: Response) => {
       return res.status(403).json({ error: 'Not associated with an organization' });
     }
 
-    const settings = await prisma.systemSetting.findMany({
-      where: { organizationId }
-    });
-
-    const settingsMap = settings.reduce((acc, curr) => {
-      acc[curr.key] = curr.value;
-      return acc;
-    }, {} as Record<string, any>);
-
-    res.json(settingsMap);
+    res.json(await readSettings(organizationId));
   } catch (error) {
     console.error('Error fetching settings:', error);
     res.status(500).json({ error: 'Internal server error' });
@@ -113,56 +117,44 @@ export const updateSettings = async (req: AuthorizedRequest, res: Response) => {
       return res.status(403).json({ error: 'Not associated with an organization' });
     }
 
-    const updates = req.body;
-    const updatedKeys = Object.keys(updates);
-
-    if (updatedKeys.length === 0) {
-      return res.status(400).json({ error: 'No settings provided' });
-    }
+    const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
     // Accounting settings (the spending limit) belong to the owner's accounting screens, never to this generic form.
-    if (updatedKeys.some((key) => key.startsWith('accounting.'))) {
+    if (Object.keys(body).some((key) => key.startsWith('accounting.'))) {
       return res.status(403).json({ error: 'Cài đặt kế toán chỉ đổi ở mục Kế toán, Thiết lập.' });
     }
+    // Only keys the server reads are kept. Older forms also send display-only ones (system.timezone, maps.provider): dropped.
+    const updatedKeys = SETTING_KEYS.filter((key) => key in body);
+    if (updatedKeys.length === 0) {
+      return res.status(400).json({ error: 'Không có cài đặt nào để lưu.' });
+    }
+    const name = body['company.name'];
+    if ('company.name' in body && (typeof name !== 'string' || !name.trim() || name.trim().length > 100)) {
+      return res.status(400).json({ error: 'Tên công ty cần từ 1 đến 100 ký tự.' });
+    }
+    const alerts = body['maps.geofenceAlerts'];
+    if ('maps.geofenceAlerts' in body && typeof alerts !== 'boolean') {
+      return res.status(400).json({ error: 'Cảnh báo ra khỏi vùng chỉ bật hoặc tắt.' });
+    }
 
-    await prisma.$transaction(
-      updatedKeys.map(key => 
-        prisma.systemSetting.upsert({
-          where: {
-            organizationId_key: {
-              organizationId,
-              key
-            }
-          },
-          update: {
-            value: updates[key]
-          },
-          create: {
-            organizationId,
-            key,
-            value: updates[key]
-          }
-        })
-      )
-    );
+    await prisma.$transaction([
+      ...('company.name' in body ? [prisma.organization.update({ where: { id: organizationId }, data: { name: name.trim() } })] : []),
+      ...('maps.geofenceAlerts' in body ? [prisma.systemSetting.upsert({
+        where: { organizationId_key: { organizationId, key: 'maps.geofenceAlerts' } },
+        update: { value: alerts },
+        create: { organizationId, key: 'maps.geofenceAlerts', value: alerts },
+      })] : []),
+    ]);
 
     // Key names only: a value could be anything, the history keeps who changed which setting and when.
     logAuditEvent({ req, action: 'SETTINGS_UPDATE', resourceType: 'SystemSetting', metadata: { keys: updatedKeys } });
 
+    const settings = await readSettings(organizationId);
     const io = getIo();
     if (io) {
-      io.to(`org_${organizationId}`).emit('settings:updated', updates);
+      io.to(`org_${organizationId}`).emit('settings:updated', settings);
     }
 
-    const settings = await prisma.systemSetting.findMany({
-      where: { organizationId }
-    });
-
-    const settingsMap = settings.reduce((acc, curr) => {
-      acc[curr.key] = curr.value;
-      return acc;
-    }, {} as Record<string, any>);
-
-    res.json(settingsMap);
+    res.json(settings);
   } catch (error) {
     console.error('Error updating settings:', error);
     res.status(500).json({ error: 'Internal server error' });

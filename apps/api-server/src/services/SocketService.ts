@@ -4,6 +4,7 @@ import { prisma } from '../db';
 import { AuthUser } from './AuthorizationService';
 import jwt from 'jsonwebtoken';
 import { isPointInPolygon } from '../utils/geo';
+import { geofenceAlertsOn } from '../utils/orgSettings';
 import { roleCode } from '../utils/roleCode';
 import { allowedWebOrigins } from '../utils/corsOrigins';
 import { privateLiveEvent, loadLiveSubject, canTrackLiveAt, LiveSubject } from '../utils/liveTrackingPrivacy';
@@ -322,7 +323,7 @@ export class SocketService {
               }
             }
             
-            if (!isInsideAny) {
+            if (!isInsideAny && await geofenceAlertsOn(authUser.organizationId)) {
               this.emitToAuthorizedScope(
                 'geofence_violation',
                 {
