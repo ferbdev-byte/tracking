@@ -4,6 +4,7 @@ import { prisma } from '../db';
 import { AuthUser } from './AuthorizationService';
 import jwt from 'jsonwebtoken';
 import { isPointInPolygon } from '../utils/geo';
+import { roleCode } from '../utils/roleCode';
 import { allowedWebOrigins } from '../utils/corsOrigins';
 import { privateLiveEvent, loadLiveSubject, canTrackLiveAt, LiveSubject } from '../utils/liveTrackingPrivacy';
 import { rejectLiveGpsPoint as rejectGpsPoint } from './DeveloperGpsPrivacy';
@@ -190,7 +191,7 @@ export class SocketService {
         id: user.id,
         organizationId: user.organizationId,
         roleId: user.role === 'SUPER_ADMIN' ? 'SUPER_ADMIN' : user.roleId!,
-        role: user.role === 'SUPER_ADMIN' ? 'SUPER_ADMIN' : user.rbacRole!.name,
+        role: roleCode(user),
         departmentId: user.departmentId,
         teamId: user.teamId,
         allowTrackingWithoutShift: user.allowTrackingWithoutShift ?? false

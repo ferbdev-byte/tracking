@@ -2,6 +2,7 @@ import { json, NextFunction, Request, Response } from 'express';
 import { AuthorizedRequest } from './authorization';
 import { prisma } from '../db';
 import { isDeveloper } from '../utils/developerAccess';
+import { roleCode } from '../utils/roleCode';
 
 const snapshotParser = json({ limit: '16kb' });
 export function devBodyParser(req: Request, res: Response, next: NextFunction) {
@@ -25,7 +26,7 @@ export async function requireDeveloper(req: AuthorizedRequest, res: Response, ne
     const user = await prisma.user.findUnique({ where: { id: req.user.userId }, include: { rbacRole: true } });
     if (!user) return res.status(401).json({ error: 'Unauthorized' });
     if (!user.isActive) return res.status(403).json({ error: 'Account disabled', code: 'ACCOUNT_DISABLED' });
-    const role = user.rbacRole?.name || user.role;
+    const role = roleCode(user);
     if (user.sessionsRevokedAt && (req.user.iat === undefined || Math.floor(user.sessionsRevokedAt.getTime() / 1000) > req.user.iat)) {
       return res.status(401).json({ error: 'Session revoked', code: 'SESSION_REVOKED' });
     }
