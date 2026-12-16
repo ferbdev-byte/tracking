@@ -88,7 +88,8 @@ test("a staff login is kept apart from the admin token and never opens the admin
 test("the page calls only the login, profile and attendance API, and states the screen-off limit", () => {
   const page = src("app/cham-cong/page.tsx");
   const calls = [...page.matchAll(/call\('([^']+)'/g)].map((m) => m[1]);
-  assert.deepEqual(calls.sort(), ["/api/v1/attendance/current", "/api/v1/auth/login", "/api/v1/auth/logout", "/api/v1/auth/me"]);
+  // B116 GĐ3: plus overtime and leave requests (list, send), the app's own routes; cancelling is checked in cham-cong-nghi.
+  assert.deepEqual(calls.sort(), ["/api/v1/attendance/current", "/api/v1/attendance/overtime/start", "/api/v1/auth/login", "/api/v1/auth/logout", "/api/v1/auth/me", "/api/v1/leaves", "/api/v1/leaves"]);
   assert.ok(!/accounting|payroll|authFetch|admin_jwt_token/.test(page), "nothing from the admin side");
   assert.match(page, /Khi tắt màn hình, trang không theo dõi vị trí/);
   assert.match(page, /localStorage\.setItem\(PENDING_KEY[\s\S]*await send\(p, token\)/, "kept on the phone before it is sent");
