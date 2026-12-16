@@ -148,5 +148,12 @@ router.put('/schedule/availability', requirePermission('schedule.manage'), updat
 router.get('/schedule/shifts', requirePermission('schedule.manage'), getWorkShifts);
 router.put('/schedule/shifts/:id/reschedule', requirePermission('schedule.manage'), rescheduleWorkShift);
 
+// Shift plans (B116 GĐ2): hours, break, days; assigned to a person, team or department
+import { listShiftPlans, createShiftPlan, updateShiftPlan, assignShiftPlan } from '../controllers/shiftPlans';
+router.get('/shift-plans', requirePermission('schedule.manage'), listShiftPlans);
+router.post('/shift-plans', requirePermission('schedule.manage'), createShiftPlan);
+router.put('/shift-plans/assign', requirePermission('schedule.manage'), assignShiftPlan);
+router.put('/shift-plans/:id', requirePermission('schedule.manage'), updateShiftPlan);
+
 export default router;
 

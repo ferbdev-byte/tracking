@@ -22,7 +22,34 @@ export interface DayWorkMetricsResult {
   workHours: number;
   overtimeHours: number;
   isWorkingShift: boolean;
+  /** Ended before the shift's end time (B116 GĐ2). */
+  isEarlyLeave: boolean;
+  earlyLeaveMinutes: number;
 }
+
+/** A shift's hours in minutes from 00:00 GMT+7; days 1 = Monday ... 7 = Sunday (same as WeeklyAvailability). */
+export interface ShiftRule {
+  startMinute: number;
+  endMinute: number;
+  breakStartMinute: number | null;
+  breakEndMinute: number | null;
+  lateGraceMinutes: number;
+  days: number[];
+}
+
+/** The day every timesheet used before shift plans existed; a person with no plan keeps exactly this. */
+export const DEFAULT_SHIFT: ShiftRule = {
+  startMinute: 480,
+  endMinute: 1050,
+  breakStartMinute: 690,
+  breakEndMinute: 780,
+  lateGraceMinutes: 15,
+  days: [1, 2, 3, 4, 5, 6],
+};
+
+/** 1 = Monday ... 7 = Sunday for a 'YYYY-MM-DD' in Vietnam. */
+export const vnIsoDay = (dateStr: string) => getVNUTCDayOfWeek(dateStr) || 7;
+export const isShiftDay = (shift: ShiftRule, dateStr: string) => shift.days.includes(vnIsoDay(dateStr));
 
 /**
  * Computes day of week (0 = Sunday, 1 = Monday, ..., 6 = Saturday)
@@ -170,10 +197,19 @@ export function calculateDayWorkMetrics(params: {
   dateStr: string;
   todayStr?: string;
   now?: Date;
+  /** The person's shift plan; DEFAULT_SHIFT (08:00-17:30) when absent. */
+  shift?: ShiftRule | null;
 }): DayWorkMetricsResult {
   const { shiftStart, shiftEnd, status, dateStr } = params;
   const now = params.now || new Date();
   const todayStr = params.todayStr || getTodayDateStringGMT7();
+  const shift = params.shift || DEFAULT_SHIFT;
+  const S = shift.startMinute, E = shift.endMinute;
+  // shortcut: same-day shifts only (end after start, no overnight plan); the migration's CHECK enforces it.
+  const segments: [number, number][] = shift.breakStartMinute != null && shift.breakEndMinute != null
+    ? [[S, shift.breakStartMinute], [shift.breakEndMinute, E]]
+    : [[S, E]];
+  const workedMin = (from: number, to: number) => segments.reduce((sum, [a, b]) => sum + Math.max(0, Math.min(to, b) - Math.max(from, a)), 0);
 
   if (!shiftStart) {
     return {
@@ -182,6 +218,8 @@ export function calculateDayWorkMetrics(params: {
       workHours: 0,
       overtimeHours: 0,
       isWorkingShift: false,
+      isEarlyLeave: false,
+      earlyLeaveMinutes: 0,
     };
   }
 
@@ -190,14 +228,13 @@ export function calculateDayWorkMetrics(params: {
   const vnStartM = startDate.getUTCMinutes();
   const startMin = vnStartH * 60 + vnStartM;
 
-  // Late check: after 08:15 (495m). Overtime shift exempt from late!
-  const isOvertimeShift = startMin >= 1050; // >= 17:30
-  let isLate = false;
-  if (!isOvertimeShift && startMin > 495) {
-    isLate = true;
-  }
+  // Late after start + grace. A shift started at or after the plan's end is overtime and never late.
+  const isOvertimeShift = startMin >= E;
+  const isLate = !isOvertimeShift && startMin > S + shift.lateGraceMinutes;
 
   let isForgotEndShift = false;
+  let isEarlyLeave = false;
+  let earlyLeaveMinutes = 0;
   let dayWorkHours = 0;
   let dayOvertimeHours = 0;
 
@@ -210,43 +247,29 @@ export function calculateDayWorkMetrics(params: {
     if (isOvertimeShift) {
       dayOvertimeHours = Math.max(0, (endMin - startMin) / 60);
     } else {
-      // Regular shift: morning 08:00 - 11:30 [480, 690]
-      const mStart = Math.max(startMin, 480);
-      const mEnd = Math.min(Math.min(endMin, 1050), 690);
-      const morningMin = Math.max(0, mEnd - mStart);
-
-      // Afternoon 13:00 - 17:30 [780, 1050]
-      const aStart = Math.max(startMin, 780);
-      const aEnd = Math.min(Math.min(endMin, 1050), 1050);
-      const afternoonMin = Math.max(0, aEnd - aStart);
-
-      dayWorkHours = (morningMin + afternoonMin) / 60;
-
-      // Overtime past 17:30
-      if (endMin > 1050) {
-        dayOvertimeHours = (endMin - Math.max(startMin, 1050)) / 60;
+      dayWorkHours = workedMin(startMin, Math.min(endMin, E)) / 60;
+      if (endMin > E) {
+        dayOvertimeHours = (endMin - Math.max(startMin, E)) / 60;
+      }
+      if (endMin < E && endMin > startMin) {
+        isEarlyLeave = true;
+        earlyLeaveMinutes = E - endMin;
       }
     }
   } else {
     // No end time
     const currentVnMinutes = (now.getUTCHours() + 7) * 60 + now.getUTCMinutes();
     const isOvertime = status === 'OVERTIME';
-    const cutoffMin = isOvertime ? 1320 : 1050; // 22:00 if OVERTIME, otherwise 17:30
+    const cutoffMin = isOvertime ? 1320 : E; // 22:00 if OVERTIME, otherwise the shift's end
 
     if (dateStr < todayStr || (dateStr === todayStr && currentVnMinutes > cutoffMin)) {
       isForgotEndShift = true;
     }
-    const maxEstimateMin = Math.min(1050, Math.max(startMin, currentVnMinutes));
-    const mStart = Math.max(startMin, 480);
-    const mEnd = Math.min(maxEstimateMin, 690);
-    const morningMin = Math.max(0, mEnd - mStart);
-    const aStart = Math.max(startMin, 780);
-    const aEnd = Math.min(maxEstimateMin, 1050);
-    const afternoonMin = Math.max(0, aEnd - aStart);
-    dayWorkHours = (morningMin + afternoonMin) / 60;
+    const maxEstimateMin = Math.min(E, Math.max(startMin, currentVnMinutes));
+    dayWorkHours = workedMin(startMin, maxEstimateMin) / 60;
 
-    if (isOvertime && currentVnMinutes > 1050) {
-      dayOvertimeHours = (Math.min(currentVnMinutes, 1320) - Math.max(startMin, 1050)) / 60;
+    if (isOvertime && currentVnMinutes > E) {
+      dayOvertimeHours = (Math.min(currentVnMinutes, 1320) - Math.max(startMin, E)) / 60;
     }
   }
 
@@ -259,5 +282,7 @@ export function calculateDayWorkMetrics(params: {
     workHours: dayWorkHours,
     overtimeHours: dayOvertimeHours,
     isWorkingShift: dayWorkHours > 0 || dayOvertimeHours > 0 || !!shiftStart,
+    isEarlyLeave,
+    earlyLeaveMinutes,
   };
 }

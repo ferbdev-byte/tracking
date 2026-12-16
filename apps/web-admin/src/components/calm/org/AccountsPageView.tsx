@@ -6,6 +6,7 @@ import { Building2, Check, Database, KeyRound, Lock, Power, Search, ShieldAlert,
 import { ASSIGNABLE_ROLE_OPTIONS, ROLE_FILTER_OPTIONS, STATUS_FILTER_OPTIONS, accountDepartmentTeam, accountInitials, formatViDate, isAdminLikeRole, resolveAvatarUrl, roleDisplayText, roleHint, type Account, type AccountsTab } from './accountsLogic';
 import { ButtonTabs, tabPanelProps } from './ButtonTabs';
 import { FormDrawer } from './FormDrawer';
+import { ShiftPlansPanel } from './ShiftPlansPanel';
 import './org.css';
 import AccountAssignmentEditor from '@/components/AccountAssignmentEditor';
 import { Chip } from '@/components/calm/Chip';
@@ -582,6 +583,9 @@ export function AccountsPageView({
 
         {activeTab === 'SCHEDULE' && (
           <div {...tabPanelProps(TAB_PREFIX, 'SCHEDULE')} className="calm-org-schedule">
+            <div style={{ flexBasis: '100%' }}>
+              <ShiftPlansPanel accounts={accounts} teams={teams} departments={departments} />
+            </div>
             <div style={{ flexBasis: '100%' }}>
               <span className="calm-org-label">Nhân viên</span>
               <LucianCustomSelect
