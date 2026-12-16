@@ -81,7 +81,7 @@ test("a staff login is kept apart from the admin token and never opens the admin
   store.set(PUNCH_TOKEN_KEY, `x.${payload}.y`);
   assert.equal(isAuthenticated(), false, "a staff token under the punch key is not an admin session");
   const shell = src("components/AppShell.tsx");
-  assert.match(shell, /PUBLIC_ROUTES = \['\/login', '\/cham-cong', '\/cham-cong\/huong-dan'\]/);
+  assert.match(shell, /PUBLIC_ROUTES = \['\/login', '\/cham-cong', '\/cham-cong\/huong-dan', '\/cong-viec'\]/);
   assert.match(shell, /localStorage\.getItem\(PUNCH_TOKEN_KEY\) \? '\/cham-cong' : '\/login'/);
 });
 
