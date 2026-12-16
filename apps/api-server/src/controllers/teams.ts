@@ -1,6 +1,7 @@
 import { Response } from 'express';
 import { prisma } from '../db';
 import { AuthorizedRequest } from '../middleware/authorization';
+import { logAuditEvent } from '../utils/auditLogger';
 
 export const getTeams = async (req: AuthorizedRequest, res: Response) => {
   try {
@@ -64,6 +65,7 @@ export const createTeam = async (req: AuthorizedRequest, res: Response) => {
       }
     });
     
+    logAuditEvent({ req, action: 'TEAM_CREATE', resourceType: 'Team', resourceId: team.id, metadata: { name: team.name, department: dept.name } });
     res.status(201).json(team);
   } catch (error) {
     console.error(error);
@@ -93,6 +95,7 @@ export const updateTeam = async (req: AuthorizedRequest, res: Response) => {
       data: { name }
     });
     
+    logAuditEvent({ req, action: 'TEAM_UPDATE', resourceType: 'Team', resourceId: id, metadata: { before: existing.name, name: team.name } });
     res.json(team);
   } catch (error) {
     console.error(error);
@@ -128,6 +131,7 @@ export const deleteTeam = async (req: AuthorizedRequest, res: Response) => {
       where: { id_organizationId: { id, organizationId: authUser.organizationId } }
     });
     
+    logAuditEvent({ req, action: 'TEAM_DELETE', resourceType: 'Team', resourceId: id, metadata: { name: existing.name } });
     res.json({ message: 'Team deleted successfully' });
   } catch (error) {
     console.error(error);

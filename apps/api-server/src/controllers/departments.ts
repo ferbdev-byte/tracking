@@ -1,6 +1,7 @@
 import { Response } from 'express';
 import { prisma } from '../db';
 import { AuthorizedRequest } from '../middleware/authorization';
+import { logAuditEvent } from '../utils/auditLogger';
 
 export const getDepartments = async (req: AuthorizedRequest, res: Response) => {
   try {
@@ -52,6 +53,7 @@ export const createDepartment = async (req: AuthorizedRequest, res: Response) =>
       }
     });
     
+    logAuditEvent({ req, action: 'DEPARTMENT_CREATE', resourceType: 'Department', resourceId: department.id, metadata: { name: department.name } });
     res.status(201).json(department);
   } catch (error) {
     console.error(error);
@@ -81,6 +83,7 @@ export const updateDepartment = async (req: AuthorizedRequest, res: Response) =>
       data: { name }
     });
     
+    logAuditEvent({ req, action: 'DEPARTMENT_UPDATE', resourceType: 'Department', resourceId: id, metadata: { before: existing.name, name: department.name } });
     res.json(department);
   } catch (error) {
     console.error(error);
@@ -125,6 +128,7 @@ export const deleteDepartment = async (req: AuthorizedRequest, res: Response) =>
       where: { id_organizationId: { id, organizationId: authUser.organizationId } }
     });
     
+    logAuditEvent({ req, action: 'DEPARTMENT_DELETE', resourceType: 'Department', resourceId: id, metadata: { name: existing.name } });
     res.json({ message: 'Department deleted successfully' });
   } catch (error) {
     console.error(error);

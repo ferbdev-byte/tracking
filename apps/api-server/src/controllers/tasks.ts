@@ -2,6 +2,7 @@ import { Response } from 'express';
 import crypto from 'crypto';
 import { prisma } from '../db';
 import { AuthorizedRequest } from '../middleware/authorization';
+import { logAuditEvent } from '../utils/auditLogger';
 import { AuthorizationService } from '../services/AuthorizationService';
 import { uploadCheckinPhotoBuffer, getSignedUrl, deleteStorageObject } from '../utils/storage';
 import { updateTaskStatusSchema, updateTaskPointStatusSchema, createTasksSchema, completeTaskSchema } from '../utils/validation';
@@ -103,6 +104,7 @@ export const createTasks = async (req: AuthorizedRequest, res: Response) => {
     const me = await prisma.user.findUnique({ where: { id: authUser.id }, select: { fullName: true, username: true } });
     const body = `${nameOf(me)} giao${dueAt ? ` · hạn ${vnTime(dueAt)}` : ''}`;
     for (const t of tasks) if (t.assignedTo !== authUser.id) void safePush(t.assignedTo, `Việc mới: ${t.name}`, body, { type: 'TASK_ASSIGNED', taskId: t.id });
+    logAuditEvent({ req, action: 'TASK_ASSIGN', resourceType: 'Task', resourceId: tasks[0]?.id, metadata: { name, count: tasks.length } });
     res.status(201).json({ data: tasks.map(publicTask) });
   } catch (error) {
     console.error('[tasks] create failed');
@@ -161,6 +163,7 @@ export const updateTaskStatus = async (req: AuthorizedRequest, res: Response) =>
       const names = await namesById([authUser.id]);
       notifyDone(task, names.get(authUser.id) || 'Nhân viên');
     }
+    if (status !== task.status) logAuditEvent({ req, action: 'TASK_STATUS', resourceType: 'Task', resourceId: task.id, metadata: { name: task.name, before: task.status, status } });
     res.json(publicTask(updatedTask));
   } catch (error) {
     res.status(500).json({ error: 'Failed to update task status' });
@@ -204,6 +207,7 @@ export const completeTask = async (req: AuthorizedRequest, res: Response) => {
     });
     const names = await namesById([authUser.id]);
     notifyDone(task, names.get(authUser.id) || 'Nhân viên', note, keys.length);
+    logAuditEvent({ req, action: 'TASK_STATUS', resourceType: 'Task', resourceId: task.id, metadata: { name: task.name, before: task.status, status: 'COMPLETED', photos: keys.length } });
     res.json({ data: publicTask(updated) });
   } catch (error) {
     res.status(500).json({ error: 'Không báo xong được, thử lại' });
