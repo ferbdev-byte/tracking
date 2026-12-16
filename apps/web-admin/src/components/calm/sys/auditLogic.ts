@@ -47,6 +47,15 @@ export const ACTION_CONFIG: Record<string, { label: string; tone: ChipTone }> = 
   AUTH_LOGIN: { label: 'Đăng nhập', tone: 'info' },
   AUTH_LOGIN_FAILED: { label: 'Đăng nhập sai mật khẩu', tone: 'warn' },
   SETTINGS_UPDATE: { label: 'Đổi cài đặt', tone: 'info' },
+  DEPARTMENT_CREATE: { label: 'Tạo phòng', tone: 'info' },
+  DEPARTMENT_UPDATE: { label: 'Đổi tên phòng', tone: 'info' },
+  DEPARTMENT_DELETE: { label: 'Xóa phòng', tone: 'danger' },
+  TEAM_CREATE: { label: 'Tạo đội', tone: 'info' },
+  TEAM_UPDATE: { label: 'Đổi tên đội', tone: 'info' },
+  TEAM_DELETE: { label: 'Xóa đội', tone: 'danger' },
+  TASK_ASSIGN: { label: 'Giao việc', tone: 'info' },
+  TASK_STATUS: { label: 'Đổi trạng thái việc', tone: 'ok' },
+  DAILY_REPORT_SAVE: { label: 'Gửi báo cáo ngày', tone: 'ok' },
 };
 
 /** Nhãn + tông chip; mã lạ → chip xám hiện mã thô (SY-037). */
@@ -112,7 +121,16 @@ export function getActionOptionsByRole(role?: string): Array<{ value: string; la
     { value: 'LEAVE_BULK_REJECTED', label: 'Từ chối hàng loạt đơn' },
     { value: 'GEOFENCE_CREATE', label: 'Tạo vùng chấm công' },
     { value: 'GEOFENCE_UPDATE', label: 'Cập nhật vùng chấm công' },
-    { value: 'GEOFENCE_DELETE', label: 'Xóa vùng chấm công' }
+    { value: 'GEOFENCE_DELETE', label: 'Xóa vùng chấm công' },
+    { value: 'DEPARTMENT_CREATE', label: 'Tạo phòng' },
+    { value: 'DEPARTMENT_UPDATE', label: 'Đổi tên phòng' },
+    { value: 'DEPARTMENT_DELETE', label: 'Xóa phòng' },
+    { value: 'TEAM_CREATE', label: 'Tạo đội' },
+    { value: 'TEAM_UPDATE', label: 'Đổi tên đội' },
+    { value: 'TEAM_DELETE', label: 'Xóa đội' },
+    { value: 'TASK_ASSIGN', label: 'Giao việc' },
+    { value: 'TASK_STATUS', label: 'Đổi trạng thái việc' },
+    { value: 'DAILY_REPORT_SAVE', label: 'Gửi báo cáo ngày' }
   );
 
   return options;

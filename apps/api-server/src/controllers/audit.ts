@@ -15,7 +15,17 @@ const BUSINESS_ACTIONS = [
   'LEAVE_BULK_REJECTED',
   'GEOFENCE_CREATE',
   'GEOFENCE_UPDATE',
-  'GEOFENCE_DELETE'
+  'GEOFENCE_DELETE',
+  // B116 GĐ3: hoạt động phòng, đội, việc, báo cáo ngày
+  'DEPARTMENT_CREATE',
+  'DEPARTMENT_UPDATE',
+  'DEPARTMENT_DELETE',
+  'TEAM_CREATE',
+  'TEAM_UPDATE',
+  'TEAM_DELETE',
+  'TASK_ASSIGN',
+  'TASK_STATUS',
+  'DAILY_REPORT_SAVE'
 ];
 
 /**
@@ -170,6 +180,15 @@ function generateSummary(action: string, metadata: any): string {
       const label = SUPPORT_CATEGORY_LABELS[metadata.category as keyof typeof SUPPORT_CATEGORY_LABELS];
       return label ? `Gửi báo cáo hỗ trợ (${label})` : 'Gửi báo cáo hỗ trợ / báo lỗi';
     }
+    case 'DEPARTMENT_CREATE': return `Tạo phòng "${metadata.name ?? ''}"`;
+    case 'DEPARTMENT_UPDATE': return `Đổi tên phòng "${metadata.before ?? ''}" thành "${metadata.name ?? ''}"`;
+    case 'DEPARTMENT_DELETE': return `Xóa phòng "${metadata.name ?? ''}"`;
+    case 'TEAM_CREATE': return metadata.department ? `Tạo đội "${metadata.name ?? ''}" trong phòng "${metadata.department}"` : `Tạo đội "${metadata.name ?? ''}"`;
+    case 'TEAM_UPDATE': return `Đổi tên đội "${metadata.before ?? ''}" thành "${metadata.name ?? ''}"`;
+    case 'TEAM_DELETE': return `Xóa đội "${metadata.name ?? ''}"`;
+    case 'TASK_ASSIGN': return `Giao việc "${metadata.name ?? ''}" cho ${Number(metadata.count) || 1} người`;
+    case 'TASK_STATUS': return `Việc "${metadata.name ?? ''}": ${TASK_STATUS_VI[metadata.before] ?? metadata.before ?? ''} → ${TASK_STATUS_VI[metadata.status] ?? metadata.status ?? ''}`;
+    case 'DAILY_REPORT_SAVE': return metadata.date ? `Gửi báo cáo ngày ${String(metadata.date).split('-').reverse().join('/')}` : 'Gửi báo cáo ngày';
     case 'AUTH_LOGIN':
     case 'AUTH_LOGIN_FAILED':
     case 'SETTINGS_UPDATE':
@@ -185,6 +204,8 @@ function generateSummary(action: string, metadata: any): string {
       return action;
   }
 }
+
+const TASK_STATUS_VI: Record<string, string> = { PENDING: 'Chưa làm', IN_PROGRESS: 'Đang làm', COMPLETED: 'Xong', CANCELLED: 'Huỷ' };
 
 function securitySummary(action: string, metadata: any): string {
   if (action === 'AUTH_LOGIN') return 'Đăng nhập';

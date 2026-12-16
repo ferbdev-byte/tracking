@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { prisma } from '../db';
 import { AuthorizedRequest } from '../middleware/authorization';
+import { logAuditEvent } from '../utils/auditLogger';
 import { AuthorizationService } from '../services/AuthorizationService';
 import { z } from 'zod';
 import { format, toZonedTime } from 'date-fns-tz';
@@ -50,6 +51,8 @@ export const createDailyReport = async (req: AuthorizedRequest, res: Response) =
       }
     });
 
+    // Nội dung báo cáo không vào nhật ký: chỉ ngày và độ dài
+    logAuditEvent({ req, action: 'DAILY_REPORT_SAVE', resourceType: 'DailyReport', resourceId: report.id, metadata: { date: dateStr, length: content.length } });
     res.status(201).json({ data: report });
   } catch (err: any) {
     console.error('Error creating daily report:', err);
