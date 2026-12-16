@@ -4,6 +4,7 @@ import { Prisma } from '@prisma/client';
 import { prisma } from '../db';
 import { AuthorizedRequest, invalidateAuthUserCache } from '../middleware/authorization';
 import { logAuditEvent } from '../utils/auditLogger';
+import { roleCode } from '../utils/roleCode';
 import { getIo, getIO, socketService } from '../services/SocketService';
 
 interface UserActivityRow {
@@ -108,7 +109,7 @@ export const getActiveSessions = async (req: AuthorizedRequest, res: Response) =
       if (isSocketConnected) onlineCount++;
 
       const act = activityMap.get(u.id);
-      const userEffectiveRole = u.rbacRole?.name || u.role;
+      const userEffectiveRole = roleCode(u);
 
       return {
         id: u.id,
@@ -204,7 +205,7 @@ export const revokeSession = async (req: AuthorizedRequest, res: Response) => {
     }
 
     // 3. Cannot force logout another IT account
-    const targetRole = targetUser.rbacRole?.name || targetUser.role;
+    const targetRole = roleCode(targetUser);
     if (targetRole === 'IT') {
       return res.status(403).json({ error: 'Không được phép buộc đăng xuất tài khoản IT khác' });
     }

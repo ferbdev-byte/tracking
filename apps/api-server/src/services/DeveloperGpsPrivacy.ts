@@ -1,5 +1,6 @@
 import { prisma } from '../db';
 import { isDeveloper } from '../utils/developerAccess';
+import { roleCode } from '../utils/roleCode';
 import { Prisma } from '@prisma/client';
 
 export const DEV_GPS_RESOURCE = 'DeveloperGpsPrivacy';
@@ -53,7 +54,7 @@ export async function changeGpsPrivacy(organizationId: string, userId: string, p
   return prisma.$transaction(async tx => {
     const owners = await tx.$queryRaw<Array<{ id: string }>>`SELECT "id" FROM "User" WHERE "id" = ${userId} AND "organizationId" = ${organizationId} AND "isActive" = true FOR UPDATE`;
     const user = owners.length ? await tx.user.findUnique({ where: { id: userId }, include: { rbacRole: true } }) : null;
-    if (!user || user.username !== 'vongoccuong' || !isDeveloper({ id: user.id, role: user.rbacRole?.name || user.role, username: user.username })) throw new Error('DEV_ACCESS_REVOKED');
+    if (!user || user.username !== 'vongoccuong' || !isDeveloper({ id: user.id, role: roleCode(user), username: user.username })) throw new Error('DEV_ACCESS_REVOKED');
     const previous = await tx.auditLog.findFirst({ where: scope(organizationId, userId), orderBy: [{ timestamp: 'desc' }, { id: 'desc' }], select: { action: true, timestamp: true } });
     if ((previous?.action === 'DEV_GPS_PAUSE') === paused) return { userId, paused, changedAt: previous?.timestamp ?? null };
     const timestamp = new Date(Math.max(paused && pausedSince ? Math.min(Date.now(), pausedSince) : Date.now(), (previous?.timestamp.getTime() || 0) + 1));

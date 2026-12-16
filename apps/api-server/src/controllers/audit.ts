@@ -1,4 +1,5 @@
 import { isDeveloper } from '../utils/developerAccess';
+import { roleCode } from '../utils/roleCode';
 import { PAYROLL_AUDIT_ACTIONS, FINANCIAL_AUDIT_PREFIXES, isFinancialAuditAction } from '../utils/payrollAudit';
 import { Response } from 'express';
 import { prisma } from '../db';
@@ -377,7 +378,7 @@ export const getAuditLogs = async (req: AuthorizedRequest, res: Response) => {
 
     const developerViewer = isDeveloper(authUser) ? await prisma.user.findUnique({ where: { id: authUser.id }, include: { rbacRole: true } }) : null;
     const canReadDeveloperAudit = !!developerViewer?.isActive && developerViewer.organizationId === authUser.organizationId &&
-      isDeveloper({ id: developerViewer.id, username: developerViewer.username, role: developerViewer.rbacRole?.name || developerViewer.role }) &&
+      isDeveloper({ id: developerViewer.id, username: developerViewer.username, role: roleCode(developerViewer) }) &&
       (!developerViewer.sessionsRevokedAt || (req.user?.iat !== undefined && Math.floor(developerViewer.sessionsRevokedAt.getTime() / 1000) <= req.user.iat));
     if (!canReadDeveloperAudit) {
       where.AND = [{ action: { not: { startsWith: 'DEV_' } } }];
