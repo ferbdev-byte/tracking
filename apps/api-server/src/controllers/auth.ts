@@ -11,6 +11,7 @@ import { isDeveloper } from '../utils/developerAccess';
 import { gpsCollectionPaused } from '../services/DeveloperGpsPrivacy';
 import { sanitizeUserForViewer } from '../utils/sanitizeUser';
 import { logAuditEvent } from '../utils/auditLogger';
+import { roleCode } from '../utils/roleCode';
 
 type SessionUser = Prisma.UserGetPayload<{ include: { rbacRole: true; orgDepartment: true; team: true; organization: true } }>;
 export async function issueAuthSession(user: SessionUser, deviceLabel?: string) {
@@ -19,7 +20,7 @@ export async function issueAuthSession(user: SessionUser, deviceLabel?: string) 
       throw new Error('SESSION_NOT_CONFIGURED');
     }
 
-    const effectiveRole = user.rbacRole?.name || user.role;
+    const effectiveRole = roleCode(user);
 
     const token = jwt.sign(
       { userId: user.id, role: effectiveRole, username: user.username },
@@ -138,9 +139,9 @@ export const getMe = async (req: AuthorizedRequest, res: Response) => {
       return res.status(401).json({ error: 'Unauthorized: User not found' });
     }
 
-    const effectiveRole = user.rbacRole?.name || user.role;
+    const effectiveRole = roleCode(user);
 
-    const userPayload = sanitizeUserForViewer({ 
+    const userPayload = sanitizeUserForViewer({
       id: user.id,
       username: user.username,
       fullName: user.fullName,

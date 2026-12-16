@@ -3,6 +3,7 @@ import { AuthRequest } from './auth';
 import { prisma } from '../db';
 import { AuthorizationService, AuthUser } from '../services/AuthorizationService';
 import { authUserCache, invalidateAuthUserCache, invalidatePermissionCache } from '../utils/authCache';
+import { roleCode } from '../utils/roleCode';
 
 export { invalidateAuthUserCache, invalidatePermissionCache };
 
@@ -73,7 +74,7 @@ export const loadAuthContext = async (req: AuthorizedRequest, res: Response, nex
       username: user.username,
       organizationId: user.organizationId,
       roleId: user.roleId || 'SYSTEM_SUPER_ADMIN',
-      role: user.rbacRole ? user.rbacRole.name : user.role, // The code of the role, e.g. 'ADMIN', 'MANAGER', 'EMPLOYEE', 'SUPER_ADMIN'
+      role: roleCode(user), // The code of the role, e.g. 'ADMIN', 'MANAGER', 'EMPLOYEE', 'SUPER_ADMIN'; never the RBAC display name
       departmentId: user.departmentId,
       teamId: user.teamId,
       sessionsRevokedAt: user.sessionsRevokedAt || null,
