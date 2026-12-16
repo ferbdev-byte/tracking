@@ -267,7 +267,7 @@ const Push = require(src('services/PushNotifications.ts'));
   const self = render(h(Fin.AdjustmentCard, { a: adj, me: { id: 'acct', role: 'SUPER_ADMIN' }, onDone() {} }));
   assert.doesNotMatch(self, /aria-label="Duyệt/);
   assert.match(self, /không tự duyệt được/);
-  assert.match(render(h(Fin.AdjustmentCard, { a: adj, me: { id: 'acct', role: 'ACCOUNTANT' }, onDone() {} })), /Chờ chủ \(SUPER_ADMIN\) duyệt/);
+  assert.match(render(h(Fin.AdjustmentCard, { a: adj, me: { id: 'acct', role: 'ACCOUNTANT' }, onDone() {} })), /Chờ chủ công ty duyệt/);
   const tiles2 = render(h(Fin.MonthTiles, { cash: [{ direction: 'IN', method: 'BANK', amount: '86200000' }], open: { review: 3, adjustments: 1, payment: 2, advanceBalance: '0', overdue: 2, receivable: '34000000', payable: '12750000' } }));
   for (const t of ['Thu tháng này: 86.200.000', 'Chi tháng này: 0', 'Còn phải thu: 34.000.000', 'Còn phải trả · 2 quá hạn: 12.750.000']) assert.match(tiles2, new RegExp(`aria-label="${t} đồng"`));
   const groups = render(h(Fin.TaskGroups, { groups: [{ id: 'REVIEW', title: 'Hồ sơ chờ duyệt', hint: '', owner: '', total: 3, items: [{ id: 'e', title: 'Mua vật tư kho', amount: '4200000', action: { label: 'Xem', target: { type: 'ENTRY', id: 'e' } } }] }] }));
@@ -334,7 +334,7 @@ const Push = require(src('services/PushNotifications.ts'));
   const cfg = fs.readFileSync(path.join(__dirname, '../app.config.js'), 'utf8');
   assert.match(cfg, /version: "1\.0\.6"/);
   assert.match(cfg, /versionCode: 13/, "new launcher icon ships in a new APK (same 1.0.6 runtime for OTA)");
-  assert.match(cfg, /color: "#1B2F5B"/, "notification accent is the web navy");
+  assert.match(cfg, /color: "#2337D6"/, "notification accent is the cobalt of the app mark (d3f74ae3)");
   assert.doesNotMatch(cfg, /FF986A|0E1119/, "no orange or old dark brand colours left in the app config");
   assert.match(cfg, /expo-local-authentication/);
 

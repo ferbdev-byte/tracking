@@ -30,6 +30,6 @@ export function openingProblems(f: { amount: string; date: string }, today: stri
 export const OPENING_TITLE = "Khai tiền mặt đầu kỳ";
 export const OPENING_HELP =
   "Đếm tiền mặt trong quỹ vào đầu một ngày rồi ghi số đó. Từ ngày này, tiền mặt theo sổ = số đếm được cộng trừ các khoản tiền mặt ghi từ ngày đó; các khoản trước ngày đó không tính lại.";
-export const OPENING_ACCOUNTANT_HINT = "Chưa khai tiền mặt đầu kỳ: đếm tiền trong quỹ rồi báo chủ (SUPER_ADMIN) số đó để chủ khai.";
+export const OPENING_ACCOUNTANT_HINT = "Chưa khai tiền mặt đầu kỳ: đếm tiền trong quỹ rồi báo chủ công ty số đó để chủ khai.";
 export const openingDoneText = (amount: string, date: string) =>
   `Đã khai ${dong(amount)} tiền mặt đếm được đầu ngày ${dayText(date)}.`;

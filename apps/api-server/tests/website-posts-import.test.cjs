@@ -7,7 +7,7 @@ const fs = require('node:fs'), path = require('node:path');
   const fx = await require('./accounting-fixture.cjs')(false);
   const { db } = fx;
   const root = path.resolve(__dirname, '..');
-  const sql = fs.readFileSync(path.join(root, 'prisma/migrations/20261124100000_website_posts_import/migration.sql'), 'utf8');
+  const sql = fs.readFileSync(path.join(root, 'prisma/migrations/20261124100000_website_posts_import/migration.sql'), 'utf8').replace(/\r\n/g, '\n'); // git stores LF (what Render runs); a Windows autocrlf checkout adds CR
   const expected = [...sql.matchAll(/^ {2}\('([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})', '([a-z0-9-]+)'/gm)].map((m) => ({ id: m[1], slug: m[2] }));
   const rowsOf = async (q, p = []) => (await db.query(q, p)).rows;
   let failed = 0;

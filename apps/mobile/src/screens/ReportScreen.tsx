@@ -50,7 +50,7 @@ export function missingReports(employees: any[], reports: any[], todayKey: strin
   const sent = new Set(reports.filter(r => typeof r?.date === 'string' && r.date.startsWith(todayKey)).map(r => r.userId));
   return employees
     .filter(e => e?.id && e.id !== meId && !sent.has(e.id) && e.shift?.startTime && vnDateKey(e.shift.startTime) === todayKey)
-    .map(e => ({ id: e.id as string, name: (e.fullName || e.name || e.username || 'Nhân viên') as string, since: formatVnTime(e.shift.startTime) }))
+    .map(e => ({ id: e.id as string, name: (e.fullName || e.name || e.username || 'Nhân viên') as string, since: formatVnTime(e.shift.startTime, e.shift.startTime) })) // filtered to todayKey above: time only, whatever the clock says
     .sort((a, b) => a.name.localeCompare(b.name, 'vi'));
 }
 

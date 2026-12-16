@@ -65,7 +65,8 @@ Module.prototype.require = function(id: string) {
     };
   }
   if (id === 'expo-secure-store') return { isAvailableAsync: async () => true, getItemAsync: async () => 'mock-jwt-token', setItemAsync: async () => {}, deleteItemAsync: async () => {} };
-  if (id === 'expo-notifications') return new Proxy({}, { get: () => async () => undefined });
+  // Own keys, not a Proxy: `import * as Notifications` copies only the module's own keys.
+  if (id === 'expo-notifications') return { AndroidImportance: {}, AndroidNotificationVisibility: {}, SchedulableTriggerInputTypes: {}, ...Object.fromEntries(['setNotificationHandler', 'setNotificationChannelAsync', 'getPermissionsAsync', 'requestPermissionsAsync', 'getExpoPushTokenAsync', 'dismissAllNotificationsAsync', 'getAllScheduledNotificationsAsync', 'cancelScheduledNotificationAsync', 'clearLastNotificationResponseAsync', 'scheduleNotificationAsync'].map(k => [k, async () => undefined])) };
   if (id === 'axios') {
     return {
       interceptors: { request: { use: () => 0 }, response: { use: () => 0 } },

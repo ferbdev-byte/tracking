@@ -88,7 +88,7 @@ describe('Leave and Report Validation Logic', () => {
           status: { in: ['PENDING', 'APPROVED'] }
         })
       }));
-      expect(mockRes.status).toHaveBeenCalledWith(400);
+      expect(mockRes.status).toHaveBeenCalledWith(409); // conflict since 18ef57d5 (leave errors made visible)
       expect(mockRes.json).toHaveBeenCalledWith({ error: 'Leave request overlaps with an existing pending or approved request' });
       expect(prismaMock.leaveRequest.create).not.toHaveBeenCalled();
     });

@@ -95,7 +95,8 @@ Module.prototype.require = function(id: string) {
   if (id === 'expo-file-system/legacy') return { deleteAsync: async () => {} };
   if (id === './ShiftPrivacy') return { ...originalRequire.apply(this, arguments), canCollectLocation: async () => true };
   if (id === 'expo-secure-store') return { isAvailableAsync: async () => true, getItemAsync: async (k: string) => secureItems.get(k) ?? null, setItemAsync: async (k: string, v: string) => { secureItems.set(k, v); }, deleteItemAsync: async (k: string) => { secureItems.delete(k); } };
-  if (id === 'expo-notifications') return new Proxy({}, { get: () => async () => undefined });
+  // Own keys, not a Proxy: `import * as Notifications` copies only the module's own keys.
+  if (id === 'expo-notifications') return { AndroidImportance: {}, AndroidNotificationVisibility: {}, SchedulableTriggerInputTypes: {}, ...Object.fromEntries(['setNotificationHandler', 'setNotificationChannelAsync', 'getPermissionsAsync', 'requestPermissionsAsync', 'getExpoPushTokenAsync', 'dismissAllNotificationsAsync', 'getAllScheduledNotificationsAsync', 'cancelScheduledNotificationAsync', 'clearLastNotificationResponseAsync', 'scheduleNotificationAsync'].map(k => [k, async () => undefined])) };
   if (id === 'axios') return {
     interceptors: { request: { use() { return 0; } }, response: { use(onOk: any, onErr: any) { (global as any).__axiosErrHandler = onErr; return 0; } } },
     post: async (url: string, data: any) => {

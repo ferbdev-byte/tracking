@@ -124,11 +124,11 @@ require.cache[modulePathAsyncStorage] = {
 // ==========================================
 // 2. IMPORTS AFTER MOCKS
 // ==========================================
-import { applySchemaV1 } from '../src/services/Database';
-import { cleanOldData, resetQuarantinedRecords } from '../src/services/Database';
-import { getUnsyncedCheckins, incrementCheckinRetries } from '../src/services/CheckinQueue';
-import { getUnsyncedLocations, incrementLocationRetries } from '../src/services/LocationQueue';
-import { getUnsyncedAttendances, incrementAttendanceRetries } from '../src/services/AttendanceQueue';
+// require, not import: imports are hoisted above the require.cache mocks and would load the real react-native.
+const { applySchemaV1, cleanOldData, resetQuarantinedRecords } = require('../src/services/Database');
+const { getUnsyncedCheckins, incrementCheckinRetries } = require('../src/services/CheckinQueue');
+const { getUnsyncedLocations, incrementLocationRetries } = require('../src/services/LocationQueue');
+const { getUnsyncedAttendances, incrementAttendanceRetries } = require('../src/services/AttendanceQueue');
 
 const runTests = async () => {
   
