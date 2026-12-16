@@ -41,6 +41,8 @@ function harness(file, mocks, props = {}) {
 }
 
 const plain = x => JSON.parse(JSON.stringify(x));
+// A pure module loaded as it is (no imports of its own).
+const realModule = file => { const m = { exports: {} }; vm.runInNewContext(ts.transpileModule(fs.readFileSync(path.join(__dirname, '..', file), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText, { module: m, exports: m.exports, String, Array }); return m.exports; };
 const deep = () => new Proxy(function () {}, { get: (_, k) => k === Symbol.toPrimitive ? () => 0 : k === 'then' ? undefined : deep(), apply: () => deep() });
 const nativeMock = extra => new Proxy({ StyleSheet: { create: x => x }, Platform: { OS: 'android', Version: 34 }, ...extra }, { get: (o, k) => k in o ? o[k] : k });
 const store = initial => { const map = new Map(Object.entries(initial)); const log = []; return { __esModule: true, map, log, default: { getItem: async k => map.get(k) ?? null, setItem: async (k, v) => { log.push(['set', k, v]); map.set(k, v); }, removeItem: async k => { log.push(['remove', k]); map.delete(k); } } }; };
@@ -62,6 +64,7 @@ async function profileScenario({ stored, server, serverError, push, developer = 
     axios: { __esModule: true, default: { get: async () => { if (serverError) throw serverError; return { data: { user: server } }; } } },
     '../services/TokenStorage': { getAuthToken: async () => 'token-a' }, '../api/payroll': { getMyPayrollSlips: async () => [{ id: 'p2' }], getMySalarySlips: async () => [{ id: 's1' }] },
     './EditProfileModal': 'EditProfileModal', './ExemptDaysModal': 'ExemptDaysModal', './SupportModal': 'SupportModal', '../theme': { theme: deep() }, '../components/ui': ui,
+    '../navigation/roleGroups': realModule('src/navigation/roleGroups.ts'),
     '../navigation/AppNavigator': { tabsForRole: role => ['MANAGER', 'ADMIN', 'SUPER_ADMIN', 'IT'].includes(String(role || '').toUpperCase()) ? [{ key: 'team' }, { key: 'me' }] : String(role || '').toUpperCase() === 'ACCOUNTANT' ? [{ key: 'finance' }, { key: 'me' }] : [{ key: 'pay' }, { key: 'me' }] },
     '../utils/haptics': { hapticFeedback: new Proxy({}, { get: () => () => {} }) },
     // B116 app cho người mới: Cỡ chữ (A+) and Xem lại hướng dẫn
@@ -111,7 +114,7 @@ async function profileScenario({ stored, server, serverError, push, developer = 
   {
     const { h, calls } = await profileScenario({ stored: { id: 'u1', role: 'USER' }, server: { id: 'u1', role: 'MANAGER', isDeveloper: true, attendanceMode: 'EXEMPT' }, push: 'on', developer: true });
     const t = h.text();
-    for (const s of ['Quản lý', 'Danh bạ nhân sự', 'Vai trò Quản lý không có tab Lương — xem phiếu của chính bạn tại đây.', 'Đang bật', 'Phòng kỹ thuật', 'developer', 'Ngày nghỉ', 'Nghỉ 4 Chủ nhật đầu tháng (chạm để xem)', 'Chỉ xem', 'Linh hoạt, không giới hạn khung giờ', 'duyệt đơn trong phạm vi đội']) assert.ok(t.includes(s), s);
+    for (const s of ['Quản lý', 'Danh bạ nhân sự', 'Vai trò Quản lý không có tab Lương. Xem phiếu của chính bạn tại đây.', 'Đang bật', 'Phòng kỹ thuật', 'developer', 'Ngày nghỉ', 'Nghỉ 4 Chủ nhật đầu tháng (chạm để xem)', 'Chỉ xem', 'Linh hoạt, không giới hạn khung giờ', 'duyệt đơn trong phạm vi đội']) assert.ok(t.includes(s), s);
     assert.ok(!t.includes('Mở cài đặt thông báo của máy'), 'no settings button while push is on');
     assert.ok(!t.includes('Giờ tiêu chuẩn'), 'EXEMPT hides fixed hours');
     h.byLabel('Danh bạ nhân sự').props.onPress(); assert.equal(calls.navigate.at(-1), 'StaffScreen');
@@ -123,7 +126,7 @@ async function profileScenario({ stored, server, serverError, push, developer = 
   {
     const { h } = await profileScenario({ stored: { id: 'u1', role: 'ACCOUNTANT' }, server: { id: 'u1', role: 'ACCOUNTANT' }, push: 'unknown' });
     const t = h.text(); assert.ok(t.includes('Kế toán') && t.includes('Danh bạ nhân sự') && t.includes('Không xác định'));
-    assert.ok(t.includes('Vai trò Kế toán không có tab Lương — xem phiếu của chính bạn tại đây.'));
+    assert.ok(t.includes('Vai trò Kế toán không có tab Lương. Xem phiếu của chính bạn tại đây.'));
     assert.ok(t.includes('Ghi thu chi, ứng lương, chụp chứng từ'));
   }
   // --- /auth/me failure keeps the stored profile and says so (never a blank or "empty" card)

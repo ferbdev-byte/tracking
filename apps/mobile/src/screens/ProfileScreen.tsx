@@ -27,6 +27,7 @@ import SupportModal from './SupportModal';
 import { theme, TAB_BAR_HEIGHT } from '../theme';
 import { Button, Chip, Sheet, ScreenHeader, StateView, errorStateKind, errorStatus } from '../components/ui';
 import { tabsForRole } from '../navigation/AppNavigator';
+import { DIRECTORY_ROLES } from '../navigation/roleGroups';
 import { hapticFeedback } from '../utils/haptics';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL || 'https://tracking-ih70.onrender.com';
@@ -46,12 +47,12 @@ export function initialsOf(name?: string | null) {
   return ((words[0]?.charAt(0) || 'U') + (words.length > 1 ? words[words.length - 1].charAt(0) : '')).toUpperCase();
 }
 /** Roles whose RBAC grants `users.view` (GET /admin/employees); the server still decides the scope. */
-export const DIRECTORY_ROLES = ['MANAGER', 'ADMIN', 'SUPER_ADMIN', 'IT', 'ACCOUNTANT'];
+export { DIRECTORY_ROLES };
 
 type Push = 'on' | 'off' | 'unknown';
 const PUSH_COPY: Record<Push, { chip: string; tone: 'ok' | 'warn' | 'mute'; sub: string }> = {
   on: { chip: 'Đang bật', tone: 'ok', sub: 'Theo quyền thông báo thật của máy' },
-  off: { chip: 'Đã tắt', tone: 'warn', sub: 'Đã tắt trong cài đặt máy — bạn sẽ không nhận tin lương, nhắc ca' },
+  off: { chip: 'Đã tắt', tone: 'warn', sub: 'Đã tắt trong cài đặt máy, bạn sẽ không nhận tin lương, nhắc ca' },
   unknown: { chip: 'Không xác định', tone: 'mute', sub: 'Thiết bị này không cho đọc quyền thông báo' },
 };
 
@@ -261,7 +262,7 @@ export default function ProfileScreen({ navigation }: any) {
 
           <View style={st.section}>
             <Text accessibilityRole="header" style={st.sec}>Lương</Text>
-            {!hasPayTab ? <Text style={[st.cap, st.secNote]}>Vai trò {label} không có tab Lương — xem phiếu của chính bạn tại đây.</Text> : null}
+            {!hasPayTab ? <Text style={[st.cap, st.secNote]}>Vai trò {label} không có tab Lương. Xem phiếu của chính bạn tại đây.</Text> : null}
             <View style={st.grp}>
               <Row icon={Banknote} title="Phiếu lương của tôi" subtitle="Xem chi tiết phiếu lương hàng tháng từ kế toán"
                 label={'Phiếu lương của tôi' + (hasUnreadSalarySlip ? ', có mục mới' : '')}
@@ -348,7 +349,7 @@ export default function ProfileScreen({ navigation }: any) {
             </View>
           ))}
           <Button title="Cập nhật mật khẩu" onPress={handleChangePassword} loading={passwordLoading} />
-          <Text style={st.cap}>Tối thiểu 8 ký tự, khác mật khẩu cũ; tối đa 5 lần thử / 10 phút. Thiết bị khác vẫn giữ đăng nhập — đăng xuất từng phiên ở "Thiết bị & phiên đăng nhập".</Text>
+          <Text style={st.cap}>Tối thiểu 8 ký tự, khác mật khẩu cũ; tối đa 5 lần thử / 10 phút. Thiết bị khác vẫn giữ đăng nhập; đăng xuất từng phiên ở "Thiết bị & phiên đăng nhập".</Text>
         </ScrollView>
       </Sheet>
 

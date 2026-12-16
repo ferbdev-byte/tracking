@@ -140,7 +140,7 @@ export default function DocumentsScreen({ navigation }: any) {
         <Button title={busy ? 'Đang gửi…' : fileId ? 'Gắn vào hồ sơ' : 'Gửi chứng từ'} size="lg" onPress={send} loading={busy && !!chosen} disabled={busy || (!uri && !fileId) || !chosen}
           accessibilityHint="Lưu chứng từ vào hồ sơ đã chọn" />
         {(!uri && !fileId) || !chosen ? <Text style={s.hint}>{!uri && !fileId ? 'Chụp hoặc chọn ảnh trước.' : 'Chọn hồ sơ cần gắn, hoặc bấm “Lưu chờ gắn sau”.'}</Text> : null}
-        <Text style={s.hint}>Chứng từ lưu riêng tư trong hệ thống của công ty, chỉ Kế toán và chủ xem được. Chưa lưu lên Google Drive; chưa sao lưu offline.</Text>
+        <Text style={s.hint}>Chứng từ lưu riêng tư trong hệ thống của công ty, chỉ Kế toán và chủ xem được. Chưa lưu lên Google Drive; chưa có bản sao trên máy.</Text>
       </ScrollView>
     </SafeAreaView></ScreenReveal>
   );

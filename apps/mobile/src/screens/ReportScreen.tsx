@@ -22,7 +22,7 @@ const getErrorMsg = (e: any, url: string) => {
     console.warn(`API Error [${url}]:`, e.response?.data || e.message);
   }
   if (isNetworkError(e)) {
-    return 'Server đang khởi động, vui lòng đợi và thử lại sau ít phút.';
+    return 'Máy chủ đang khởi động, vui lòng đợi và thử lại sau ít phút.';
   }
   return 'Không thể tải dữ liệu, vui lòng thử lại sau.';
 };
@@ -196,7 +196,7 @@ export default function ReportScreen({ navigation }: any) {
         setTimeout(() => handleSubmit(retryCount + 1), backoff);
       } else {
         setSaveError(
-          isNetworkOrTimeout ? 'Server đang khởi động hoặc mạng yếu, vui lòng thử lại.'
+          isNetworkOrTimeout ? 'Máy chủ đang khởi động hoặc mạng yếu, vui lòng thử lại.'
             : status === 429 ? 'Máy chủ đang bận, vui lòng thử lại sau ít phút.'
             : status === 403 ? 'Tài khoản không có quyền gửi báo cáo ngày (report.create).'
             : 'Không thể gửi báo cáo, vui lòng thử lại sau.'

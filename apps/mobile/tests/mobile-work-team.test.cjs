@@ -339,7 +339,7 @@ const nav = { navigate() {}, goBack() {} };
   assert.equal(role(people[0]), 'Quản lý', 'rbacRole.name wins over legacy role');
   assert.equal(role({ role: 'USER', roleName: 'ADMIN' }), 'Quản trị viên', 'flattened roleName from /admin/employees');
   assert.equal(role({ role: 'USER', rbacRole: { name: 'EMPLOYEE' } }), 'Nhân viên');
-  assert.equal(role({ role: 'SUPER_ADMIN' }), 'Super Admin');
+  assert.equal(role({ role: 'SUPER_ADMIN' }), 'Chủ công ty');
   assert.equal(role({ role: 'IT' }), 'IT');
   assert.equal(role({ rbacRole: { name: 'ACCOUNTANT' } }), 'Kế toán');
   assert.equal(role({ role: 'manager' }), 'Quản lý', 'case-insensitive (the old code compared lowercase only)');

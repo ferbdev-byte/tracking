@@ -30,7 +30,7 @@ export async function lockAvailable(): Promise<{ ok: boolean; label: string; why
 
 export async function unlock(): Promise<boolean> {
   try {
-    const r = await LocalAuthentication.authenticateAsync({ promptMessage: 'Mở khóa FieldPulse', cancelLabel: 'Để sau', fallbackLabel: 'Dùng mật khẩu máy', disableDeviceFallback: false });
+    const r = await LocalAuthentication.authenticateAsync({ promptMessage: 'Mở khóa BLS HUB', cancelLabel: 'Để sau', fallbackLabel: 'Dùng mật khẩu máy', disableDeviceFallback: false });
     return !!r.success;
   } catch { return false; }
 }
@@ -71,7 +71,7 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
       {locked ? (
         <View style={s.cover} accessibilityViewIsModal>
           <View style={s.mark}><Fingerprint size={44} color={theme.colors.navy} strokeWidth={1.6} /></View>
-          <Text style={s.title} accessibilityRole="header">FieldPulse đang khóa</Text>
+          <Text style={s.title} accessibilityRole="header">BLS HUB đang khóa</Text>
           <Text style={s.sub}>Ca làm và GPS vẫn chạy bình thường.</Text>
           <Button title="Mở khóa" size="lg" variant="primary" onPress={ask} style={{ alignSelf: 'stretch' }} accessibilityLabel="Mở khóa bằng vân tay, khuôn mặt hoặc mật khẩu máy" />
         </View>

@@ -119,4 +119,11 @@ assert.match(read('components/home/HomeDashboard.tsx'), /onPress=\{\(\) => p\.on
 assert.match(read('screens/HomeScreen.tsx'), /cards=\{homeCards\(profile\?\.role\)\} teamRoute=\{teamRoute\(profile\?\.role\)\}/);
 ok('Hôm nay: the work cards in the person\'s order, merged for the owner; "Mở Đội" opens the right place');
 
+// ---------- the "Nhân sự" shortcut on Hôm nay = the Danh bạ row on Tôi (they used to disagree) ----------
+assert.match(read('screens/HomeScreen.tsx'), /showStaff=\{DIRECTORY_ROLES\.includes\(/);
+assert.match(read('screens/ProfileScreen.tsx'), /DIRECTORY_ROLES\.includes\(role\) \? <Row icon=\{Contact\} title="Danh bạ nhân sự"/);
+assert.match(read('screens/ProfileScreen.tsx'), /import \{ DIRECTORY_ROLES \} from '\.\.\/navigation\/roleGroups'/);
+for (const r of ['USER', 'EMPLOYEE', 'STAFF']) assert.ok(!G.DIRECTORY_ROLES.includes(r), `${r} sees no Nhân sự`);
+ok('Nhân sự on Hôm nay and Danh bạ on Tôi: one role list');
+
 console.log(`${passed} role tab checks passed`);
