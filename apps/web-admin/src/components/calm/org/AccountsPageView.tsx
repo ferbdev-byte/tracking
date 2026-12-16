@@ -7,6 +7,7 @@ import { ASSIGNABLE_ROLE_OPTIONS, ROLE_FILTER_OPTIONS, STATUS_FILTER_OPTIONS, ac
 import { ButtonTabs, tabPanelProps } from './ButtonTabs';
 import { FormDrawer } from './FormDrawer';
 import { ShiftPlansPanel } from './ShiftPlansPanel';
+import { SitesPanel } from './SitesPanel';
 import './org.css';
 import AccountAssignmentEditor from '@/components/AccountAssignmentEditor';
 import { Chip } from '@/components/calm/Chip';
@@ -585,6 +586,9 @@ export function AccountsPageView({
           <div {...tabPanelProps(TAB_PREFIX, 'SCHEDULE')} className="calm-org-schedule">
             <div style={{ flexBasis: '100%' }}>
               <ShiftPlansPanel accounts={accounts} teams={teams} departments={departments} />
+            </div>
+            <div style={{ flexBasis: '100%' }}>
+              <SitesPanel accounts={accounts} />
             </div>
             <div style={{ flexBasis: '100%' }}>
               <span className="calm-org-label">Nhân viên</span>

@@ -42,6 +42,8 @@ model Organization {
   workShifts           WorkShift[]
   shiftPlans           ShiftPlan[]
   shiftPlanAssignments ShiftPlanAssignment[]
+  siteAssignments      SiteAssignment[]
+  attendanceSiteChecks AttendanceSiteCheck[]
   exemptDaysOff        ExemptDayOff[]
   payrollPeriods       PayrollPeriod[]
   payrollSlips         PayrollSlip[]
@@ -597,6 +599,38 @@ model ShiftPlanAssignment {
   shiftPlan      ShiftPlan    @relation(fields: [shiftPlanId], references: [id], onDelete: Cascade)
 
   @@index([shiftPlanId], map: "ShiftPlanAssignment_plan")
+}
+
+// B116 GĐ2: the work site (a Geofence) a person checks in at. Written by raw SQL in services/siteCheck.ts.
+model SiteAssignment {
+  id             String       @id
+  organizationId String
+  userId         String
+  geofenceId     String
+  createdBy      String?
+  createdAt      DateTime     @default(now())
+
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, geofenceId], map: "SiteAssignment_geofence")
+}
+
+// Whether a shift started inside the person's site. OUTSIDE is flagged for review, never blocked.
+model AttendanceSiteCheck {
+  attendanceId   String       @id
+  organizationId String
+  userId         String
+  geofenceId     String
+  status         String       // INSIDE, OUTSIDE, UNKNOWN
+  distanceMeters Int?
+  reviewedAt     DateTime?
+  reviewedById   String?
+  reviewNote     String?
+  createdAt      DateTime     @default(now())
+
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, status, reviewedAt], map: "AttendanceSiteCheck_review")
 }
 
 // [NEW] Chế độ miễn chấm công - Ngày nghỉ linh hoạt theo tháng (Tối đa 2 ngày/tháng)
