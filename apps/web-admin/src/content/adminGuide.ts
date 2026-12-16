@@ -549,14 +549,13 @@ export const ADMIN_GUIDE_DATA: GuideChapter[] = [
         tables: {
           headers: ['Mục cài đặt (Tab)', 'Hiện trạng hoạt động', 'Mô tả tác động nghiệp vụ'],
           rows: [
-            ['Tên Công Ty (Cơ bản)', 'Lưu cấu hình hệ thống', 'Lưu trữ tên công ty hiển thị trong phần mềm, không tác động đến logic chấm công hay máy chủ.'],
+            ['Tên Công Ty (Cơ bản)', 'Hoạt động', 'Là tên của tổ chức: đổi ở đây thì app, báo cáo và trang Tổ chức đổi theo.'],
             ['Múi giờ hệ thống (Cơ bản)', 'Cố định (Chỉ đọc)', 'Cố định múi giờ Asia/Ho_Chi_Minh (GMT+7), không cho phép chỉnh sửa vì các quy tắc chấm công được gắn chặt theo giờ Việt Nam.'],
-            ['Bật cảnh báo Geofence Real-time (Bản đồ)', 'Lưu cấu hình hệ thống', 'Lưu tùy chọn bật/tắt thông báo khi nhân viên ra ngoài vùng công trình.'],
+            ['Bật cảnh báo Geofence Real-time (Bản đồ)', 'Hoạt động', 'Bật thì trang báo (chuông, bản đồ) khi nhân viên đang trong ca ra khỏi mọi vùng đã vẽ. Tắt thì không báo.'],
             ['Provider Bản đồ (Bản đồ)', 'Cố định', 'Mặc định hiển thị bản đồ kết hợp ảnh vệ tinh, chưa có tùy chọn chuyển đổi nhà cung cấp bản đồ khác.'],
             ['Thông báo đẩy di động (Thông báo)', 'Hoạt động', 'Gửi thông báo đẩy trực tiếp đến thiết bị di động của nhân viên khi có thông báo mới.'],
-            ['Email Báo Cáo Tuần (Thông báo)', 'Sắp ra mắt', 'Tính năng đang trong quá trình phát triển (hiển thị nhãn Sắp ra mắt).'],
             ['Xác thực 2 Lớp - 2FA (Bảo mật)', 'Sắp ra mắt', 'Tính năng đang trong quá trình phát triển (hiển thị nhãn Sắp ra mắt).'],
-            ['Đăng xuất tất cả (Bảo mật)', 'Sắp ra mắt trong modal', 'Nút bấm trong hộp thoại cài đặt hiển thị nhãn sắp ra mắt; tính năng thu hồi theo từng phiên cụ thể đã hoạt động chính thức tại trang Quản lý phiên (/sessions).'],
+            ['Thu hồi phiên đăng nhập (Bảo mật)', 'Hoạt động', 'Thu hồi từng phiên ở menu tài khoản › Thiết bị & phiên đăng nhập, hoặc trang Quản lý phiên (/sessions).'],
             ['Giám sát Máy chủ (Máy chủ)', 'Hoạt động', 'Hiển thị dữ liệu đo lường trực tiếp: Tải CPU, RAM, độ trễ cơ sở dữ liệu, thời gian hoạt động và lịch sử tiến trình tự động checkout lúc 17:30. Tự động thăm dò mỗi 10 giây khi mở tab Máy chủ. Yêu cầu quyền quản lý hệ thống.']
           ]
         }

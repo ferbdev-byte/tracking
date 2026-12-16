@@ -28,7 +28,7 @@ Module.prototype.require = function (id: string) {
   if (id === '@/lib/auth' || id === '../../lib/auth') return { ...originalRequire.call(this, id), getToken: () => null, getUserInfo: () => ({ username: 'cuong', role: 'SUPER_ADMIN' }), authFetch: async () => ({ ok: false, status: 404, json: async () => ({}) }) };
   return originalRequire.apply(this, arguments as any);
 };
-const { SettingsModalView, SETTINGS_TABS, formatUptime } = require('../src/components/SettingsModal');
+const { SettingsModalView, SETTINGS_TABS, formatUptime, saveError } = require('../src/components/SettingsModal');
 const { SupportModalView } = require('../src/components/SupportModal');
 const MySessionsDialog = require('../src/components/MySessionsDialog').default;
 const ConfirmModal = require('../src/components/ConfirmModal').default;
@@ -79,15 +79,22 @@ html = renderSettings({ activeTab: 'maps' });
 assert.ok(/role="switch"[^>]*aria-checked="true"/.test(html) && html.includes('Bật cảnh báo Geofence Real-time') && html.includes('ArcGIS / OSM (Mặc định)'));
 assert.ok(/role="switch"[^>]*aria-checked="false"/.test(renderSettings({ activeTab: 'maps', settings: { ...baseSettings, 'maps.geofenceAlerts': false } })));
 html = renderSettings({ activeTab: 'notifications' });
-assert.ok(html.includes('Push Notifications (Expo Mobile)') && html.includes('>Tự động<') && html.includes('Theo quyền thiết bị') && html.includes('Email Báo Cáo Tuần') && html.includes('Sắp ra mắt'));
+assert.ok(html.includes('Push Notifications (Expo Mobile)') && html.includes('>Tự động<') && html.includes('Theo quyền thiết bị'));
+assert.ok(!html.includes('Email Báo Cáo Tuần'), 'B116 GĐ3: no switch for a weekly email the server never sends');
 html = renderSettings({ activeTab: 'security' });
-assert.ok(html.includes('Bắt buộc Xác thực 2 Lớp (2FA)') && html.includes('Đăng xuất hàng loạt (Force Logout All)') && /<button[^>]*disabled[^>]*>Vô hiệu hóa<\/button>/.test(html));
-assert.ok(html.includes('JWT không trạng thái (stateless)'), 'copy SH-180 giữ nguyên (CẦN LÀM RÕ)');
+assert.ok(html.includes('Bắt buộc Xác thực 2 Lớp (2FA)') && html.includes('Thu hồi từng phiên'));
+assert.ok(!html.includes('Đăng xuất hàng loạt') && !html.includes('JWT không trạng thái'), 'B116 GĐ3: the disabled force-logout row (wrong since sessions exist) is hidden');
 console.log('✓ 1c. Tab Bản đồ (switch geofence), Thông báo (placeholder), Bảo mật (2FA / Force logout vô hiệu)');
 
 const settingsSrc = src('components/SettingsModal.tsx');
 assert.ok(settingsSrc.includes('/api/v1/admin/settings`)') && settingsSrc.includes("method: 'PUT'") && settingsSrc.includes('body: JSON.stringify(settings)'), 'GET/PUT /admin/settings toàn bộ object');
-assert.ok(settingsSrc.includes("alert('Lưu cài đặt thất bại')") && settingsSrc.includes('onClose();\n    } catch'), 'SH-171 giữ nguyên: PUT rồi đóng, alert chỉ khi throw');
+// B116 GĐ3: a refused save (403, wrong value) shows why and keeps the window open; before, it closed as if saved.
+assert.ok(/if \(!res\.ok\) \{[\s\S]*alert\(saveError\(res\.status, body\?\.error\)\);\s*return;\s*\}\s*onClose\(\);/.test(settingsSrc), 'only a saved form closes');
+assert.equal(saveError(403, 'Cài đặt kế toán chỉ đổi ở mục Kế toán, Thiết lập.'), 'Lưu cài đặt thất bại: Cài đặt kế toán chỉ đổi ở mục Kế toán, Thiết lập.');
+assert.match(saveError(403, 'Forbidden'), /không được đổi cài đặt hệ thống/);
+assert.match(saveError(500, 'Internal server error'), /Thử lại sau/);
+assert.ok(!/'system\.timezone':|'maps\.provider':|'company\.name': BRANDING/.test(settingsSrc), 'the form saves only keys the server reads, never the default name');
+assert.ok(renderSettings({ settings: { 'maps.geofenceAlerts': true } }).includes('placeholder="Bảo Long Scrap'), 'no name yet: placeholder, not a value to save');
 assert.ok(settingsSrc.includes("socket.on('settings:updated'") && settingsSrc.includes('useVisibilityInterval(fetchHealthMetrics, 10000'));
 assert.ok(settingsSrc.includes('/api/v1/admin/system/health') && settingsSrc.includes("tab.id !== 'system' || isDeveloper"));
 assert.ok(settingsSrc.indexOf('if (!open || !mounted) return null;') > settingsSrc.lastIndexOf('useVisibilityInterval(') && !settingsSrc.includes('useGSAP'), 'SH-183: mọi hook trước return null, không còn GSAP');

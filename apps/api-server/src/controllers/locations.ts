@@ -5,6 +5,7 @@ import { socketService } from '../services/SocketService';
 import { AuthorizedRequest } from '../middleware/authorization';
 import { locationBatchSchema } from '../utils/validation';
 import { isPointInGeofence } from '../utils/geo';
+import { geofenceAlertsOn } from '../utils/orgSettings';
 import { hoursPolicy } from '../utils/shiftPrivacy';
 import { canTrackLiveAt } from '../utils/liveTrackingPrivacy';
 import { closeExpiredShift } from '../utils/shiftExpiry';
@@ -156,7 +157,8 @@ export const processLocationBatch = async (req: AuthorizedRequest, res: Response
         // Polygon and circle places both count as "inside".
         const isInsideAny = geofences.some(fence => isPointInGeofence(latestPoint.latitude, latestPoint.longitude, fence));
 
-        if (!isInsideAny) {
+        // "Bật cảnh báo Geofence" in Cài đặt hệ thống (read only when there is something to report).
+        if (!isInsideAny && await geofenceAlertsOn(authUser.organizationId)) {
           // Trigger violation alert via Socket!
           socketService.emitToAuthorizedScope(
             'geofence_violation',
