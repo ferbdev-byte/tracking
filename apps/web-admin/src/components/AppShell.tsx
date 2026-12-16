@@ -6,8 +6,8 @@ import { useRouter, usePathname } from 'next/navigation';
 import { isAuthenticated } from '../lib/auth';
 import { PUNCH_TOKEN_KEY } from '../lib/chamCong';
 
-// Routes that don't need auth or sidebar (/cham-cong: the staff punch clock, with its own login in lib/chamCong)
-const PUBLIC_ROUTES = ['/login', '/cham-cong', '/cham-cong/huong-dan'];
+// Routes that don't need auth or sidebar (/cham-cong, /cong-viec: the staff pages, with their own login in lib/chamCong)
+const PUBLIC_ROUTES = ['/login', '/cham-cong', '/cham-cong/huong-dan', '/cong-viec'];
 
 import { useControlMotion } from '@/hooks/useControlMotion';
 import { CalmRail } from './calm/CalmRail';

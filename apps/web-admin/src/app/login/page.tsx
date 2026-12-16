@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';
 import gsap from 'gsap';
 import { setToken } from '../../lib/auth';
+import { PUNCH_TOKEN_KEY } from '../../lib/chamCong';
 import { Lock, User, AlertCircle, ShieldCheck } from '@/icons';
 import ScrambleText from '../../components/fx/ScrambleText';
 import AnimatedLogo from '../../components/login/AnimatedLogo';
@@ -102,6 +103,13 @@ export default function LoginPage() {
         setIsErrorFlash(true);
         setCardShake(true);
         setTimeout(() => setCardShake(false), 600);
+        return;
+      }
+
+      // Văn phòng has no admin web: its token goes under the staff key (as at /cham-cong) and it lands on its tasks page.
+      if (data.user?.role === 'OFFICE') {
+        localStorage.setItem(PUNCH_TOKEN_KEY, data.token);
+        router.push('/cong-viec');
         return;
       }
 
