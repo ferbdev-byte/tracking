@@ -8,8 +8,10 @@ import {
   automaticExemptSeed, 
   calcExemptOvertime, 
   getVNUTCDayOfWeek,
-  getExemptStandardWorkDays 
+  getExemptStandardWorkDays,
+  isShiftDay
 } from '../../utils/workMetrics';
+import { resolveForUsers } from '../../services/shiftPlans';
 import { calculateEmployeeStatus, calculateDetailedTrackingStatus } from '@tracking/shared-types';
 import { isPointInPolygon } from '../../utils/geo';
 import { authService } from './_shared';
@@ -476,12 +478,15 @@ async function timesheetRange(req: AuthorizedRequest, res: Response, self: boole
         attendanceExemptNote: true,
         hideAttendanceMode: true,
         role: true,
+        teamId: true,
+        departmentId: true,
       },
       orderBy: [{ department: 'asc' }, { fullName: 'asc' }, { username: 'asc' }]
     });
 
     const rawUserMap = new Map(rawUsers.map(r => [r.id, r]));
     const users = sanitizeUsersForViewer(rawUsers);
+    const shiftByUser = await resolveForUsers(prisma, authUser.organizationId, rawUsers);
 
     const userIds = users.map(u => u.id);
     if (userIds.length === 0) {
@@ -685,6 +690,7 @@ async function timesheetRange(req: AuthorizedRequest, res: Response, self: boole
       approvedLeaveDays: number;
       unauthorizedLeaveDays: number;
       forgotEndShiftDays: number;
+      earlyLeaveCount: number;
     }>();
 
     for (const u of users) {
@@ -705,6 +711,7 @@ async function timesheetRange(req: AuthorizedRequest, res: Response, self: boole
         approvedLeaveDays: 0,
         unauthorizedLeaveDays: 0,
         forgotEndShiftDays: 0,
+        earlyLeaveCount: 0,
       });
     }
 
@@ -712,6 +719,7 @@ async function timesheetRange(req: AuthorizedRequest, res: Response, self: boole
     for (const u of users) {
       const rawUser = rawUserMap.get(u.id);
       const userSum = summaryMap.get(u.id)!;
+      const shift = shiftByUser.get(u.id);
       const displayEmployeeCode = (u.employeeCode || u.username).toUpperCase();
       const displayDepartment = u.department || 'Chưa phân bổ';
 
@@ -865,9 +873,8 @@ async function timesheetRange(req: AuthorizedRequest, res: Response, self: boole
           continue;
         }
 
-        // Day of week in VN using getVNUTCDayOfWeek (0 = Sunday), server timezone-agnostic
-        const dayOfWeek = getVNUTCDayOfWeek(dStr);
-        const isWeekend = dayOfWeek === 0;
+        // Absence only counts on the days the person's shift plan works (default: Monday-Saturday, as before)
+        const isWeekend = shift ? !isShiftDay(shift, dStr) : getVNUTCDayOfWeek(dStr) === 0;
 
         if (dayAtts.length === 0 && dayChks.length === 0) {
           if (hasLeave) {
@@ -925,12 +932,15 @@ async function timesheetRange(req: AuthorizedRequest, res: Response, self: boole
           isLate,
           isForgotEndShift,
           workHours: dayWorkHours,
-          overtimeHours: dayOvertimeHours
+          overtimeHours: dayOvertimeHours,
+          isEarlyLeave,
+          earlyLeaveMinutes
         } = calculateDayWorkMetrics({
           shiftStart,
           shiftEnd,
           dateStr: dStr,
           todayStr,
+          shift,
         });
 
         if (dayWorkHours > 0 || dayOvertimeHours > 0 || shiftStart) {
@@ -938,6 +948,9 @@ async function timesheetRange(req: AuthorizedRequest, res: Response, self: boole
         }
         if (isLate) {
           userSum.lateCount += 1;
+        }
+        if (isEarlyLeave && !hasLeave) {
+          userSum.earlyLeaveCount += 1;
         }
         if (isForgotEndShift) {
           userSum.forgotEndShiftDays += 1;
@@ -953,6 +966,7 @@ async function timesheetRange(req: AuthorizedRequest, res: Response, self: boole
         if (isLate && dayOvertimeHours > 0) note = 'Đi trễ & Tăng ca';
         else if (isLate) note = 'Đi trễ';
         else if (dayOvertimeHours > 0) note = 'Tăng ca';
+        if (isEarlyLeave) note = note === 'Bình thường' ? 'Về sớm' : `${note}, Về sớm`;
         if (isForgotEndShift) note += (note ? ', Quên kết thúc ca' : 'Quên kết thúc ca');
 
         details.push({
@@ -964,6 +978,8 @@ async function timesheetRange(req: AuthorizedRequest, res: Response, self: boole
           checkinTime: formatTimeVN(shiftStart),
           checkoutTime: formatTimeVN(shiftEnd),
           isLate,
+          isEarlyLeave,
+          earlyLeaveMinutes,
           workHours: dayWorkHours,
           overtimeHours: dayOvertimeHours,
           locationName,
@@ -1242,6 +1258,7 @@ export const getPeriodReportSummary = async (req: AuthorizedRequest, res: Respon
 
     const rawUserMap = new Map(rawUsers.map(r => [r.id, r]));
     const users = sanitizeUsersForViewer(rawUsers);
+    const shiftByUser = await resolveForUsers(prisma, authUser.organizationId, rawUsers);
 
     for (const u of users) {
       userStatsMap.set(u.id, {
@@ -1267,6 +1284,7 @@ export const getPeriodReportSummary = async (req: AuthorizedRequest, res: Respon
     for (const u of users) {
       const rawUser = rawUserMap.get(u.id);
       const stats = userStatsMap.get(u.id)!;
+      const shift = shiftByUser.get(u.id);
 
       for (const dStr of dateList) {
         const key = `${u.id}_${dStr}`;
@@ -1347,7 +1365,7 @@ export const getPeriodReportSummary = async (req: AuthorizedRequest, res: Respon
         }
 
         const dayOfWeek = getVNUTCDayOfWeek(dStr);
-        const isSunday = dayOfWeek === 0;
+        const isSunday = shift ? !isShiftDay(shift, dStr) : dayOfWeek === 0; // "not a working day of the plan"
         const isPastDay = dStr < todayStr;
 
         if (dayAtts.length === 0) {
@@ -1371,7 +1389,8 @@ export const getPeriodReportSummary = async (req: AuthorizedRequest, res: Respon
           shiftEnd,
           dateStr: dStr,
           todayStr,
-          now
+          now,
+          shift
         });
 
         if (dayMetrics.isWorkingShift) {

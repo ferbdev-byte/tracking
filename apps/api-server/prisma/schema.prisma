@@ -40,6 +40,8 @@ model Organization {
   dailyReports  DailyReport[]
   weeklyAvailabilities WeeklyAvailability[]
   workShifts           WorkShift[]
+  shiftPlans           ShiftPlan[]
+  shiftPlanAssignments ShiftPlanAssignment[]
   exemptDaysOff        ExemptDayOff[]
   payrollPeriods       PayrollPeriod[]
   payrollSlips         PayrollSlip[]
@@ -553,6 +555,48 @@ model WorkShift {
 
   @@index([organizationId, startTime, endTime])
   @@index([organizationId, userId, startTime])
+}
+
+// B116 GĐ2: configurable shift plan (minutes from 00:00 GMT+7; days 1 = Monday ... 7 = Sunday). Written by raw SQL in services/shiftPlans.ts.
+model ShiftPlan {
+  id               String       @id
+  organizationId   String
+  name             String
+  startMinute      Int
+  endMinute        Int
+  breakStartMinute Int?
+  breakEndMinute   Int?
+  lateGraceMinutes Int          @default(15)
+  days             Int[]        @default([1, 2, 3, 4, 5, 6])
+  isDefault        Boolean      @default(false)
+  isActive         Boolean      @default(true)
+  version          Int          @default(1)
+  createdBy        String?
+  updatedBy        String?
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @default(now())
+
+  organization     Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  assignments      ShiftPlanAssignment[]
+
+  @@index([organizationId], map: "ShiftPlan_org")
+}
+
+// One target per row: a person, a team or a department (CHECK in the migration). Person beats team beats department.
+model ShiftPlanAssignment {
+  id             String       @id
+  organizationId String
+  shiftPlanId    String
+  userId         String?
+  teamId         String?
+  departmentId   String?
+  createdBy      String?
+  createdAt      DateTime     @default(now())
+
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  shiftPlan      ShiftPlan    @relation(fields: [shiftPlanId], references: [id], onDelete: Cascade)
+
+  @@index([shiftPlanId], map: "ShiftPlanAssignment_plan")
 }
 
 // [NEW] Chế độ miễn chấm công - Ngày nghỉ linh hoạt theo tháng (Tối đa 2 ngày/tháng)
