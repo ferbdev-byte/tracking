@@ -155,5 +155,12 @@ router.post('/shift-plans', requirePermission('schedule.manage'), createShiftPla
 router.put('/shift-plans/assign', requirePermission('schedule.manage'), assignShiftPlan);
 router.put('/shift-plans/:id', requirePermission('schedule.manage'), updateShiftPlan);
 
+// Work-site check-in (B116 GĐ2): who works at which site; shifts started outside it, for review
+import { listSiteChecks, reviewSiteCheck, listSiteAssignments, assignSite } from '../controllers/siteChecks';
+router.get('/site-checks', requirePermission('schedule.manage'), listSiteChecks);
+router.put('/site-checks/:attendanceId/review', requirePermission('schedule.manage'), reviewSiteCheck);
+router.get('/site-assignments', requirePermission('schedule.manage'), listSiteAssignments);
+router.put('/site-assignments', requirePermission('schedule.manage'), assignSite);
+
 export default router;
 

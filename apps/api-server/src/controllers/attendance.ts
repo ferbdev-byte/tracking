@@ -7,6 +7,7 @@ import { attendanceSchema, breakStartSchema, breakEndSchema } from '../utils/val
 import { isLateStart, getTrackingPolicy, canStartAttendance } from '../utils/trackingPolicy';
 import { pauseForLunch, privacyDay, LUNCH_PRIVACY_REASON, canTrackShiftAt } from '../utils/shiftPrivacy';
 import { closeExpiredShift, closeShiftInTransaction, isWithinOvertimeWindow } from '../utils/shiftExpiry';
+import { recordStartSite } from '../services/siteCheck';
 
 export const getCurrentShift = async (req: AuthorizedRequest, res: Response) => {
   try {
@@ -153,8 +154,17 @@ export const startShift = async (req: AuthorizedRequest, res: Response) => {
       authUser.teamId
     );
 
+    // B116 GĐ2: inside/outside the person's work site. Runs after the shift exists and never blocks it; a failure only skips the flag.
+    const site = await recordStartSite(prisma, {
+      organizationId: authUser.organizationId,
+      userId,
+      attendanceId: attendance.id,
+      latitude: attendance.startLatitude,
+      longitude: attendance.startLongitude,
+    }).catch((error: any) => { console.error('[site-check] skipped:', error?.message || error); return null; });
+
     const isLate = attendance.user?.attendanceMode === 'EXEMPT' ? false : isLateStart(attendance.startTime);
-    res.status(201).json({ success: true, data: { ...attendance, isLate } });
+    res.status(201).json({ success: true, data: { ...attendance, isLate, ...(site ? { site } : {}) } });
   } catch (error) {
     console.error('Error starting shift:', error);
     res.status(500).json({ error: 'Failed to start shift' });

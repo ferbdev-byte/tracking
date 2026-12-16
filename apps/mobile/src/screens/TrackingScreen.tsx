@@ -51,6 +51,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import NetInfo from "@react-native-community/netinfo";
 import axios from "axios";
 import { getAuthToken } from "../services/TokenStorage";
+import { outsideSiteMessage } from "../utils/siteMessage";
 import { CameraView, useCameraPermissions } from "expo-camera";
 
 import {
@@ -924,6 +925,8 @@ export default function TrackingScreen({ navigation, route }: any) {
             eventId = res.data.data.startEventId;
             isSynced = 1;
           }
+          const site = res.data?.data?.site;
+          if (site?.status === 'OUTSIDE') Alert.alert('Ngoài công trình', outsideSiteMessage(site));
           if (__DEV__) console.log(`[PERF][${Date.now()}] attendance/start API took ${Date.now() - tNet}ms`);
         } catch (apiErr) {
           console.log(
