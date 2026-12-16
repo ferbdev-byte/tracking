@@ -82,12 +82,14 @@ export function roleDisplayText(role: string): string {
   if (role === 'SUPER_ADMIN') return 'SUPER ADMIN';
   if (role === 'EMPLOYEE') return 'USER';
   if (role === 'ACCOUNTANT') return 'KẾ TOÁN';
+  if (role === 'OFFICE') return 'VĂN PHÒNG';
   return role;
 }
 
 /** Vai trò SUPER_ADMIN được cấp qua form tạo/sửa tài khoản (khớp ASSIGNABLE_ROLES của API). SUPER_ADMIN và IT không bao giờ có ở đây. */
 export const ASSIGNABLE_ROLE_OPTIONS = [
   { value: 'USER', label: 'USER - Nhân viên' },
+  { value: 'OFFICE', label: 'OFFICE - Văn phòng' },
   { value: 'MANAGER', label: 'MANAGER - Quản lý' },
   { value: 'ADMIN', label: 'ADMIN - Quản trị' },
   { value: 'ACCOUNTANT', label: 'ACCOUNTANT - Kế toán' },
@@ -105,6 +107,7 @@ export function roleHint(role: string): string {
     return 'Kế toán mở được Không gian Kế toán: Hôm nay, hồ sơ thu chi, ứng tiền, công nợ, chứng từ, lương và xem sao kê công ty (chỉ xem). Nhập và ghép sao kê, số dư, báo cáo tiền chỉ SUPER_ADMIN. Không quản trị được tài khoản hay hệ thống.';
   if (role === 'ADMIN') return 'Quản trị nhân sự, phòng ban và tài khoản nhân viên; không vào được Kế toán.';
   if (role === 'MANAGER') return 'Quản lý nhân viên trong phòng/đội được giao.';
+  if (role === 'OFFICE') return 'Văn phòng: chấm công, nghỉ phép, lương, việc của mình; gửi giấy tờ cho kế toán trên app. Không xem sổ quỹ, ngân hàng, không vào web quản lý.';
   return 'Nhân viên: chấm công, nghỉ phép, báo cáo của chính mình.';
 }
 

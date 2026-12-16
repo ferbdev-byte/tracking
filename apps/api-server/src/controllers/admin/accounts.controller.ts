@@ -11,8 +11,8 @@ import { canManageAccountRole } from '../../utils/accountAuthority';
 import { sanitizeUserForViewer, sanitizeUsersForViewer } from '../../utils/sanitizeUser';
 
 // Roles a SUPER_ADMIN may give through the account forms. SUPER_ADMIN and IT are never assignable here.
-const ASSIGNABLE_ROLES = ['USER', 'MANAGER', 'ADMIN', 'ACCOUNTANT'];
-const ROLE_NOT_ASSIGNABLE = 'Chỉ được cấp vai trò Nhân viên (USER), Quản lý (MANAGER), Quản trị (ADMIN) hoặc Kế toán (ACCOUNTANT).';
+const ASSIGNABLE_ROLES = ['USER', 'OFFICE', 'MANAGER', 'ADMIN', 'ACCOUNTANT'];
+const ROLE_NOT_ASSIGNABLE = 'Chỉ được cấp vai trò Nhân viên (USER), Văn phòng (OFFICE), Quản lý (MANAGER), Quản trị (ADMIN) hoặc Kế toán (ACCOUNTANT).';
 const displayRole = (name: string) => name === 'EMPLOYEE' ? 'USER' : name;
 
 /**
@@ -20,34 +20,53 @@ const displayRole = (name: string) => name === 'EMPLOYEE' ? 'USER' : name;
  * (serialised by an advisory lock), WITHOUT extra RBAC permissions — accounting and payroll screens are opened by the
  * role name itself (ACCOUNTING_ROLES), so the accountant gets nothing else by default.
  */
-async function accountantRole(organizationId: string): Promise<{ id: string; created: boolean }> {
+/**
+ * Văn phòng (OFFICE, B116 GĐ2) is created the same way, once, with a copy of the employee role's permissions (own attendance,
+ * leave, tasks); its accounting access is only the inbox upload, opened by the role code in requireAccounting.
+ */
+const ORG_ROLES: Record<string, { description: string; copyFrom?: string }> = {
+  ACCOUNTANT: { description: 'Kế toán' },
+  OFFICE: { description: 'Văn phòng', copyFrom: 'EMPLOYEE' },
+};
+export async function orgRole(organizationId: string, name: string): Promise<{ id: string; created: boolean; permissions: number }> {
+  const spec = ORG_ROLES[name];
   return prisma.$transaction(async (tx) => {
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`role:ACCOUNTANT:${organizationId}`}))`;
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`role:${name}:${organizationId}`}))`;
     const found = await tx.role.findFirst({
-      where: { name: 'ACCOUNTANT', OR: [{ organizationId }, { organizationId: null, isSystem: true }] },
+      where: { name, OR: [{ organizationId }, { organizationId: null, isSystem: true }] },
       orderBy: { organizationId: { sort: 'asc', nulls: 'last' } },
     });
-    if (found) return { id: found.id, created: false };
-    const role = await tx.role.create({ data: { name: 'ACCOUNTANT', organizationId, isSystem: false, description: 'Kế toán' } });
-    return { id: role.id, created: true };
+    if (found) return { id: found.id, created: false, permissions: 0 };
+    const role = await tx.role.create({ data: { name, organizationId, isSystem: false, description: spec.description } });
+    let permissions = 0;
+    if (spec.copyFrom) {
+      const source = await tx.role.findFirst({
+        where: { name: spec.copyFrom, OR: [{ organizationId }, { organizationId: null, isSystem: true }] },
+        orderBy: { organizationId: { sort: 'asc', nulls: 'last' } },
+        include: { permissions: true },
+      });
+      const rows = (source?.permissions || []).map((p) => ({ roleId: role.id, permissionId: p.permissionId }));
+      if (rows.length) permissions = (await tx.rolePermission.createMany({ data: rows, skipDuplicates: true })).count;
+    }
+    return { id: role.id, created: true, permissions };
   });
 }
 
 async function resolveAssignableRole(organizationId: string, role: unknown, roleId?: unknown) {
   if (role !== undefined && (typeof role !== 'string' || !ASSIGNABLE_ROLES.includes(role))) return null;
   if (roleId !== undefined && (typeof roleId !== 'string' || !roleId)) return null;
-  if (role === 'ACCOUNTANT' && roleId === undefined) {
-    const r = await accountantRole(organizationId);
-    return { role: 'ACCOUNTANT', roleId: r.id, roleCreated: r.created };
+  if (typeof role === 'string' && ORG_ROLES[role] && roleId === undefined) {
+    const r = await orgRole(organizationId, role);
+    return { role, roleId: r.id, roleCreated: r.created, permissions: r.permissions };
   }
   const resolved = await prisma.role.findFirst({ where: { ...(roleId ? { id: roleId as string } : { name: role === 'USER' ? 'EMPLOYEE' : role as string }), OR: [{ organizationId }, { organizationId: null, isSystem: true }] } });
   if (!resolved || !ASSIGNABLE_ROLES.includes(displayRole(resolved.name)) || (role !== undefined && displayRole(resolved.name) !== role)) return null;
   return { role: displayRole(resolved.name), roleId: resolved.id, roleCreated: false };
 }
 
-function auditRoleCreated(req: AuthorizedRequest, assigned: { role: string; roleId: string; roleCreated: boolean }) {
+function auditRoleCreated(req: AuthorizedRequest, assigned: { role: string; roleId: string; roleCreated: boolean; permissions?: number }) {
   if (!assigned.roleCreated) return;
-  logAuditEvent({ req, action: 'ROLE_CREATE', resourceType: 'Role', resourceId: assigned.roleId, metadata: { name: assigned.role, permissions: 0 } });
+  logAuditEvent({ req, action: 'ROLE_CREATE', resourceType: 'Role', resourceId: assigned.roleId, metadata: { name: assigned.role, permissions: assigned.permissions || 0 } });
 }
 
 export const getRoles = async (req: AuthorizedRequest, res: Response) => {

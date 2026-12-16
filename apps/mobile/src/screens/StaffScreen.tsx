@@ -29,7 +29,7 @@ export const staffFromResponse = (body: unknown): any[] =>
 
 const ROLE_LABELS: Record<string, string> = {
   EMPLOYEE: 'Nhân viên', USER: 'Nhân viên', STAFF: 'Nhân viên',
-  MANAGER: 'Quản lý', ADMIN: 'Quản trị viên', SUPER_ADMIN: 'Chủ công ty', IT: 'IT', ACCOUNTANT: 'Kế toán',
+  MANAGER: 'Quản lý', ADMIN: 'Quản trị viên', SUPER_ADMIN: 'Chủ công ty', IT: 'IT', ACCOUNTANT: 'Kế toán', OFFICE: 'Văn phòng',
 };
 /** Real role first (rbacRole.name, or the flattened roleName), legacy `role` last. */
 export function staffRoleLabel(person: any): string {

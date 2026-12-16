@@ -49,6 +49,7 @@ import SalaryDetailScreen from '../screens/SalaryDetailScreen';
 import QuickEntryScreen from '../screens/QuickEntryScreen';
 import AdvancePayScreen from '../screens/AdvancePayScreen';
 import DocumentsScreen from '../screens/DocumentsScreen';
+import SendDocumentScreen from '../screens/SendDocumentScreen';
 import EntryDetailScreen from '../screens/EntryDetailScreen';
 import CashMoveScreen from '../screens/CashMoveScreen';
 import BankFeedScreen from '../screens/BankFeedScreen';
@@ -250,6 +251,7 @@ export default function AppNavigator({
         <Stack.Screen name="QuickEntry" component={QuickEntryScreen} />
         <Stack.Screen name="AdvancePay" component={AdvancePayScreen} />
         <Stack.Screen name="Documents" component={DocumentsScreen} />
+        <Stack.Screen name="SendDocument" component={SendDocumentScreen} />
         <Stack.Screen name="EntryDetail" component={EntryDetailScreen} />
         {/* Nộp / rút tiền mặt (09/11/2026): one internal transfer between the cash box and the company bank account. */}
         <Stack.Screen name="CashMove" component={CashMoveScreen} />

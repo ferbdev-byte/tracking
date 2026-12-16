@@ -32,7 +32,7 @@ export const getEmployees = async (req: AuthorizedRequest, res: Response) => {
 
     const userWhere = {
       AND: [
-        { role: { in: ['USER', 'STAFF', 'ADMIN', 'SUPER_ADMIN', 'IT'] } },
+        { role: { in: ['USER', 'STAFF', 'OFFICE', 'ADMIN', 'SUPER_ADMIN', 'IT'] } },
         userScope
       ]
     };

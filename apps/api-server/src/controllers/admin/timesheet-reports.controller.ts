@@ -53,7 +53,7 @@ export const getDashboard = async (req: AuthorizedRequest, res: Response) => {
 
     const userWhere = {
       AND: [
-        { role: { in: ['USER', 'STAFF', 'ADMIN', 'SUPER_ADMIN'] } },
+        { role: { in: ['USER', 'STAFF', 'OFFICE', 'ADMIN', 'SUPER_ADMIN'] } },
         userScope
       ]
     };
@@ -333,7 +333,7 @@ export const getDailyReconciliation = async (req: AuthorizedRequest, res: Respon
     const checkinScope = await authService.resolveScope(authUser, 'reports.view', 'Checkin');
 
     const users = await prisma.user.findMany({
-      where: { AND: [{ role: { in: ['USER', 'STAFF', 'ADMIN', 'SUPER_ADMIN'] } }, userScope] },
+      where: { AND: [{ role: { in: ['USER', 'STAFF', 'OFFICE', 'ADMIN', 'SUPER_ADMIN'] } }, userScope] },
       select: { id: true, username: true }
     });
 
@@ -452,7 +452,7 @@ async function timesheetRange(req: AuthorizedRequest, res: Response, self: boole
 
     const userWhere: any = {
       AND: self ? [userScope] : [
-        { role: { in: ['USER', 'STAFF', 'ADMIN', 'SUPER_ADMIN'] } },
+        { role: { in: ['USER', 'STAFF', 'OFFICE', 'ADMIN', 'SUPER_ADMIN'] } },
         userScope
       ]
     };
@@ -1110,7 +1110,7 @@ export const getPeriodReportSummary = async (req: AuthorizedRequest, res: Respon
 
     const userWhere: any = {
       AND: [
-        { role: { in: ['USER', 'STAFF', 'ADMIN', 'SUPER_ADMIN'] } },
+        { role: { in: ['USER', 'STAFF', 'OFFICE', 'ADMIN', 'SUPER_ADMIN'] } },
         userScope
       ]
     };

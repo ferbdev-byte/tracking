@@ -135,7 +135,8 @@ export class AuthorizationService {
       }
     }
 
-    if (user.role === 'EMPLOYEE' || user.role === 'USER') {
+    // OFFICE (Văn phòng, B116) sees only its own rows, like an employee.
+    if (user.role === 'EMPLOYEE' || user.role === 'USER' || user.role === 'OFFICE') {
       const ownerField = this.resourceMappings[resource];
       if (!ownerField) {
          throw new Error(`Resource ${resource} needs mapping for Employee scope.`);
