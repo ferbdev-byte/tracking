@@ -55,9 +55,9 @@ assert.deepEqual(values('ADMIN'), ['ALL', 'LEAVE_APPROVE', 'LEAVE_REJECT', 'LEAV
   // B116 GĐ3 việc 5: phòng, đội, việc, báo cáo ngày
   'DEPARTMENT_CREATE', 'DEPARTMENT_UPDATE', 'DEPARTMENT_DELETE', 'TEAM_CREATE', 'TEAM_UPDATE', 'TEAM_DELETE', 'TASK_ASSIGN', 'TASK_STATUS', 'DAILY_REPORT_SAVE']);
 assert.ok(values('SUPER_ADMIN').includes('USER_DELETE') && !values('SUPER_ADMIN').includes('USER_PASSWORD_RESET'));
-assert.ok(values('IT').includes('USER_PASSWORD_RESET') && values('IT').length === 26);
+assert.ok(values('IT').includes('USER_PASSWORD_RESET') && values('IT').length === 31);
 // B116: đăng nhập và đổi cài đặt chỉ SUPER_ADMIN và IT lọc được, ADMIN không
-for (const a of ['AUTH_LOGIN', 'AUTH_LOGIN_FAILED', 'SETTINGS_UPDATE']) {
+for (const a of ['AUTH_LOGIN', 'AUTH_LOGIN_FAILED', 'SETTINGS_UPDATE', 'AUTH_TOTP_FAILED', 'AUTH_TOTP_ENABLE', 'AUTH_TOTP_DISABLE', 'AUTH_TOTP_RECOVERY_RENEW', 'AUTH_TOTP_RESET']) {
   assert.ok(values('SUPER_ADMIN').includes(a) && values('IT').includes(a) && !values('ADMIN').includes(a));
   assert.notEqual(audit.actionPresentation(a).tone, 'mute');
 }
