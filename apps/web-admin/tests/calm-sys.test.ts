@@ -51,9 +51,11 @@ const render = (C: any, props: any = {}) => renderToStaticMarkup(React.createEle
 
 // 1. SY-022 / SY-023: tuỳ chọn Loại thao tác theo vai trò, lọc actor IT
 const values = (role?: string) => audit.getActionOptionsByRole(role).map((o: any) => o.value);
-assert.deepEqual(values('ADMIN'), ['ALL', 'LEAVE_APPROVE', 'LEAVE_REJECT', 'LEAVE_BULK_APPROVED', 'LEAVE_BULK_REJECTED', 'GEOFENCE_CREATE', 'GEOFENCE_UPDATE', 'GEOFENCE_DELETE']);
+assert.deepEqual(values('ADMIN'), ['ALL', 'LEAVE_APPROVE', 'LEAVE_REJECT', 'LEAVE_BULK_APPROVED', 'LEAVE_BULK_REJECTED', 'GEOFENCE_CREATE', 'GEOFENCE_UPDATE', 'GEOFENCE_DELETE',
+  // B116 GĐ3 việc 5: phòng, đội, việc, báo cáo ngày
+  'DEPARTMENT_CREATE', 'DEPARTMENT_UPDATE', 'DEPARTMENT_DELETE', 'TEAM_CREATE', 'TEAM_UPDATE', 'TEAM_DELETE', 'TASK_ASSIGN', 'TASK_STATUS', 'DAILY_REPORT_SAVE']);
 assert.ok(values('SUPER_ADMIN').includes('USER_DELETE') && !values('SUPER_ADMIN').includes('USER_PASSWORD_RESET'));
-assert.ok(values('IT').includes('USER_PASSWORD_RESET') && values('IT').length === 17);
+assert.ok(values('IT').includes('USER_PASSWORD_RESET') && values('IT').length === 26);
 // B116: đăng nhập và đổi cài đặt chỉ SUPER_ADMIN và IT lọc được, ADMIN không
 for (const a of ['AUTH_LOGIN', 'AUTH_LOGIN_FAILED', 'SETTINGS_UPDATE']) {
   assert.ok(values('SUPER_ADMIN').includes(a) && values('IT').includes(a) && !values('ADMIN').includes(a));
@@ -64,7 +66,7 @@ assert.deepEqual(audit.filterActorAccounts(accs, 'SUPER_ADMIN').map((a: any) => 
 assert.deepEqual(audit.filterActorAccounts(accs, 'IT').map((a: any) => a.id), ['1', '2']);
 assert.equal(audit.actorOptionLabel({ id: '2', username: 'b', fullName: 'Bê' }), 'Bê (@b)');
 assert.equal(audit.actorOptionLabel({ id: '2', username: 'b' }), '@b');
-console.log('✓ 1. Loại thao tác theo vai trò (ADMIN 8, SUPER_ADMIN không PASSWORD_RESET, IT 14); actor IT ẩn với người xem không IT');
+console.log('✓ 1. Loại thao tác theo vai trò (ADMIN 17, SUPER_ADMIN không PASSWORD_RESET, IT 14); actor IT ẩn với người xem không IT');
 
 // 2. SY-016…019, SY-026, SY-027: preset, 90 ngày, tham số truy vấn
 const now = new Date(2026, 10, 3, 9, 0, 0);
