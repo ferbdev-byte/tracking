@@ -4,6 +4,8 @@ import { authFetch } from '@/lib/auth';
 import '@/components/calm/dialogs/calm-dialogs.css';
 const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 interface Status { enabled: boolean; mustKeep: boolean; recoveryLeft: number }
+/** "ABCDEFGHIJ" → "ABCD EFGH IJ": a 32-letter key typed by hand is easier read in blocks; authenticator apps ignore the spaces. */
+export const groupKey = (key: string) => (key.match(/.{1,4}/g) ?? []).join(' ');
 /**
  * B116 GĐ3: mã hai lớp. Mỗi người tự bật: lấy khoá → nhập khoá vào ứng dụng xác thực → gõ mã 6 số → nhận 8 mã khôi phục (một lần).
  * SUPER_ADMIN, ACCOUNTANT đã bật thì không có nút tắt. Chữ to (16px), lời thường cho người mới.
@@ -34,7 +36,9 @@ export default function TwoFactorDialog({ open, onClose }: { open: boolean; onCl
   }
   const close = () => { setSetup(null); setCodes([]); sessionStorage.removeItem('nhac-ma-hai-lop'); onClose(); };
   const big = { fontSize: 16, lineHeight: '24px' };
-  const input = { ...big, padding: '8px 10px', width: '100%', maxWidth: 260 };
+  // B121: inputs had no border; people did not see where to type
+  const input = { ...big, padding: '8px 10px', width: '100%', maxWidth: 260, border: '1px solid var(--calm-border, #a1a1aa)', borderRadius: 8, background: '#fff' };
+  const [copied, setCopied] = useState(false);
   return <dialog ref={dialog} onCancel={close} aria-labelledby="totp-title" className="fp-calm calm-ses-dialog">
     <div className="calm-dlg-h">
       <h2 id="totp-title" className="calm-dlg-title">Mã hai lớp khi đăng nhập</h2>
@@ -46,12 +50,16 @@ export default function TwoFactorDialog({ open, onClose }: { open: boolean; onCl
       {codes.length > 0 ? <>
         <p style={{ margin: 0 }}><b>Đã bật.</b> Chép 8 mã dưới đây ra giấy, cất kỹ. Mất điện thoại thì gõ một mã thay cho mã 6 số. Mỗi mã dùng một lần. Mã chỉ hiện lần này.</p>
         <pre style={{ ...big, margin: 0, padding: 12, background: 'var(--calm-surface-2, #f4f4f5)', borderRadius: 8 }}>{codes.join('\n')}</pre>
-        <button type="button" className="calm-dlg-btn" onClick={() => { setCodes([]); setRefresh((n) => n + 1); }}>Tôi đã chép xong</button>
+        <button type="button" className="calm-dlg-btn calm-dlg-btn--sm" onClick={() => {
+          void navigator.clipboard?.writeText(codes.join('\n')).then(() => setCopied(true), () => setError('Máy không cho sao chép. Chép tay ra giấy.'));
+        }}>{copied ? 'Đã sao chép 8 mã' : 'Sao chép 8 mã'}</button>
+        <button type="button" className="calm-dlg-btn" onClick={() => { setCodes([]); setCopied(false); setRefresh((n) => n + 1); }}>Tôi đã chép xong</button>
       </> : !status ? <div role="status" className="calm-dlg-status">Đang tải…</div>
       : setup ? <>
         <p style={{ margin: 0 }}>1. Mở ứng dụng xác thực (Google Authenticator hoặc Microsoft Authenticator), chọn thêm tài khoản, chọn <b>Nhập khoá</b>.</p>
-        <p style={{ margin: 0 }}>2. Gõ khoá này (không cần khoảng trắng):</p>
-        <code style={{ ...big, fontWeight: 600, letterSpacing: 1, userSelect: 'all' }}>{setup.key}</code>
+        <p className="calm-dlg-caption" style={{ margin: 0 }}>Chưa có ứng dụng thì cài Google Authenticator từ CH Play (Android) hoặc App Store (iPhone), miễn phí.</p>
+        <p style={{ margin: 0 }}>2. Gõ khoá này. Khoá chia nhóm 4 chữ cho dễ đọc, gõ liền cũng được:</p>
+        <code style={{ ...big, fontWeight: 600, letterSpacing: 1, userSelect: 'all', wordSpacing: 6 }}>{groupKey(setup.key)}</code>
         <p style={{ margin: 0 }}>3. Gõ mã 6 số ứng dụng đang hiện:</p>
         <input aria-label="Mã 6 số" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} style={input} />
         <button type="button" disabled={busy || code.length !== 6} className="calm-dlg-btn" onClick={async () => {
