@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { roleLabel } from './roleLabel';
+import { createPortal } from 'react-dom';
 import { usePathname, useRouter } from 'next/navigation';
 import { Activity, HelpCircle, Home, LogOut, MonitorSmartphone, Search, Settings, ShieldCheck } from '@/icons';
 import { getUserInfo, logoutCurrentSession } from '@/lib/auth';
@@ -211,14 +212,16 @@ export function CalmHeader() {
 
       <MySessionsDialog open={showSessions} onClose={() => setShowSessions(false)} />
       <TwoFactorDialog open={showTwoFactor} onClose={() => { setShowTwoFactor(false); setRemindTotp(false); }} />
-      {remindTotp && !showTwoFactor && (
+      {/* B121: rendered on <body>; inside the header it was clipped and never seen */}
+      {remindTotp && !showTwoFactor && createPortal(
         <div role="status" className="fp-calm" style={{ position: 'fixed', left: 16, right: 16, bottom: 16, zIndex: 60, maxWidth: 560, margin: '0 auto', padding: '12px 16px',
           fontSize: 16, lineHeight: '24px', background: 'var(--calm-surface, #fff)', border: '1px solid var(--calm-border, #d4d4d8)', borderRadius: 12,
           boxShadow: '0 4px 16px rgba(0,0,0,.12)', display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
           <span style={{ flex: '1 1 240px' }}>Tài khoản của bạn nên bật mã hai lớp để giữ an toàn. Chưa bật vẫn dùng bình thường.</span>
           <button type="button" className="calm-dlg-btn" onClick={() => setShowTwoFactor(true)}>Bật ngay</button>
           <button type="button" className="calm-dlg-btn calm-dlg-btn--sm" onClick={() => { sessionStorage.removeItem('nhac-ma-hai-lop'); setRemindTotp(false); }}>Để sau</button>
-        </div>
+        </div>,
+        document.body,
       )}
       <SettingsModal open={showSettings} onClose={() => setShowSettings(false)} />
       <SupportModal open={showSupport} onClose={() => setShowSupport(false)} />
