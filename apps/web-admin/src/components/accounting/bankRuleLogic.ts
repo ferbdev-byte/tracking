@@ -19,11 +19,19 @@ export const ruleFits = (pattern: string, description: string) => {
 /** Words of the account's own name (bank, holder): they sit on almost every line of that account, so never a rule by themselves. */
 const ownWords = (accountName?: string | null) => new Set(fold(accountName ?? "").split(" ").filter(Boolean));
 
-/** The words offered for a new rule: the first three words of the content that carry no number (dates, ids change each time)
- *  and are not the account's own name (an account in a person's name carries company business and the holder's own money). */
+/** The words offered for a new rule: up to three words standing next to each other in the content that carry no number (dates,
+ *  ids change each time) and are not the account's own name (an account in a person's name carries company business and the
+ *  holder's own money). Words picked across a gap would never fit (ruleFits matches whole words in order), so a run of two
+ *  words or more is taken first, else the first single word. Same rule as the server's suggestPattern. */
 export const suggestPattern = (description: string, accountName?: string | null) => {
   const own = ownWords(accountName);
-  return fold(description).split(" ").filter((w) => w && !/\d/.test(w) && !own.has(w)).slice(0, 3).join(" ");
+  const runs: string[][] = [[]];
+  for (const w of fold(description).split(" ")) {
+    if (w && !/\d/.test(w) && !own.has(w)) runs[runs.length - 1].push(w);
+    else if (runs[runs.length - 1].length) runs.push([]);
+  }
+  const best = runs.find((r) => r.length >= 2) ?? runs.find((r) => r.join(" ").length >= 4) ?? [];
+  return best.slice(0, 3).join(" ");
 };
 
 /** What stops "save as a rule", in plain words, or "" when it can be sent. The server checks the same, and the holder note too. */

@@ -45,6 +45,12 @@ test("the suggested words skip numbers (dates and ids change every time) and fit
 test("an account in a person's name: the suggestion skips the account's own name, and words made only of it are refused", () => {
   assert.equal(suggestPattern("LE THANH DUY CHUYEN TIEN CHO KE TOAN", "ACB Lê Thanh Duy"), "chuyen tien cho");
   assert.equal(suggestPattern("PHI SMS BANKING ACB THANG 10", "ACB kế toán"), "phi sms banking");
+  // B121: "toan" belongs to the account's name; skipping it must not glue words across the gap ("thanh tien dien" never fits)
+  const line = "THANH TOAN TIEN DIEN THANG 12 VP";
+  assert.equal(suggestPattern(line, "ACB kế toán Lê Kế Toán"), "tien dien thang");
+  assert.ok(ruleFits(suggestPattern(line, "ACB kế toán Lê Kế Toán"), line));
+  assert.equal(ruleProblem(suggestPattern(line, "ACB kế toán Lê Kế Toán"), line, "ACB kế toán Lê Kế Toán"), "");
+  assert.equal(suggestPattern("CK 0900 ABCD 12", "ACB"), "abcd", "a lone word of 4 letters or more when no two words stand together");
   assert.match(ruleProblem("le thanh duy", "LE THANH DUY CHUYEN TIEN", "ACB Lê Thanh Duy"), /chỉ là tên tài khoản/);
   assert.match(ruleProblem("acb ke toan", "CK ACB KE TOAN 0900", "ACB kế toán"), /chỉ là tên tài khoản/);
   assert.equal(ruleProblem("chuyen tien cho", "LE THANH DUY CHUYEN TIEN CHO KE TOAN", "ACB Lê Thanh Duy"), "");
@@ -72,6 +78,8 @@ test("Ngân hàng › Cần xử lý: save-as-rule only for company labels, the 
 test("import says how many lines the rules labelled; the full table marks them", () => {
   assert.ok(src("StatementImportPanel.tsx").includes("auto += Number(r.autoClassified || 0);"));
   assert.ok(src("StatementImportPanel.tsx").includes("Tự phân loại ${auto} dòng theo quy tắc"));
+  // B121: the keeper imports here but labels the lines at Biến động ACB; the message says where to go next
+  assert.ok(src("StatementImportPanel.tsx").includes('only.current ? " Dòng nào chưa rõ là tiền gì thì chọn loại ở mục Biến động ACB."'));
   assert.ok(src("BankReconciliation.tsx").includes("{!r.movementId&&r.classifiedByRuleId&&<span className=\"acct-caption\"> Tự phân loại theo quy tắc</span>}"));
 });
 

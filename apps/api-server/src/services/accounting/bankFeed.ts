@@ -42,15 +42,24 @@ export function suggestParty(description: unknown, parties: { id: string; name: 
   return best;
 }
 
-/** Words offered for "lần sau tự nhận như vậy": the party's name when found, else the first three words without numbers
- *  that are not the account's own name/bank/holder (same idea as the web's suggestPattern). */
+/** Words offered for "lần sau tự nhận như vậy": the party's name when it is in the content, else up to three words that stand
+ *  next to each other in the content, carry no number and are not the account's own name/bank/holder. A rule matches whole words
+ *  in order (bankRules), so words picked across a gap ("thanh toan tien dien" minus "toan" = "thanh tien dien") never match and
+ *  the confirm was refused. A run of two words or more is preferred to a lone word. Same rule as the web's suggestPattern. */
 export function suggestPattern(description: unknown, own: string[], partyName?: string | null) {
   const ownWords = new Set(bankRules.fold(own.filter(Boolean).join(" ")).split(" ").filter(Boolean));
+  const content = bankRules.fold(description);
   if (partyName) {
     const name = bankRules.fold(partyName);
-    if (name.length >= 4 && !name.split(" ").every((w) => ownWords.has(w))) return name;
+    if (name.length >= 4 && ` ${content} `.includes(` ${name} `) && !name.split(" ").every((w) => ownWords.has(w))) return name;
   }
-  const words = bankRules.fold(description).split(" ").filter((w) => w && !/\d/.test(w) && !ownWords.has(w)).slice(0, 3).join(" ");
+  const runs: string[][] = [[]];
+  for (const w of content.split(" ")) {
+    if (w && !/\d/.test(w) && !ownWords.has(w)) runs[runs.length - 1].push(w);
+    else if (runs[runs.length - 1].length) runs.push([]);
+  }
+  const best = runs.find((r) => r.length >= 2) ?? runs.find((r) => r.join(" ").length >= 4) ?? [];
+  const words = best.slice(0, 3).join(" ");
   return words.length >= 4 ? words : null;
 }
 

@@ -169,7 +169,7 @@ export default function StatementImportPanel({ onImported, onlyAccountIds }: { o
         const r = await call("/bank/import", { accountId, rows: part, fileName, fileHash });
         imported += r.imported; duplicate += r.duplicate; auto += Number(r.autoClassified || 0);
       }
-      setMessage(`Đã nhập ${imported} dòng mới, bỏ qua ${duplicate} dòng đã có.${auto ? ` Tự phân loại ${auto} dòng theo quy tắc (xem ở Cần xử lý, có nút Hoàn tác).` : ""} Chưa tạo khoản thu/chi nào và chưa đối soát dòng nào.`);
+      setMessage(`Đã nhập ${imported} dòng mới, bỏ qua ${duplicate} dòng đã có.${auto ? ` Tự phân loại ${auto} dòng theo quy tắc (xem ở Cần xử lý, có nút Hoàn tác).` : ""} Chưa tạo khoản thu/chi nào và chưa đối soát dòng nào.${only.current ? " Dòng nào chưa rõ là tiền gì thì chọn loại ở mục Biến động ACB." : ""}`);
       setGrid(null); setServer(null); setFileName("");
       await loadHistory(accountId);
       onImported();
