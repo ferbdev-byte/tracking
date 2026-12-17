@@ -136,7 +136,9 @@ test("source contract: one write at a time, in order; ids made once so a retry n
   // recordEntry(input?) — "Ghi nhanh" hands it a Draft: the same steps, never an earlier form's finished steps
   const fn = ws.match(/async function recordEntry\(input\?: Draft\)[\s\S]*?\n {2}\}\r?\n/)![0];
   assert.match(fn, /const done: RecordStepId\[\] = !input && progress\?\.done \? \[\.\.\.progress\.done\] : \[\];/, "a quick line starts from no finished step");
-  const at = (s: string) => { const i = fn.indexOf(s); assert.ok(i >= 0, s); return i; };
+  // the order of the writes inside the step loop (the "Xin chi" helper above the loop also calls /transition)
+  const loop = fn.slice(fn.indexOf("for (step of steps)"));
+  const at = (s: string) => { const i = loop.indexOf(s); assert.ok(i >= 0, s); return i; };
   // the files go up through attachFiles (shared with "Lưu nháp"): one at a time, each counted only once the server confirmed it
   assert.ok(at('request("/entries", { method: "POST"') < at("attachFiles(") && at("attachFiles(") < at("/transition`") && at("/transition`") < at("/payments`"));
   const attach = readFileSync(join(__dirname, "../src/components/accounting/attachFiles.ts"), "utf8");

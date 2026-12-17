@@ -31,6 +31,7 @@ import {
   MAX_FILES,
   type RecordStepId,
 } from "./recordPlan";
+import { needsOwnerApproval } from "./spendApproval";
 import GoodsEditor from "./GoodsEditor";
 import { ACCEPT, prepareForUpload } from "./phonePhoto";
 import { GOODS_KINDS, goodsTotal, cashPaymentWarning } from "./goodsForm";
@@ -89,10 +90,13 @@ export default function EntryWizard({
   onRecord,
   onSave,
   onCancel,
+  spendLimit = null,
 }: {
   draft: Draft;
   setDraft: (d: Draft) => void;
   editing: boolean;
+  /** The owner's "Mức chi phải duyệt" (GET /accounting/context); null while unknown. */
+  spendLimit?: string | null;
   userId: string;
   busy: boolean;
   request: Req;
@@ -115,6 +119,7 @@ export default function EntryWizard({
   const pay = payOf(draft);
   const bank = accountChoice(bankAccounts);
   const canRecord = !editing && draft.kind !== "PAYROLL";
+  const ask = canRecord && needsOwnerApproval(draft.kind, draft.amount, spendLimit);
   /** Once the server holds the record, the form only retries what is left: the data it was saved with can no longer change here. */
   const locked = !!progress && progress.done.length > 0;
   const docProblem = canRecord ? documentProblem(draft.kind, files.length, draft.missingDocumentReason) : null;
@@ -174,7 +179,7 @@ export default function EntryWizard({
     }
     onSave();
   };
-  const verbTitle = canRecord ? `Ghi nhận ${RECORD_NOUN[draft.kind] ?? "khoản này"}` : editing ? "Lưu thay đổi" : "Lưu hồ sơ";
+  const verbTitle = ask ? "Gửi Xin chi" : canRecord ? `Ghi nhận ${RECORD_NOUN[draft.kind] ?? "khoản này"}` : editing ? "Lưu thay đổi" : "Lưu hồ sơ";
 
   return (
     <form
@@ -277,7 +282,7 @@ export default function EntryWizard({
       {step === "pay" && <PayStep draft={draft} pay={pay} set={set} bank={bank} errors={showErrors ? errors : {}} uid={uid} />}
 
       {step === "review" && (
-        <Review draft={draft} pay={pay} files={files} request={request} editing={editing} canRecord={canRecord} onFix={go} progress={progress} />
+        <Review draft={draft} pay={pay} files={files} request={request} editing={editing} canRecord={canRecord} ask={ask} onFix={go} progress={progress} />
       )}
 
       <footer className="mt-6 flex flex-wrap justify-between gap-3" style={{ borderTop: "1px solid var(--calm-line)", paddingTop: 16 }}>
@@ -654,7 +659,7 @@ function PayStep({ draft, pay, set, bank, errors, uid }: { draft: Draft; pay: Pa
   );
 }
 
-function Review({ draft, pay, files, request, editing, canRecord, onFix, progress }: { draft: Draft; pay: PayFields; files: File[]; request: Req; editing: boolean; canRecord: boolean; onFix: (s: StepId) => void; progress: RecordProgress | null }) {
+function Review({ draft, pay, files, request, editing, canRecord, ask, onFix, progress }: { draft: Draft; pay: PayFields; files: File[]; request: Req; editing: boolean; canRecord: boolean; ask: boolean; onFix: (s: StepId) => void; progress: RecordProgress | null }) {
   const [dups, setDups] = useState<Duplicate[]>([]);
   useEffect(() => {
     if (!validAmount(draft.amount) || !draft.date || draft.kind === "PAYROLL") return;
@@ -681,7 +686,8 @@ function Review({ draft, pay, files, request, editing, canRecord, onFix, progres
     </div>
   );
   const v = payVerb(draft.kind);
-  const steps = recordSteps(draft.kind, files.length, pay);
+  const steps = recordSteps(draft.kind, files.length, pay, ask);
+  const button = ask ? "Gửi Xin chi" : "Ghi nhận";
   return (
     <section className="acct-card">
       {dups.length > 0 && (
@@ -706,9 +712,9 @@ function Review({ draft, pay, files, request, editing, canRecord, onFix, progres
       {canRecord && row("Tiền", pay.paidNow === "yes" ? `Đã ${v} · ${pay.payMethod === "BANK" ? "chuyển khoản" : "tiền mặt"} · ${pay.payReference} · ${dateLabel(pay.payDate)}` : pay.paidNow === "no" ? `Chưa ${v}` : "Chưa chọn", "pay")}
       {canRecord ? (
         <div className="mt-4">
-          <p className="acct-strong" style={{ margin: 0 }}>Sau khi bấm “Ghi nhận”, hệ thống sẽ:</p>
+          <p className="acct-strong" style={{ margin: 0 }}>Sau khi bấm “{button}”, hệ thống sẽ:</p>
           <ol className="mt-2 list-decimal space-y-1 pl-5" style={{ fontSize: 14 }}>
-            {whatHappens(draft.kind, draft.amount, files.length, pay).map((t) => <li key={t}>{t}</li>)}
+            {whatHappens(draft.kind, draft.amount, files.length, pay, ask).map((t) => <li key={t}>{t}</li>)}
           </ol>
         </div>
       ) : (
@@ -736,7 +742,7 @@ function Review({ draft, pay, files, request, editing, canRecord, onFix, progres
           </ul>
           {progress.failed && (
             <p role="alert" className="acct-alert mt-2">
-              {progress.error} Các bước có dấu ✓ đã lưu trên máy chủ, không làm lại. Bấm “{canRecord ? `Ghi nhận` : "Lưu"}” để thử lại phần còn lại, hoặc đóng và mở hồ sơ để làm tiếp.
+              {progress.error} Các bước có dấu ✓ đã lưu trên máy chủ, không làm lại. Bấm “{canRecord ? button : "Lưu"}” để thử lại phần còn lại, hoặc đóng và mở hồ sơ để làm tiếp.
             </p>
           )}
         </div>

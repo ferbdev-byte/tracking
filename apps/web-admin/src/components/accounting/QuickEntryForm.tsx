@@ -6,6 +6,7 @@ import { CatalogAccount, accountChoice, accountLabel, NO_BANK_ACCOUNT } from "./
 import { needsDocumentToPost, payVerb, recordSteps, MAX_FILES } from "./recordPlan";
 import { PartyPicker, FilePicker, type RecordProgress } from "./EntryWizard";
 import { quickProblems, QUICK_KIND, type QuickMode } from "./quickEntry";
+import { needsOwnerApproval, limitLabel } from "./spendApproval";
 import GoodsEditor from "./GoodsEditor";
 import { goodsTotal, cashPaymentWarning } from "./goodsForm";
 
@@ -21,8 +22,10 @@ type Duplicate = { id: string; title: string; amount: string; date: string; crea
  * server before the next; no step is reported done before the server says so.
  */
 export default function QuickEntryForm({
-  mode, draft, setDraft, busy, request, files, setFiles, bankAccounts, people, progress, onRecord, onSave, onCancel,
+  mode, draft, setDraft, busy, request, files, setFiles, bankAccounts, people, progress, onRecord, onSave, onCancel, spendLimit = null,
 }: {
+  /** The owner's "Mức chi phải duyệt" (GET /accounting/context); null while unknown. */
+  spendLimit?: string | null;
   mode: QuickMode;
   draft: Draft;
   setDraft: (d: Draft) => void;
@@ -70,7 +73,8 @@ export default function QuickEntryForm({
     onRecord();
   };
   const err = (k: string) => (showErrors ? problems.find((p) => p.field === k)?.text : undefined);
-  const steps = recordSteps(draft.kind, files.length, pay);
+  const ask = needsOwnerApproval(draft.kind, draft.amount, spendLimit);
+  const steps = recordSteps(draft.kind, files.length, pay, ask);
 
   return (
     <form noValidate onSubmit={(e) => { e.preventDefault(); if (!busy) submit(); }} className="grid gap-4">
@@ -221,10 +225,11 @@ export default function QuickEntryForm({
               return <li key={s.id} className="acct-check-row"><span className={`acct-mark acct-mark--${ok ? "ok" : bad ? "bad" : "wait"}`} aria-hidden="true">{ok ? "✓" : bad ? "✗" : now ? "…" : "○"}</span><span style={{ flex: 1 }}>{s.label}{ok ? ": máy chủ đã xác nhận" : bad ? ": chưa xong" : now ? ": đang gửi…" : ""}</span></li>;
             })}
           </ul>
-          {progress.failed && <p role="alert" className="acct-alert mt-2">{progress.error} Bước có dấu ✓ đã lưu, không làm lại. Bấm nút Ghi để làm tiếp phần còn lại.</p>}
+          {progress.failed && <p role="alert" className="acct-alert mt-2">{progress.error} Bước có dấu ✓ đã lưu, không làm lại. Bấm nút {ask ? "Gửi Xin chi" : "Ghi"} để làm tiếp phần còn lại.</p>}
         </div>
       )}
       {showErrors && problems.length > 0 && <p role="alert" className="acct-alert" style={{ margin: 0 }}>Còn {problems.length} mục cần điền (xem chữ đỏ).</p>}
+      {ask && spendLimit && <p role="note" className="acct-warn" style={{ margin: 0 }}>Khoản chi trên {limitLabel(spendLimit)} cần chủ công ty duyệt. Bấm nút dưới để gửi Xin chi; khoản này chưa vào sổ cho tới khi được duyệt.</p>}
 
       <footer className="flex flex-wrap items-center justify-between gap-3" style={{ borderTop: "1px solid var(--calm-line)", paddingTop: 16 }}>
         <div className="flex flex-wrap gap-2">
@@ -232,7 +237,7 @@ export default function QuickEntryForm({
           {!locked && <button type="button" className={`${buttonStyle} acct-btn--ghost`} disabled={busy} onClick={() => { if (quickProblems(mode, { ...draft, paidNow: draft.paidNow || "no" }, bank, partyText).filter((p) => p.field !== "paidNow").length) { setShowErrors(true); return; } onSave(); }}>Lưu nháp</button>}
         </div>
         <button type="submit" className={primaryStyle} disabled={busy}>
-          {busy ? "Đang ghi…" : `${kinds.find((k) => k.kind === draft.kind)?.verb ?? "Ghi"}${validAmount(draft.amount) ? ` ${money(draft.amount)}` : ""}`}
+          {busy ? "Đang ghi…" : `${ask ? "Gửi Xin chi" : kinds.find((k) => k.kind === draft.kind)?.verb ?? "Ghi"}${validAmount(draft.amount) ? ` ${money(draft.amount)}` : ""}`}
         </button>
       </footer>
     </form>

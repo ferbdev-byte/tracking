@@ -11,7 +11,7 @@ import { StateBlock } from "../calm/StateBlock";
 import type { Metrics } from "./moneyLogic";
 import { useFunder, fundingArrived, funderInText, fundedTitle } from "./funderName";
 import { NO_BANK_ACCOUNT, NO_BANK_ACCOUNT_HELP } from "./paymentAccount";
-import { Tasks, TaskGroup, goFor, ACTION, INFO_ONLY, OWNER_ONLY, detailFor, dayChecks, monthChecks, Check, todayCards, type TodayCard, type TodayExtras } from "./myWorkLogic";
+import { Tasks, TaskGroup, goFor, actionFor, INFO_ONLY, OWNER_ONLY, detailFor, dayChecks, monthChecks, Check, todayCards, type TodayCard, type TodayExtras } from "./myWorkLogic";
 import { tabById } from "./accountingTabs";
 import { companyMoney, bookFigures, firstSteps, recordState, moneyState, rowAction, type Figure } from "./overviewLogic";
 import QuickLineBox from "./QuickLineBox";
@@ -249,7 +249,7 @@ export default function MyWork({ request, onOpenEntry, onSeeAll, onWant, onOpenM
                           <p className="acct-caption">{detailFor(g)}</p>
                         </div>
                         {g.items.length > 1 && <button type="button" className={`${buttonStyle} acct-btn--sm acct-btn--ghost`} aria-expanded={expanded} onClick={() => setOpen(expanded ? null : g.id)}>{expanded ? "Ẩn" : "Xem từng khoản"}</button>}
-                        <button type="button" className={`${i === 0 ? primaryStyle : buttonStyle} acct-btn--sm`} onClick={() => go(g)}>{ACTION[g.id] ?? "Xem"}</button>
+                        <button type="button" className={`${i === 0 ? primaryStyle : buttonStyle} acct-btn--sm`} onClick={() => go(g)}>{actionFor(g)}</button>
                       </div>
                       {expanded && (
                         <ul className="acct-todo-items">

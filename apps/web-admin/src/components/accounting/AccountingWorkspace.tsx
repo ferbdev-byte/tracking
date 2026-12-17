@@ -36,7 +36,7 @@ import {
   isAccountingOwner,
 } from "./AccountingShell";
 import { moduleFromSearch, moduleHref } from "./accountingTabs";
-import { limitLabel, spendStep } from "./spendApproval";
+import { limitLabel, needsOwnerApproval, spendStep } from "./spendApproval";
 import { ArrowLeft, Check, FileText, Plus, RefreshCw, ShieldCheck, ArrowDownLeft, ArrowUpRight, HandCoins, Receipt, Wallet } from "@/icons";
 import ContractLine from "./ContractLine";
 import {
@@ -152,6 +152,8 @@ export default function AccountingWorkspace() {
     authGeneration = useRef(0);
   const [historyOffset, setHistoryOffset] = useState(200);
   const currentModule = modules.find((m) => m.id === module)!;
+  // the limit that makes a new record a "Xin chi": the owner records their own spending directly (spendApproval.spendStep)
+  const askLimit = isAccountingOwner(role) ? null : spendLimit;
   void formStep;
   const worklistCount = useWorklistCount(allowed === true);
   const request = useCallback(
@@ -510,10 +512,17 @@ export default function AccountingWorkspace() {
     // saved without a file: the record says "thiếu chứng từ" (owner: save now, add the document later); no typed reference: a slip number
     const body = withMissingDocumentReason(rec, files.length);
     const reference = pay.payReference.trim() || autoPaymentReference(rec.kind, rec.id, pay.payDate || rec.date);
-    const steps = recordSteps(rec.kind, files.length, pay).map((s) => s.id);
+    let asked = rec.kind !== "PAYROLL" && needsOwnerApproval(rec.kind, rec.amount, askLimit);
+    const steps = recordSteps(rec.kind, files.length, pay, asked).map((s) => s.id);
     const done: RecordStepId[] = !input && progress?.done ? [...progress.done] : [];
     const id = rec.id;
     const current = async () => (await (await request(`/entries/${id}`)).json()) as Detail;
+    // "Xin chi": the owner decides; an entry already sent (a retry) is not sent again
+    const askOwner = async () => {
+      const d = await current();
+      if (d.entry.status !== "SUBMITTED")
+        await request(`/entries/${id}/transition`, { method: "POST", body: JSON.stringify({ action: "SUBMIT", version: d.entry.version, note: "" }) });
+    };
     setBusy(true);
     setError("");
     let step: RecordStepId = "create";
@@ -526,10 +535,21 @@ export default function AccountingWorkspace() {
           clearLocalDraft(actor, id);
         } else if (step === "documents") {
           await attachFiles(request, id, files, uploadedCount.current, (n) => { uploadedCount.current = n; });
+        } else if (step === "ask") {
+          await askOwner();
         } else if (step === "post") {
           const d = await current();
-          if (d.entry.status !== "APPROVED")
-            await request(`/entries/${id}/transition`, { method: "POST", body: JSON.stringify({ action: "POST", version: d.entry.version, note: "" }) });
+          if (d.entry.status === "SUBMITTED") asked = true;
+          else if (d.entry.status !== "APPROVED")
+            try {
+              await request(`/entries/${id}/transition`, { method: "POST", body: JSON.stringify({ action: "POST", version: d.entry.version, note: "" }) });
+            } catch (e) {
+              // the limit was not known here (or changed): the server wants "Xin chi", so send that instead of stopping
+              if ((e as { code?: string }).code !== "NEEDS_OWNER_APPROVAL") throw e;
+              await askOwner();
+              asked = true;
+            }
+          if (asked) { done.push(step); break; }
         } else if (step === "pay") {
           const d = await current();
           const payload = { id: paymentId.current, version: d.entry.version, amount: rec.amount, date: pay.payDate || rec.date, method: pay.payMethod, reference, note: "", bankBalanceAfter: "", accountId: pay.payAccountId };
@@ -541,7 +561,9 @@ export default function AccountingWorkspace() {
       const v = payVerb(rec.kind);
       setRecorded({
         id,
-        text: `Đã lưu và ghi nhận “${rec.title.trim()}”${pay.paidNow === "yes" ? `, đã ghi lần ${v} ${money(rec.amount)} (${pay.payMethod === "BANK" ? "chuyển khoản" : "tiền mặt"}, ${reference})` : `. Chưa ghi tiền: khi tiền đã ${v}, bấm “Ghi đã ${v}” bên dưới`}${body !== rec ? ". Thiếu chứng từ: bổ sung ở tab Chứng từ của hồ sơ" : ""}. Hệ thống không chuyển tiền ngân hàng.`,
+        text: asked
+          ? `Đã lưu “${rec.title.trim()}” và gửi Xin chi ${money(rec.amount)} cho chủ công ty duyệt. Khoản này chưa vào sổ, chưa ghi tiền. Khi được duyệt, khoản này hiện ở “Việc cần làm hôm nay”; lúc đó mở hồ sơ và bấm “Ghi đã ${v}”${body !== rec ? ". Thiếu chứng từ: bổ sung ở tab Chứng từ của hồ sơ" : ""}.`
+          : `Đã lưu và ghi nhận “${rec.title.trim()}”${pay.paidNow === "yes" ? `, đã ghi lần ${v} ${money(rec.amount)} (${pay.payMethod === "BANK" ? "chuyển khoản" : "tiền mặt"}, ${reference})` : `. Chưa ghi tiền: khi tiền đã ${v}, bấm “Ghi đã ${v}” bên dưới`}${body !== rec ? ". Thiếu chứng từ: bổ sung ở tab Chứng từ của hồ sơ" : ""}. Hệ thống không chuyển tiền ngân hàng.`,
       });
       setNotice("");
       await reloadAfterWrite();
@@ -571,7 +593,9 @@ export default function AccountingWorkspace() {
         body: JSON.stringify(movesMoney(action) ? withAccount(payload, accountChoice(bankAccounts)) : payload),
       });
       setNotice(
-        "Đã ghi nhận thao tác và lịch sử. Hệ thống không chuyển tiền ngân hàng.",
+        action.title === "Xin chi"
+          ? "Đã gửi Xin chi. Chủ công ty duyệt hoặc từ chối; khi được duyệt, khoản này hiện ở “Việc cần làm hôm nay”."
+          : "Đã ghi nhận thao tác và lịch sử. Hệ thống không chuyển tiền ngân hàng.",
       );
       await reloadAfterWrite();
       await openDetail(
@@ -1288,6 +1312,7 @@ export default function AccountingWorkspace() {
               bankAccounts={bankAccounts}
               people={people}
               progress={progress}
+              spendLimit={askLimit}
               onRecord={() => void recordEntry()}
               onSave={() => void saveDraft()}
               onCancel={() => setMode("closed")}
@@ -1305,6 +1330,7 @@ export default function AccountingWorkspace() {
               setFiles={pickFiles}
               bankAccounts={bankAccounts}
               progress={progress}
+              spendLimit={askLimit}
               onRecord={() => void recordEntry()}
               onSave={() => void saveDraft()}
               onCancel={() => setMode("closed")}
