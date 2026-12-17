@@ -41,7 +41,18 @@ async function send(
   data: Record<string, unknown>,
   deliver = defaults(),
 ) {
-  const ids = await superAdmins(db, actor);
+  await deliverTo(await superAdmins(db, actor), actor, type, title, body, data, deliver);
+}
+
+async function deliverTo(
+  ids: string[],
+  actor: Actor,
+  type: string,
+  title: string,
+  body: string,
+  data: Record<string, unknown>,
+  deliver = defaults(),
+) {
   if (!ids.length) return;
   await Promise.all(ids.map((id) => deliver.push(id, title, body, { ...data, type })));
   try {
@@ -55,7 +66,7 @@ async function send(
 }
 
 /**
- * Báo ngay cho SUPER_ADMIN sau khi giao dịch kế toán đã commit.
+ * Báo ngay cho SUPER_ADMIN sau khi giao dịch kế toán đã commit; duyệt hoặc trả lại thì báo người lập hồ sơ.
  * Chạy ngoài transaction và không bao giờ làm hỏng phản hồi của thao tác gốc.
  */
 export async function afterAction(
@@ -69,9 +80,21 @@ export async function afterAction(
   try {
     const entries = await db.$queryRaw<
       any[]
-    >`SELECT "title","party","category","kind","amount"::text AS amount FROM "AccountingEntry" WHERE "id"=${entryId} AND "organizationId"=${actor.organizationId}`;
+    >`SELECT "title","party","category","kind","amount"::text AS amount,"createdBy" FROM "AccountingEntry" WHERE "id"=${entryId} AND "organizationId"=${actor.organizationId}`;
     const e = entries[0];
     if (!e) return;
+    // B121: the person who sent it hears the decision (before, a Xin chi approved by the owner told nobody).
+    if (path === "transition" && (input?.action === "APPROVE" || input?.action === "REJECT")) {
+      if (!e.createdBy || e.createdBy === actor.id) return;
+      const ask = needsOwnerApproval(e.kind, e.amount, await spendLimit(db, actor.organizationId));
+      const ok = input.action === "APPROVE";
+      const title = ok
+        ? ask ? `Chủ công ty đã duyệt chi: ${vnd(e.amount)}` : `Hồ sơ đã được duyệt: ${vnd(e.amount)}`
+        : ask ? `Xin chi bị từ chối: ${vnd(e.amount)}` : `Hồ sơ bị trả lại: ${vnd(e.amount)}`;
+      const why = ok ? (ask ? "Chi tiền xong thì bấm “Ghi đã chi”." : "") : `Lý do: ${String(input?.note || "").slice(0, 200)}`;
+      await deliverTo([e.createdBy], actor, "ACCOUNTING_REVIEW", title, [e.category, e.title, e.party, why].filter(Boolean).join(" · "), { entryId }, deliver);
+      return;
+    }
     if (path === "transition" && input?.action === "SUBMIT") {
       const ask = needsOwnerApproval(e.kind, e.amount, await spendLimit(db, actor.organizationId));
       await send(
