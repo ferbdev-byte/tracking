@@ -23,7 +23,13 @@ export function siteBody(f: typeof EMPTY): { ok: true; body: { name: string; cen
   return { ok: true, body: { name, centerLat: lat, centerLng: lng, radius } };
 }
 
-const when = (iso: string | null) => iso ? new Date(iso).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }) : '';
+// B121: "20:21 ngày 17/12" (toLocaleString gave "20:21 17-12", read as a range)
+export const when = (iso: string | null) => {
+  if (!iso) return '';
+  // Viet Nam has no daylight saving: +7 h, then read the UTC fields (vi-VN dates print "17-12" in some ICU builds)
+  const d = new Date(new Date(iso).getTime() + 7 * 3600_000), two = (n: number) => String(n).padStart(2, '0');
+  return `${two(d.getUTCHours())}:${two(d.getUTCMinutes())} ngày ${two(d.getUTCDate())}/${two(d.getUTCMonth() + 1)}`;
+};
 
 export function SitesPanel({ accounts }: { accounts: Account[] }) {
   const [sites, setSites] = useState<Site[]>([]);
@@ -89,7 +95,7 @@ export function SitesPanel({ accounts }: { accounts: Account[] }) {
           {checks.map((c) => (
             <li key={c.attendanceId} className="calm-org-row calm-org-row--between">
               <div className="calm-org-grow">
-                <strong>{c.fullName || c.username}</strong>, {when(c.startTime)}, công trình {c.siteName || 'đã xoá'}
+                <strong>{c.fullName || c.username}</strong> vào ca lúc {when(c.startTime)}, ở ngoài {c.siteName || 'công trình đã xoá'}
                 {c.distanceMeters != null && <span>, cách khoảng {c.distanceMeters} m</span>}
               </div>
               {c.reviewedAt

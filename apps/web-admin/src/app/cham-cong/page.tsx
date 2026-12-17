@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import {
-  NO_FIX, PENDING_KEY, PUNCH_LABEL, PUNCH_PATH, PUNCH_TOKEN_KEY, actionsFor, clockText, outcomeOf, pendingFor, punchBody, refusalText,
+  NO_FIX, PENDING_KEY, PUNCH_LABEL, PUNCH_PATH, PUNCH_TOKEN_KEY, actionsFor, clockText, outcomeOf, outsideSiteNote, pendingFor, punchBody, refusalText,
   type PendingPunch, type PunchKind, type ShiftNow,
 } from '../../lib/chamCong';
 import { call } from '../../lib/staffApi';
@@ -25,8 +25,9 @@ function placeNow(): Promise<{ latitude: number; longitude: number; accuracy: nu
   });
 }
 
-function shiftLine(shift: ShiftNow | null): string {
-  if (!shift) return 'Hôm nay bạn chưa vào ca.';
+/** B121: after "Ra ca" the server has no open shift; "chưa vào ca" read as if the day's work was lost. */
+function shiftLine(shift: ShiftNow | null, endedAt: string | null = null): string {
+  if (!shift) return endedAt ? `Đã ra ca lúc ${clockText(endedAt)}. Hiện bạn không trong ca.` : 'Hiện bạn không trong ca.';
   const from = `Vào ca lúc ${clockText(shift.startTime)}${shift.isLate ? ' (vào trễ)' : ''}.`;
   if (shift.status === 'ON_BREAK') return `${from} Đang nghỉ trưa.`;
   if (shift.status === 'OVERTIME') return `${from} Đang tăng ca.`;
@@ -39,6 +40,7 @@ export default function ChamCongPage() {
   const [me, setMe] = useState<Me | null>(null);
   const [shift, setShift] = useState<ShiftNow | null>(null);
   const [pending, setPending] = useState<PendingPunch | null>(null);
+  const [endedAt, setEndedAt] = useState<string | null>(null);
   const [busy, setBusy] = useState('');
   const [notice, setNotice] = useState<Notice>(null);
   const [username, setUsername] = useState('');
@@ -58,6 +60,7 @@ export default function ChamCongPage() {
     setTokenState(null);
     setMe(null);
     setShift(null);
+    setEndedAt(null);
     setNotice(text ? { tone: 'warn', text } : null);
   }, []);
 
@@ -90,7 +93,9 @@ export default function ChamCongPage() {
     setPending(null);
     if (outcome === 'done') {
       const noPlace = p.kind !== 'resume' && p.accuracy === NO_FIX.accuracy;
-      setNotice({ tone: 'ok', text: `Đã ${PUNCH_LABEL[p.kind].toLowerCase()} lúc ${clockText(p.deviceTime)}.${noPlace ? ' Máy chưa lấy được vị trí, quản lý sẽ thấy lượt này không có vị trí.' : ''}` });
+      const outside = p.kind === 'start' ? outsideSiteNote(res.body?.data?.site) : '';
+      setEndedAt(p.kind === 'end' ? p.deviceTime : null);
+      setNotice({ tone: outside ? 'warn' : 'ok', text: `Đã ${PUNCH_LABEL[p.kind].toLowerCase()} lúc ${clockText(p.deviceTime)}.${outside}${noPlace ? ' Máy chưa lấy được vị trí, quản lý sẽ thấy lượt này không có vị trí.' : ''}` });
     } else {
       setNotice({ tone: 'bad', text: refusalText(res.body) });
     }
@@ -263,7 +268,7 @@ export default function ChamCongPage() {
           <section className="flex flex-col gap-4" aria-label="Ca làm hôm nay">
             <div className="rounded-xl border border-stone-200 bg-white p-4">
               <p className="text-lg font-semibold">{me.fullName || me.username}</p>
-              <p>{shiftLine(shift)}</p>
+              <p>{shiftLine(shift, endedAt)}</p>
             </div>
             {pending ? (
               <button type="button" disabled={!!busy} onClick={() => send(pending, token)} style={{ minHeight: 96 }} className="rounded-2xl bg-amber-600 text-2xl font-bold text-white disabled:opacity-60">

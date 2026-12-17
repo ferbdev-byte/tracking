@@ -132,8 +132,8 @@ export const startShift = async (req: AuthorizedRequest, res: Response) => {
     if (!canStartAttendance(deviceTime || Date.now(), authUser.role, plan) || !canStartAttendance(Date.now(), authUser.role, plan)) {
       const view = planView(plan);
       const error = view
-        ? `Ca của bạn bắt đầu lúc ${view.start}. Chỉ bấm Vào ca được từ ${view.startFrom} đến ${view.startUntil} (giờ Việt Nam). Sự kiện ngoại tuyến cần đối soát, không tự bật ca.`
-        : 'Chỉ được bắt đầu ca từ 07:30 đến 08:15 (giờ Việt Nam). Sự kiện ngoại tuyến cần đối soát, không tự bật ca.';
+        ? `Ca của bạn bắt đầu lúc ${view.start}. Chỉ bấm Vào ca được từ ${view.startFrom} đến ${view.startUntil} (giờ Việt Nam). Ngoài giờ này thì báo quản lý.`
+        : 'Chỉ được bắt đầu ca từ 07:30 đến 08:15 (giờ Việt Nam). Ngoài giờ này thì báo quản lý.';
       return res.status(422).json({ error, code: 'ATTENDANCE_START_WINDOW', ...(view ? { plan: view } : {}) });
     }
     const startAt = new Date(deviceTime || Date.now());

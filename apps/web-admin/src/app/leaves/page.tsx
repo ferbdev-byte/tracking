@@ -338,7 +338,7 @@ export default function LeavesPage() {
         </div>
         <div className="hr-head-side" style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 8 }}>
           <VisualGuide area="leaves" />
-          <p className="hr-note">{updatedAt ? `Cập nhật ${updatedAt} · ` : ''}tự làm mới mỗi 20 s khi tab hiển thị, ngay khi quay lại tab</p>
+          <p className="hr-note">{updatedAt ? `Cập nhật lúc ${updatedAt}. ` : ''}Danh sách tự cập nhật, không cần tải lại trang.</p>
         </div>
       </div>
 
@@ -442,7 +442,7 @@ export default function LeavesPage() {
             <>
               <div className="hr-row hr-row--between">
                 <p className="hr-note">{filteredLeaves.length} đơn đang hiển thị</p>
-                <p className="hr-note">Không sắp xếp / phân trang: tải toàn bộ đơn trong phạm vi, mới nhất trước</p>
+                <p className="hr-note">Đơn mới nhất ở trên cùng.</p>
               </div>
               <LeaveTable
                 leaves={filteredLeaves}
