@@ -63,7 +63,7 @@ test("buttons follow the shift on the server", () => {
 });
 
 test("refusals in plain Vietnamese; the server's own time-window message is shown as it is", () => {
-  const windowMsg = "Chỉ được bắt đầu ca từ 07:30 đến 08:15 (giờ Việt Nam). Sự kiện ngoại tuyến cần đối soát, không tự bật ca.";
+  const windowMsg = "Chỉ được bắt đầu ca từ 07:30 đến 08:15 (giờ Việt Nam). Ngoài giờ này thì báo quản lý.";
   assert.equal(refusalText({ error: windowMsg, code: "ATTENDANCE_START_WINDOW" }), windowMsg);
   assert.match(refusalText({ error: "No active shift found for this time" }), /chưa vào ca/);
   assert.match(refusalText({ error: "Forbidden: userId mismatch" }), /Báo quản lý/);

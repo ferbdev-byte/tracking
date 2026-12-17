@@ -156,7 +156,7 @@ describe('startShift', () => {
     assigned(null);
     const refused = await start(at('12:20:00'));
     expect(refused.status).toBe(422);
-    expect(refused.body.error).toBe('Chỉ được bắt đầu ca từ 07:30 đến 08:15 (giờ Việt Nam). Sự kiện ngoại tuyến cần đối soát, không tự bật ca.');
+    expect(refused.body.error).toBe('Chỉ được bắt đầu ca từ 07:30 đến 08:15 (giờ Việt Nam). Ngoài giờ này thì báo quản lý.');
     expect(refused.body.plan).toBeUndefined();
   });
   test('a failing plan read falls back to the fixed day, never blocks a normal start', async () => {

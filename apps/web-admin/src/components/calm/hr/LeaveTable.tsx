@@ -127,10 +127,10 @@ export function LeaveTable({ leaves, selectedIds, allPendingSelected, somePendin
                     ) : (
                       <span style={{ display: 'inline-flex', gap: 6 }}>
                         <button type="button" className="hr-ibtn hr-ibtn--ok" onClick={() => onApprove(leave.id)} disabled={busy} title="Duyệt" aria-label={`Duyệt đơn của ${name}`}>
-                          <Check size={16} aria-hidden="true" />
+                          <Check size={16} aria-hidden="true" /> Duyệt
                         </button>
                         <button type="button" className="hr-ibtn hr-ibtn--danger" onClick={() => onReject(leave.id)} disabled={busy} title="Từ chối" aria-label={`Từ chối đơn của ${name}`}>
-                          <X size={16} aria-hidden="true" />
+                          <X size={16} aria-hidden="true" /> Từ chối
                         </button>
                       </span>
                     )

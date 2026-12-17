@@ -82,6 +82,18 @@ export function pendingFor(raw: string | null, userId: string): PendingPunch | n
   }
 }
 
+/** B121: what the page adds when a shift starts outside the person's work site (the server answers `site`); same words as the
+ *  app's outsideSiteMessage. The shift still starts. '' when inside or without a site. */
+export function outsideSiteNote(site: { status?: string; name?: string | null; distanceMeters?: number | null } | null | undefined): string {
+  if (site?.status !== 'OUTSIDE') return '';
+  const name = site.name || 'công trình được giao';
+  const m = site.distanceMeters;
+  const far = typeof m === 'number' && m > 0
+    ? `Bạn đang cách ${name} khoảng ${m >= 1000 ? `${String(Math.round(m / 100) / 10).replace('.', ',')} km` : `${m} m`}.`
+    : `Bạn đang ở ngoài ${name}.`;
+  return ` ${far} Quản lý sẽ xem lại, bạn cứ làm việc bình thường.`;
+}
+
 export function clockText(iso: string): string {
   return new Date(iso).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' });
 }
