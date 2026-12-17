@@ -2,6 +2,7 @@
 import { money, dateLabel } from "./types";
 import type { Metrics } from "./moneyLogic";
 import { NO_BANK_ACCOUNT } from "./paymentAccount";
+import { payVerb } from "./recordPlan";
 
 export type TaskItem = { id: string; kind?: string; title: string; party?: string; amount?: string; remaining?: string; advanceBalance?: string; dueDate?: string | null; overdue?: boolean; date?: string | null; direction?: string; lastDate?: string | null; strength?: string; action: { label: string; target: { type: string; id: string; periodId?: string | null } } };
 export type TaskGroup = { id: string; title: string; hint: string; owner?: string; total: number; items: TaskItem[] };
@@ -41,6 +42,12 @@ export const ACTION: Record<string, string> = {
   BANK_NOT_ON_STATEMENT: "Xem", MISSING_DOCUMENT: "Bổ sung", PAPER_EXPIRING: "Xem giấy tờ", CONTRACT_ENDING: "Xem hợp đồng", PAYMENT: "Ghi đã trả", SETTLEMENT: "Quyết toán", DEBT_DUE: "Xem nợ",
   BIG_SPEND: "Xem sao kê", RETURNED: "Sửa", DRAFT: "Tiếp tục", REVIEW: "Xem và duyệt", ENTRY_ADJUSTMENT: "Xem", PAYROLL_ADJUSTMENT_REVIEW: "Xem và duyệt", PAYROLL_ADJUSTMENT_WAITING: "Xem",
 };
+/** The row's button: "Chờ ghi nhận thu/chi" says the verb of its records (an expense is "Ghi đã chi", not "Ghi đã trả"). */
+export function actionFor(g: TaskGroup): string {
+  if (g.id !== "PAYMENT") return ACTION[g.id] ?? "Xem";
+  const verbs = new Set(g.items.map((i) => (i.kind === "ADVANCE" ? "đưa tiền" : i.kind ? payVerb(i.kind) : "")));
+  return verbs.size === 1 && !verbs.has("") ? `Ghi đã ${[...verbs][0]}` : "Ghi thu chi";
+}
 /** Rows that are only for information (nothing to do now). */
 export const INFO_ONLY = ["PAYROLL_ADJUSTMENT_WAITING", "SPEND_ASKED"];
 

@@ -116,7 +116,7 @@ export const modules: {
       "Bấm “Ghi khoản chi” hoặc “Ghi khoản thu”: một màn hình duy nhất.",
       "Chọn người nhận hoặc trả tiền, nhập số tiền và nội dung, chọn đã trả chưa.",
       "Có chứng từ thì đính kèm; chưa có vẫn lưu được, bổ sung sau.",
-      "Bấm Ghi. Không cần người khác duyệt.",
+      "Bấm Ghi. Khoản thường ngày không cần người khác duyệt; khoản chi trên mức phải duyệt thì nút thành “Gửi Xin chi” để chủ công ty duyệt trước.",
       "Khoản chuyển khoản qua tài khoản ACB đã nối tự động thì không ghi tay ở đây: xác nhận ở “Biến động ACB” để không ghi hai lần.",
     ],
   },

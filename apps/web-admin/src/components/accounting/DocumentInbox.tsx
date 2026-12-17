@@ -112,10 +112,16 @@ export function PartySelect({ value, onChange, label }: { value: Party | null; o
   return (
     <span className="block">
       <input className={inputStyle} value={q} onChange={(e) => setQ(e.target.value)} onFocus={() => setOpen(true)} onBlur={() => setTimeout(() => setOpen(false), 200)}
-        placeholder="Gõ tên xã, nơi xử lý…" aria-label={label} />
+        placeholder="Gõ vài chữ của tên rồi bấm chọn" aria-label={label} />
       {open && options.length > 0 && (
         <span className="flex flex-wrap gap-1 pt-1">
           {options.slice(0, 6).map((p) => <button key={p.id} type="button" className={smallStyle} onMouseDown={(e) => e.preventDefault()} onClick={() => { onChange({ id: p.id, name: p.name }); setOpen(false); }}>{p.name}</button>)}
+        </span>
+      )}
+      {/* a typed name is not kept: only a chosen partner is (it was silently dropped before) */}
+      {q.trim() && (
+        <span className="acct-hint block">
+          {options.length > 0 ? "Bấm một tên trong danh sách để chọn. Chữ vừa gõ không được lưu nếu chưa bấm chọn." : `Chưa có “${q.trim()}” trong danh sách đối tác nên chưa chọn được. Để trống thì lưu là không có đối tác.`}
         </span>
       )}
     </span>

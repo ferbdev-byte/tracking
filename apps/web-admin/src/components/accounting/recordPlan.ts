@@ -65,23 +65,36 @@ export function validatePay(kind: string, p: PayFields, bank: AccountChoice): Re
   return e;
 }
 
-export type RecordStepId = "create" | "documents" | "post" | "pay";
+export type RecordStepId = "create" | "documents" | "post" | "ask" | "pay";
 export type RecordStep = { id: RecordStepId; label: string };
 
-/** The steps "Ghi nhận" will run, in order. Payroll is never recorded directly (it keeps its separate approver). */
-export function recordSteps(kind: string, files: number, p: Pick<PayFields, "paidNow" | "payMethod">): RecordStep[] {
+/**
+ * The steps "Ghi nhận" will run, in order. Payroll is never recorded directly (it keeps its separate approver).
+ * ask: spending above the owner's limit (spendApproval.needsOwnerApproval) is sent as "Xin chi" instead of recorded, and no
+ * money line is written before the owner approves (the server refuses both).
+ */
+export function recordSteps(kind: string, files: number, p: Pick<PayFields, "paidNow" | "payMethod">, ask = false): RecordStep[] {
   const steps: RecordStep[] = [{ id: "create", label: "Lưu hồ sơ" }];
   if (files > 0) steps.push({ id: "documents", label: `Đính kèm ${files} chứng từ` });
+  if (ask) return [...steps, { id: "ask", label: "Gửi Xin chi cho chủ công ty duyệt" }];
   if (kind !== "PAYROLL") steps.push({ id: "post", label: "Ghi nhận vào sổ" });
   if (kind !== "PAYROLL" && p.paidNow === "yes") steps.push({ id: "pay", label: `Ghi lần ${payVerb(kind)} tiền (${p.payMethod === "BANK" ? "chuyển khoản" : "tiền mặt"})` });
   return steps;
 }
 
 /** The review step's "Sau khi bấm Ghi nhận" list, in plain words. */
-export function whatHappens(kind: string, amount: string, files: number, p: PayFields): string[] {
+export function whatHappens(kind: string, amount: string, files: number, p: PayFields, ask = false): string[] {
   const v = payVerb(kind);
+  const saved = `Lưu hồ sơ${files ? ` và đính kèm ${files} chứng từ` : ""}.`;
+  if (ask)
+    return [
+      saved,
+      "Khoản chi này trên mức phải duyệt nên chưa vào sổ: hệ thống gửi Xin chi để chủ công ty duyệt.",
+      `Khi chủ công ty duyệt, khoản này hiện ở “Việc cần làm hôm nay”. Lúc đó mở hồ sơ và bấm “Ghi đã ${v}”.`,
+      "Hệ thống không chuyển tiền ngân hàng: chỉ ghi lại việc đã làm bên ngoài.",
+    ];
   const lines = [
-    `Lưu hồ sơ${files ? ` và đính kèm ${files} chứng từ` : ""}.`,
+    saved,
     "Ghi nhận vào sổ ngay. Khoản thu, chi, tạm ứng, công nợ thường ngày không cần người khác duyệt.",
   ];
   if (p.paidNow === "yes")
