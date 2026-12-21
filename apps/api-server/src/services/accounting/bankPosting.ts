@@ -5,7 +5,7 @@ import { requireKeeperOrOwner } from "./keeper";
 import { history, type Actor } from "./workflow";
 import { resolveParty } from "./parties";
 import { requirePrivateAccess } from "./privacy";
-import { likelyCashTransfer } from "./cash";
+import { likelyCashTransfer, transferFromLine } from "./cash";
 import { attachPaired } from "./receiptMatch";
 
 /**
@@ -19,7 +19,8 @@ import { attachPaired } from "./receiptMatch";
  */
 type DB = Pick<Prisma.TransactionClient, "$queryRaw" | "$executeRaw">;
 
-/** What each label becomes. FUNDING and INTERNAL_TRANSFER are NOT here on purpose: they are neither income nor expense. */
+/** What each label becomes. FUNDING and INTERNAL_TRANSFER are NOT here on purpose: they are neither income nor expense.
+ *  An INTERNAL_TRANSFER line between two company bank accounts is still recorded, as one transfer pair (cash.transferFromLine). */
 export const POSTABLE: Record<string, { kind: "INCOME" | "EXPENSE" | "ADVANCE"; direction: "IN" | "OUT"; defaultCategory: string | null; label: string }> = {
   REVENUE: { kind: "INCOME", direction: "IN", defaultCategory: null, label: "doanh thu" },
   EXPENSE: { kind: "EXPENSE", direction: "OUT", defaultCategory: null, label: "chi phí" },
@@ -30,7 +31,7 @@ const hash = (parts: unknown[]) => createHash("sha256").update(JSON.stringify(pa
 /** Only lines that are real and proven may create a record: provider lines verified by the provider's API, or lines a person typed from a statement. */
 const POSTABLE_LINE = Prisma.sql`"visibility"='SHARED' AND "isSandbox"=FALSE AND "scope"='REAL' AND "verification" IN ('VERIFIED','MANUAL')`;
 
-export async function createEntryFromLine(tx: DB, actor: Actor, lineId: string, input: any) {
+export async function createEntryFromLine(tx: DB, actor: Actor, lineId: string, input: any): Promise<{ entryId: string | null; movementId: string; replay: boolean; transferId?: string }> {
   const entryId = uuid(input?.id);
   const lines = await tx.$queryRaw<any[]>(Prisma.sql`SELECT * FROM "AccountingBankTransaction" WHERE "id"=${uuid(lineId)} AND "organizationId"=${actor.organizationId} AND ${POSTABLE_LINE} FOR UPDATE`);
   if (!lines.length) throw new AccountingError("Không tìm thấy giao dịch, hoặc giao dịch chưa được xác minh / đang giữ kín / là dữ liệu thử nghiệm nên chưa thể ghi sổ.", 404);
@@ -38,6 +39,11 @@ export async function createEntryFromLine(tx: DB, actor: Actor, lineId: string, 
   // Người giữ tài khoản (07/11/2026): outside the SUPER_ADMIN, only the keeper records from the lines of the account they keep
   // (checked before anything else, so nobody else learns anything about the line from the answer).
   await requireKeeperOrOwner(tx, actor, line.accountId);
+  // Chuyển giữa hai tài khoản ngân hàng của công ty (B164): the person named the other account, so the line is recorded as one transfer pair.
+  if (line.classification === "INTERNAL_TRANSFER" && input?.transferAccountId) {
+    const done = await transferFromLine(tx, actor, line, input);
+    return { entryId: null, movementId: done.bankMovementId, replay: done.replay, transferId: done.id };
+  }
   // Retry of the same request: the record already exists for this line and this request id
   if (line.movementId) {
     const same = await tx.$queryRaw<any[]>`SELECT e."id" FROM "AccountingEntry" e JOIN "AccountingMovement" m ON m."entryId"=e."id" AND m."organizationId"=e."organizationId" WHERE m."id"=${line.movementId} AND e."id"=${entryId} AND e."createdFromBankTxId"=${line.id}`;
@@ -50,7 +56,7 @@ export async function createEntryFromLine(tx: DB, actor: Actor, lineId: string, 
       : line.classification === "FUNDING" ? "Tiền nạp không phải thu/chi: ghi nhận ở phần tiền nạp, không tạo hồ sơ thu/chi."
       : line.classification === "ADVANCE_RETURN" ? "Tiền hoàn ứng không phải doanh thu: hãy khớp với khoản hoàn ứng đã ghi (Quyết toán → Đã nhận hoàn tiền), không tạo khoản thu mới."
       : line.classification === "PERSONAL" ? "Khoản riêng của chủ tài khoản không tạo hồ sơ công ty."
-      : "Chuyển nội bộ không phải thu/chi: không tạo hồ sơ thu/chi.";
+      : "Chuyển nội bộ không phải thu/chi: không tạo hồ sơ thu/chi. Nếu là tiền chuyển giữa hai tài khoản ngân hàng của công ty, chọn tài khoản bên kia để ghi một lần chuyển.";
     throw new AccountingError(`Loại hiện tại của giao dịch không tạo hồ sơ thu/chi. ${why}`, 409, { code: "NOT_POSTABLE" });
   }
   if (plan.direction !== line.direction) throw new AccountingError("Loại giao dịch không khớp chiều tiền. Phân loại lại rồi thử lại.", 409);
@@ -63,6 +69,10 @@ export async function createEntryFromLine(tx: DB, actor: Actor, lineId: string, 
   const notTransfer = moved && input?.notCashTransfer === true ? text(input?.notCashTransferReason, 300) : "";
   if (moved && !notTransfer) {
     const when = String(moved.date).split("-").reverse().join("/");
+    // The other half is on a bank account too: same codes (the screens' "ghi lý do" path still applies), words for a bank transfer.
+    if (moved.otherAccountId) throw plan.direction === "IN"
+      ? new AccountingError(`Khoản tiền vào này trùng số tiền với lần chuyển từ tài khoản khác của công ty ngày ${when} chưa khớp: đó là tiền chuyển nội bộ, không phải doanh thu. Chọn “Chuyển giữa tài khoản” để khớp, không ghi doanh thu lần nữa.`, 409, { code: "DEPOSIT_LIKELY", depositId: moved.depositId })
+      : new AccountingError(`Khoản tiền ra này trùng số tiền với lần chuyển sang tài khoản khác của công ty ngày ${when} chưa khớp: đó là tiền chuyển nội bộ, không phải chi phí. Chọn “Chuyển giữa tài khoản” để khớp.`, 409, { code: "WITHDRAWAL_LIKELY", depositId: moved.depositId });
     throw plan.direction === "IN"
       ? new AccountingError(`Khoản tiền vào này trùng số tiền với lần nộp tiền mặt ngày ${when} chưa khớp: đó là tiền mặt nộp vào, không phải doanh thu. Chọn “Nộp tiền mặt” để khớp, không ghi doanh thu lần nữa.`, 409, { code: "DEPOSIT_LIKELY", depositId: moved.depositId })
       : new AccountingError(`Khoản tiền ra này trùng số tiền với lần rút tiền mặt ngày ${when} chưa khớp: đó là tiền rút về quỹ tiền mặt, không phải chi phí. Chọn “Rút tiền mặt” để khớp; khoản chi ghi khi tiêu tiền mặt.`, 409, { code: "WITHDRAWAL_LIKELY", depositId: moved.depositId });

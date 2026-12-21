@@ -153,6 +153,14 @@ export async function confirm(tx: DB, actor: Actor, lineId: string, input: any) 
     return { lineId: id, classification: label, entryId: null, depositId: done.id, ruleId: null, replay: done.replay };
   }
 
+  // "Chuyển giữa tài khoản" with the other company bank account chosen (B164): the line is recorded as one transfer between the
+  // two accounts, or matched to the half the other account's line already recorded. A second press answers with what exists.
+  if (label === "INTERNAL_TRANSFER" && input?.transferAccountId) {
+    if (!line.movementId && (line.classification !== label || line.classifiedByRuleId)) await classify(tx, actor, { ids: [id], classification: label });
+    const done = await createEntryFromLine(tx, actor, id, { id: input?.id, transferAccountId: input.transferAccountId, note: input?.note, confirmDuplicate: input?.confirmDuplicate, duplicateReason: input?.duplicateReason });
+    return { lineId: id, classification: label, entryId: null, transferId: done.transferId, ruleId: null, replay: done.replay };
+  }
+
   // Already settled (a second press, a retry, another device): answer with what exists, never write again.
   if (line.movementId) {
     if (!plan) return { lineId: id, classification: line.classification, entryId: null, ruleId: null, replay: true };
