@@ -38,6 +38,12 @@ const derived = (org: string, id: string, part: string) => {
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`;
 };
 const vnToday = () => new Date(Date.now() + 25200000).toISOString().slice(0, 10);
+/** A transfer with a cash half is a deposit or a withdrawal; a transfer between two bank accounts (transferFromLine) has none. `e` is the entry. */
+const CASH_HALF = Prisma.sql`EXISTS (SELECT 1 FROM "AccountingEntry" ce JOIN "AccountingMovement" cm ON cm."entryId"=ce."id" AND cm."organizationId"=ce."organizationId"
+  WHERE ce."organizationId"=e."organizationId" AND ce."transferGroupId"=e."transferGroupId" AND cm."method"='CASH')`;
+/** The bank account of the other half of the transfer the entry `e` belongs to: NULL when that half is cash, or `e` is no transfer pair. */
+const OTHER_ACCOUNT = Prisma.sql`(SELECT om."accountId" FROM "AccountingEntry" oe JOIN "AccountingMovement" om ON om."entryId"=oe."id" AND om."organizationId"=oe."organizationId" AND om."kind"='PAYMENT' AND om."method"='BANK'
+  WHERE oe."organizationId"=e."organizationId" AND oe."transferGroupId"=e."transferGroupId" AND oe."id"<>e."id" LIMIT 1)`;
 
 /**
  * Tiền mặt đầu kỳ (owner 09/11/2026): what the cash box held when it was counted at the start of day D, kept as the opening
@@ -81,7 +87,7 @@ export async function cashOnHand(db: DB, org: string) {
   const last = await db.$queryRaw<any[]>`
     SELECT e."date"::text AS date, e."amount"::text AS amount, e."transferGroupId" AS id
     FROM "AccountingEntry" e
-    WHERE e."organizationId"=${org} AND e."kind"='TRANSFER_IN' AND e."transferGroupId" IS NOT NULL
+    WHERE e."organizationId"=${org} AND e."kind"='TRANSFER_IN' AND e."transferGroupId" IS NOT NULL AND ${CASH_HALF}
       AND EXISTS (SELECT 1 FROM "AccountingMovement" m WHERE m."entryId"=e."id" AND m."organizationId"=e."organizationId" AND m."method"='BANK')
     ORDER BY e."date" DESC, e."createdAt" DESC LIMIT 1`;
   return { ...base, lastDeposit: last[0] ?? null };
@@ -121,20 +127,21 @@ export async function deposits(db: DB, org: string) {
     FROM "AccountingEntry" e
     JOIN "AccountingMovement" m ON m."entryId"=e."id" AND m."organizationId"=e."organizationId" AND m."kind"='PAYMENT' AND m."method"='BANK'
     LEFT JOIN "AccountingAccount" a ON a."id"=m."accountId" AND a."organizationId"=m."organizationId"
-    WHERE e."organizationId"=${org} AND e."transferGroupId" IS NOT NULL
+    WHERE e."organizationId"=${org} AND e."transferGroupId" IS NOT NULL AND ${CASH_HALF}
     ORDER BY e."date" DESC, e."createdAt" DESC LIMIT 30`;
 }
 
 /**
  * An unmatched cash transfer whose bank half is this bank line (same direction, amount and account, ±3 days): money in = a
  * deposit, money out = a withdrawal. Such a line is that transfer — never income, never expense.
+ * `otherAccountId` is set when the other half is on a bank account too (a transfer between two bank accounts), null for cash.
  */
 export async function likelyCashTransfer(db: DB, org: string, line: { amount: unknown; accountId: string | null; date: unknown; direction: string }) {
   if (!line.accountId) return null;
   const day = new Date(line.date as any).toISOString().slice(0, 10);
   const kind = line.direction === "IN" ? "TRANSFER_IN" : "TRANSFER_OUT";
   const rows = await db.$queryRaw<any[]>`
-    SELECT m."id" AS "movementId", e."transferGroupId" AS "depositId", e."date"::text AS date
+    SELECT m."id" AS "movementId", e."transferGroupId" AS "depositId", e."date"::text AS date, ${OTHER_ACCOUNT} AS "otherAccountId"
     FROM "AccountingMovement" m JOIN "AccountingEntry" e ON e."id"=m."entryId" AND e."organizationId"=m."organizationId"
     WHERE m."organizationId"=${org} AND m."method"='BANK' AND m."kind"='PAYMENT' AND m."direction"=${line.direction} AND m."amount"=${BigInt(String(line.amount))}
       AND m."accountId"=${line.accountId} AND e."kind"=${kind} AND e."transferGroupId" IS NOT NULL AND e."status"='APPROVED'
@@ -184,7 +191,7 @@ export async function deposit(tx: DB, actor: Actor, input: any, fromLine?: { amo
   if (found.length) {
     const bank = found.find((r) => r.method === "BANK");
     const sameKind = bank && (bank.kind === "TRANSFER_IN") === (kind === "DEPOSIT");
-    const same = found.length === 2 && sameKind && found.every((r) => r.amount === value.toString() && r.date === day) && (!accountId || bank?.accountId === accountId);
+    const same = found.length === 2 && found.some((r) => r.method === "CASH") && sameKind && found.every((r) => r.amount === value.toString() && r.date === day) && (!accountId || bank?.accountId === accountId);
     if (!same) throw new AccountingError("Mã lần chuyển này đã dùng cho một lần nộp hoặc rút khác. Tải lại để xem.", 409, { code: "REQUEST_ID_USED" });
     return { id, kind, replay: true, bankMovementId: bank!.movementId, ...(await cashOnHand(tx, actor.organizationId)) };
   }
@@ -202,7 +209,7 @@ export async function deposit(tx: DB, actor: Actor, input: any, fromLine?: { amo
     JOIN "AccountingMovement" m ON m."entryId"=e."id" AND m."organizationId"=e."organizationId" AND m."kind"='PAYMENT' AND m."method"='BANK'
     LEFT JOIN "AccountingAccount" a ON a."id"=m."accountId" AND a."organizationId"=m."organizationId"
     WHERE e."organizationId"=${actor.organizationId} AND e."transferGroupId" IS NOT NULL AND e."transferGroupId"<>${id} AND e."kind"=${bankHalf}
-      AND e."amount"=${value} AND e."date" BETWEEN ${day}::date-7 AND ${day}::date+7
+      AND e."amount"=${value} AND e."date" BETWEEN ${day}::date-7 AND ${day}::date+7 AND ${CASH_HALF}
       AND NOT EXISTS (SELECT 1 FROM "AccountingMovement" r WHERE r."originalMovementId"=m."id" AND r."organizationId"=m."organizationId")
     ORDER BY ABS(e."date"-${day}::date) LIMIT 3`;
   let duplicateNote = "";
@@ -248,6 +255,8 @@ export async function depositFromLine(tx: DB, actor: Actor, lineId: string, inpu
   const day = new Date(line.date).toISOString().slice(0, 10);
   const words = kind === "DEPOSIT" ? "Tiền mặt nộp vào tài khoản" : "Rút tiền mặt từ tài khoản";
   const earlier = await likelyCashTransfer(tx, actor.organizationId, line);
+  if (earlier?.otherAccountId)
+    throw new AccountingError("Khoản này trùng số tiền với một lần chuyển giữa hai tài khoản ngân hàng của công ty chưa khớp. Chọn “Chuyển giữa tài khoản” để khớp, không ghi nộp hay rút tiền mặt.", 409, { code: "BANK_TRANSFER_LIKELY", transferId: earlier.depositId });
   if (earlier) {
     await matchMovement(tx, actor, line.id, { movementId: earlier.movementId, confirm: true, note: `${words}: khớp với lần đã ghi ngày ${earlier.date.split("-").reverse().join("/")}.` });
     return { id: earlier.depositId, kind, replay: false, matchedExisting: true, ...(await cashOnHand(tx, actor.organizationId)) };
@@ -255,4 +264,81 @@ export async function depositFromLine(tx: DB, actor: Actor, lineId: string, inpu
   const recorded = await deposit(tx, actor, { id, note: input?.note, confirmDuplicate: input?.confirmDuplicate, duplicateReason: input?.duplicateReason }, { amount: BigInt(line.amount), date: day, accountId: line.accountId, kind });
   await matchMovement(tx, actor, line.id, { movementId: recorded.bankMovementId, confirm: true, note: `${words}: ghi từ chính giao dịch này.` });
   return { ...recorded, matchedExisting: false };
+}
+
+/**
+ * Dòng sao kê "chuyển nội bộ" giữa hai tài khoản ngân hàng của công ty (B164): ONE transfer, recorded as its two halves in ONE
+ * transaction — a TRANSFER_OUT on the account the money left and a TRANSFER_IN on the account it reached — and the line is
+ * matched to its own half. Neither half is income or expense. The other account is chosen by the person (`input.transferAccountId`),
+ * never guessed. When the line of the other account arrives, it finds the half waiting for it and is matched: nothing is recorded again.
+ *
+ * `line` is the bank line already locked FOR UPDATE and checked for the keeper (bankPosting.createEntryFromLine). `input.id` is the
+ * transfer id, made once by the client. The two lines of one transfer confirmed at the same moment wait for each other on the
+ * advisory lock, so the second one sees the first one's record.
+ */
+export async function transferFromLine(tx: DB, actor: Actor, line: any, input: any) {
+  const id = uuid(input?.id);
+  const org = actor.organizationId;
+  if (line.movementId) {
+    // a second press is answered with what exists only when it names the same transfer: this line, the same other account
+    const mine = await tx.$queryRaw<any[]>`SELECT e."transferGroupId", ${OTHER_ACCOUNT} AS "otherAccountId" FROM "AccountingMovement" m JOIN "AccountingEntry" e ON e."id"=m."entryId" AND e."organizationId"=m."organizationId" WHERE m."id"=${line.movementId} AND m."organizationId"=${org}`;
+    if (mine[0]?.transferGroupId && mine[0].otherAccountId === uuid(input?.transferAccountId)) return { id: mine[0].transferGroupId as string, bankMovementId: line.movementId as string, replay: true, matchedExisting: false };
+    throw new AccountingError("Giao dịch này đã được đối soát với một hồ sơ khác. Tải lại để xem.", 409, { code: "ALREADY_RECONCILED" });
+  }
+  if (!line.accountId) throw new AccountingError("Giao dịch chưa gắn với tài khoản trong danh mục.", 409, { code: "ACCOUNT_REQUIRED" });
+  // both ends are active bank accounts counted in the company books, of this organisation
+  const own = (await bankAccountFor(tx, actor, "BANK", { accountId: line.accountId })) as string;
+  const other = (await bankAccountFor(tx, actor, "BANK", { accountId: input?.transferAccountId })) as string;
+  if (other === own) throw new AccountingError("Chọn tài khoản bên kia, khác với tài khoản của giao dịch này.", 400, { code: "TRANSFER_SAME_ACCOUNT" });
+  const [from, to] = line.direction === "OUT" ? [own, other] : [other, own];
+  const value = BigInt(line.amount);
+  const day = new Date(line.date).toISOString().slice(0, 10);
+  // by amount only, not by the chosen accounts: a wrong choice on one of the two lines still waits and then sees the other's record
+  await tx.$queryRaw`SELECT 1 AS locked FROM (SELECT pg_advisory_xact_lock(hashtext(${"bank-transfer-amount:" + org + ":" + value.toString()}))) l`;
+  const earlier = await likelyCashTransfer(tx, org, line);
+  if (earlier && earlier.otherAccountId !== other)
+    throw new AccountingError(earlier.otherAccountId
+      ? "Khoản này trùng số tiền với một lần chuyển chưa khớp giữa tài khoản này và một tài khoản khác với tài khoản vừa chọn. Chọn lại tài khoản bên kia."
+      : "Khoản này trùng số tiền với một lần nộp hoặc rút tiền mặt chưa khớp. Chọn “Nộp tiền mặt” hoặc “Rút tiền mặt” để khớp.", 409, { code: "OTHER_TRANSFER_LIKELY", transferId: earlier.depositId });
+  if (earlier) {
+    await matchMovement(tx, actor, line.id, { movementId: earlier.movementId, confirm: true, note: `Chuyển giữa hai tài khoản: khớp với lần đã ghi ngày ${earlier.date.split("-").reverse().join("/")}.` });
+    return { id: earlier.depositId as string, bankMovementId: earlier.movementId as string, replay: false, matchedExisting: true };
+  }
+  if ((await existing(tx, org, id)).length) throw new AccountingError("Mã lần chuyển này đã dùng cho một lần chuyển khác. Tải lại để xem.", 409, { code: "REQUEST_ID_USED" });
+  // The same money under two transfers is the double count that matters here (as in deposit()), within ±7 days:
+  //  - a half still waiting for its line on this account, further away than the ±3 days above (the two lines dated days apart);
+  //  - a transfer already recorded on the other account that does not involve this one (the other account chosen wrongly on the
+  //    first line, a transfer typed by hand, a cash deposit).
+  // Such a press stops until the person says why this is another transfer. A complete transfer between the same two accounts
+  // (each half matched to its own line) is another day's transfer and does not stop anything.
+  const [ownKind, otherKind] = line.direction === "OUT" ? ["TRANSFER_OUT", "TRANSFER_IN"] : ["TRANSFER_IN", "TRANSFER_OUT"];
+  const similar = await tx.$queryRaw<any[]>`
+    SELECT e."id", m."date"::text AS date, a."name" AS "accountName"
+    FROM "AccountingMovement" m JOIN "AccountingEntry" e ON e."id"=m."entryId" AND e."organizationId"=m."organizationId"
+    LEFT JOIN "AccountingAccount" a ON a."id"=m."accountId" AND a."organizationId"=m."organizationId"
+    WHERE m."organizationId"=${org} AND m."method"='BANK' AND m."kind"='PAYMENT' AND m."amount"=${value} AND e."status"='APPROVED'
+      AND m."date" BETWEEN ${day}::date-7 AND ${day}::date+7
+      AND NOT EXISTS (SELECT 1 FROM "AccountingMovement" r WHERE r."originalMovementId"=m."id" AND r."organizationId"=m."organizationId")
+      AND ((m."accountId"=${own} AND e."kind"=${ownKind} AND NOT EXISTS (SELECT 1 FROM "AccountingBankTransaction" b WHERE b."movementId"=m."id" AND b."organizationId"=m."organizationId"))
+        OR (m."accountId"=${other} AND e."kind"=${otherKind} AND ${OTHER_ACCOUNT} IS DISTINCT FROM ${own}))
+    ORDER BY ABS(m."date"-${day}::date) LIMIT 3`;
+  let duplicateNote = "";
+  if (similar.length) {
+    const list = similar.map((s) => `ngày ${String(s.date).split("-").reverse().join("/")}${s.accountName ? ` (${s.accountName})` : ""}`).join(", ");
+    if (input?.confirmDuplicate !== true)
+      throw new AccountingError(`Đã có lần chuyển ${value.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".")} đ ${list} ghi trong sổ. Nếu đó chính là lần này thì không ghi nữa (nhờ SUPER_ADMIN ghép dòng với lần đó). Nếu đây là một lần chuyển khác, ghi lý do rồi bấm lại.`, 409, { code: "POSSIBLE_DUPLICATE", similar });
+    duplicateNote = `Vẫn ghi dù đã có lần chuyển cùng số tiền ${list}: ${text(input?.duplicateReason, 300)}`;
+  }
+  const names = await tx.$queryRaw<any[]>`SELECT "id","name" FROM "AccountingAccount" WHERE "organizationId"=${org} AND "id" IN (${from},${to})`;
+  const name = (accountId: string) => String(names.find((a) => a.id === accountId)?.name ?? "tài khoản khác").slice(0, 120);
+  const common = { groupId: id, category: "Chuyển giữa tài khoản", value, day, via: "BANK" as const,
+    reason: "Chuyển tiền giữa hai tài khoản ngân hàng của công ty: chuyển nội bộ, không phải thu chi. Căn cứ là dòng sao kê ngân hàng.",
+    note: [`Từ giao dịch ngân hàng ${line.reference}`, text(input?.note || "", 500, false), duplicateNote].filter(Boolean).join(" · ").slice(0, 1000) };
+  // a movement reference is unique per organisation and method: the two bank halves carry different ones
+  await half(tx, actor, { ...common, id: derived(org, id, "out"), movementId: derived(org, id, "out-move"), kind: "TRANSFER_OUT", title: `Chuyển tiền sang ${name(to)}`, accountId: from, reference: `CK-RA-${id}` });
+  await half(tx, actor, { ...common, id: derived(org, id, "in"), movementId: derived(org, id, "in-move"), kind: "TRANSFER_IN", title: `Nhận tiền từ ${name(from)}`, accountId: to, reference: `CK-VAO-${id}` });
+  const bankMovementId = derived(org, id, line.direction === "OUT" ? "out-move" : "in-move");
+  await tx.$executeRaw`INSERT INTO "AuditLog" ("id","organizationId","actorUserId","action","resourceType","resourceId","metadata") VALUES (${derived(org, id, "audit")},${org},${actor.id},'ACCOUNTING_BANK_TRANSFER','AccountingEntry',${derived(org, id, "out")},${JSON.stringify({ role: actor.role, result: "SUCCESS", transferId: id, amount: value.toString(), date: day, fromAccountId: from, toAccountId: to, bankTransactionId: line.id, ...(duplicateNote ? { duplicateNote } : {}) })})`;
+  await matchMovement(tx, actor, line.id, { movementId: bankMovementId, confirm: true, note: "Chuyển giữa hai tài khoản: ghi từ chính giao dịch này." });
+  return { id, bankMovementId, replay: false, matchedExisting: false };
 }
