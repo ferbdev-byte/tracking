@@ -22,13 +22,14 @@ export interface RingModel {
   caption: string;
   endLabel: string;
 }
-export function ringModel(status: string, now: number, overtime: boolean, shiftStart?: number | null): RingModel {
+export function ringModel(status: string, now: number, overtime: boolean, shiftStart?: number | null, exempt = false): RingModel {
   const day = privacyDay(now), end = overtime ? T.overtimeEnd : T.end, span = end - T.start;
   const at = (offset: number) => Math.max(0, Math.min(100, Math.round(((offset - T.start) / span) * 1000) / 10));
   const nowOff = now - day;
   const lunchFrom = at(T.lunch), lunchTo = at(T.afternoon), endLabel = overtime ? SHIFT_HOURS.overtimeEnd : SHIFT_HOURS.end;
   if (!ACTIVE.includes(status)) {
     const caption = status === 'ENDED' ? 'Ca đã kết thúc'
+      : exempt ? 'Chưa vào ca' // B179: no admission deadline for someone exempt from attendance
       : nowOff < T.start ? `Vào ca từ ${SHIFT_HOURS.admission.split('–')[0]}`
       : nowOff < T.admissionEnd ? `Vào ca tới ${SHIFT_HOURS.admission.split('–')[1]}` : 'Chưa vào ca';
     return { from: 0, to: status === 'ENDED' ? 100 : 0, lunchFrom, lunchTo, caption, endLabel };
@@ -48,7 +49,7 @@ export function homeAction(status: string, canStart: boolean): HomeAction {
 }
 export interface Nudge { tone: 'info' | 'warn'; text: string }
 /** One line under the main button that changes with the clock. `reportDue` = today's report not sent yet. */
-export function homeNudge(status: string, now: number, opts: { canStart?: boolean; reportDue?: boolean } = {}): Nudge | null {
+export function homeNudge(status: string, now: number, opts: { canStart?: boolean; reportDue?: boolean; exempt?: boolean } = {}): Nudge | null {
   const off = now - privacyDay(now), mins = (ms: number) => Math.max(1, Math.ceil(ms / 60000));
   if (status === 'ACTIVE') {
     if (off >= T.lunch - 15 * 60000 && off < T.lunch) return { tone: 'info', text: `${SHIFT_HOURS.lunch.split('–')[0]} nghỉ trưa · GPS tạm dừng tới ${SHIFT_HOURS.afternoonStart}` };
@@ -62,6 +63,7 @@ export function homeNudge(status: string, now: number, opts: { canStart?: boolea
     : { tone: 'info', text: `Đang tăng ca · GPS ghi tới ${SHIFT_HOURS.overtimeEnd}` };
   if (status === 'ON_BREAK') return { tone: 'info', text: 'Đang tạm rời ca · GPS dừng cho tới khi bạn quay lại' };
   if (status === 'ENDED') return opts.reportDue ? { tone: 'warn', text: 'Báo cáo ngày chưa gửi' } : null;
+  if (opts.exempt) return null; // B179: exempt from attendance (User.attendanceMode EXEMPT), so no reminder to start a shift
   if (opts.canStart && off >= T.start && off < T.admissionEnd) return { tone: 'warn', text: `Khung vào ca mở tới ${SHIFT_HOURS.admission.split('–')[1]} · còn ${mins(T.admissionEnd - off)} phút` };
   if (off < T.start) return { tone: 'info', text: `Khung vào ca mở lúc ${SHIFT_HOURS.admission.split('–')[0]}` };
   return null;

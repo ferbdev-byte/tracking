@@ -26,6 +26,8 @@ export interface HomeDashboardProps {
   online: boolean; pending: number; locationPermission: boolean; loading: boolean;
   /** Khung vào ca đang mở (07:30–08:15) hoặc vai trò IT. */
   canStart: boolean;
+  /** B179: người miễn chấm công (attendanceMode EXEMPT): không nhắc vào ca. */
+  exempt?: boolean;
   salaryUnread: boolean; payrollUnread: boolean; showStaff: boolean;
   notices: Notice[]; noticeError?: unknown; onRetryNotices?: () => void;
   /** null = đang tải; todoError = mọi nguồn đều lỗi (không che lỗi thành trống). */
@@ -113,12 +115,12 @@ export default function HomeDashboard(p: HomeDashboardProps) {
   const first = p.name.trim().split(' ').at(-1) || p.name;
   const today = new Date(now).toLocaleDateString('vi-VN', { weekday: 'long', day: '2-digit', month: '2-digit' });
   const greeting = p.status === 'ACTIVE' ? ['Đang trong ca,', `làm tốt lắm ${first}!`] : p.status === 'OVERTIME' ? ['Đang tăng ca,', `cố lên ${first}!`]
-    : p.status === 'ON_BREAK' ? ['Đang tạm nghỉ,', `nhớ quay lại nhé ${first}.`] : p.status === 'ENDED' ? ['Hết ca rồi,', `nghỉ ngơi nhé ${first}!`] : [`Chào ${first},`, 'sẵn sàng vào ca?'];
+    : p.status === 'ON_BREAK' ? ['Đang tạm nghỉ,', `nhớ quay lại nhé ${first}.`] : p.status === 'ENDED' ? ['Hết ca rồi,', `nghỉ ngơi nhé ${first}!`] : [`Chào ${first},`, p.exempt ? 'chúc bạn một ngày tốt lành!' : 'sẵn sàng vào ca?'];
   const syncText = !p.online ? `Ngoại tuyến · Dữ liệu được giữ trên thiết bị${p.pending ? ` · ${p.pending} mục đang chờ đồng bộ` : ''}` : p.pending ? `${p.pending} mục đang chờ đồng bộ` : 'Dữ liệu của bạn đã được đồng bộ';
   const overtime = p.status === 'OVERTIME' || p.overtimeStart != null;
-  const ring = ringModel(p.status, now, overtime, p.shiftStart);
+  const ring = ringModel(p.status, now, overtime, p.shiftStart, p.exempt);
   const action = homeAction(p.status, p.canStart);
-  const nudge = homeNudge(p.status, now, { canStart: p.canStart, reportDue: !!p.todos?.some(todo => todo.key === 'report') });
+  const nudge = homeNudge(p.status, now, { canStart: p.canStart, exempt: p.exempt, reportDue: !!p.todos?.some(todo => todo.key === 'report') });
   const week = weekModel(p.weekStarts || [], now, p.status);
   const since = active && p.shiftStart ? [`Vào ca ${hhmm(p.shiftStart)}`, p.breakMinutes ? `Tạm rời ${p.breakMinutes} phút` : 'Không tạm rời'] : p.status === 'ENDED' ? ['Ca đã kết thúc'] : [`Vào ca ${SHIFT_HOURS.admission}`];
   const rule = monthRule(now);
