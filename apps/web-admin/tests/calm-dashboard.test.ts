@@ -186,6 +186,9 @@ try {
   const staff = [
     { id: 'e5', fullName: 'Hoàng E', username: 'e', employeeCode: 'NV005', role: 'USER', department: 'Kinh doanh', shift: { status: 'NOT_STARTED' } },
     { id: 'e7', fullName: 'Quản trị viên', username: 'admin', role: 'ADMIN', shift: { status: 'NOT_STARTED' } },
+    // B179: miễn chấm công, kể cả khi nhãn bị ẩn (hideAttendanceMode) và kể cả khi vào ca sau 08:15
+    { id: 'e8', fullName: 'Người Miễn', username: 'mien', role: 'IT', attendanceMode: 'EXEMPT', hideAttendanceMode: true, shift: { status: 'NOT_STARTED' } },
+    { id: 'e9', fullName: 'Miễn Vào Trễ', username: 'mien2', role: 'USER', attendanceMode: 'EXEMPT', shift: { status: 'ENDED', startTime: '2026-11-03T02:00:00Z' } },
   ];
   html = r(AlertAssistant, { ...alertBase, employees: staff });
   assert.ok(!html.includes('✨'), 'không emoji');
@@ -193,6 +196,7 @@ try {
   assert.ok(html.includes('Hôm nay: 0 đang làm, 0 trễ, 1 cần chú ý') && html.includes('is-attention'));
   assert.ok(html.includes('Chưa vào ca sau 08:15 (chưa có phép đã duyệt)') && html.includes('>Vừa<') && html.includes('Hoàng E'));
   assert.ok(!html.includes('Quản trị viên'), 'ADMIN bị loại khỏi cảnh báo (DB-077)');
+  assert.ok(!html.includes('Người Miễn') && !html.includes('Miễn Vào Trễ'), 'người miễn chấm công không bị cảnh báo chưa vào ca, không bị tính trễ (B179)');
   assert.ok(html.includes('title="Xem lộ trình hôm nay"') && html.includes('title="Xem chi tiết nhân viên"') && html.includes('>Lộ trình<') && html.includes('>Chi tiết<'));
   assert.ok(!html.includes('Bảng cảnh báo thông minh'), 'modal đóng mặc định');
 } finally { Date.now = realNow; }

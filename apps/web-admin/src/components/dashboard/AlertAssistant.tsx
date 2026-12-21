@@ -188,8 +188,10 @@ export const AlertAssistant = memo(function AlertAssistant({
       }
 
       // Kiểm tra đi trễ (vào ca sau 08:15)
+      // B179: người miễn chấm công (attendanceMode EXEMPT) không bị tính trễ, không bị báo "chưa vào ca"
+      const exempt = String(emp.attendanceMode || '').toUpperCase() === 'EXEMPT';
       let startedLate = false;
-      if (shift.startTime) {
+      if (shift.startTime && !exempt) {
         const sDate = new Date(shift.startTime);
         const sVnHours = (sDate.getUTCHours() + 7) % 24;
         const sVnMin = sDate.getUTCMinutes();
@@ -201,7 +203,7 @@ export const AlertAssistant = memo(function AlertAssistant({
       }
 
       // QUY TẮC 1: Chưa vào ca sau 08:15 (và chưa có đơn nghỉ phép đã duyệt)
-      if (isAfter0815 && (shift.status === 'NOT_STARTED' || !shift.status) && !approvedLeaveUserIds.has(emp.id)) {
+      if (!exempt && isAfter0815 && (shift.status === 'NOT_STARTED' || !shift.status) && !approvedLeaveUserIds.has(emp.id)) {
         resultAlerts.push({
           id: `absent_${emp.id}`,
           userId: emp.id,
