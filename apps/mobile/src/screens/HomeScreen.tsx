@@ -392,7 +392,7 @@ export default function HomeScreen({ navigation }: any) {
       <Animated.View style={{ opacity: fadeAnim, transform: [{ translateY: slideAnim }] }}>
         <HomeDashboard ownerId={profile?.id} name={profile?.fullName || profile?.username || 'Bạn'} avatarUrl={profile?.avatarUrl}
           status={shiftStatus} elapsed={elapsedTime} online={isOnline} pending={queueCount} locationPermission={hasLocationPerm} loading={isLoading && !profile}
-          canStart={canStartAttendance(now, profile?.role || '')}
+          canStart={canStartAttendance(now, profile?.role || '')} exempt={profile?.attendanceMode === 'EXEMPT'}
           salaryUnread={hasUnreadSalary} payrollUnread={hasUnreadPayroll} showStaff={DIRECTORY_ROLES.includes(String(profile?.role || '').toUpperCase())}
           notices={notices} noticeError={noticeError} onRetryNotices={checkPayrollAlerts}
           todos={todos} todoError={todoError} onRetryTodos={loadTodos}

@@ -16,3 +16,15 @@ afterEach(() => jest.useRealTimers());
 async function run() { const res: any = { json: jest.fn(), status: jest.fn().mockReturnThis() }; await getDashboard({ authUser: { id: `viewer-${sequence++}`, organizationId: 'org-test', role: 'SUPER_ADMIN' } } as any, res); expect(res.status).not.toHaveBeenCalled(); return res.json.mock.calls[0][0]; }
 test('old GPS plus recent heartbeat counts as stale, never not-started', async () => { const data = await run(); expect(data.staleCount).toBe(1); expect(data.notStartedCount).toBe(0); expect(data.checkedIn).toBe(1); });
 test('a user without a shift still counts as not-started', async () => { db.attendance.findMany.mockResolvedValue([]); const data = await run(); expect(data.notStartedCount).toBe(1); expect(data.staleCount).toBe(0); });
+test('B179: an EXEMPT user without a shift is not counted as "chưa vào ca"', async () => {
+  db.attendance.findMany.mockResolvedValue([]);
+  db.user.findMany.mockResolvedValue([{ id: 'employee-test', attendanceMode: 'NORMAL' }, { id: 'owner-test', attendanceMode: 'EXEMPT' }]);
+  const data = await run();
+  expect(data.totalEmployees).toBe(2); expect(data.checkedIn).toBe(0); expect(data.notCheckedIn).toBe(1);
+  expect(db.user.findMany.mock.calls[0][0].select.attendanceMode).toBe(true);
+});
+test('B179: hideAttendanceMode hides the note but keeps attendanceMode for clients', () => {
+  const { sanitizeUserForViewer } = require('../src/utils/sanitizeUser');
+  const out = sanitizeUserForViewer({ id: 'u', employeeCode: 'nv1', attendanceMode: 'EXEMPT', attendanceExemptNote: 'x', hideAttendanceMode: true });
+  expect(out).toEqual({ id: 'u', employeeCode: 'NV1', attendanceMode: 'EXEMPT', hideAttendanceMode: true });
+});

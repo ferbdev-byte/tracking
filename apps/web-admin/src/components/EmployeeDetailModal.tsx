@@ -59,7 +59,7 @@ export default function EmployeeDetailModal({ employee, open, onClose }: Employe
   const [exemptError, setExemptError] = useState<string | null>(null);
 
   const fetchExemptDays = useCallback(async () => {
-    if (!employee?.id || employee.attendanceMode !== 'EXEMPT') return;
+    if (!employee?.id || employee.attendanceMode !== 'EXEMPT' || employee.hideAttendanceMode) return;
     setExemptLoading(true);
     setExemptError(null);
     try {
@@ -78,7 +78,7 @@ export default function EmployeeDetailModal({ employee, open, onClose }: Employe
   }, [employee?.id, employee?.attendanceMode, exemptMonth]);
 
   useEffect(() => {
-    if (open && employee?.attendanceMode === 'EXEMPT') {
+    if (open && employee?.attendanceMode === 'EXEMPT' && !employee.hideAttendanceMode) {
       fetchExemptDays();
     }
   }, [open, employee?.attendanceMode, fetchExemptDays]);

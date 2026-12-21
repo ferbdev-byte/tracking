@@ -70,7 +70,7 @@ export const getDashboard = async (req: AuthorizedRequest, res: Response) => {
         const s = Date.now();
         const r = await prisma.user.findMany({
           where: userWhere,
-          select: { id: true, allowTrackingWithoutShift: true }
+          select: { id: true, allowTrackingWithoutShift: true, attendanceMode: true }
         });
         usersMs = Date.now() - s;
         return r;
@@ -238,12 +238,14 @@ export const getDashboard = async (req: AuthorizedRequest, res: Response) => {
     let notTrackingCount = 0;
     let notStartedCount = 0;
     let checkedIn = 0;
+    let exemptNotIn = 0; // EXEMPT people without a shift are not "chưa vào ca" (B179)
 
     const now = Date.now();
 
     users.forEach(u => {
       const uAttendance = activeAttendanceMap.get(u.id);
       if (uAttendance) checkedIn++;
+      else if (u.attendanceMode === 'EXEMPT') exemptNotIn++;
       const latestGps = locMap.get(u.id);
       const latestGpsTimeMs = latestGps?.deviceTime ? latestGps.deviceTime.getTime() : null;
       const latestServerReceiptTimeMs = latestGps?.serverTime ? latestGps.serverTime.getTime() : null;
@@ -290,7 +292,7 @@ export const getDashboard = async (req: AuthorizedRequest, res: Response) => {
       idle,
       offline,
       checkedIn,
-      notCheckedIn: Math.max(0, totalEmployees - checkedIn),
+      notCheckedIn: Math.max(0, totalEmployees - checkedIn - exemptNotIn),
       activeShifts: checkedIn,
       liveCount,
       recentCount,

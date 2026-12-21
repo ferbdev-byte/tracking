@@ -38,6 +38,12 @@ assert.match(h.homeNudge('OVERTIME', at('21:45')).text, /còn 15 phút/);
 assert.match(h.homeNudge('NO_SHIFT', at('08:00'), { canStart: true }).text, /mở tới 08:15 · còn 15 phút/);
 assert.strictEqual(h.homeNudge('NO_SHIFT', at('09:00'), { canStart: false }), null);
 assert.match(h.homeNudge('ENDED', at('18:00'), { reportDue: true }).text, /Báo cáo ngày chưa gửi/);
+// B179: someone exempt from attendance gets no reminder to start a shift and no admission deadline on the ring.
+assert.strictEqual(h.homeNudge('NO_SHIFT', at('08:00'), { canStart: true, exempt: true }), null);
+assert.strictEqual(h.homeNudge('NO_SHIFT', at('07:00'), { canStart: true, exempt: true }), null);
+assert.strictEqual(h.ringModel('NO_SHIFT', at('07:00'), false, null, true).caption, 'Chưa vào ca');
+assert.strictEqual(h.ringModel('NO_SHIFT', at('08:00'), false, null, true).caption, 'Chưa vào ca');
+assert.match(h.homeNudge('ACTIVE', at('11:20'), { exempt: true }).text, /11:30 nghỉ trưa/, 'in a shift the usual lines stay');
 
 // 3. Timeline: today only, ordered, with durations and sync state.
 const items = h.buildTimeline({
