@@ -83,6 +83,15 @@ async function run() {
   assert.deepStrictEqual(noId.data.rejectedEventIds, []);
   console.log('PASS: a bad point without eventId is dropped, nothing to acknowledge');
 
+  // The owner check still covers the points that survive: dropping a bad point must not let someone else's point in.
+  const foreign = await send({ locations: [...good(), point('other-user', at('09:00:10'), { userId: 'someone-else' }), clockAhead] });
+  assert.strictEqual(foreign.status, 403, 'a valid point of another user still refuses the batch');
+  assert.deepStrictEqual(foreign.stored, []);
+  const foreignBad = await send({ locations: [...good(), point('other-bad', at('09:00:10'), { userId: 'someone-else', speed: -1 })] });
+  assert.strictEqual(foreignBad.status, 201, 'an invalid point is dropped whoever it names');
+  assert.deepStrictEqual(foreignBad.stored, ['good-1', 'good-2'], 'the invalid point of another user is never stored');
+  console.log('PASS: the userId check still applies to the points kept from a mixed batch');
+
   // Nothing valid in the batch: still 400, so a phone whose clock is wrong all day keeps its points visible as quarantined.
   const allBad = await send({ locations: [clockAhead, point('bad-speed', at('09:00:10'), { speed: -1 })] });
   assert.strictEqual(allBad.status, 400, 'a batch without any valid point is still refused');
