@@ -3,7 +3,7 @@ import { assertTestDbStillActive } from './helpers/requireTestDb';
 import { PrismaClient } from '@prisma/client';
 import axios from 'axios';
 import { io } from 'socket.io-client';
-import { shiftPlanAt } from './helpers/apiServer';
+import { startApiServer, shiftPlanAt } from './helpers/apiServer';
 
 const prisma = new PrismaClient();
 const API_URL = 'http://127.0.0.1:4000/api/v1';
@@ -11,6 +11,8 @@ const SOCKET_URL = 'http://127.0.0.1:4000';
 
 async function runTest() {
   console.log("Starting GAP-002-C Verification Test...");
+  // Own API on 4000 like gap002a (mock storage: this test uploads a check-in photo); before, it only passed when another API happened to run there.
+  const stopServer = await startApiServer({ ...process.env, TEST_MODE_MOCK_STORAGE: 'true' });
   const postfix = Date.now().toString();
   let testsFailed = 0;
 
@@ -241,6 +243,7 @@ async function runTest() {
     console.error("Test Exception:", e.response?.data || e.message);
     testsFailed++;
   } finally {
+    stopServer();
     if (testsFailed > 0) {
       console.error(`\n❌ GAP-002-C VERIFICATION FAILED (${testsFailed} tests failed)`);
       process.exit(1);
