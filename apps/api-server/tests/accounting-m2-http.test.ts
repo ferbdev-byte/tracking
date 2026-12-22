@@ -253,7 +253,10 @@ async function main() {
 
   await test('Payroll is untouched: it is never recorded directly (403) and the database refuses a directly-posted payroll record', async () => {
     const id = randomUUID();
-    await db.$executeRaw`INSERT INTO "AccountingEntry" ("id","organizationId","createdBy","kind","title","party","category","amount","date","status") VALUES (${id},${org.id},${users.acct.id},'PAYROLL','Lương','Nhân viên','Tiền lương',1000,${day(0)}::date,'DRAFT')`;
+    // 5c19c338 (migration 20261030 CHECK ("kind"='PAYROLL') = ("payrollSlipId" IS NOT NULL)): a payroll record must point at its payroll slip, so build one.
+    const period = await db.payrollPeriod.create({ data: { organizationId: org.id, name: `Kỳ ${tag}`, month: 10, year: 2026, createdById: users.acct.id } });
+    const slip = await db.payrollSlip.create({ data: { organizationId: org.id, periodId: period.id, userId: users.emp.id, totalIncome: BigInt(1000), totalOther: BigInt(0), totalDeduction: BigInt(0), netSalary: BigInt(1000) } });
+    await db.$executeRaw`INSERT INTO "AccountingEntry" ("id","organizationId","createdBy","kind","title","party","category","amount","date","status","payrollSlipId") VALUES (${id},${org.id},${users.acct.id},'PAYROLL','Lương','Nhân viên','Tiền lương',1000,${day(0)}::date,'DRAFT',${slip.id})`;
     const v = (await db.$queryRaw`SELECT "version" FROM "AccountingEntry" WHERE "id"=${id}`)[0].version;
     const r = await api('acct', 'POST', `/entries/${id}/transition`, { version: v, action: 'POST' });
     assert.equal(r.status, 403); assert.equal(r.json.code, 'PAYROLL_NEEDS_APPROVER');

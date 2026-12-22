@@ -75,7 +75,8 @@ const FILE1 = [
   row(2, { kind: 'INCOME', title: 'Thu tiền dịch vụ tháng 10', party: 'Công ty Ánh Dương', amount: '12000000', category: 'Doanh thu', paid: true, method: 'CASH' }),
   row(3, { title: 'Mua giấy in', amount: '350000', paid: true, method: 'CASH', reference: 'HD-0012' }),
   row(4, { title: 'Cước internet tháng 10', party: 'Nhà mạng Test', amount: '880000', paid: true, method: 'BANK' }),
-  row(5, { kind: 'PAYABLE', title: 'Nợ tiền vật tư', party: 'Cửa hàng Vật tư Minh', amount: '5400000', dueDate: '2026-11-30' }),
+  // B116 e7708d4b: accountant entries above 5.000.000 need owner approval; keep this row under the limit.
+  row(5, { kind: 'PAYABLE', title: 'Nợ tiền vật tư', party: 'Cửa hàng Vật tư Minh', amount: '4500000', dueDate: '2026-11-30' }),
   row(6, { kind: 'RECEIVABLE', title: 'Khách còn nợ', party: 'Công ty Ánh Dương', amount: '3000000', dueDate: '2026-11-20' }),
   row(7, { kind: 'KHAC', title: 'Loại sai' }),
   row(8, { amount: '1500.5' }),
@@ -234,12 +235,13 @@ async function main() {
 
   await test('with one company bank account, a "chuyển khoản" row gets its money line on that account', async () => {
     const acc = await db.accountingAccount.create({ data: { organizationId: orgA, name: 'TK công ty test', normalizedName: `tk cong ty test ${tag}`, type: 'BANK', bankName: 'Test', accountLast4: '9999', holderType: 'COMPANY', bookTreatment: 'COMPANY', isActive: true, createdBy: sa.id } });
-    const r = await call(tKT, 'POST', '/accounting/imports', { batchId: randomUUID(), fileName: 'ck.xlsx', fileHash: fileHash('file-4'), rows: [row(2, { title: 'Thuê kho tháng 10', party: 'Kho Test', amount: '7000000', paid: true, method: 'BANK' })] });
+    // B116 e7708d4b: accountant entries above 5.000.000 need owner approval; keep this row under the limit.
+    const r = await call(tKT, 'POST', '/accounting/imports', { batchId: randomUUID(), fileName: 'ck.xlsx', fileHash: fileHash('file-4'), rows: [row(2, { title: 'Thuê kho tháng 10', party: 'Kho Test', amount: '3000000', paid: true, method: 'BANK' })] });
     assert.equal(r.status, 201, r.text);
     assert.equal(r.json.created, 1);
     const e = (await entriesOf(orgA)).find((x) => x.title === 'Thuê kho tháng 10');
     const m = await movesOf(e.id);
-    assert.deepEqual(m.map((x) => [x.method, x.amount, x.accountId]), [['BANK', '7000000', acc.id]]);
+    assert.deepEqual(m.map((x) => [x.method, x.amount, x.accountId]), [['BANK', '3000000', acc.id]]);
   });
 
   await test('two imports of the same rows at the same moment create each record once', async () => {

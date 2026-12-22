@@ -100,7 +100,8 @@ async function main() {
 
   // recorded payments
   const fuel = await paidByBank('Đổ dầu', '1250000', day(-3), 'PC-FUEL');                // line 1 day later, other reference → sure (≤1 day)
-  const iron = await paidByBank('Mua sắt', '8800000', day(-5), 'FT26VCB777');           // line 3 days later, same bank reference → sure
+  // B116 e7708d4b: accountant entries above 5.000.000 need owner approval; keep under the limit here (statement line below matches).
+  const iron = await paidByBank('Mua sắt', '4800000', day(-5), 'FT26VCB777');           // line 3 days later, same bank reference → sure
   const late = await paidByBank('Thuê xe', '3300000', day(-6), 'PC-LATE');              // line 2 days later, no reference → not sure
   const twinA = await paidByBank('Sửa máy A', '700000', day(-4), 'PC-TWIN-A');          // two payments of the same amount → ambiguous
   const twinB = await paidByBank('Sửa máy B', '700000', day(-4), 'PC-TWIN-B');
@@ -108,7 +109,7 @@ async function main() {
 
   const rows = [
     { date: day(-2), reference: 'S-FUEL', direction: 'OUT', amount: '1250000', description: 'Thanh toán dầu' },
-    { date: day(-2), reference: 'FT26VCB777', direction: 'OUT', amount: '8800000', description: 'Mua sắt FT26VCB777' },
+    { date: day(-2), reference: 'FT26VCB777', direction: 'OUT', amount: '4800000', description: 'Mua sắt FT26VCB777' },
     { date: day(-4), reference: 'S-LATE', direction: 'OUT', amount: '3300000', description: 'Thuê xe' },
     { date: day(-4), reference: 'S-TWIN', direction: 'OUT', amount: '700000', description: 'Sửa máy' },
     { date: day(-4), reference: 'S-MINE', direction: 'OUT', amount: '450000', description: 'Chuyển cá nhân' },
