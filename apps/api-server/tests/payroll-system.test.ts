@@ -15,6 +15,12 @@ const hasInitialDirectUrl = Boolean(process.env.DIRECT_URL && process.env.DIRECT
 const hasInitialDevRef = Boolean(process.env.PAYROLL_DEV_PROJECT_REF && process.env.PAYROLL_DEV_PROJECT_REF.trim().length > 0);
 const hasInitialAllowTest = Boolean(process.env.ALLOW_PAYROLL_TEST === '1');
 
+// Runs only on a Supabase dev DB (ce1b2aed); without its opt-in vars this host cannot run it, so skip instead of failing.
+if (!hasInitialDevRef || !hasInitialAllowTest) {
+  console.log('SKIP payroll-system: cần DB Supabase dev (PAYROLL_DEV_PROJECT_REF và ALLOW_PAYROLL_TEST=1 chưa đặt)');
+  process.exit(0);
+}
+
 if (!hasInitialDbUrl || !hasInitialDirectUrl || !hasInitialDevRef || !hasInitialAllowTest) {
   console.error('\n🚨 ===============================================================');
   console.error('🚨 [TỪ CHỐI CHẠY] Biến môi trường chưa được cấp trực tiếp từ PowerShell!');
