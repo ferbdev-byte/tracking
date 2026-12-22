@@ -3,33 +3,14 @@ import { assertTestDbStillActive } from './helpers/requireTestDb';
 import { PrismaClient } from '@prisma/client';
 import axios from 'axios';
 import jwt from 'jsonwebtoken';
-import { spawn, ChildProcess } from 'child_process';
+import { startApiServer } from './helpers/apiServer';
 import { AuthorizationService } from '../src/services/AuthorizationService';
 
 const prisma = new PrismaClient();
 const API_URL = 'http://127.0.0.1:4000/api/v1';
 const JWT_SECRET = process.env.JWT_SECRET || 'fallback_secret';
 
-let spawnedServer: ChildProcess | null = null;
-
-async function ensureServerRunning() {
-  try {
-    await axios.get('http://127.0.0.1:4000/health', { timeout: 1000 });
-    return;
-  } catch (e) {
-    console.log("Starting API server for user-hierarchy tests...");
-    spawnedServer = spawn('npx', ['ts-node', 'src/index.ts'], { cwd: process.cwd(), shell: true, stdio: 'ignore' });
-    for (let i = 0; i < 30; i++) {
-      await new Promise(r => setTimeout(r, 500));
-      try {
-        await axios.get('http://127.0.0.1:4000/health', { timeout: 500 });
-        console.log("API Server ready on port 4000.");
-        return;
-      } catch (err) {}
-    }
-    throw new Error('Failed to start API server for testing');
-  }
-}
+let stopServer = () => {};
 
 async function runUserHierarchyTests() {
   const postfix = Date.now().toString();
@@ -56,7 +37,7 @@ async function runUserHierarchyTests() {
   };
 
   try {
-    await ensureServerRunning();
+    stopServer = await startApiServer(); // reuses a running API, else starts one and waits for /health (90 s)
 
     console.log("Setting up Orgs...");
     assertTestDbStillActive();
@@ -82,8 +63,8 @@ async function runUserHierarchyTests() {
     await prisma.rolePermission.create({ data: { roleId: roleAdminA.id, permissionId: permUsersView.id } });
     await prisma.rolePermission.create({ data: { roleId: roleManagerA.id, permissionId: permUsersView.id } });
     
-    // Users
-    const adminA = await prisma.user.create({ data: { username: `adminA_${postfix}`, password: '123', organizationId: orgA.id, roleId: roleAdminA.id } });
+    // Users (0e6a4697: the role code comes from User.role, not the RBAC role name)
+    const adminA = await prisma.user.create({ data: { username: `adminA_${postfix}`, password: '123', organizationId: orgA.id, roleId: roleAdminA.id, role: 'ADMIN' } });
     const managerA = await prisma.user.create({ data: { username: `managerA_${postfix}`, password: '123', organizationId: orgA.id, roleId: roleManagerA.id } });
     const empA = await prisma.user.create({ data: { username: `empA_${postfix}`, password: '123', organizationId: orgA.id, roleId: roleManagerA.id } });
     
@@ -139,12 +120,7 @@ async function runUserHierarchyTests() {
     console.error("Test execution failed:", error);
     testsFailed++;
   } finally {
-    if (spawnedServer && spawnedServer.pid) {
-      try {
-        const { execSync } = require('child_process');
-        execSync(`taskkill /pid ${spawnedServer.pid} /T /F`, { stdio: 'ignore' });
-      } catch (e) {}
-    }
+    stopServer();
     await prisma.$disconnect();
     if (testsFailed > 0) {
       console.error(`\n❌ gap004-user-hierarchy.test.ts: ${testsFailed} tests failed.`);

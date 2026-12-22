@@ -22,7 +22,8 @@ import { assertTestDbStillActive } from './helpers/requireTestDb';
 import { PrismaClient } from '@prisma/client';
 import axios from 'axios';
 import jwt from 'jsonwebtoken';
-import { spawn } from 'child_process';
+import { randomUUID } from 'crypto';
+import { startApiServer, shiftPlanAt } from './helpers/apiServer';
 
 const prisma = new PrismaClient();
 const API_URL = 'http://127.0.0.1:4000/api/v1';
@@ -31,13 +32,7 @@ const JWT_SECRET = process.env.JWT_SECRET || 'fallback_secret';
 async function runTest() {
   console.log("\n=== GAP-001 OFFLINE QUEUE OWNERSHIP TEST ===\n");
 
-  const serverProcess = spawn('npx', ['ts-node', 'src/index.ts'], {
-    cwd: process.cwd(), shell: true
-  });
-  serverProcess.stdout.on('data', (d: Buffer) => console.log(d.toString()));
-  serverProcess.stderr.on('data', (d: Buffer) => console.error(d.toString()));
-
-  await new Promise(r => setTimeout(r, 4000));
+  const stopServer = await startApiServer(); // wait for /health, not a fixed sleep
   const postfix = Date.now().toString();
   let testsFailed = 0;
   let orgA: any, orgB: any, userA: any, userB: any, userC: any;
@@ -102,6 +97,9 @@ async function runTest() {
       }
     });
 
+    // B116 5814cc2b: without an assigned shift Vào ca opens only 07:30-08:15; OrgA's default plan starts now (±45 min window)
+    await prisma.shiftPlan.create({ data: { id: randomUUID(), organizationId: orgA.id, name: `Test plan ${postfix}`, ...shiftPlanAt(new Date()), isDefault: true } });
+
     const tokenA = jwt.sign({ userId: userA.id }, JWT_SECRET);
     const tokenB = jwt.sign({ userId: userB.id }, JWT_SECRET);
     const tokenC = jwt.sign({ userId: userC.id }, JWT_SECRET);
@@ -152,6 +150,14 @@ async function runTest() {
 
     // ─── Scenario D: Self location batch ─────────────
     console.log("\n--- SCENARIO D: Self location batch ---");
+    // 0fcb84f8: points are kept only inside a shift (else 409 NO_ACTIVE_SHIFT), so A starts the shift before D, not at E
+    await callApi('POST', '/attendance/start', tokenA, {
+      eventId: `evt_att_start_a_${postfix}`,
+      userId: userA.id,
+      latitude: 10.0, longitude: 106.0, accuracy: 10,
+      deviceTime: now,
+    });
+
     r = await callApi('POST', '/location/batch', tokenA, {
       locations: [{
         eventId: `evt_loc_self_${postfix}`,
@@ -164,14 +170,7 @@ async function runTest() {
 
     // ─── Scenario E: Self checkin batch ─────────────
     console.log("\n--- SCENARIO E: Self checkin batch ---");
-    // Start attendance for A first
-    await callApi('POST', '/attendance/start', tokenA, {
-      eventId: `evt_att_start_a_${postfix}`,
-      userId: userA.id,
-      latitude: 10.0, longitude: 106.0, accuracy: 10,
-      deviceTime: now,
-    });
-
+    // A's shift was started before D
     r = await callApi('POST', '/checkins/batch', tokenA, {
       checkins: [{
         eventId: `evt_chk_self_${postfix}`,
@@ -249,7 +248,7 @@ async function runTest() {
     if (orgA) await prisma.organization.delete({ where: { id: orgA.id } }).catch(() => {});
     if (orgB) await prisma.organization.delete({ where: { id: orgB.id } }).catch(() => {});
     await prisma.$disconnect();
-    serverProcess.kill();
+    stopServer();
     process.exit(testsFailed > 0 ? 1 : 0);
   }
 }

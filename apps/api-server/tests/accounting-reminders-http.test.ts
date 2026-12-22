@@ -94,7 +94,8 @@ async function main() {
     return id;
   };
   // org A: two debts due (one in 3 days, one overdue), one due later; two statement lines waiting; one expense without a document for 8 days
-  await record('acct', { kind: 'PAYABLE', title: 'Vật tư', party: 'Công ty Vật tư Minh Phát', noParty: false, amount: '5400000', date: day(-1), dueDate: day(3), missingDocumentReason: 'Hóa đơn gửi sau' });
+  // B116 e7708d4b: accountant entries above 5.000.000 need owner approval; keep under the limit here.
+  await record('acct', { kind: 'PAYABLE', title: 'Vật tư', party: 'Công ty Vật tư Minh Phát', noParty: false, amount: '4500000', date: day(-1), dueDate: day(3), missingDocumentReason: 'Hóa đơn gửi sau' });
   await record('acct', { kind: 'RECEIVABLE', title: 'Tiền hàng', party: 'Khách hàng Hòa Bình', noParty: false, amount: '3000000', date: day(-10), dueDate: day(-2) });
   await record('acct', { kind: 'RECEIVABLE', title: 'Tiền hàng đợt 2', party: 'Khách hàng Hòa Bình', noParty: false, amount: '1000000', date: day(-1), dueDate: day(30) });
   const late = await record('acct', { kind: 'EXPENSE', title: 'Sửa máy cắt', amount: '1250000', date: day(-9), missingDocumentReason: 'Chưa có chứng từ khi ghi; bổ sung sau.' });

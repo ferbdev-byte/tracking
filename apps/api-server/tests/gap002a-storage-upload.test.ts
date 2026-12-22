@@ -3,7 +3,7 @@ import { assertTestDbStillActive } from './helpers/requireTestDb';
 import { PrismaClient } from '@prisma/client';
 import axios from 'axios';
 import jwt from 'jsonwebtoken';
-import { spawn } from 'child_process';
+import { startApiServer, shiftPlanAt } from './helpers/apiServer';
 import * as fs from 'fs';
 import * as path from 'path';
 
@@ -15,16 +15,7 @@ async function runTest() {
   console.log("Starting runTest GAP-002-A...");
   
   // Set TEST_MODE_MOCK_STORAGE so utils/storage.ts mocks upload/signed url
-  const serverProcess = spawn('npx', ['ts-node', 'src/index.ts'], { 
-    cwd: process.cwd(), 
-    shell: true,
-    env: { ...process.env, TEST_MODE_MOCK_STORAGE: 'true' }
-  });
-  
-  serverProcess.stdout.on('data', d => console.log(d.toString()));
-  serverProcess.stderr.on('data', d => console.error(d.toString()));
-  
-  await new Promise(r => setTimeout(r, 4000)); // wait for server
+  const stopServer = await startApiServer({ ...process.env, TEST_MODE_MOCK_STORAGE: 'true' }); // wait for /health
   
   const postfix = Date.now().toString();
   let testsFailed = 0;
@@ -74,13 +65,16 @@ async function runTest() {
     });
 
     // Create an active attendance for user A so they can check in
+    // B116 5814cc2b: check-ins only inside the shift's hours; a plan at the start time keeps "now" inside them
+    const shiftStart = new Date(Date.now() - 3600000); // 1 hour ago
     const attendanceA = await prisma.attendance.create({
       data: {
         userId: userA.id,
         organizationId: orgA.id,
-        startTime: new Date(Date.now() - 3600000), // 1 hour ago
+        startTime: shiftStart,
         startLatitude: 0,
-        startLongitude: 0
+        startLongitude: 0,
+        shiftPlan: shiftPlanAt(shiftStart)
       }
     });
 
@@ -89,9 +83,10 @@ async function runTest() {
       data: {
         userId: userB.id,
         organizationId: orgB.id,
-        startTime: new Date(Date.now() - 3600000),
+        startTime: shiftStart,
         startLatitude: 0,
-        startLongitude: 0
+        startLongitude: 0,
+        shiftPlan: shiftPlanAt(shiftStart)
       }
     });
 
@@ -183,7 +178,8 @@ async function runTest() {
     
     // Authorized GET
     r = await callApiGet(`/files/checkins/${checkinIdA}/url`, tokenA);
-    assert(r.status === 200 && r.data.url?.includes('mock-signed-url'), "authorized check-in -> signed URL ALLOW 200", r.data);
+    // b4c47f4d: the mock storage (TEST_MODE_MOCK_STORAGE) signs as /api/v1/files/local/<bucket>/<key>; "mock-signed-url" never existed
+    assert(r.status === 200 && r.data.url?.includes(`/api/v1/files/local/checkins/${imageUrl}`), "authorized check-in -> signed URL ALLOW 200", r.data);
 
     // Unauthenticated
     r = await callApiGet(`/files/checkins/${checkinIdA}/url`, null);
@@ -215,8 +211,9 @@ async function runTest() {
     });
 
     r = await callApiGet(`/files/checkins/${oldCheckin.id}/url`, tokenA);
-    assert(r.status === 200, "legacy image -> API returns Supabase URL for /uploads/... but does NOT expose local filesystem statically", r.data);
-    assert(r.data.url.includes('mock-signed-url/checkins//uploads/legacy_image.jpg'), "legacy image path is passed to Supabase (which will fail to load in real S3 but protects local FS)");
+    // b4c47f4d/f660f072 + gap002c Case 8: an /uploads/<file> path without a bucket is refused with 404 and no URL, so the local FS is never exposed
+    assert(r.status === 404, "legacy image -> API refuses /uploads/... (404) and does NOT expose local filesystem statically", r.data);
+    assert(!r.data?.url, "legacy image path is not turned into any URL (protects local FS)");
 
     // Test passing directory traversal in checkinId
     r = await callApiGet(`/files/checkins/..%2F..%2Fetc%2Fpasswd/url`, tokenA);
@@ -232,7 +229,7 @@ async function runTest() {
     if (orgA) await prisma.organization.deleteMany({ where: { id: orgA.id } }).catch(()=>{});
     if (orgB) await prisma.organization.deleteMany({ where: { id: orgB.id } }).catch(()=>{});
     await prisma.$disconnect();
-    serverProcess.kill();
+    stopServer();
     if (testsFailed > 0) {
       process.exit(1);
     } else {

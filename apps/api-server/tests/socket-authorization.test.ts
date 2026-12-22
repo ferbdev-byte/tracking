@@ -72,11 +72,12 @@ const waitForEvent = (socket: ClientSocket, event: string, timeout = 1000): Prom
       const roleEmployeeA = await prisma.role.create({ data: { name: 'EMPLOYEE', organizationId: orgA.id } });
       const roleAdminB = await prisma.role.create({ data: { name: 'ADMIN', organizationId: orgB.id } });
 
-      adminA = await prisma.user.create({ data: { username: `adminA_${ts}`, password: 'x', organizationId: orgA.id, roleId: roleAdminA.id } });
-      managerA = await prisma.user.create({ data: { username: `managerA_${ts}`, password: 'x', organizationId: orgA.id, roleId: roleManagerA.id } });
-      employeeA1 = await prisma.user.create({ data: { username: `empA1_${ts}`, password: 'x', organizationId: orgA.id, roleId: roleEmployeeA.id, departmentId: deptA1.id, teamId: teamA1.id } });
-      employeeA2 = await prisma.user.create({ data: { username: `empA2_${ts}`, password: 'x', organizationId: orgA.id, roleId: roleEmployeeA.id, departmentId: deptA2.id } });
-      adminB = await prisma.user.create({ data: { username: `adminB_${ts}`, password: 'x', organizationId: orgB.id, roleId: roleAdminB.id } });
+      // Role code comes from User.role, not the RBAC name (0e6a4697 "Mã vai trò lấy từ User.role, không lấy tên vai RBAC"), so set it with roleId.
+      adminA = await prisma.user.create({ data: { username: `adminA_${ts}`, password: 'x', organizationId: orgA.id, role: 'ADMIN', roleId: roleAdminA.id } });
+      managerA = await prisma.user.create({ data: { username: `managerA_${ts}`, password: 'x', organizationId: orgA.id, role: 'MANAGER', roleId: roleManagerA.id } });
+      employeeA1 = await prisma.user.create({ data: { username: `empA1_${ts}`, password: 'x', organizationId: orgA.id, role: 'EMPLOYEE', roleId: roleEmployeeA.id, departmentId: deptA1.id, teamId: teamA1.id } });
+      employeeA2 = await prisma.user.create({ data: { username: `empA2_${ts}`, password: 'x', organizationId: orgA.id, role: 'EMPLOYEE', roleId: roleEmployeeA.id, departmentId: deptA2.id } });
+      adminB = await prisma.user.create({ data: { username: `adminB_${ts}`, password: 'x', organizationId: orgB.id, role: 'ADMIN', roleId: roleAdminB.id } });
 
       await prisma.managerAssignment.create({
         data: { userId: managerA.id, organizationId: orgA.id, departmentId: deptA1.id }

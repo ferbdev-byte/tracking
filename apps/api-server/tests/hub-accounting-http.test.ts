@@ -93,7 +93,8 @@ async function main() {
   const tasks = async (who: string) => (await fetch(base() + '/accounting/tasks', { headers: { authorization: `Bearer ${tokens[who]}` } })).json();
 
   const PARTY = `Khach-bi-mat-${tag}`;
-  const entry = (over: any) => db.accountingEntry.create({ data: { id: randomUUID(), organizationId: org.id, createdBy: acct1.id, kind: 'EXPENSE', title: `Phieu-${tag}`, party: PARTY, category: 'Khác', amount: BigInt(987_654_321), date: new Date(day(0)), status: 'APPROVED', ...over } });
+  // B116 e7708d4b: a "Xin chi" above 5.000.000 waits for the owner only (not in an accountant's REVIEW); keep under the limit, still a distinctive amount for the leak check.
+  const entry = (over: any) => db.accountingEntry.create({ data: { id: randomUUID(), organizationId: org.id, createdBy: acct1.id, kind: 'EXPENSE', title: `Phieu-${tag}`, party: PARTY, category: 'Khác', amount: BigInt(4_987_651), date: new Date(day(0)), status: 'APPROVED', ...over } });
   await entry({ status: 'SUBMITTED', createdBy: acct1.id });
   await entry({ status: 'SUBMITTED', createdBy: acct2.id });
   await entry({ status: 'REJECTED', createdBy: acct2.id });
@@ -151,7 +152,7 @@ async function main() {
     assert.equal(total(r.json, 'DEBT_DUE'), 1);
     assert.equal(total(r.json, 'PAYMENT'), 1);
     for (const id of ['RETURNED', 'DRAFT', 'PAYROLL_ADJUSTMENT_WAITING']) assert.equal(total(r.json, id), undefined, `${id} only means something to one person`);
-    for (const secret of [PARTY, `Phieu-${tag}`, '987654321', `Ly-do-${tag}`, `Nguoi-`, tag, org.id, unpaid.id]) assert.ok(!r.text.includes(secret), `the answer must not carry "${secret}"`);
+    for (const secret of [PARTY, `Phieu-${tag}`, '4987651', `Ly-do-${tag}`, `Nguoi-`, tag, org.id, unpaid.id]) assert.ok(!r.text.includes(secret), `the answer must not carry "${secret}"`);
     answer = r.json;
   });
 

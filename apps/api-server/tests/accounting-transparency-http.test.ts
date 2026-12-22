@@ -110,12 +110,13 @@ async function main() {
   assert.equal((await fetch(root() + `/accounting/entries/${fuel}/documents`, { method: 'POST', headers: { authorization: `Bearer ${tKT}` }, body: f1 })).status, 201);
   await cash(fuel, '1250000');
   // 2. treatment fee: the invoice from the document store, paid by transfer, matched to the statement
-  const fee = await record('EXPENSE', 'Phí xử lý', '60000000', { missingDocumentReason: LATER });
+  // B116 e7708d4b: accountant entries above 5.000.000 need owner approval; keep under the limit here (outTotal below follows).
+  const fee = await record('EXPENSE', 'Phí xử lý', '4600000', { missingDocumentReason: LATER });
   assert.equal((await call(tKT, 'POST', `/accounting/entries/${fee}/contract`, { version: await version(fee), contractId })).status, 200);
   const inv = new FormData(); inv.append('kind', 'INVOICE'); inv.append('file', new Blob([Buffer.concat([Buffer.from('%PDF-1.7\n'), randomBytes(200)])]), 'hoa-don.pdf');
   const invoice = await (await fetch(root() + '/accounting/files', { method: 'POST', headers: { authorization: `Bearer ${tKT}` }, body: inv })).json();
   assert.equal((await call(tKT, 'POST', `/accounting/files/${invoice.id}/link`, { entryId: fee, version: await version(fee) })).status, 200);
-  await transfer(fee, 60000000, 'OUT', true);
+  await transfer(fee, 4600000, 'OUT', true);
   // 3. the xã pays part of the receivable by transfer, not matched yet; no paper (not required for money coming in)
   const recv = await record('RECEIVABLE', 'Xã trả đợt 1', '89556000', { dueDate: today() });
   await transfer(recv, 50000000, 'IN', false);
@@ -144,7 +145,7 @@ async function main() {
     assert.deepEqual([by[debt].document, by[debt].bank, by[debt].issues], ['REASON', 'NOT_PAID', ['NO_DOCUMENT', 'NO_INVOICE', 'NOT_PAID']]);
     const s = r.json.summary;
     assert.deepEqual([s.records, s.inTotal, s.outTotal, s.withDocument, s.withInvoice, s.bankRecords, s.bankMatched],
-      [4, '89556000', '65250000', 2, 1, 2, 1]);
+      [4, '89556000', '9850000', 2, 1, 2, 1]);
     assert.deepEqual(s.issues, { NO_DOCUMENT: 1, NO_INVOICE: 3, BANK_UNMATCHED: 1, NOT_PAID: 1 });
     assert.equal(await db.auditLog.count({ where: { organizationId: orgA } }), before, 'reading writes nothing');
   });

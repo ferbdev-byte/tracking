@@ -167,13 +167,14 @@ async function main() {
   });
 
   await test('8. Partial payment of a supplier debt by bank: each part on the account, the rest still open', async () => {
-    const debt = await posted('one', 'PAYABLE', '10000000', { dueDate: day(10) });
-    assert.equal((await pay('one', debt, { amount: '4000000' })).status, 200);
+    // B116 e7708d4b: accountant entries above 5.000.000 need owner approval; keep the debt at the limit here.
+    const debt = await posted('one', 'PAYABLE', '5000000', { dueDate: day(10) });
+    assert.equal((await pay('one', debt, { amount: '2000000' })).status, 200);
     let row = (await api('ac_one', 'GET', `/entries/${debt}`)).json;
     const remaining = row?.entry?.remaining ?? row?.data?.remaining;
-    assert.equal(remaining, '6000000', JSON.stringify(row?.entry ?? row).slice(0, 200));
-    assert.equal((await pay('one', debt, { amount: '6000000' })).status, 200);
-    assert.deepEqual((await movements(debt)).map((x) => [x.amount, x.accountId]), [['4000000', oneAcc], ['6000000', oneAcc]]);
+    assert.equal(remaining, '3000000', JSON.stringify(row?.entry ?? row).slice(0, 200));
+    assert.equal((await pay('one', debt, { amount: '3000000' })).status, 200);
+    assert.deepEqual((await movements(debt)).map((x) => [x.amount, x.accountId]), [['2000000', oneAcc], ['3000000', oneAcc]]);
   });
 
   await test('9. Settling an advance with receipts needs no account and moves no money, even where a bank payment would be refused', async () => {

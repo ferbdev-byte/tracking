@@ -3,7 +3,7 @@ import { assertTestDbStillActive } from './helpers/requireTestDb';
 import { PrismaClient } from '@prisma/client';
 import axios from 'axios';
 import jwt from 'jsonwebtoken';
-import { spawn } from 'child_process';
+import { startApiServer, shiftPlanAt } from './helpers/apiServer';
 
 const prisma = new PrismaClient();
 const API_URL = 'http://127.0.0.1:4000/api/v1';
@@ -11,11 +11,7 @@ const JWT_SECRET = process.env.JWT_SECRET || 'fallback_secret';
 
 async function runRegression() {
   console.log("Starting GAP-007 runRegression...");
-  const serverProcess = spawn('npx', ['ts-node', 'src/index.ts'], { cwd: process.cwd(), shell: true });
-  serverProcess.stdout.on('data', (d) => console.log(d.toString()));
-  serverProcess.stderr.on('data', (d) => console.error(d.toString()));
-  
-  await new Promise(r => setTimeout(r, 5000)); // wait for server
+  const stopServer = await startApiServer(); // wait for /health, not a fixed sleep
   console.log("Server wait finished.");
   const postfix = Date.now().toString();
   let orgAId, orgBId;
@@ -80,7 +76,9 @@ async function runRegression() {
 
     console.log("--- TEST SCENARIOS ---");
     // Create attendance for emp1
-    await prisma.attendance.create({ data: { userId: emp1.id, organizationId: orgA.id, startTime: new Date(Date.now() - 1000 * 60), startLatitude: 10, startLongitude: 105 } });
+    // B116 5814cc2b: check-ins only inside the shift's hours; a plan at the start time keeps "now" inside them
+    const startEmp1 = new Date(Date.now() - 1000 * 60);
+    await prisma.attendance.create({ data: { userId: emp1.id, organizationId: orgA.id, startTime: startEmp1, startLatitude: 10, startLongitude: 105, shiftPlan: shiftPlanAt(startEmp1) } });
     // No attendance for emp2
 
     // A. Single valid check-in -> ALLOW
@@ -125,12 +123,15 @@ async function runRegression() {
     // We create attendance for emp2, but not for empB.
     // Self check-in for emp1 (active attendance)
     // Create attendance for empB
-    await prisma.attendance.create({ data: { userId: empB.id, organizationId: orgB.id, startTime: new Date(Date.now() - 1000 * 60), startLatitude: 10, startLongitude: 105 } });
-    
+    const startEmpB = new Date(Date.now() - 1000 * 60);
+    await prisma.attendance.create({ data: { userId: empB.id, organizationId: orgB.id, startTime: startEmpB, startLatitude: 10, startLongitude: 105, shiftPlan: shiftPlanAt(startEmpB) } });
+
     // Now empB checks in, but without an active shift at the time of checkin?
     // Let's do: empB tries to check-in in the future where shift is not active
+    // f5c6f2c6: a point outside the fixed day is dropped with 201 (count 0), so use yesterday 10:00 VN: working hours, no shift running.
+    const yesterdayTen = Math.floor((Date.now() + 25200000) / 86400000) * 86400000 - 25200000 - 86400000 + 10 * 3600000;
     r = await callApi('POST', '/checkins/batch', tkEmpB, { checkins: [
-      { eventId: `chk_F1_${postfix}`, userId: empB.id, latitude: 10, longitude: 105, deviceTime: new Date(Date.now() - 1000 * 60 * 60 * 24).toISOString() }
+      { eventId: `chk_F1_${postfix}`, userId: empB.id, latitude: 10, longitude: 105, deviceTime: new Date(yesterdayTen).toISOString() }
     ] });
     assertStatus(r, 403, "F. Check-in without active shift time -> DENY (403)");
     
@@ -148,10 +149,10 @@ async function runRegression() {
     if (orgBId) await prisma.organization.deleteMany({ where: { id: orgBId } }).catch(()=>{});
     await prisma.$disconnect();
     if (testsFailed > 0) {
-      serverProcess.kill();
+      stopServer();
       process.exit(1);
     } else {
-      serverProcess.kill();
+      stopServer();
       process.exit(0);
     }
   }

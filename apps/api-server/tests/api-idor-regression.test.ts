@@ -3,7 +3,7 @@ import { assertTestDbStillActive } from './helpers/requireTestDb';
 import { PrismaClient } from '@prisma/client';
 import axios from 'axios';
 import jwt from 'jsonwebtoken';
-import { spawn } from 'child_process';
+import { startApiServer, shiftPlanAt } from './helpers/apiServer';
 
 const prisma = new PrismaClient();
 const API_URL = 'http://127.0.0.1:4000/api/v1';
@@ -11,11 +11,7 @@ const JWT_SECRET = process.env.JWT_SECRET || 'fallback_secret';
 
 async function runRegression() {
   console.log("Starting runRegression...");
-  const serverProcess = spawn('npx', ['ts-node', 'src/index.ts'], { cwd: process.cwd(), shell: true });
-  serverProcess.stdout.on('data', (d) => console.log(d.toString()));
-  serverProcess.stderr.on('data', (d) => console.error(d.toString()));
-  
-  await new Promise(r => setTimeout(r, 5000)); // wait for server
+  const stopServer = await startApiServer(); // wait for /health, not a fixed sleep
   console.log("Server wait finished.");
   const postfix = Date.now().toString();
   let orgAId, orgBId;
@@ -122,7 +118,9 @@ async function runRegression() {
 
     console.log("--- B. EMPLOYEE SECURITY ---");
     // Mock Active shift to allow checkin
-    const activeAtt = await prisma.attendance.create({ data: { userId: emp1.id, organizationId: orgA.id, startTime: new Date(Date.now() - 1000 * 60), startLatitude: 10, startLongitude: 105 } });
+    // B116 5814cc2b: tracking only inside the shift's hours; a plan at the start time keeps "now" inside them
+    const activeStart = new Date(Date.now() - 1000 * 60);
+    const activeAtt = await prisma.attendance.create({ data: { userId: emp1.id, organizationId: orgA.id, startTime: activeStart, startLatitude: 10, startLongitude: 105, shiftPlan: shiftPlanAt(activeStart) } });
     
     // Self -> ALLOW
     let r = await callApi('POST', '/checkins/batch', tkEmp1, { checkins: [{ eventId: `chk123_${postfix}`, userId: emp1.id, latitude: 10, longitude: 105, deviceTime: new Date().toISOString() }] });
@@ -180,7 +178,7 @@ async function runRegression() {
     assertStatus(r, 403, "Attendance Start fake userId -> DENY");
     
     r = await callApi('POST', '/attendance/start', tkEmp1, { eventId: `att124_${postfix}`, userId: emp1.id, latitude: 10, longitude: 105, deviceTime: new Date().toISOString() });
-    assertStatus(r, 201, "Attendance Start self -> ALLOW");
+    assertStatus(r, 200, "Attendance Start self -> ALLOW"); // 30586b63: emp1 already has an open shift (activeAtt), start returns it with 200
 
     // Verify OrganizationID of Checkins and Attendance
     const chk = await prisma.checkin.findFirst({ where: { userId: emp1.id } });
@@ -188,10 +186,10 @@ async function runRegression() {
     const att = await prisma.attendance.findFirst({ where: { userId: emp1.id } });
     assert(att?.organizationId === orgA.id, "Attendance has correct Organization ID (AuthContext driven)");
 
-    // Data Retention
-    r = await callApi('DELETE', '/admin/data/retention?days=30', tkEmp1);
+    // Data Retention (88215ce6: data is kept at least 90 days, days < 90 is a 400)
+    r = await callApi('DELETE', '/admin/data/retention?days=90', tkEmp1);
     assertStatus(r, 403, "Employee cannot delete data retention -> DENY");
-    r = await callApi('DELETE', '/admin/data/retention?days=30', tkAdmin);
+    r = await callApi('DELETE', '/admin/data/retention?days=90', tkAdmin);
     assertStatus(r, 200, "Admin can delete data retention -> ALLOW");
     // Verify it didn't delete Org B (we didn't insert Org B data here, but the code was verified in review)
 
@@ -204,10 +202,10 @@ async function runRegression() {
     await prisma.permission.deleteMany({ where: { action: { endsWith: postfix } } }).catch(() => {});
     await prisma.$disconnect();
     if (testsFailed > 0) {
-      serverProcess.kill();
+      stopServer();
       process.exit(1);
     } else {
-      serverProcess.kill();
+      stopServer();
       process.exit(0);
     }
   }

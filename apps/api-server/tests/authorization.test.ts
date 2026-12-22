@@ -111,7 +111,13 @@ async function runTests() {
   } finally {
     console.log("\nCleaning up test data...");
     
-    // Cleanup by deleting orgs will cascade delete most things, except permissions might need explicit delete
+    // Org FKs are RESTRICT, not cascade (Department since 20260927000000_init_rbac, User/Checkin since 20260927000002_org_not_null), so delete children first.
+    const orgIds = [orgAId, orgBId].filter((id): id is string => !!id);
+    await prisma.checkin.deleteMany({ where: { organizationId: { in: orgIds } } });
+    await prisma.user.deleteMany({ where: { organizationId: { in: orgIds } } });
+    await prisma.team.deleteMany({ where: { organizationId: { in: orgIds } } });
+    await prisma.department.deleteMany({ where: { organizationId: { in: orgIds } } });
+    await prisma.role.deleteMany({ where: { organizationId: { in: orgIds } } });
     if (orgAId) {
       await prisma.organization.deleteMany({ where: { id: orgAId } });
     }

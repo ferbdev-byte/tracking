@@ -3,7 +3,7 @@ import { assertTestDbStillActive } from './helpers/requireTestDb';
 import { PrismaClient } from '@prisma/client';
 import axios from 'axios';
 import jwt from 'jsonwebtoken';
-import { spawn } from 'child_process';
+import { startApiServer } from './helpers/apiServer';
 
 const prisma = new PrismaClient();
 const API_URL = 'http://127.0.0.1:4000/api/v1';
@@ -11,11 +11,7 @@ const JWT_SECRET = process.env.JWT_SECRET || 'fallback_secret';
 
 async function runTest() {
   console.log("Starting runTest GAP-001...");
-  const serverProcess = spawn('npx', ['ts-node', 'src/index.ts'], { cwd: process.cwd(), shell: true });
-  serverProcess.stdout.on('data', d => console.log(d.toString()));
-  serverProcess.stderr.on('data', d => console.error(d.toString()));
-  
-  await new Promise(r => setTimeout(r, 4000)); // wait for server
+  const stopServer = await startApiServer(); // wait for /health, not a fixed sleep
   const postfix = Date.now().toString();
   let testsFailed = 0;
   let orgA: any, orgB: any, userA: any, userB: any;
@@ -113,7 +109,7 @@ async function runTest() {
     if (orgA) await prisma.organization.deleteMany({ where: { id: orgA.id } }).catch(()=>{});
     if (orgB) await prisma.organization.deleteMany({ where: { id: orgB.id } }).catch(()=>{});
     await prisma.$disconnect();
-    serverProcess.kill();
+    stopServer();
     if (testsFailed > 0) {
       process.exit(1);
     } else {

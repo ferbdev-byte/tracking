@@ -270,7 +270,7 @@ async function main() {
     assert.equal(row.state, 'MACHINE'); assert.equal(row.suggestion.party.id, benA); assert.equal(row.suggestion.category, 'Mua hàng');
   });
 
-  await test('Người giữ KHÔNG được: tài khoản Lê Thanh Duy, khoản riêng, nhập sao kê, ghép, danh sách việc ngân hàng, số dư, giao tài khoản', async () => {
+  await test('Người giữ KHÔNG được: tài khoản Lê Thanh Duy, khoản riêng, danh sách việc ngân hàng, số dư, giao tài khoản', async () => {
     const duyLine = (await line(duyOut.reference_number)).id;
     assert.equal((await acc('acct', 'POST', `/bank/${duyLine}/confirm`, { id: randomUUID(), classification: 'INTERNAL_TRANSFER' })).status, 403);
     assert.equal((await acc('acct', 'POST', '/bank/classify', { ids: [duyLine], classification: 'INTERNAL_TRANSFER' })).status, 403);
@@ -279,7 +279,11 @@ async function main() {
     const own = (await line(t.reference_number)).id;
     assert.equal((await acc('acct', 'POST', `/bank/${own}/confirm`, { id: randomUUID(), classification: 'PERSONAL' })).json.code, 'PERSONAL_OWNER_ONLY');
     assert.equal((await acc('acct', 'POST', '/bank/classify', { ids: [own], classification: 'PERSONAL', confirmPersonal: true })).json.code, 'PERSONAL_OWNER_ONLY');
-    for (const [m, p] of [['POST', '/bank/import'], ['POST', `/bank/${own}/match`], ['GET', '/bank/worklist'], ['GET', '/bank/sure-matches'], ['GET', '/cashbook']] as const)
+    // B116 123776b0: the keeper may now import and match on the account they keep (KEEPER_ROUTES): an empty import passes the gate and is refused as bad input;
+    // matching this unclassified line on a PERSONAL-holder account is still refused, by the privacy lock (04a00dcd), not the owner-only gate.
+    const imp = await acc('acct', 'POST', '/bank/import', {}); assert.equal(imp.status, 400, JSON.stringify(imp.json)); assert.equal(imp.json.code, 'ACCOUNT_REQUIRED');
+    const mat = await acc('acct', 'POST', `/bank/${own}/match`, {}); assert.equal(mat.status, 403, JSON.stringify(mat.json)); assert.equal(mat.json.code, 'PRIVATE_LINE_OWNER_ONLY');
+    for (const [m, p] of [['GET', '/bank/worklist'], ['GET', '/bank/sure-matches'], ['GET', '/cashbook']] as const)
       assert.equal((await acc('acct', m, p, m === 'POST' ? {} : undefined)).status, 403, `${m} ${p}`);
     assert.equal((await acc('acct', 'POST', `/accounts/${keToan.id}/keeper`, { userId: null, version: 1 })).status, 403);
   });

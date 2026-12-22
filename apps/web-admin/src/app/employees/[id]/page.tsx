@@ -37,6 +37,7 @@ const MapLibreRoute = dynamic(() => import('../../../components/map/MapLibreRout
 });
 
 import { calculateGpsDistance } from '../../../lib/distance';
+import { accountDisplayName } from '../../../lib/accountName';
 import { getDepartments, getTeams, Department, Team } from '../../../lib/organizationApi';
 import { ASSIGNABLE_ROLE_OPTIONS, assignableRoleValue, roleHint } from '../../../components/calm/org/accountsLogic';
 
@@ -370,8 +371,9 @@ export default function EmployeeDetailPage() {
 
   const today = getTodayDateStringGMT7();
   const yesterday = addDaysToDateString(today, -1);
-  const displayName = employeeInfo?.name || (employeeId.substring(0, 8) + '...');
-  const initials = (employeeInfo?.name ? employeeInfo.name.substring(0, 2) : employeeId.substring(0, 2)).toUpperCase();
+  const knownName = accountDisplayName(employeeInfo);
+  const displayName = knownName || (employeeId.substring(0, 8) + '...');
+  const initials = (knownName ? knownName.substring(0, 2) : employeeId.substring(0, 2)).toUpperCase();
   const avatarSrc = employeeInfo?.avatarUrl
     ? (employeeInfo.avatarUrl.startsWith('http') ? employeeInfo.avatarUrl : `${API_URL}${employeeInfo.avatarUrl}`)
     : null;

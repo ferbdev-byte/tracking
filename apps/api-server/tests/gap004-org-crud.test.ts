@@ -3,32 +3,13 @@ import { assertTestDbStillActive } from './helpers/requireTestDb';
 import { PrismaClient } from '@prisma/client';
 import axios from 'axios';
 import jwt from 'jsonwebtoken';
-import { spawn, ChildProcess } from 'child_process';
+import { startApiServer } from './helpers/apiServer';
 
 const prisma = new PrismaClient();
 const API_URL = 'http://127.0.0.1:4000/api/v1';
 const JWT_SECRET = process.env.JWT_SECRET || 'fallback_secret';
 
-let spawnedServer: ChildProcess | null = null;
-
-async function ensureServerRunning() {
-  try {
-    await axios.get('http://127.0.0.1:4000/health', { timeout: 1000 });
-    return;
-  } catch (e) {
-    console.log("Starting API server for org-crud tests...");
-    spawnedServer = spawn('npx', ['ts-node', 'src/index.ts'], { cwd: process.cwd(), shell: true, stdio: 'ignore' });
-    for (let i = 0; i < 30; i++) {
-      await new Promise(r => setTimeout(r, 500));
-      try {
-        await axios.get('http://127.0.0.1:4000/health', { timeout: 500 });
-        console.log("API Server ready on port 4000.");
-        return;
-      } catch (err) {}
-    }
-    throw new Error('Failed to start API server for testing');
-  }
-}
+let stopServer = () => {};
 
 async function runOrgCrudTests() {
   const postfix = Date.now().toString();
@@ -55,7 +36,7 @@ async function runOrgCrudTests() {
   };
 
   try {
-    await ensureServerRunning();
+    stopServer = await startApiServer(); // reuses a running API, else starts one and waits for /health (90 s)
 
     console.log("Setting up Orgs...");
     assertTestDbStillActive();
@@ -140,20 +121,16 @@ async function runOrgCrudTests() {
 
     // Cleanup
     await prisma.rolePermission.deleteMany({ where: { roleId: { in: [roleAdminA.id, roleAdminB.id] }, permissionId: permSysManage.id } });
-    await prisma.user.deleteMany({ where: { id: { in: [adminA.id, adminB.id, empA.id] } } });
-    await prisma.role.deleteMany({ where: { id: { in: [roleAdminA.id, roleAdminB.id, roleEmpA.id] } } });
-    await prisma.organization.deleteMany({ where: { id: { in: [orgA.id, orgB.id] } } });
+    // AuditLog rows are kept (FK RESTRICT on actor and organization, 20260927000000_init_rbac): leave users/roles/orgs they still reference
+    await prisma.user.deleteMany({ where: { id: { in: [adminA.id, adminB.id, empA.id] }, auditLogs: { none: {} } } });
+    await prisma.role.deleteMany({ where: { id: { in: [roleAdminA.id, roleAdminB.id, roleEmpA.id] }, users: { none: {} } } });
+    await prisma.organization.deleteMany({ where: { id: { in: [orgA.id, orgB.id] }, users: { none: {} }, auditLogs: { none: {} } } });
     
   } catch (error: any) {
     console.error("Test execution failed:", error);
     testsFailed++;
   } finally {
-    if (spawnedServer && spawnedServer.pid) {
-      try {
-        const { execSync } = require('child_process');
-        execSync(`taskkill /pid ${spawnedServer.pid} /T /F`, { stdio: 'ignore' });
-      } catch (e) {}
-    }
+    stopServer();
     await prisma.$disconnect();
     if (testsFailed > 0) {
       console.error(`\n❌ gap004-org-crud.test.ts: ${testsFailed} tests failed.`);
