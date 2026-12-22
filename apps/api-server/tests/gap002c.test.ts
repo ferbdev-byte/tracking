@@ -3,6 +3,7 @@ import { assertTestDbStillActive } from './helpers/requireTestDb';
 import { PrismaClient } from '@prisma/client';
 import axios from 'axios';
 import { io } from 'socket.io-client';
+import { shiftPlanAt } from './helpers/apiServer';
 
 const prisma = new PrismaClient();
 const API_URL = 'http://127.0.0.1:4000/api/v1';
@@ -56,25 +57,25 @@ async function runTest() {
 
     const dept = await prisma.department.create({ data: { name: 'Dept A', organizationId: orgA.id } });
     
-    // Seed Users
+    // Seed Users (0e6a4697: the role code comes from User.role, not the RBAC role name, so set both)
     const adminA = await prisma.user.create({
-      data: { username: `adminA_${postfix}`, password: 'password123', roleId: roleAdminA.id, organizationId: orgA.id }
+      data: { username: `adminA_${postfix}`, password: 'password123', roleId: roleAdminA.id, role: 'ADMIN', organizationId: orgA.id }
     });
     
     // Assign manager scope
     const managerAInScope = await prisma.user.create({
-      data: { username: `mgrA_in_${postfix}`, password: 'password123', roleId: roleManagerA.id, organizationId: orgA.id, departmentId: dept.id }
+      data: { username: `mgrA_in_${postfix}`, password: 'password123', roleId: roleManagerA.id, role: 'MANAGER', organizationId: orgA.id, departmentId: dept.id }
     });
     await prisma.managerAssignment.create({ data: { userId: managerAInScope.id, departmentId: dept.id, organizationId: orgA.id } });
     
     const managerAOutScope = await prisma.user.create({
-      data: { username: `mgrA_out_${postfix}`, password: 'password123', roleId: roleManagerA.id, organizationId: orgA.id }
+      data: { username: `mgrA_out_${postfix}`, password: 'password123', roleId: roleManagerA.id, role: 'MANAGER', organizationId: orgA.id }
     });
     const userA = await prisma.user.create({
       data: { username: `userA_${postfix}`, password: 'password123', roleId: roleUserA.id, organizationId: orgA.id, departmentId: dept.id }
     });
     const adminB = await prisma.user.create({
-      data: { username: `adminB_${postfix}`, password: 'password123', roleId: roleAdminB.id, organizationId: orgB.id }
+      data: { username: `adminB_${postfix}`, password: 'password123', roleId: roleAdminB.id, role: 'ADMIN', organizationId: orgB.id }
     });
 
     // Seed Checkins
@@ -205,8 +206,10 @@ async function runTest() {
 
       socketA.on('connect', async () => {
         socketB.on('connect', async () => {
+           // B116 5814cc2b: check-ins only inside the shift's hours; a plan at the start time keeps "now" inside them
+           const socketShiftStart = new Date();
            await prisma.attendance.create({
-             data: { userId: userA.id, organizationId: orgA.id, startTime: new Date(), startLatitude: 10, startLongitude: 106, startAccuracy: 5 }
+             data: { userId: userA.id, organizationId: orgA.id, startTime: socketShiftStart, startLatitude: 10, startLongitude: 106, startAccuracy: 5, shiftPlan: shiftPlanAt(socketShiftStart) }
            });
            const userToken = await login(userA, 'EMPLOYEE');
            

@@ -3,7 +3,7 @@ import { assertTestDbStillActive } from './helpers/requireTestDb';
 import { PrismaClient } from '@prisma/client';
 import axios from 'axios';
 import jwt from 'jsonwebtoken';
-import { spawn } from 'child_process';
+import { startApiServer, shiftPlanAt } from './helpers/apiServer';
 import * as fs from 'fs';
 import * as path from 'path';
 
@@ -14,16 +14,7 @@ const JWT_SECRET = process.env.JWT_SECRET || 'fallback_secret';
 async function runTest() {
   console.log("Starting runTest GAP-002-B Idempotency & Security...");
   
-  const serverProcess = spawn('npx', ['ts-node', 'src/index.ts'], { 
-    cwd: process.cwd(), 
-    shell: true,
-    env: { ...process.env, TEST_MODE_MOCK_STORAGE: 'true' }
-  });
-  
-  serverProcess.stdout.on('data', d => console.log(d.toString()));
-  serverProcess.stderr.on('data', d => console.error(d.toString()));
-  
-  await new Promise(r => setTimeout(r, 4000));
+  const stopServer = await startApiServer({ ...process.env, TEST_MODE_MOCK_STORAGE: 'true' });
   
   const postfix = Date.now().toString();
   let testsFailed = 0;
@@ -57,13 +48,15 @@ async function runTest() {
       }
     });
 
+    const startA = new Date(Date.now() - 3600000);
     const attendanceA = await prisma.attendance.create({
       data: {
         userId: userA.id,
         organizationId: orgA.id,
-        startTime: new Date(Date.now() - 3600000),
+        startTime: startA,
         startLatitude: 0,
-        startLongitude: 0
+        startLongitude: 0,
+        shiftPlan: shiftPlanAt(startA) // B116 5814cc2b: check-ins only inside the shift's hours; a plan at the start time keeps "now" inside them
       }
     });
 
@@ -121,7 +114,7 @@ async function runTest() {
 
     if (orgA) await prisma.organization.deleteMany({ where: { id: orgA.id } }).catch(()=>{});
     await prisma.$disconnect();
-    serverProcess.kill();
+    stopServer();
     if (testsFailed > 0) {
       process.exit(1);
     } else {
