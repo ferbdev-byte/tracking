@@ -45,6 +45,10 @@ assert.throws(() => plugin.patchLocationService('changed upstream'), /service re
 const pluginSource = fs.readFileSync(path.join(__dirname, '../plugins/withGpsPrivacyDeadline.js'), 'utf8');
 assert.match(pluginSource, /\['taskConsumers\/LocationTaskConsumer\.kt', patchLocationRestore\], \['taskConsumers\/LocationTaskConsumer\.kt', patchLocationClock\], \['services\/LocationTaskService\.kt', patchLocationService\]/);
 
+// Expo 57 links expo-location as a prebuilt AAR (local-maven-repo) unless told otherwise; then none of the source patches
+// above (nor the privacy deadline) reach the APK. Found by B192d: the built dex had the stock strings only.
+assert.deepEqual(require('../package.json').expo?.autolinking?.android?.buildFromSource, ['expo-location']);
+
 // 12a: exact alarms for the 13:00 reminder (expo-notifications uses setExactAndAllowWhileIdle when canScheduleExactAlarms()).
 const config = require('../app.config.js')({ config: {} });
 assert.ok(config.android.permissions.includes('SCHEDULE_EXACT_ALARM'), 'Android 12–13');
