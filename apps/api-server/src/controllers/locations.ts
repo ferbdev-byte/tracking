@@ -3,7 +3,7 @@ import { prisma } from '../db';
 import { LocationPayload } from '@tracking/shared-types';
 import { socketService } from '../services/SocketService';
 import { AuthorizedRequest } from '../middleware/authorization';
-import { locationBatchSchema } from '../utils/validation';
+import { locationBatchSchema, locationItemSchema } from '../utils/validation';
 import { isPointInGeofence } from '../utils/geo';
 import { geofenceAlertsOn } from '../utils/orgSettings';
 import { hoursPolicy } from '../utils/shiftPrivacy';
@@ -19,14 +19,24 @@ export const processLocationBatch = async (req: AuthorizedRequest, res: Response
 
   // 1. Zod Validation & Batch Limit Check
   const validationResult = locationBatchSchema.safeParse(req.body);
+  let locations = validationResult.success ? validationResult.data.locations : [];
+  const rejectedEventIds: string[] = [];
   if (!validationResult.success) {
-    return res.status(400).json({
-      error: 'Invalid input data',
-      details: validationResult.error.errors
-    });
+    // The phone quarantines every point of a batch answered with 400, so one bad point (phone clock wrong, negative
+    // speed) must not sink the good ones sent with it: keep the valid points, drop and name the others.
+    const raw: any[] = Array.isArray(req.body?.locations) && req.body.locations.length <= 100 ? req.body.locations : [];
+    const parsed = raw.map(item => locationItemSchema.safeParse(item));
+    locations = parsed.flatMap(item => (item.success ? [item.data] : []));
+    if (locations.length === 0) {
+      return res.status(400).json({
+        error: 'Invalid input data',
+        details: validationResult.error.errors
+      });
+    }
+    raw.forEach((item, i) => { if (!parsed[i].success && typeof item?.eventId === 'string') rejectedEventIds.push(item.eventId); });
+    const reasons = [...new Set(validationResult.error.errors.map(e => e.message))].join('; ');
+    console.warn(`[Location] Dropped ${raw.length - locations.length} invalid point(s) of ${raw.length} for user ${authUser.id}: ${reasons}`);
   }
-
-  const { locations } = validationResult.data;
 
   const hasMismatch = locations.some(loc => loc.userId !== authUser.id);
   if (hasMismatch) {
@@ -69,7 +79,7 @@ export const processLocationBatch = async (req: AuthorizedRequest, res: Response
     const now = new Date();
     await Promise.all(relevantAttendances.filter(att => att.endTime === null).map(att => closeExpiredShift(att, now)));
 
-    const intentionallySkippedEventIds: string[] = [];
+    const intentionallySkippedEventIds: string[] = [...rejectedEventIds]; // acknowledged: the phone must not resend them
     const validLocations: typeof locations = [];
     let retryablePointsCount = 0;
 
@@ -121,6 +131,7 @@ export const processLocationBatch = async (req: AuthorizedRequest, res: Response
           message: 'No active attendance shift found for user',
           retryable: true,
           acceptedEventIds: intentionallySkippedEventIds,
+          rejectedEventIds,
         });
       }
 
@@ -129,6 +140,7 @@ export const processLocationBatch = async (req: AuthorizedRequest, res: Response
         success: true,
         count: 0,
         acceptedEventIds: intentionallySkippedEventIds,
+        rejectedEventIds,
       });
     }
 
@@ -221,6 +233,7 @@ export const processLocationBatch = async (req: AuthorizedRequest, res: Response
       success: true,
       count: data.length,
       acceptedEventIds: [...data.map((d) => d.eventId).filter(Boolean), ...intentionallySkippedEventIds],
+      rejectedEventIds,
     });
   } catch (error) {
     console.error('Error processing location batch:', error);

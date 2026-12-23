@@ -9,6 +9,7 @@ let startFailStatus = 500;
 
 let shouldReturn409ForBatch = false;
 let batch409AcceptedEventIds: string[] = [];
+let batchNetworkDown = false; // B192 kb06: no response at all, like a phone with wifi and 4G off
 
 // tsx (esbuild) makes a module's exports read-only getters, so the queues below are writable copies served to SyncService by name.
 const writable: Record<string, any> = {};
@@ -95,6 +96,11 @@ Module.prototype.require = function(id: string) {
           return { status: 201, data: { success: true } };
         }
         if (url.includes('/api/v1/location/batch')) {
+          if (batchNetworkDown) {
+            const err: any = new Error('Network Error');
+            err.code = 'ERR_NETWORK';
+            throw err;
+          }
           if (shouldReturn409ForBatch) {
             const err: any = new Error('Request failed with status code 409');
             err.response = {
@@ -713,6 +719,46 @@ async function runTests() {
     throw new Error('Case 16 failed: Old retryable points should be resent and accepted after shift start');
   }
   console.log(`✅ Case 16: Anti-starvation verified: 150 retryable points in backoff did not block new point; old points successfully recovered (${syncedOldCount} synced)`);
+
+  // Case 17 (B192 kb06): 20 minutes without network while driving, then the network is back.
+  // A network error must not quarantine points or give them a per-point retry time; once the network
+  // is back the background path sends the whole backlog, oldest first, 100 points per call.
+  mockLocations = Array.from({ length: 420 }, (_, i) => ({
+    eventId: `loc-offline-${String(i).padStart(3, '0')}`,
+    userId: 'user1',
+    latitude: 10.01,
+    longitude: 105.08,
+    accuracy: 5,
+    speed: 11,
+    heading: 90,
+    deviceTime: new Date(Date.UTC(2026, 11, 23, 1, 0, 0) + i * 3000).toISOString(),
+    synced: 0,
+  }));
+  mockAttendances = [];
+  __setLocationRetryCooldownUntilForTest(0);
+  batchNetworkDown = true;
+  for (let k = 0; k < 3; k++) {
+    __setLastBackgroundSyncTimeForTest(0);
+    await syncLocationsOnly('user1');
+  }
+  batchNetworkDown = false;
+  if (mockLocations.some(l => l.synced !== 0 || l.nextRetryAt)) {
+    throw new Error('Case 17 failed: a network error quarantined points or gave them a per-point retry time');
+  }
+
+  networkCalls = [];
+  __setNextAllowedSyncTimeForTest(0);
+  for (let k = 0; k < 5; k++) {
+    __setLastBackgroundSyncTimeForTest(0);
+    await syncLocationsOnly('user1');
+  }
+  const sentCase17 = networkCalls
+    .filter(c => c.url.includes('/api/v1/location/batch'))
+    .flatMap(c => c.data.locations.map((l: any) => l.eventId));
+  if (sentCase17.join() !== mockLocations.map(l => l.eventId).join() || mockLocations.some(l => l.synced !== 1)) {
+    throw new Error(`Case 17 failed: backlog not fully sent oldest first in 5 background calls (sent ${sentCase17.length}/420)`);
+  }
+  console.log('✅ Case 17: Network outage keeps points pending with no per-point delay; a 420-point backlog drains in 5 background calls');
 
   console.log('=== ALL syncLocationsOnly TESTS PASSED ===');
 }
