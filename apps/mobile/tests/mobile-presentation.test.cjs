@@ -62,6 +62,16 @@ assert.match(render({ status: 'OVERTIME' }), /Tăng ca/); assert.match(render({ 
 assert.match(render({ status: 'ENDED' }), /Đã kết thúc/); assert.match(render({ status: 'ENDED' }), /Xem lịch sử check-in &amp; ca/);
 assert.match(render({ status: 'ACTIVE' }), /Mở Ca làm/); assert.doesNotMatch(render({ status: 'ACTIVE' }), />Bắt đầu ca</);
 assert.match(render({ locationPermission: false }), /Chưa có quyền vị trí/);
+// B192d kịch bản 07/08/11: the GPS chip never says "Đang ghi" when the phone cannot record, and says why.
+const nine = Date.parse('2026-11-03T09:00:00+07:00');
+assert.match(render({ status: 'ACTIVE', now: nine }), /GPS: Đang ghi/);
+assert.match(render({ status: 'ACTIVE', now: nine, locationPermission: false }), /GPS: Không ghi được/);
+assert.match(render({ status: 'ACTIVE', now: nine, locationPermission: false }), /Chưa có quyền vị trí nên GPS không ghi được/);
+assert.match(render({ status: 'ACTIVE', now: nine, locationServices: false }), /GPS: Không ghi được/);
+assert.doesNotMatch(render({ status: 'ACTIVE', now: nine, locationServices: false }), /GPS: Đang ghi/);
+assert.match(render({ status: 'ACTIVE', now: nine, locationServices: false }), /Vị trí trên máy đang tắt nên GPS không ghi được/);
+assert.match(render({ clockSkewMs: 2 * 3600000 + 4 * 60000 }), /Giờ trên máy đang nhanh 2 giờ 4 phút/);
+assert.doesNotMatch(render({ clockSkewMs: null }), /Giờ trên máy đang/);
 assert.match(render({ todos: null }), /Đang tải việc hôm nay/);
 assert.match(render({ todos: [], todoError: true, onRetryTodos() {} }), /Chưa tải được việc hôm nay/);
 assert.match(render(), /Không có việc nào đang chờ bạn hôm nay/);

@@ -134,6 +134,15 @@ assert.equal(dash.gpsState('ON_BREAK', at('09:00:00'), null), 'Tạm dừng');
 assert.equal(dash.gpsState('NO_SHIFT', at('09:00:00'), null), 'Chưa bật');
 assert.equal(dash.gpsState('NO_SHIFT', at('09:00:00'), null, true), 'Đang ghi', 'shiftless users record without a shift');
 assert.equal(dash.gpsState('ENDED', at('18:00:00'), null), 'Đã tắt');
+// B192d kịch bản 07/08: tắt vị trí hay thiếu quyền thì không ghi "Đang ghi".
+assert.equal(dash.gpsState('ACTIVE', at('09:00:00'), null, false, { permission: false }), 'Không ghi được');
+assert.equal(dash.gpsState('ACTIVE', at('09:00:00'), null, false, { locationOn: false }), 'Không ghi được');
+assert.equal(dash.gpsState('OVERTIME', at('19:40:00'), at('17:05:00'), false, { locationOn: false }), 'Không ghi được');
+assert.equal(dash.gpsState('NO_SHIFT', at('09:00:00'), null, true, { permission: false }), 'Không ghi được');
+assert.equal(dash.gpsState('ACTIVE', at('09:00:00'), null, false, { permission: true, locationOn: true }), 'Đang ghi');
+assert.equal(dash.gpsState('ACTIVE', at('12:00:00'), null, false, { permission: false }), 'Ngoài khung giờ', 'outside the window nothing should record anyway');
+assert.equal(dash.gpsState('ON_BREAK', at('09:00:00'), null, false, { locationOn: false }), 'Tạm dừng');
+assert.match(homeSource, /Location\.hasServicesEnabledAsync\(\)/, 'Hôm nay reads the location switch');
 assert.match(homeSource, /countLocationsSince\(currentUser\.id, new Date\(privacyDay\(\)\)\.toISOString\(\)\)/, 'points today read from the local queue');
 assert.match(homeSource, /api\/v1\/admin\/dashboard/, 'Đội hôm nay uses the Đội tab endpoint');
 console.log('PASS: Hôm nay start hand-off, elapsed caps, Việc hôm nay, payroll notice targets, overtime wiring, no-GPS history, GPS/sync/privacy chips');
