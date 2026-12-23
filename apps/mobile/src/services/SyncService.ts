@@ -39,7 +39,7 @@ export const authEvents = new EventEmitter();
 let loggingOut = false;
 
 // B192d: compare the phone's clock with our API's Date header (ClockSkew.ts); other hosts may answer from a cache.
-const noteApiDate = (answer: any) => { if (String(answer?.config?.url ?? '').startsWith(API_URL)) void noteServerDate(answer?.headers?.date); };
+const noteApiDate = (answer: any) => { if (String(answer?.config?.url ?? '').startsWith(API_URL + '/')) void noteServerDate(answer?.headers?.date); };
 
 // Global interceptor for background tasks and foreground
 axios.interceptors.response.use(

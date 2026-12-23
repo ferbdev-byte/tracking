@@ -56,7 +56,7 @@ const header = new Date(server).toUTCString();
   const sync = fs.readFileSync(path.join(__dirname, '../src/services/SyncService.ts'), 'utf8');
   assert.match(sync, /\(response\) => \{ noteApiDate\(response\); return response; \}/);
   assert.match(sync, /noteApiDate\(error\.response\);/);
-  assert.match(sync, /String\(answer\?\.config\?\.url \?\? ''\)\.startsWith\(API_URL\)/);
+  assert.match(sync, /String\(answer\?\.config\?\.url \?\? ''\)\.startsWith\(API_URL \+ '\/'\)\)/, 'host match ends at the path, so tracking-ih70.onrender.com.evil.com does not count');
   const home = fs.readFileSync(path.join(__dirname, '../src/screens/HomeScreen.tsx'), 'utf8');
   assert.match(home, /AsyncStorage\.getItem\(CLOCK_SKEW_KEY\)/);
   console.log('PASS: API answers feed the check, Hôm nay reads the mark');
