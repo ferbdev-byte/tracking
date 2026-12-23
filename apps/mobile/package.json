@@ -68,5 +68,12 @@
     "ios": "expo run:ios",
     "web": "expo start --web"
   },
+  "expo": {
+    "autolinking": {
+      "android": {
+        "buildFromSource": ["expo-location"]
+      }
+    }
+  },
   "private": true
 }

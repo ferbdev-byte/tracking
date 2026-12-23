@@ -29,6 +29,7 @@ import { isReduceMotionEnabled } from "../theme/motion";
 import { hapticFeedback } from "../utils/haptics";
 import { CUSTOM_TAB_BAR_HEIGHT } from "../navigation/AppNavigator";
 import { loadHomeToday } from "../services/HomeTodayData";
+import { CLOCK_SKEW_KEY } from "../services/ClockSkew";
 import { buildTimeline, routeModel, RouteModel, TimelineItem } from "../utils/homeToday";
 import { ROUTE_W, ROUTE_H } from "../components/home/RouteWeek";
 
@@ -84,6 +85,8 @@ export default function HomeScreen({ navigation }: any) {
   const [isLoading, setIsLoading] = useState(true);
   const [queueCount, setQueueCount] = useState<number>(0);
   const [hasLocationPerm, setHasLocationPerm] = useState(true);
+  const [locationOn, setLocationOn] = useState(true);
+  const [clockSkew, setClockSkew] = useState<number | null>(null);
   const [elapsedTime, setElapsedTime] = useState("00h 00m");
   const [now, setNow] = useState(Date.now());
   const [todos, setTodos] = useState<Todo[] | null>(null);
@@ -159,12 +162,15 @@ export default function HomeScreen({ navigation }: any) {
 
   const loadData = useCallback(async () => {
     try {
-      const [cachedUser, savedStatus, permResult, net] = await Promise.all([
+      const [cachedUser, savedStatus, permResult, net, servicesOn, skew] = await Promise.all([
         AsyncStorage.getItem("user"),
         AsyncStorage.getItem(ATTENDANCE_STATUS_KEY),
         Location.getForegroundPermissionsAsync().catch(() => ({ status: "undetermined" as const })),
         NetInfo.fetch().catch(() => ({ isConnected: true })),
+        Location.hasServicesEnabledAsync().catch(() => true),
+        AsyncStorage.getItem(CLOCK_SKEW_KEY).catch(() => null),
       ]);
+      if (isMounted.current) { setLocationOn(servicesOn !== false); setClockSkew(skew ? Number(skew) : null); }
 
       let currentUser = null;
       if (cachedUser) {
@@ -391,7 +397,7 @@ export default function HomeScreen({ navigation }: any) {
     <ScrollView style={{ flex: 1, backgroundColor: theme.colors.canvas }} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: CUSTOM_TAB_BAR_HEIGHT + 36 }} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={theme.colors.navy} />}>
       <Animated.View style={{ opacity: fadeAnim, transform: [{ translateY: slideAnim }] }}>
         <HomeDashboard ownerId={profile?.id} name={profile?.fullName || profile?.username || 'Bạn'} avatarUrl={profile?.avatarUrl}
-          status={shiftStatus} elapsed={elapsedTime} online={isOnline} pending={queueCount} locationPermission={hasLocationPerm} loading={isLoading && !profile}
+          status={shiftStatus} elapsed={elapsedTime} online={isOnline} pending={queueCount} locationPermission={hasLocationPerm} locationServices={locationOn} clockSkewMs={clockSkew} loading={isLoading && !profile}
           canStart={canStartAttendance(now, profile?.role || '')} exempt={profile?.attendanceMode === 'EXEMPT'}
           salaryUnread={hasUnreadSalary} payrollUnread={hasUnreadPayroll} showStaff={DIRECTORY_ROLES.includes(String(profile?.role || '').toUpperCase())}
           notices={notices} noticeError={noticeError} onRetryNotices={checkPayrollAlerts}

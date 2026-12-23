@@ -16,6 +16,7 @@ import { EventEmitter } from 'eventemitter3';
 import { cleanOldData, resetQuarantinedRecords } from './Database';
 import { clearDiagnosticData, appendDiagnosticLog, recordDiagnosticSync } from './DiagnosticHelper';
 import { offlineOutsideSiteMessage } from '../utils/siteMessage';
+import { noteServerDate } from './ClockSkew';
 
 const logSyncDiag = (msg: string, isError = false) => {
   if (isError) {
@@ -37,10 +38,14 @@ export const authEvents = new EventEmitter();
 
 let loggingOut = false;
 
+// B192d: compare the phone's clock with our API's Date header (ClockSkew.ts); other hosts may answer from a cache.
+const noteApiDate = (answer: any) => { if (String(answer?.config?.url ?? '').startsWith(API_URL + '/')) void noteServerDate(answer?.headers?.date); };
+
 // Global interceptor for background tasks and foreground
 axios.interceptors.response.use(
-  (response) => response,
+  (response) => { noteApiDate(response); return response; },
   async (error) => {
+    noteApiDate(error.response);
     const status = error.response?.status;
     const code = error.response?.data?.code;
     const url: string = error.config?.url ?? '';

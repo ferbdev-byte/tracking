@@ -35,7 +35,10 @@ module.exports = ({ config }) => ({
       "FOREGROUND_SERVICE_LOCATION",
       "CAMERA",
       "POST_NOTIFICATIONS",
-      "RECEIVE_BOOT_COMPLETED"
+      "RECEIVE_BOOT_COMPLETED",
+      // B192d (12a): exact alarms for the 13:00 "Tiếp tục làm việc" reminder; the APK is installed directly, not from Play.
+      "SCHEDULE_EXACT_ALARM",
+      "USE_EXACT_ALARM"
     ]
   },
   web: {

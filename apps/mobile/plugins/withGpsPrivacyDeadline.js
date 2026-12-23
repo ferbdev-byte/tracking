@@ -72,7 +72,75 @@ function patchLocationConsumer(source) {
       .setDurationMillis((privacyDeadline - System.currentTimeMillis()).coerceAtLeast(1L))
       .build()`);
 }
-const PATCHES = [['LocationHelpers.kt', patchLocationHelpers], ['records/LocationArguments.kt', patchLocationArguments], ['LocationModule.kt', patchLocationModule], ['taskConsumers/LocationTaskConsumer.kt', patchLocationConsumer]];
+// B192d patches below work on LF text (node_modules on Windows can be CRLF); Kotlin does not mind either.
+const lf = source => source.replace(/\r\n/g, '\n');
+const once = (text, anchor) => text.split(anchor).length === 2;
+// 09/10: expo-task-manager restores the task after a kill or a reboot (BOOT_COMPLETED), but the consumer starts its
+// foreground service only while the app is open, so GPS stays throttled until someone opens the app.
+function patchLocationRestore(source) {
+  const text = lf(source);
+  if (text.includes('fieldPulseMayRestoreInBackground')) return text;
+  const gate = '    if (!AppForegroundedSingleton.isForegrounded) {';
+  const start = '      context.startForegroundService(serviceIntent)\n';
+  const bound = '            mService?.let {\n              it.setParentContext(context)\n              it.startForeground(serviceOptions)\n            }';
+  const helper = '  private fun stopForegroundService() {';
+  if (![gate, start, bound, helper].every(anchor => once(text, anchor))) throw new Error('Expo Location foreground service start changed; review GPS restore after kill/reboot.');
+  return text
+    .replace(gate, '    if (!AppForegroundedSingleton.isForegrounded && !fieldPulseMayRestoreInBackground()) {')
+    .replace(start, `      try {
+        context.startForegroundService(serviceIntent)
+      } catch (e: Exception) {
+        // Android 12+ refuses a background start unless exempt (boot, battery optimisation off): keep the throttled updates.
+        Log.w(TAG, "Foreground service not allowed now: " + e.message)
+        return
+      }
+`)
+    .replace(bound, `            mService?.let {
+              it.setParentContext(context)
+              try {
+                it.startForeground(serviceOptions)
+              } catch (e: Exception) {
+                Log.w(TAG, "startForeground refused: " + e.message)
+                it.stop()
+                mService = null
+              }
+            }`)
+    .replace(helper, `  // A restored task with the app closed brings its service back only inside today's privacy window, with background location.
+  private fun fieldPulseMayRestoreInBackground(): Boolean {
+    val task = mTask ?: return false
+    if (((task.options["fieldPulsePrivacyDeadline"] as? Number)?.toLong() ?: 0L) <= System.currentTimeMillis()) return false
+    val granted = { permission: String -> context.checkSelfPermission(permission) == android.content.pm.PackageManager.PERMISSION_GRANTED }
+    return (granted(android.Manifest.permission.ACCESS_FINE_LOCATION) || granted(android.Manifest.permission.ACCESS_COARSE_LOCATION)) &&
+      (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || granted(android.Manifest.permission.ACCESS_BACKGROUND_LOCATION))
+  }
+
+  private fun stopForegroundService() {`);
+}
+// 11: duplicates were filtered on wall-clock time, which goes back when a wrong clock is corrected; then every new point
+// looked older than the last and was dropped until the process restarted. The time since boot never goes back.
+function patchLocationClock(source) {
+  const text = lf(source);
+  const wall = '      val timestamp = location.time\n';
+  const parts = text.split(wall).length - 1;
+  if (parts === 0 && text.split('      val timestamp = location.elapsedRealtimeNanos\n').length === 3) return text;
+  if (parts !== 2) throw new Error('Expo Location duplicate-location dedupe changed; review clock-jump handling.');
+  return text.split(wall).join('      val timestamp = location.elapsedRealtimeNanos\n');
+}
+// 09: Android restarts the killed service (START_REDELIVER_INTENT) but nothing restores the task in the new process.
+function patchLocationService(source) {
+  const text = lf(source);
+  if (text.includes('START_FLAG_REDELIVERY')) return text;
+  const anchor = '      mKillService = extras.getBoolean("killService", false)\n    }\n    return START_REDELIVER_INTENT';
+  if (!once(text, anchor)) throw new Error('Expo Location service restart changed; review GPS restore after a kill.');
+  return text.replace(anchor, `      mKillService = extras.getBoolean("killService", false)
+    }
+    // Restarted after the process was killed: ask expo-task-manager (this app only) to restore the location task.
+    if ((flags and START_FLAG_REDELIVERY) != 0) {
+      sendBroadcast(Intent("expo.modules.taskManager.TaskBroadcastReceiver.INTENT_ACTION").setPackage(packageName))
+    }
+    return START_REDELIVER_INTENT`);
+}
+const PATCHES = [['LocationHelpers.kt', patchLocationHelpers], ['records/LocationArguments.kt', patchLocationArguments], ['LocationModule.kt', patchLocationModule], ['taskConsumers/LocationTaskConsumer.kt', patchLocationConsumer], ['taskConsumers/LocationTaskConsumer.kt', patchLocationRestore], ['taskConsumers/LocationTaskConsumer.kt', patchLocationClock], ['services/LocationTaskService.kt', patchLocationService]];
 module.exports = config => withDangerousMod(config, ['android', async mod => {
   const dependency = require.resolve('expo-location/package.json', { paths: [mod.modRequest.projectRoot] });
   const base = path.join(path.dirname(dependency), 'android/src/main/java/expo/modules/location');
@@ -86,3 +154,6 @@ module.exports.patchLocationHelpers = patchLocationHelpers;
 module.exports.patchLocationArguments = patchLocationArguments;
 module.exports.patchLocationModule = patchLocationModule;
 module.exports.patchLocationConsumer = patchLocationConsumer;
+module.exports.patchLocationRestore = patchLocationRestore;
+module.exports.patchLocationClock = patchLocationClock;
+module.exports.patchLocationService = patchLocationService;
