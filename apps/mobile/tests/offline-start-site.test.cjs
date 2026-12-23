@@ -53,6 +53,17 @@ const TEXT = 'Ca vào lúc mất mạng đã gửi lên máy chủ. Lúc vào ca
   assert.equal(f.alerts.length + f.notes.length, 0); assert.deepEqual(f.failed, ['e1']);
   console.log('PASS: inside, no site check, already sent or refused: nothing to say');
 
+  // B192c: the server refuses a start that arrives late (422 ATTENDANCE_START_WINDOW): the person is told at once, the event is quarantined.
+  const LATE = Object.assign(Error('422'), { response: { status: 422, data: { code: 'ATTENDANCE_START_WINDOW', error: 'Chỉ bấm Vào ca được từ 07:30 đến 08:15 (giờ Việt Nam). Ngoài giờ này thì báo quản lý.' } } });
+  const LATE_TEXT = 'Lượt Vào ca lúc mất mạng chưa được máy chủ nhận. Chỉ bấm Vào ca được từ 07:30 đến 08:15 (giờ Việt Nam). Ngoài giờ này thì báo quản lý. Điểm GPS đã ghi vẫn giữ trong máy.';
+  f = fixture({ answer: LATE }); await f.api.syncAttendances('nv');
+  assert.deepEqual(f.alerts, [['Chưa được vào ca', LATE_TEXT]]); assert.deepEqual(f.failed, ['e1']);
+  f = fixture({ appState: 'background', answer: LATE }); await f.api.syncAttendances('nv');
+  assert.equal(f.alerts.length, 0); assert.equal(f.notes.length, 1); assert.equal(f.notes[0].content.body, LATE_TEXT); assert.deepEqual(f.failed, ['e1']);
+  f = fixture({ answer: Object.assign(Error('422'), { response: { status: 422, data: { code: 'ATTENDANCE_START_WINDOW' } } }) }); await f.api.syncAttendances('nv');
+  assert.match(f.alerts[0][1], /Cần quản lý kiểm tra yêu cầu vào ca\./, 'no server text: a plain fallback');
+  console.log('PASS: late start refused (422 window): dialog or notification, event quarantined');
+
   const broken = fixture({ answer: OUTSIDE });
   await assert.doesNotReject(broken.api.tellOutsideSite(null), 'a missing site never breaks the sync');
   assert.equal(broken.alerts[0][1], 'Ca vào lúc mất mạng đã gửi lên máy chủ. Lúc vào ca, bạn ở ngoài công trình được giao. Quản lý sẽ xem lại, bạn cứ làm việc bình thường.');

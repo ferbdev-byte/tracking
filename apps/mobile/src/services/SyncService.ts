@@ -229,6 +229,17 @@ export const tellOutsideSite = async (site: { name?: string | null; distanceMete
   } catch { /* the flag is already on the server; the manager still sees it */ }
 };
 
+/** B192c: the server refused an offline start that reached it outside the start window. Tell the person now (dialog if the app is open, else a notification); the saved GPS points stay on the phone. Never throws. */
+export const tellStartRefused = async (serverMessage?: string | null) => {
+  const message = `Lượt Vào ca lúc mất mạng chưa được máy chủ nhận. ${serverMessage || 'Cần quản lý kiểm tra yêu cầu vào ca.'} Điểm GPS đã ghi vẫn giữ trong máy.`;
+  try {
+    const { Alert, AppState } = await import('react-native');
+    if (AppState.currentState === 'active') { Alert.alert('Chưa được vào ca', message); return; }
+    const Notifications = await import('expo-notifications');
+    await Notifications.scheduleNotificationAsync({ content: { title: 'Chưa được vào ca', body: message, data: { type: 'START_REFUSED' }, sound: 'default' }, trigger: null });
+  } catch { /* the event is already quarantined; the person sees "chưa vào ca" on the next open */ }
+};
+
 export const syncAttendances = async (userId: string, timeoutMs = 10000) => {
   try {
     const events: any[] = await getUnsyncedAttendances(userId);
@@ -289,6 +300,7 @@ export const syncAttendances = async (userId: string, timeoutMs = 10000) => {
           if (evt.type === 'START' && innerError.response?.data?.code === 'ATTENDANCE_START_WINDOW') {
             await AsyncStorage.setItem('attendance_shift_status', 'NO_SHIFT');
             await stopBackgroundTracking();
+            await tellStartRefused(innerError.response.data?.error);
           }
           console.error(`[ATTENDANCE SYNC ${status}] Quarantining event ${evt.eventId}`);
           await markAttendancesAsFailed([evt.eventId], 'HTTP_' + status);
