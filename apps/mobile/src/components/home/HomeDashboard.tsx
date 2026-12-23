@@ -12,6 +12,7 @@ import AnimatedButton from '../AnimatedButton';
 import { Button, Card, Chip, ChipTone, CountUp, FigureTile, ListRow, LivePulse, Skeleton, StateView } from '../ui';
 import ScreenReveal from '../ui/ScreenReveal';
 import { SHIFT_HOURS, SHIFT_TIMES, privacyDay, trackingWindowOpen } from '../../services/ShiftPrivacy';
+import { clockSkewMessage } from '../../services/ClockSkew';
 import { theme, fresh } from '../../theme';
 import type { TintName } from '../../theme/designTokens';
 import type { HomeCard } from '../../navigation/roleGroups';
@@ -24,6 +25,8 @@ export interface FinanceToday { tasks: number; missing: number; adjustments: num
 export interface HomeDashboardProps {
   ownerId?: string; name: string; avatarUrl?: string; status: string; elapsed: string;
   online: boolean; pending: number; locationPermission: boolean; loading: boolean;
+  /** B192d: the phone's location switch (undefined = not read yet, treated as on); clock gap with the server (ClockSkew). */
+  locationServices?: boolean; clockSkewMs?: number | null;
   /** Khung vào ca đang mở (07:30–08:15) hoặc vai trò IT. */
   canStart: boolean;
   /** B179: người miễn chấm công (attendanceMode EXEMPT): không nhắc vào ca. */
@@ -89,10 +92,12 @@ export function dayProgress(status: string, now: number, overtime: boolean) {
 }
 
 /** Trạng thái GPS trên Hôm nay, cùng khung giờ riêng tư với Ca làm (ShiftPrivacy.trackingWindowOpen). */
-export function gpsState(status: string, now: number, overtimeStart: number | null, shiftless = false) {
+export function gpsState(status: string, now: number, overtimeStart: number | null, shiftless = false, device: { permission?: boolean; locationOn?: boolean } = {}) {
+  // B192d (07/08): when GPS should record but the phone cannot (no permission, location switched off), never say "Đang ghi".
+  const recording = (label: string) => device.permission === false || device.locationOn === false ? 'Không ghi được' : label;
   if (status === 'ON_BREAK') return 'Tạm dừng';
-  if (status === 'ACTIVE' || status === 'OVERTIME') return trackingWindowOpen(now, overtimeStart) ? (overtimeStart != null && now - privacyDay(now) >= T.end ? `Tới ${SHIFT_HOURS.overtimeEnd}` : 'Đang ghi') : 'Ngoài khung giờ';
-  if (shiftless && trackingWindowOpen(now)) return 'Đang ghi';
+  if (status === 'ACTIVE' || status === 'OVERTIME') return trackingWindowOpen(now, overtimeStart) ? recording(overtimeStart != null && now - privacyDay(now) >= T.end ? `Tới ${SHIFT_HOURS.overtimeEnd}` : 'Đang ghi') : 'Ngoài khung giờ';
+  if (shiftless && trackingWindowOpen(now)) return recording('Đang ghi');
   return status === 'ENDED' ? 'Đã tắt' : 'Chưa bật';
 }
 
@@ -139,7 +144,7 @@ export default function HomeDashboard(p: HomeDashboardProps) {
   const salaryAria = p.salary ? (showMoney ? `Lương tháng ${p.salary.month}/${p.salary.year}: ${money(p.salary.net)}, mở phiếu lương` : `Lương tháng ${p.salary.month}/${p.salary.year}, số tiền đang ẩn, mở phiếu lương`) : 'Phiếu lương, mở danh sách';
   const sheetLine = p.timesheet ? `Bảng công ${p.timesheet.actual ?? '—'}/${p.timesheet.standard ?? '—'}` : p.timesheet === undefined ? (p.payError ? 'Kéo xuống để thử lại' : 'Đang tải…') : 'Chưa có bảng công';
   const financeRoute = p.finance?.route || 'Finance';
-  const gps = gpsState(p.status, now, p.overtimeStart ?? null, p.shiftless);
+  const gps = gpsState(p.status, now, p.overtimeStart ?? null, p.shiftless, { permission: p.locationPermission, locationOn: p.locationServices });
   const gpsOn = gps === 'Đang ghi' || gps.startsWith('Tới ');
   let reveal = 0;
   const next = () => (reveal += 1) * 50;
@@ -259,7 +264,9 @@ export default function HomeDashboard(p: HomeDashboardProps) {
           <Clock size={16} color={nudge.tone === 'warn' ? c.warningText : fresh.teal} />
           <Text style={[s.nudgeText, nudge.tone === 'warn' && { color: c.warningText }]}>{nudge.text}</Text>
         </View>}
-        {!p.locationPermission && <View style={[s.nudge, s.nudgeWarn]}><MapPinOff size={16} color={c.warningText} /><Text style={[s.nudgeText, { color: c.warningText }]}>Chưa có quyền vị trí. Kiểm tra quyền trước khi vào ca.</Text></View>}
+        {!p.locationPermission && <View style={[s.nudge, s.nudgeWarn]}><MapPinOff size={16} color={c.warningText} /><Text style={[s.nudgeText, { color: c.warningText }]}>Chưa có quyền vị trí nên GPS không ghi được. Vào Cài đặt, cho phép app dùng Vị trí.</Text></View>}
+        {p.locationPermission && p.locationServices === false && <View style={[s.nudge, s.nudgeWarn]}><MapPinOff size={16} color={c.warningText} /><Text style={[s.nudgeText, { color: c.warningText }]}>Vị trí trên máy đang tắt nên GPS không ghi được. Kéo thanh trên cùng xuống, bật Vị trí.</Text></View>}
+        {p.clockSkewMs != null && <View style={[s.nudge, s.nudgeWarn]}><Clock size={16} color={c.warningText} /><Text style={[s.nudgeText, { color: c.warningText }]}>{clockSkewMessage(p.clockSkewMs)}</Text></View>}
       </View>
 
       <Pressable onPress={() => setRulesOpen(v => !v)} accessibilityRole="button" accessibilityState={{ expanded: rulesOpen }} accessibilityLabel="Giờ làm và GPS" style={s.rulesToggle}>

@@ -35,7 +35,7 @@ assert.throws(() => plugin.patchLocationRestore('changed upstream'), /foreground
 // 09: when Android restarts the killed service (START_REDELIVER_INTENT), it asks expo-task-manager to restore the task,
 // which runs the consumer above. The restore broadcast goes to this app only.
 const service = plugin.patchLocationService(read('services/LocationTaskService.kt'));
-assert.match(service, /if \(flags and START_FLAG_REDELIVERY != 0\) \{/);
+assert.match(service, /if \(\(flags and START_FLAG_REDELIVERY\) != 0\) \{/, 'Kotlin `and` binds looser than !=');
 assert.match(service, /sendBroadcast\(Intent\("expo\.modules\.taskManager\.TaskBroadcastReceiver\.INTENT_ACTION"\)\.setPackage\(packageName\)\)/);
 assert.match(service, /return START_REDELIVER_INTENT/);
 assert.equal(plugin.patchLocationService(service), service, 'service patch is idempotent');
