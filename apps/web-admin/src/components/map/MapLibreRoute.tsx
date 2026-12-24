@@ -68,6 +68,8 @@ export interface MapLibreRouteProps {
   livePoints?: LivePoint[];
   /** Demo page only: show "lost signal" sooner than the real 60 s. */
   liveLostMs?: number;
+  /** What the live dot says (moving, standing, lost), for figures outside the map that must say the same. */
+  onLiveStatus?: (status: LiveStatus) => void;
 }
 
 
@@ -385,9 +387,11 @@ export default function MapLibreRoute({
   onSwitchToLeaflet,
   livePoints,
   liveLostMs,
+  onLiveStatus,
 }: MapLibreRouteProps) {
   const isLive = !!livePoints && livePoints.length > 0;
   const [liveStatus, setLiveStatus] = useState<LiveStatus | null>(null);
+  const reportLiveStatus = useCallback((status: LiveStatus) => { setLiveStatus(status); onLiveStatus?.(status); }, [onLiveStatus]);
   const [followLive, setFollowLive] = useState(true);
   const stopFollowing = useCallback(() => setFollowLive(false), []);
   // Live view shows only the dot. Using the review dock or picking a timeline point turns on the review of the day's
@@ -614,7 +618,7 @@ export default function MapLibreRoute({
         })}
         {recordedLine && currentGpsPoint && !replay.isGap && <MapMarker longitude={currentGpsPoint[1]} latitude={currentGpsPoint[0]}><MarkerContent><div className="h-5 w-5 rounded-full border-[3px] border-white bg-blue-600 shadow-lg" /></MarkerContent><MarkerPopup><p className="text-sm font-semibold">Ghi nhận lúc {currentTimeStr}</p><p className="text-xs">Sai số: {accuracyMeters == null ? 'Chưa có' : `±${accuracyMeters} m`}</p></MarkerPopup></MapMarker>}
 
-        {isLive && <LiveDotLayer points={livePoints!} lostMs={liveLostMs} follow={followLive} onStatus={setLiveStatus} onUserDrag={stopFollowing} />}
+        {isLive && <LiveDotLayer points={livePoints!} lostMs={liveLostMs} follow={followLive} onStatus={reportLiveStatus} onUserDrag={stopFollowing} />}
 
         {/* 3. Static Markers Layer (Memoized) */}
         <StaticMarkersLayer

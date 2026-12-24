@@ -127,7 +127,11 @@ export function createLiveMotion(lostMs = LOST_MS, timeScale = 1) {
   /** Returns false when the point is ignored (old, duplicate, or an impossible jump). */
   function push(point: LivePoint, wall: number): boolean {
     const got = accept(point);
-    if (!got) return false;
+    if (!got) {
+      // A newer point that is dropped (a GPS jump, a vague fix indoors) still shows the phone is answering: not lost signal.
+      if (last && Number.isFinite(point.t) && point.t > last.t) lastWall = wall;
+      return false;
+    }
     const { fix } = got;
     if (!last) {
       pos = { lat: fix.lat, lng: fix.lng }; accuracy = fix.acc; shownT = fix.t;
@@ -211,4 +215,23 @@ export function liveStatusText(status: { lost: boolean; standingSince: number | 
   if (state === 'lost') return `Mất tín hiệu lúc ${clock(status.lastT)}`;
   if (state === 'moving') return `Đang đi · ${status.speedKmh} km/h`;
   return status.standingSince !== null ? `Dừng từ ${clock(status.standingSince)}` : 'Đứng yên';
+}
+
+// Tracking statuses the app itself counts as alive (lib/trackingStatusUtils): GPS within 5 minutes, or an app that still reports in.
+const TRACKING_ALIVE = ['LIVE', 'RECENT', 'OVERTIME', 'BACKGROUND', 'GPS_STALE_HEARTBEAT_RECENT'];
+
+/**
+ * State and words under a dot on the team map. `frame` is null when the dot has no engine (a position without a usable time).
+ * Silence alone is not lost signal while tracking is still alive: a still phone sends nothing, and an older API or app
+ * never answers "someone is watching". Such a person is standing, under the label the dashboard showed before the live dot.
+ */
+export function teamDotStatus(
+  frame: { lost: boolean; standingSince: number | null; speedKmh: number; lastT: number } | null,
+  tracking: { status?: string; label?: string },
+): { state: LiveState; text: string } {
+  const alive = !!tracking.status && TRACKING_ALIVE.includes(tracking.status);
+  if (!frame) return { state: alive ? 'standing' : 'lost', text: tracking.label || 'Mất kết nối' };
+  const state = liveStateOf(frame);
+  if (state === 'lost' && alive) return { state: 'standing', text: tracking.label || 'Đứng yên' };
+  return { state, text: liveStatusText(frame) };
 }

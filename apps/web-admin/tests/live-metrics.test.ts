@@ -1,6 +1,6 @@
 import assert from 'assert';
-import { createLiveFilter, createLiveMotion, liveStateOf, metersBetween, LivePoint } from '../src/lib/liveMotion';
-import { dayMetrics, gpsNow, stateNow } from '../src/lib/liveMetrics';
+import { createLiveFilter, createLiveMotion, liveStateOf, metersBetween, teamDotStatus, LivePoint } from '../src/lib/liveMotion';
+import { addLivePoint, dayMetrics, gpsNow, HISTORY_BUDGET, newDayTrack, shownState, stateNow, takeHistoryBudget } from '../src/lib/liveMetrics';
 import { buildDemoTeam } from '../src/lib/demo10/team';
 
 // B239 team: ten simulated people on real roads, one point every 5 s (the dashboard's rhythm).
@@ -147,5 +147,101 @@ console.log('PASS 1: ten people, distance within 4 % of the road ridden, stops a
   const moved = accept(at(town, 15));
   assert.ok(moved && moved.reanchored, 'two accurate points in a row at the new place move the anchor');
   console.log(`PASS 4: far-away start kept (${day.km.toFixed(2)} km, not 195); card and dot agree while moving, standing and at lost signal, with the clocks 3 h apart`);
+}
+
+// 5. Review V1 (B239d): the card reads the whole day, the dot only the points since the page opened, so each could say
+// something else. Made-up coordinates. A trip ends at T0 with a good point; indoors the phone goes on answering every
+// 30 s with vague points (70 m off, accuracy 70 m), then falls silent. The card now takes the dot's own state, and a dot
+// that still hears from the phone does not say lost signal.
+{
+  const T0 = START + 7 * 3600000; // 15:00 in Vietnam
+  const road = (i: number) => ({ lat: 10.03 + i * 0.00027, lng: 105.78 });
+  const trip: LivePoint[] = [];
+  for (let i = 0; i < 20; i++) trip.push({ ...road(i), t: T0 - (19 - i) * 3000, accuracy: 6, speed: i === 19 ? 0 : 10 });
+  const indoors: LivePoint[] = [20000, 50000, 80000, 110000].map(after => ({ lat: road(19).lat + 0.00063, lng: 105.78, t: T0 + after, accuracy: 70, speed: 0 }));
+  const all = [...trip, ...indoors];
+  const live = all.slice(10);                        // the page opened half-way through the trip
+  const dot = createLiveMotion();
+  let arrival: { t: number; wall: number } | null = null, next = 0;
+  const checks = [55000, 75000, 100000, 125000, 175000], seen: string[] = [];
+  for (let wall = live[0].t + 300; checks.length; wall += 16) {
+    for (; next < live.length && live[next].t + 300 <= wall; next++) { dot.push(live[next], live[next].t + 300); arrival = { t: live[next].t, wall: live[next].t + 300 }; }
+    const frame = dot.frame(wall)!;
+    if (wall < T0 + checks[0]) continue;
+    const after = checks.shift()!, dotState = liveStateOf(frame);
+    const day = dayMetrics(all.filter(point => point.t + 300 <= wall)); // the card: recorded points and live ones
+    const alone = stateNow(day, gpsNow(arrival, wall));                  // what the card would say without the dot
+    seen.push(`+${after / 1000}s dot ${dotState}, card alone ${alone}`);
+    assert.strictEqual(dotState, after < 175000 ? 'standing' : 'lost', `+${after / 1000} s: the phone ${after < 175000 ? 'still answers, so the dot is not lost' : 'has been silent for 65 s'}`);
+    assert.strictEqual(shownState({ day, now: gpsNow(arrival, wall), state: dotState }, wall), dotState, `+${after / 1000} s: the card says what the dot says`);
+  }
+  console.log(`PASS 5: trip ends, vague indoor answers every 30 s, then silence: ${seen.join('; ')}; with the dot's state the card always agrees`);
+}
+
+// 6. Team page: each person on their own phone's clock; a point never comes twice and never sets the clock back.
+{
+  const T0 = START + 3600000;
+  const NOW = T0 + 10 * 60000; // this computer's clock
+  const fast = newDayTrack(), slow = newDayTrack(), stale = newDayTrack();
+  const point = (t: number, lat = 10.03): LivePoint => ({ lat, lng: 105.78, t, accuracy: 6, speed: 0 });
+  // Two phones whose clocks are 3 hours ahead and 3 hours behind, each with a position 2 s old when the page loads.
+  assert.ok(addLivePoint(fast, point(NOW + 3 * 3600000 - 2000), NOW));
+  assert.ok(addLivePoint(slow, point(NOW - 3 * 3600000 - 2000), NOW - 1));
+  // slow's first point looks 3 hours old to this computer: it counts from its own time, as the dot does on loading
+  for (const track of [fast, slow]) track.points.unshift(point(track.lastT - 300000), point(track.lastT - 150000)); // recorded points, loaded later
+  assert.strictEqual(shownState({ day: dayMetrics(fast.points), now: gpsNow(fast.arrival, NOW + 20000) }, NOW + 20000), 'standing', 'a phone clock 3 h ahead is not lost signal');
+  assert.strictEqual(gpsNow(fast.arrival, NOW + 20000) - fast.lastT, 20000, 'and its point is 20 s old');
+  assert.strictEqual(shownState({ day: dayMetrics(fast.points), now: gpsNow(fast.arrival, NOW + 61000) }, NOW + 61000), 'lost', 'silent for 61 s: lost');
+  // The same point again (the server sends it as a single and in a batch), then an older catch-up point.
+  const before = { ...fast.arrival! };
+  assert.strictEqual(addLivePoint(fast, point(fast.lastT), NOW + 5000), false, 'the same point twice counts once');
+  assert.strictEqual(addLivePoint(fast, point(fast.lastT - 60000), NOW + 6000), false, 'an older point is not added');
+  assert.deepStrictEqual(fast.arrival, before, 'and neither moves the clock');
+  assert.strictEqual(addLivePoint(fast, point(NaN), NOW + 7000), false, 'a position without a time is not a point');
+  assert.ok(addLivePoint(fast, point(fast.lastT + 5000), NOW + 8000));
+  assert.deepStrictEqual(fast.arrival, { t: before.t + 5000, wall: NOW + 8000 });
+  // A last known position that is 20 minutes old when the page loads reads as old at once, not as fresh.
+  assert.ok(addLivePoint(stale, point(NOW - 20 * 60000), NOW));
+  assert.strictEqual(gpsNow(stale.arrival, NOW) - stale.lastT, 20 * 60000);
+  assert.strictEqual(shownState({ day: dayMetrics(stale.points), now: gpsNow(stale.arrival, NOW) }, NOW), 'lost');
+  assert.ok(addLivePoint(stale, point(NOW - 20 * 60000 + 5000), NOW + 5000), 'the next point arrives now');
+  assert.strictEqual(gpsNow(stale.arrival, NOW + 6000) - stale.lastT, 1000);
+
+  // The allowance of history requests: 150 in 15 minutes, across reloads.
+  let saved: string | null = null, got = 0;
+  for (let reload = 0; reload < 4; reload++) {
+    const taken = takeHistoryBudget(saved, 50, NOW + reload * 1000);
+    saved = taken.save; got += taken.granted;
+  }
+  assert.strictEqual(got, HISTORY_BUDGET, 'three reloads with 50 people are served, the fourth is not');
+  assert.strictEqual(takeHistoryBudget(saved, 50, NOW + 14 * 60000).granted, 0);
+  assert.strictEqual(takeHistoryBudget(saved, 20, NOW + 15 * 60000 + 500).granted, 20, 'after 15 minutes the first asks no longer count');
+  assert.strictEqual(takeHistoryBudget('x,,9e99', 50, NOW).granted, 50, 'a damaged saved value is ignored');
+  console.log('PASS 6: per-person clocks, no double point, no clock set back, old last-known position reads as old, history allowance 150 per 15 min');
+}
+
+// 7. Review V2 (B239d): on the team map, silence alone is not lost signal while tracking is still alive.
+{
+  const T = START + 2 * 3600000;
+  const lost = { lost: true, standingSince: T - 300000, speedKmh: 0, lastT: T };
+  const standing = { lost: false, standingSince: T - 300000, speedKmh: 0, lastT: T };
+  const moving = { lost: false, standingSince: null, speedKmh: 32, lastT: T };
+  for (const [status, label] of [['LIVE', 'GPS mới cập nhật'], ['BACKGROUND', 'Điểm GPS gần nhất'], ['RECENT', 'GPS trong 5 phút gần đây'], ['GPS_STALE_HEARTBEAT_RECENT', 'App còn tín hiệu · GPS cũ']]) {
+    assert.deepStrictEqual(teamDotStatus(lost, { status, label }), { state: 'standing', text: label }, `${status}: a still phone that sends nothing is standing, under the label shown before`);
+  }
+  assert.deepStrictEqual(teamDotStatus(lost, { status: 'LIVE' }), { state: 'standing', text: 'Đứng yên' });
+  for (const status of ['STALE', 'OFFLINE', 'NOT_TRACKING', undefined]) {
+    const got = teamDotStatus(lost, { status, label: 'Điểm GPS cũ · chờ cập nhật' });
+    assert.strictEqual(got.state, 'lost', `${status}: tracking is not alive, so silence is lost signal`);
+    assert.ok(got.text.startsWith('Mất tín hiệu lúc '), got.text);
+  }
+  // A dot that has fresh points says its own words, whatever the label.
+  assert.strictEqual(teamDotStatus(standing, { status: 'OFFLINE', label: 'Chưa có cập nhật mới' }).state, 'standing');
+  assert.ok(teamDotStatus(standing, { status: 'LIVE', label: 'GPS mới cập nhật' }).text.startsWith('Dừng từ '));
+  assert.deepStrictEqual(teamDotStatus(moving, { status: 'BACKGROUND', label: 'Điểm GPS gần nhất' }), { state: 'moving', text: 'Đang đi · 32 km/h' });
+  // A position without a usable time has no engine: the label alone.
+  assert.deepStrictEqual(teamDotStatus(null, { status: 'RECENT', label: 'GPS trong 5 phút gần đây' }), { state: 'standing', text: 'GPS trong 5 phút gần đây' });
+  assert.deepStrictEqual(teamDotStatus(null, {}), { state: 'lost', text: 'Mất kết nối' });
+  console.log('PASS 7: silent dot + tracking alive = standing under the old label; silent dot + tracking not alive = lost signal');
 }
 console.log('ALL PASSED');

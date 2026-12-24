@@ -19,7 +19,7 @@ import {
   isValidLongitude,
   LngLatTuple,
 } from '../../lib/geoUtils';
-import { createLiveMotion, liveStatusText, LOST_MS, type LiveMotion } from '../../lib/liveMotion';
+import { createLiveMotion, LOST_MS, teamDotStatus, type LiveMotion, type LiveState } from '../../lib/liveMotion';
 import { Building2, Maximize2, MapPin, AlertTriangle, Layers, Satellite, Map as MapIcon } from '@/icons';
 import OfficeMarker from './OfficeMarker';
 import type { GeoJSONSource, Marker as MapLibreMarker, StyleSpecification } from 'maplibre-gl';
@@ -71,6 +71,8 @@ export interface MapLibreDashboardProps {
   onSelectEmployee?: (userId: string) => void;
   /** Zoom reached when the map flies to the selected person (default 16). */
   selectedZoom?: number;
+  /** Called when what a person's dot says changes (moving, standing, lost), so figures beside the map say the same. */
+  onLiveState?: (userId: string, state: LiveState) => void;
   /** Demo pages only: silence after which a dot is shown as lost, and how many times faster than real time points are replayed. */
   liveLostMs?: number;
   liveTimeScale?: number;
@@ -189,32 +191,33 @@ const STATUS_COLOR = { moving: '#15803d', standing: '#b45309', lost: '#64748b' }
  */
 function MarkerPositionAnimator({
   data,
-  isOffline,
   isSelected,
   lostMs = LOST_MS,
   timeScale = 1,
+  onLiveState,
 }: {
   data: LocationData;
-  isOffline: boolean;
   isSelected?: boolean;
   lostMs?: number;
   timeScale?: number;
+  onLiveState?: (userId: string, state: LiveState) => void;
 }) {
   const { marker } = useMarkerContext();
   const { map } = useMap();
   const motionRef = useRef<LiveMotion | null>(null);
   const followRef = useRef(false);
-  const { userId, latitude, longitude, deviceTime, accuracy, speed, heading, trackingStatusLabel } = data;
+  const { userId, latitude, longitude, deviceTime, accuracy, speed, heading, trackingStatus, trackingStatusLabel } = data;
+  // Read by the frame loop below, which is not restarted when these change.
+  const latest = useRef({ status: trackingStatus, label: trackingStatusLabel, onLiveState });
+  useEffect(() => { latest.current = { status: trackingStatus, label: trackingStatusLabel, onLiveState }; });
 
   // Every new position from the server is one point for the engine.
   useEffect(() => {
     if (!marker) return;
     const t = Date.parse(deviceTime);
-    if (isOffline || !Number.isFinite(t)) {
+    if (!Number.isFinite(t)) {
       motionRef.current = null;
       marker.setLngLat([longitude, latitude]);
-      const status = marker.getElement().querySelector<HTMLElement>('[data-live-status]');
-      if (status) { status.textContent = trackingStatusLabel || 'Mất kết nối'; status.style.color = STATUS_COLOR.lost; }
       return;
     }
     if (isReducedMotion()) marker.setLngLat([longitude, latitude]);
@@ -222,27 +225,29 @@ function MarkerPositionAnimator({
     // A last-known position loaded with the page is as old as it says, so an old one shows as lost at once.
     const wall = !motionRef.current && age > lostMs ? now - age : now;
     (motionRef.current ??= createLiveMotion(lostMs, timeScale)).push({ lat: latitude, lng: longitude, t, accuracy, speed, heading }, wall);
-  }, [marker, latitude, longitude, deviceTime, accuracy, speed, heading, isOffline, trackingStatusLabel, lostMs, timeScale]);
+  }, [marker, latitude, longitude, deviceTime, accuracy, speed, heading, lostMs, timeScale]);
 
   useEffect(() => {
     if (!marker || !map) return;
     const element = marker.getElement(), reduced = isReducedMotion();
     teamMarkers.set(userId, marker);
-    let raf = 0, words = '', beak: HTMLElement | null = null, status: HTMLElement | null = null;
+    let raf = 0, words = '', told: LiveState | null = null, beak: HTMLElement | null = null, status: HTMLElement | null = null;
     const tick = () => {
       raf = requestAnimationFrame(tick);
-      const frame = motionRef.current?.frame(performance.now());
-      if (!frame) return;
-      if (!reduced) marker.setLngLat([frame.lng, frame.lat]);
+      const frame = motionRef.current?.frame(performance.now()) ?? null;
+      if (frame && !reduced) marker.setLngLat([frame.lng, frame.lat]);
       beak ??= element.querySelector<HTMLElement>('[data-live-beak]');
       status ??= element.querySelector<HTMLElement>('[data-live-status]');
-      const state = frame.lost ? 'lost' : frame.standingSince !== null || frame.speedKmh === 0 ? 'standing' : 'moving';
+      // The only place the words under a dot are written, with or without an engine.
+      const { state, text } = teamDotStatus(frame, latest.current);
       if (beak) {
-        beak.style.transform = `rotate(${frame.heading - map.getBearing()}deg)`;
+        if (frame) beak.style.transform = `rotate(${frame.heading - map.getBearing()}deg)`;
         beak.style.opacity = state === 'moving' ? '1' : '0';
       }
-      const next = liveStatusText(frame);
-      if (status && next !== words) { status.textContent = words = next; status.style.color = STATUS_COLOR[state]; }
+      const next = `${state}|${text}`;
+      if (status && next !== words) { words = next; status.textContent = text; status.style.color = STATUS_COLOR[state]; }
+      if (state !== told) latest.current.onLiveState?.(userId, told = state);
+      if (!frame) return;
       // The selected person stays in the middle; easing towards the dot hands over from the fly-to without a jump.
       if (followRef.current && !reduced && !map.isZooming() && !map.isRotating()) {
         const center = map.getCenter(), dLng = frame.lng - center.lng, dLat = frame.lat - center.lat;
@@ -278,12 +283,14 @@ const AnimatedMapLibreEmployeeMarker = memo(function AnimatedMapLibreEmployeeMar
   onSelect,
   lostMs,
   timeScale,
+  onLiveState,
 }: {
   marker: LocationData;
   isSelected?: boolean;
   onSelect?: (userId: string) => void;
   lostMs?: number;
   timeScale?: number;
+  onLiveState?: (userId: string, state: LiveState) => void;
 }) {
   const initialPos = useMemo<LngLatTuple>(
     () => [marker.longitude, marker.latitude],
@@ -305,17 +312,16 @@ const AnimatedMapLibreEmployeeMarker = memo(function AnimatedMapLibreEmployeeMar
 
   const isLive = marker.trackingStatus === 'LIVE';
   const isStale = marker.isLocationStale || marker.trackingStatus === 'GPS_STALE_HEARTBEAT_RECENT' || marker.trackingStatus === 'BACKGROUND';
-  const isOffline = !isLive && !isStale;
 
   return (
     <MapMarker longitude={initialPos[0]} latitude={initialPos[1]} onClick={() => onSelect?.(marker.userId)}>
       {/* Position controller (setLngLat directly without React re-render) */}
       <MarkerPositionAnimator
         data={marker}
-        isOffline={isOffline}
         isSelected={isSelected}
         lostMs={lostMs}
         timeScale={timeScale}
+        onLiveState={onLiveState}
       />
 
       <MarkerContent>
@@ -881,6 +887,7 @@ const MapLibreDashboard = memo(function MapLibreDashboard({
   selectedZoom,
   liveLostMs,
   liveTimeScale,
+  onLiveState,
 }: MapLibreDashboardProps) {
   const [isWebGLAvailable, setIsWebGLAvailable] = useState<boolean>(true);
   const [mapMode, setMapMode] = useState<MapMode>('satellite');
@@ -1026,6 +1033,7 @@ const MapLibreDashboard = memo(function MapLibreDashboard({
             onSelect={onSelectEmployee}
             lostMs={liveLostMs}
             timeScale={liveTimeScale}
+            onLiveState={onLiveState}
           />
         ))}
       </Map>

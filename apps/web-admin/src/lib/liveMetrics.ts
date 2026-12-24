@@ -30,6 +30,11 @@ export function stateNow(day: DayMetrics, now: number, lostMs = LOST_MS): DaySta
   return now - day.lastT > lostMs ? 'lost' : day.state ?? 'standing';
 }
 
+/** What a panel shows for a person: their dot's own state when there is one, else worked out from the day's points. */
+export function shownState(person: { day: DayMetrics; now?: number; state?: DayState | null }, now: number, lostMs = LOST_MS): DayState | null {
+  return person.state ?? stateNow(person.day, person.now ?? now, lostMs);
+}
+
 /**
  * "Now" on the phone's clock for a person watched live: the newest point's own time plus the time since it arrived here.
  * The live dot counts silence the same way (from the arrival), so the figures and the dot turn to lost signal together.
@@ -37,6 +42,36 @@ export function stateNow(day: DayMetrics, now: number, lostMs = LOST_MS): DaySta
  */
 export function gpsNow(arrival: { t: number; wall: number } | null, wall: number): number {
   return arrival ? arrival.t + Math.max(0, wall - arrival.wall) : wall;
+}
+
+/** One person's points of today on the team page: the recorded ones are loaded once, the live ones are added as they come. */
+export type DayTrack = { points: LivePoint[]; lastT: number; arrival: { t: number; wall: number } | null };
+export const newDayTrack = (): DayTrack => ({ points: [], lastT: 0, arrival: null });
+
+/**
+ * Adds a live point. False when it is not newer than the last one: the server sends each point twice, and a catch-up batch
+ * is older, so neither may set the person's clock back.
+ * The first point is the last known position loaded with the page: an old one counts from its own time, so it reads as old.
+ */
+export function addLivePoint(track: DayTrack, point: LivePoint, wall: number, lostMs = LOST_MS): boolean {
+  if (!Number.isFinite(point.t) || point.t <= track.lastT) return false;
+  track.arrival = { t: point.t, wall: !track.arrival && wall - point.t > lostMs ? point.t : wall };
+  track.points.push(point);
+  track.lastT = point.t;
+  return true;
+}
+
+/**
+ * The team page asks the API once per person for today's recorded points. The API allows one address 400 requests per
+ * 15 minutes for everything an admin does, so these asks have a smaller allowance of their own, remembered across reloads.
+ * `saved` is what the last call returned as `save` (the times of the asks still counted).
+ */
+export const HISTORY_BUDGET = 150;
+const HISTORY_WINDOW_MS = 15 * 60 * 1000;
+export function takeHistoryBudget(saved: string | null, want: number, now: number): { granted: number; save: string } {
+  const used = (saved ? saved.split(',').map(Number) : []).filter((at) => Number.isFinite(at) && at <= now && now - at < HISTORY_WINDOW_MS);
+  const granted = Math.max(0, Math.min(want, HISTORY_BUDGET - used.length));
+  return { granted, save: [...used, ...Array<number>(granted).fill(now)].join(',') };
 }
 
 export function dayMetrics(points: LivePoint[], lostMs = LOST_MS): DayMetrics {

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { buildDemoTeam, type DemoPerson } from '@/lib/demo10/team';
 import { dayMetrics, type DayStop } from '@/lib/liveMetrics';
-import type { LivePoint } from '@/lib/liveMotion';
+import { LOST_MS, type LivePoint } from '@/lib/liveMotion';
 import type { LocationData } from '@/components/map/MapLibreDashboard';
 import { TeamMetricsPanel, type TeamPerson } from '@/components/map/TeamMetricsPanel';
 import '@/components/calm/hr/calm-hr.css';
@@ -32,24 +32,32 @@ export default function TeamDemoPage() {
     const team = buildDemoTeam(startT);
     teamRef.current = team;
     const sent = team.map(() => 0), points: LivePoint[][] = team.map(() => []);
+    const lastAt = team.map(() => 0), silent = team.map(() => false);
     let figuresAt = -FIGURES_EVERY_MS;
     setMarkers({});
     setSelectedId(null);
     const timer = setInterval(() => {
       const trip = (performance.now() - startWall) * SPEED; // ms into the scenario
-      const fresh: Record<string, LocationData> = {};
+      const fresh: Record<string, LocationData> = {}, gone: string[] = [];
       team.forEach((person, index) => {
         while (sent[index] < person.samples.length && person.samples[sent[index]].at <= trip) {
-          const { point } = person.samples[sent[index]++];
+          const { point, at } = person.samples[sent[index]++];
           points[index].push(point);
+          lastAt[index] = at; silent[index] = false;
           fresh[person.id] = {
             userId: person.id, userName: person.name, department: person.province, trackingStatus: 'LIVE',
             latitude: point.lat, longitude: point.lng, deviceTime: new Date(point.t).toISOString(),
             accuracy: point.accuracy, speed: point.speed, heading: point.heading,
           };
         }
+        // No server here: once positions stop coming the person is no longer LIVE, as the real status would say.
+        if (!silent[index] && sent[index] > 0 && trip - lastAt[index] > LOST_MS) { silent[index] = true; gone.push(person.id); }
       });
-      if (Object.keys(fresh).length) setMarkers((previous) => ({ ...previous, ...fresh }));
+      if (Object.keys(fresh).length || gone.length) setMarkers((previous) => {
+        const next = { ...previous, ...fresh };
+        for (const id of gone) if (next[id]) next[id] = { ...next[id], trackingStatus: 'OFFLINE' };
+        return next;
+      });
       if (trip - figuresAt >= FIGURES_EVERY_MS) {
         figuresAt = trip;
         setNow(startT + trip);

@@ -11,6 +11,7 @@ import { io, Socket } from 'socket.io-client';
 import styles from './RouteWorkspace.module.css';
 import { normalizeRoute, splitRoute, routeTimeLabel } from '../../../lib/routeTimeline';
 import type { LivePoint } from '../../../lib/liveMotion';
+import type { LiveStatus } from '../../../components/map/LiveDotLayer';
 import { dayMetrics } from '../../../lib/liveMetrics';
 import { LivePersonDayCard, PersonDayCard } from '../../../components/map/TeamMetricsPanel';
 import { LocationDataTable } from '../../../components/LocationDataTable';
@@ -77,6 +78,7 @@ export default function EmployeeDetailPage() {
   const [livePoints, setLivePoints] = useState<LivePoint[]>([]);
   // When the newest live point arrived here, with its own time: the day card counts silence from it, as the dot does.
   const [liveArrival, setLiveArrival] = useState<{ t: number; wall: number } | null>(null);
+  const [liveDotStatus, setLiveDotStatus] = useState<LiveStatus | null>(null);
 
   // Map engine feature flag: URL param > localStorage > NEXT_PUBLIC_MAP_ENGINE > default leaflet
   const [mapEngine, setMapEngine] = useState<'leaflet' | 'maplibre'>('leaflet');
@@ -302,20 +304,24 @@ export default function EmployeeDetailPage() {
 
     // B239 live view, today only. "watch_employee" tells the server (which checks the right to see this person) that the
     // page is open, so the phone sends each point at once; it is repeated because the server forgets after 2 minutes.
-    const isToday = date === getTodayDateStringGMT7();
+    // Asked each time: a page left open past midnight must not take the new day's points into the old day.
+    const isToday = () => date === getTodayDateStringGMT7();
     const toLive = (point: any): LivePoint => ({ lat: Number(point.latitude), lng: Number(point.longitude), t: Date.parse(point.deviceTime),
       accuracy: point.accuracy ?? null, speed: point.speed ?? null, heading: point.heading ?? null });
     const addLive = (points: any[]) => {
-      if (!isToday) return;
+      if (!isToday()) return;
       const live = points.map(toLive);
       setLivePoints(previous => [...previous, ...live].slice(-300));
-      setLiveArrival({ t: Math.max(...live.map(point => point.t)), wall: Date.now() });
+      // Only a newer point moves the card's clock: each point comes twice, and a catch-up batch is older.
+      const t = Math.max(...live.map(point => point.t)), wall = Date.now();
+      setLiveArrival(previous => (!previous || t > previous.t ? { t, wall } : previous));
     };
-    const watch = () => { if (isToday && document.visibilityState === 'visible') newSocket.emit('watch_employee', { userId: employeeId }); };
+    const watch = () => { if (isToday() && document.visibilityState === 'visible') newSocket.emit('watch_employee', { userId: employeeId }); };
     newSocket.on('ready', watch);
     const watchTimer = setInterval(watch, 20000);
     setLivePoints([]);
     setLiveArrival(null);
+    setLiveDotStatus(null);
 
     newSocket.on('user_location_update', (point: any) => { if (point?.userId === employeeId) addLive([point]); });
 
@@ -440,6 +446,7 @@ export default function EmployeeDetailPage() {
             routeKey={`${employeeId}:${date}`}
             onSwitchToLeaflet={() => handleSwitchMapEngine('leaflet')}
             livePoints={livePoints}
+            onLiveStatus={setLiveDotStatus}
           />
         ) : (
           <HistoryMap
@@ -637,7 +644,8 @@ export default function EmployeeDetailPage() {
               {/* B239 · day figures from the GPS points; a past day has no "right now" */}
               {dayFigures.lastT !== null && (
                 date === today
-                  ? <LivePersonDayCard person={{ id: employeeId, name: 'Chỉ số trong ngày', day: dayFigures }} arrival={liveArrival} />
+                  ? <LivePersonDayCard person={{ id: employeeId, name: 'Chỉ số trong ngày', day: dayFigures }} arrival={liveArrival}
+                      status={shownEngine === 'maplibre' && livePoints.length > 0 ? liveDotStatus : null} />
                   : <PersonDayCard person={{ id: employeeId, name: 'Chỉ số trong ngày', day: dayFigures }} now={dayFigures.lastT} live={false} />
               )}
 

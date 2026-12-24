@@ -3,15 +3,21 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Chip, type ChipTone } from '../calm/Chip';
 import '../calm/hr/calm-hr.css';
-import { LOST_MS } from '../../lib/liveMotion';
-import { gpsNow, stateNow, type DayMetrics, type DayState, type DayStop } from '../../lib/liveMetrics';
+import { liveStateOf, LOST_MS } from '../../lib/liveMotion';
+import { gpsNow, shownState, type DayMetrics, type DayState, type DayStop } from '../../lib/liveMetrics';
 
 /**
  * B239 figures beside the team map: the whole team (who is moving, standing, lost; distance today; a sortable table)
  * and one person's day (distance, time split, stops, speeds, how fresh the data is).
  * Everything is worked out from raw GPS points by lib/liveMetrics, with the same standing rule as the live dot.
  */
-export type TeamPerson = { id: string; name: string; place?: string | null; day: DayMetrics };
+export type TeamPerson = {
+  id: string; name: string; place?: string | null; day: DayMetrics;
+  /** This person's "now" on their own phone's clock (gpsNow). Without it the panel's `now` is used. */
+  now?: number;
+  /** What this person's dot on the map says right now. With it the panel never works the state out a second time. */
+  state?: DayState | null;
+};
 
 const STATE: Record<DayState, { label: string; tone: ChipTone; color: string }> = {
   moving: { label: 'Đang đi', tone: 'ok', color: 'var(--calm-success-text)' },
@@ -55,7 +61,7 @@ export function TeamMetricsPanel({ people, now, lostMs = LOST_MS, selectedId, on
     () => [...people].sort((a, b) => (sortValue(a.day, sort.key) - sortValue(b.day, sort.key)) * (sort.desc ? -1 : 1) || a.name.localeCompare(b.name, 'vi')),
     [people, sort],
   );
-  const count = (state: DayState) => people.filter((person) => stateNow(person.day, now, lostMs) === state).length;
+  const count = (state: DayState) => people.filter((person) => shownState(person, now, lostMs) === state).length;
 
   if (selected) {
     return <PersonDayCard person={selected} now={now} lostMs={lostMs} placeOf={placeOf ? (stop) => placeOf(selected.id, stop) : undefined} onBack={() => onSelect(null)} />;
@@ -99,7 +105,7 @@ export function TeamMetricsPanel({ people, now, lostMs = LOST_MS, selectedId, on
           </thead>
           <tbody>
             {rows.map((person) => {
-              const state = stateNow(person.day, now, lostMs);
+              const state = shownState(person, now, lostMs);
               return (
                 <tr key={person.id}>
                   <td style={CELL}>
@@ -133,10 +139,11 @@ export function PersonDayCard({ person, now, lostMs = LOST_MS, placeOf, onBack, 
   live?: boolean;
 }) {
   const { day } = person;
-  const state = stateNow(day, now, lostMs);
+  const state = shownState(person, now, lostMs);
   const total = day.movingMs + day.standingMs + day.lostMs;
   const split: [DayState, number][] = [['moving', day.movingMs], ['standing', day.standingMs], ['lost', day.lostMs]];
-  const late = day.lastT === null ? null : Math.max(0, now - day.lastT);
+  // Time since the newest point, not a measured delay: the way from the phone to this screen is not in it.
+  const ago = day.lastT === null ? null : Math.max(0, (person.now ?? now) - day.lastT);
 
   return (
     <section className="hr-stack" aria-label={`Chỉ số hôm nay của ${person.name}`}>
@@ -154,7 +161,7 @@ export function PersonDayCard({ person, now, lostMs = LOST_MS, placeOf, onBack, 
       </div>
       {live && (
         <p className="hr-note">
-          {day.lastT === null || late === null ? 'Chưa có vị trí hôm nay.' : `Cập nhật lúc ${clock(day.lastT, true)}, trễ ${late < 60000 ? `${Math.round(late / 1000)} giây` : duration(late)}.`}
+          {day.lastT === null || ago === null ? 'Chưa có vị trí hôm nay.' : `Cập nhật lúc ${clock(day.lastT, true)}, ${ago < 60000 ? `${Math.round(ago / 1000)} giây` : duration(ago)} trước.`}
         </p>
       )}
 
@@ -226,16 +233,21 @@ export function PersonDayCard({ person, now, lostMs = LOST_MS, placeOf, onBack, 
 }
 
 /**
- * The day card of a person watched live. Its "now" runs on the phone's clock (gpsNow), counted from when the newest point
- * arrived, and it reads the clock again by itself, so it turns to lost signal when the dot does, without a new point.
+ * The day card of a person watched live. Its state is the live dot's own (`status`), so the card and the dot cannot disagree.
+ * Without a dot (the other map engine) the state is worked out on the phone's clock (gpsNow), counted from when the newest
+ * point arrived. The card reads the clock again by itself, so it ages without a new point.
  */
-export function LivePersonDayCard({ person, arrival }: { person: TeamPerson; arrival: { t: number; wall: number } | null }) {
+export function LivePersonDayCard({ person, arrival, status }: {
+  person: TeamPerson;
+  arrival: { t: number; wall: number } | null;
+  status?: { lost: boolean; standingSince: number | null; speedKmh: number } | null;
+}) {
   const [wall, setWall] = useState(() => Date.now());
   useEffect(() => {
     const timer = setInterval(() => setWall(Date.now()), 5000);
     return () => clearInterval(timer);
   }, []);
-  return <PersonDayCard person={person} now={gpsNow(arrival, wall)} />;
+  return <PersonDayCard person={status ? { ...person, state: liveStateOf(status) } : person} now={gpsNow(arrival, wall)} />;
 }
 
 export default TeamMetricsPanel;
