@@ -13,7 +13,7 @@ jest.mock('../src/db', () => ({ prisma: {
   auditLog: { findMany: jest.fn() }, location: { createMany: jest.fn() }, geofence: { findMany: jest.fn() },
   checkin: { create: jest.fn() }, user: { findUnique: jest.fn() }, $transaction: jest.fn(), $queryRaw: jest.fn(),
 } }));
-jest.mock('../src/services/SocketService', () => ({ socketService: { emitToAuthorizedScope: jest.fn() } }));
+jest.mock('../src/services/SocketService', () => ({ socketService: { emitToAuthorizedScope: jest.fn(), liveViewerMs: () => 0 } }));
 jest.mock('../src/utils/storage', () => ({}));
 jest.mock('../src/services/AuthorizationService', () => ({ AuthorizationService: jest.fn().mockImplementation(() => ({ canAccessResource: async () => true })) }));
 
