@@ -19,7 +19,7 @@ module.exports = ({ config }) => ({
   android: {
     package: "com.tracking.mobile",
     versionCode: 13,
-    googleServicesFile: "./google-services.json",
+    googleServicesFile: process.env.GOOGLE_SERVICES_JSON ?? "./google-services.json", // EAS file env (production); repo public nen khong giu tep
     adaptiveIcon: {
       backgroundColor: "#17140F",
       foregroundImage: "./assets/android-icon-foreground.png",
