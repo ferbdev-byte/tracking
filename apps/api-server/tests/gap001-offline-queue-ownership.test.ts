@@ -151,12 +151,13 @@ async function runTest() {
     // ─── Scenario D: Self location batch ─────────────
     console.log("\n--- SCENARIO D: Self location batch ---");
     // 0fcb84f8: points are kept only inside a shift (else 409 NO_ACTIVE_SHIFT), so A starts the shift before D, not at E
-    await callApi('POST', '/attendance/start', tokenA, {
+    const startA = await callApi('POST', '/attendance/start', tokenA, {
       eventId: `evt_att_start_a_${postfix}`,
       userId: userA.id,
       latitude: 10.0, longitude: 106.0, accuracy: 10,
       deviceTime: now,
     });
+    assert(startA.status === 201 && !!startA.data?.data?.id, "D. A starts its own shift → 201", startA);
 
     r = await callApi('POST', '/location/batch', tokenA, {
       locations: [{
@@ -183,20 +184,22 @@ async function runTest() {
 
     // ─── Scenario F: Self attendance ─────────────
     console.log("\n--- SCENARIO F: Self attendance ---");
-    // End the existing one and start fresh
-    await callApi('POST', '/attendance/end', tokenA, {
+    // End the existing one and start fresh. B225: the end was not checked and the start took 200 too, which is also
+    // "Shift already active" (the end failed) and "Already processed" (an event id sent before).
+    r = await callApi('POST', '/attendance/end', tokenA, {
       eventId: `evt_att_end_a_${postfix}`,
       userId: userA.id,
       latitude: 10.0, longitude: 106.0, accuracy: 10,
       deviceTime: now,
     });
+    assert(r.status === 200 && r.data?.data?.id === startA.data?.data?.id && r.data?.data?.status === 'ENDED', "F. Self attendance end → 200, ends the shift A started", r);
     r = await callApi('POST', '/attendance/start', tokenA, {
       eventId: `evt_att_self_${postfix}`,
       userId: userA.id,
       latitude: 10.0, longitude: 106.0, accuracy: 10,
       deviceTime: now,
     });
-    assert(r.status === 200 || r.status === 201, "F. Self attendance start → ALLOW", r);
+    assert(r.status === 201 && !!r.data?.data?.id && r.data.data.id !== startA.data?.data?.id, "F. Self attendance start → 201, a new shift", r);
 
     // ─── Scenario G: Cross-org queue data ─────────────
     console.log("\n--- SCENARIO G: Cross-org queue data ---");
