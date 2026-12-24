@@ -3,7 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { authEvents } from './SyncService';
 import { getAuthToken } from './TokenStorage';
 import { canCollectLocation } from './ShiftPrivacy';
-import { noteLiveViewer } from './LiveViewer';
+import { noteLiveViewer, isNewViewer, keepLiveFix } from './LiveViewer';
 
 let socket: Socket | null = null;
 let connecting: Promise<void> | null = null;
@@ -61,11 +61,13 @@ export const connectSocket = async () => {
     // gets no new fix (2 m distance filter), so answer with where it is now and the viewer does not read silence as lost signal.
     socket.on('live_viewer', async (payload: { ttlMs?: number; everyMs?: number }) => {
       if (!noteLiveViewer(payload?.ttlMs, payload?.everyMs)) return; // a rhythm the app does not know: nothing changes
+      if (!isNewViewer(payload?.ttlMs)) return; // the page re-sends every 30 s: answer only when the watch starts
       try {
         const { isBackgroundTrackingRunning } = await import('./BackgroundTasks');
         if (!await isBackgroundTrackingRunning()) return;
         const Location = await import('expo-location');
         const fix = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+        if (!keepLiveFix({ latitude: fix.coords.latitude, longitude: fix.coords.longitude, accuracy: fix.coords.accuracy ?? 50, time: fix.timestamp })) return;
         await emitLocationUpdate(fix.coords.latitude, fix.coords.longitude, fix.coords.accuracy ?? 50, new Date(fix.timestamp).toISOString(), fix.coords.speed, fix.coords.heading);
       } catch {}
     });

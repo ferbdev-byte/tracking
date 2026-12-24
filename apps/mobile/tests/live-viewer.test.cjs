@@ -63,8 +63,34 @@ const far = { latitude: 10.78 + 600 / 111320, longitude: 106.7, accuracy: 10 };
 assert.equal(live.keepLiveFix({ ...far, time: t0 + 12000 }), false, '600 m in 12 s is 180 km/h');
 assert.equal(live.keepLiveFix({ ...far, time: t0 + 20000 }), true, 'the same place 20 s after the anchor is a normal ride');
 
+// 4b. A wrong first fix (coarse network fix that claims 40 m but is 2 or 5 km off) costs ONE real fix, not a minute of them.
+for (const offKm of [2, 5]) {
+  live.resetLiveViewerForTest();
+  assert.equal(live.keepLiveFix({ latitude: 10.7769 + offKm * 1000 / 111320, longitude: 106.7009, accuracy: 40, time: t0 - 3000 }), true);
+  const ride = sample.slice(0, 20).map(fix => live.keepLiveFix(fix));
+  assert.deepEqual(ride, [false, ...Array(19).fill(true)], `${offKm} km wrong anchor: only the first real fix is lost`);
+}
+// A single jump is still dropped, and so are two jumps that do not agree with each other (one east, one west).
+live.resetLiveViewerForTest();
+const east = (fix, m) => ({ ...fix, longitude: fix.longitude + m / (111320 * Math.cos(fix.latitude * Math.PI / 180)) });
+const jumps = [sample[0], sample[1], { ...east(sample[1], 900), time: sample[1].time + 1000 }, sample[2], { ...east(sample[2], 900), time: sample[2].time + 1000 },
+  { ...east(sample[2], -900), time: sample[2].time + 2000 }, sample[3]].map(fix => live.keepLiveFix(fix));
+assert.deepEqual(jumps, [true, true, false, true, false, false, true], 'single and disagreeing jumps are dropped, the ride is kept');
+
+// 4c. Phone clock set back while watched: the mode ends instead of lasting the extra hour.
+live.resetLiveViewerForTest();
+live.noteLiveViewer(120000, 1000, t0);
+assert.equal(live.liveViewerActive(t0 - 3600 * 1000), false, 'clock went back an hour: not watched any more');
+assert.equal(live.liveViewerActive(t0 + 1000), false, 'and it stays off until the server says so again');
+// 4d. Only the first signal of a watch asks the phone for a fresh position; the page's 30 s re-sends do not.
+live.resetLiveViewerForTest();
+assert.deepEqual([live.isNewViewer(120000, t0), live.isNewViewer(120000, t0 + 30000), live.isNewViewer(120000, t0 + 60000)], [true, false, false]);
+assert.equal(live.isNewViewer(120000, t0 + 60000 + 120000), true, 'a watch that starts after the last one ended answers again');
+assert.equal(live.isNewViewer(120000, t0), true, 'clock set back: treated as a new watch, not stuck');
+live.resetLiveViewerForTest();
+
 // 5. Socket handler: the signal alone never starts tracking; with tracking running it answers with the current position.
-const run = async (trackingRunning, signal = { ttlMs: 120000, everyMs: 1000 }) => {
+const run = async (trackingRunning, signal = { ttlMs: 120000, everyMs: 1000 }, { times = 1, prime, coords = { latitude: 10.78, longitude: 106.7, accuracy: 6, speed: 0, heading: 90 } } = {}) => {
   const sockets = [], emitted = [];
   const viewer = load('src/services/LiveViewer.ts', {});
   const api = load('src/services/SocketClient.ts', {
@@ -75,11 +101,12 @@ const run = async (trackingRunning, signal = { ttlMs: 120000, everyMs: 1000 }) =
     './ShiftPrivacy': { canCollectLocation: async () => true },
     './LiveViewer': viewer,
     './BackgroundTasks': { isBackgroundTrackingRunning: async () => trackingRunning, startBackgroundTracking: async () => { throw new Error('viewer mode must not start tracking'); } },
-    'expo-location': { Accuracy: { High: 4 }, getCurrentPositionAsync: async () => ({ timestamp: t0, coords: { latitude: 10.78, longitude: 106.7, accuracy: 6, speed: 0, heading: 90 } }),
+    'expo-location': { Accuracy: { High: 4 }, getCurrentPositionAsync: async () => ({ timestamp: t0, coords }),
       startLocationUpdatesAsync: async () => { throw new Error('viewer mode must not start tracking'); } },
   });
+  if (prime) prime(viewer);
   await api.connectSocket();
-  await sockets[0].handlers.live_viewer(signal);
+  for (let i = 0; i < times; i++) await sockets[0].handlers.live_viewer(signal);
   return { emitted, active: viewer.liveViewerActive() };
 };
 
@@ -102,12 +129,15 @@ const run = async (trackingRunning, signal = { ttlMs: 120000, everyMs: 1000 }) =
     assert.equal(refused.emitted.length, 0, 'a signal the app does not accept sends nothing');
   }
   assert.equal((await run(false, { ttlMs: 120000, everyMs: 5000 })).emitted.length, 0, 'tracking is off: the dashboard signal sends nothing');
+  assert.equal((await run(true, undefined, { times: 3 })).emitted.length, 1, 're-sent signals of the same watch get one answer, not three');
+  const jumpy = await run(true, undefined, { prime: v => v.keepLiveFix({ latitude: 10.78, longitude: 106.7, accuracy: 6, time: t0 - 1000 }), coords: { latitude: 10.83, longitude: 106.7, accuracy: 6, speed: 0, heading: 90 } });
+  assert.equal(jumpy.emitted.length, 0, 'the answer goes through the same jump filter: 5.5 km in 1 s is not sent');
 
   // 6. The mode's own code has no way to start or restart tracking, and the background task only shortens the upload gap.
   assert.doesNotMatch(read('src/services/LiveViewer.ts'), /startLocationUpdatesAsync|startBackgroundTracking|expo-location/);
   const handler = read('src/services/SocketClient.ts').split("socket.on('live_viewer'")[1].split("socket.on('force_logout'")[0];
   assert.doesNotMatch(handler, /startLocationUpdatesAsync|startBackgroundTracking/);
-  assert.match(read('src/services/BackgroundTasks.ts'), /syncLocationsOnly\(userId, liveViewerActive\(\) \? LIVE_SYNC_MIN_INTERVAL_MS : undefined\)/);
+  assert.match(read('src/services/BackgroundTasks.ts'), /syncLocationsOnly\(userId, liveViewerActive\(\) \? LIVE_UPLOAD_GAP_MS : undefined\)/);
   assert.match(read('src/services/BackgroundTasks.ts'), /timeInterval: LOCATION_TRACKING_INTERVAL_MS,\s+distanceInterval: LOCATION_TRACKING_DISTANCE_M,/, 'native cadence is unchanged');
   console.log('PASS: viewer mode on/off, 2-minute cap, only the two allowed rhythms accepted, sample route replay with bad fixes dropped, socket signal never starts tracking');
 })().catch(error => { console.error(error); process.exitCode = 1; });

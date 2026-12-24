@@ -26,7 +26,7 @@ import { initDatabase, insertLocation } from './LocationQueue';
 import { syncAll, syncLocationsOnly } from './SyncService';
 import { ensureMigrated } from './StorageMigration';
 import { appendDiagnosticLog, recordDiagnosticTaskRun } from './DiagnosticHelper';
-import { keepLiveFix, liveViewerActive, LIVE_SYNC_MIN_INTERVAL_MS } from './LiveViewer';
+import { keepLiveFix, liveViewerActive, LIVE_UPLOAD_GAP_MS } from './LiveViewer';
 import { canCollectLocation, enforceLocalPrivacy, privacyDay, readOvertimeStart, SHIFT_HOURS, SHIFT_TIMES, trackingWindowOpen } from './ShiftPrivacy';
 
 const logBgDiag = (msg: string) => {
@@ -251,8 +251,8 @@ try {
     try {
       console.log('[BACKGROUND GPS] Triggering syncLocationsOnly...');
       logBgDiag(`[BG_RUN] received=${received}, appState=${currentAppState}, syncCalled=true`);
-      // B239: with an admin watching, send each fix at once instead of waiting out the 5 s battery-saving gap.
-      await syncLocationsOnly(userId, liveViewerActive() ? LIVE_SYNC_MIN_INTERVAL_MS : undefined);
+      // B239: with an admin watching, upload every 2.5 s instead of waiting out the 5 s battery-saving gap.
+      await syncLocationsOnly(userId, liveViewerActive() ? LIVE_UPLOAD_GAP_MS : undefined);
     } catch (syncError: any) {
       console.error('[BACKGROUND GPS] Background sync failed:', syncError);
       logBgDiag(`[BG_RUN] received=${received}, appState=${currentAppState}, syncCalled=true, error=${syncError?.message || syncError}`);
