@@ -197,7 +197,7 @@ async function runTest() {
       userId: userA.id, latitude: '10.0', longitude: '10.0', accuracy: '10', deviceTime: new Date().toISOString()
     });
     // B225: 500 was accepted too, and it was what came back (multer's error as an HTML page), which the phone retries without end
-    assert(r.status === 400 && r.data?.error === 'File size exceeds 5MB limit.', `oversized image > 5MB -> DENY 400 with the size message (Status: ${r.status})`, typeof r.data === 'string' ? r.data.slice(0, 160) : r.data);
+    assert(r.status === 400 && r.data?.error === 'Mỗi tệp tối đa 5 MB.', `oversized image > 5MB -> DENY 400 with the size message (Status: ${r.status})`, typeof r.data === 'string' ? r.data.slice(0, 160) : r.data);
     assert(await prisma.checkin.count({ where: { userId: userA.id } }) === checkinsBefore, "oversized image -> no check-in saved");
     if (fs.existsSync(testLargePath)) fs.unlinkSync(testLargePath);
 
