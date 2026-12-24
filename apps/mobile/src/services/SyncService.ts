@@ -171,7 +171,7 @@ const getAuthHeaders = async (timeoutMs: number = 10000): Promise<{ headers: Rec
 import { stopBackgroundTracking } from './BackgroundTasks';
 import { stopHeartbeatService } from './HeartbeatService';
 import { disconnectSocket } from './SocketClient';
-import { noteLiveViewer } from './LiveViewer';
+import { noteLiveViewer, LIVE_SYNC_MIN_INTERVAL_MS } from './LiveViewer';
 
 /**
  * Perform a complete logout, clearing local auth state.
@@ -628,7 +628,7 @@ export const syncLocationsOnly = async (userId: string, minIntervalMs = BG_SYNC_
       if (response.status === 200 || response.status === 201) {
         resetSyncBackoff();
         locationRetryCooldownUntil = 0;
-        noteLiveViewer(response.data?.liveViewerMs); // B239: an admin is watching -> next fixes go out at once
+        noteLiveViewer(response.data?.liveViewerMs, LIVE_SYNC_MIN_INTERVAL_MS); // B239: an admin has this employee's page open -> next fixes go out at once
         const accepted = Array.isArray(response.data?.acceptedEventIds)
           ? response.data.acceptedEventIds.filter(Boolean)
           : chunk.map((loc: any) => loc.eventId);

@@ -5,12 +5,21 @@
  */
 export const LIVE_VIEWER_MAX_MS = 2 * 60 * 1000; // the mode ends by itself, whatever the server sent
 export const LIVE_SYNC_MIN_INTERVAL_MS = 1000;
+// The only upload rhythms the app takes from the server: 1 s gap while one employee's page is open, and 5 s for the
+// dashboard, which is the normal rhythm. The app does not trust any other number.
+export const LIVE_TEAM_INTERVAL_MS = 5000;
 
 let viewerUntil = 0;
 
-export const noteLiveViewer = (ttlMs: unknown, now = Date.now()): void => {
+/**
+ * False for a message the app does not accept (unknown rhythm, junk duration): everything stays as it was.
+ * The dashboard rhythm changes nothing and never shortens a faster one that is still running.
+ */
+export const noteLiveViewer = (ttlMs: unknown, everyMs: unknown, now = Date.now()): boolean => {
   const ms = Number(ttlMs);
-  if (Number.isFinite(ms) && ms > 0) viewerUntil = now + Math.min(ms, LIVE_VIEWER_MAX_MS);
+  if (!Number.isFinite(ms) || ms <= 0 || (everyMs !== LIVE_SYNC_MIN_INTERVAL_MS && everyMs !== LIVE_TEAM_INTERVAL_MS)) return false;
+  if (everyMs === LIVE_SYNC_MIN_INTERVAL_MS) viewerUntil = now + Math.min(ms, LIVE_VIEWER_MAX_MS);
+  return true;
 };
 
 export const liveViewerActive = (now = Date.now()): boolean => now < viewerUntil;

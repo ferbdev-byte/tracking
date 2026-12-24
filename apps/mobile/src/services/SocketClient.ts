@@ -59,8 +59,8 @@ export const connectSocket = async () => {
 
     // B239: an admin opened this employee's page. Only speeds up tracking that is already running; a phone standing still
     // gets no new fix (2 m distance filter), so answer with where it is now and the viewer does not read silence as lost signal.
-    socket.on('live_viewer', async (payload: { ttlMs?: number }) => {
-      noteLiveViewer(payload?.ttlMs);
+    socket.on('live_viewer', async (payload: { ttlMs?: number; everyMs?: number }) => {
+      if (!noteLiveViewer(payload?.ttlMs, payload?.everyMs)) return; // a rhythm the app does not know: nothing changes
       try {
         const { isBackgroundTrackingRunning } = await import('./BackgroundTasks');
         if (!await isBackgroundTrackingRunning()) return;

@@ -13,6 +13,10 @@ import { AuthorizationService } from './AuthorizationService';
 
 const authService = new AuthorizationService();
 export const LIVE_VIEWER_TTL_MS = 2 * 60 * 1000;
+// Upload rhythm told to the phone: one employee's page gets each fix at once, the dashboard keeps the app's normal 5 s.
+export const LIVE_VIEWER_FAST_MS = 1000;
+export const LIVE_VIEWER_TEAM_MS = 5000;
+const MAX_TEAM_WATCH = 50;
 
 export class SocketService {
   private io: Server;
@@ -50,15 +54,27 @@ export class SocketService {
    * B239 live view: an admin page watching one employee re-sends `watch_employee` while it is open; the entry expires by itself.
    * Same rights as the history page (tracking.history on that user), and only while the employee may be tracked right now.
    */
-  async watchEmployee(viewer: AuthUser, userId: unknown, now = Date.now()): Promise<boolean> {
+  async watchEmployee(viewer: AuthUser, userId: unknown, now = Date.now(), team = false): Promise<boolean> {
     if (typeof userId !== 'string' || !userId || userId.length > 64) return false;
     try {
       if (!await authService.canAccessResource(viewer, 'tracking.history', 'User', userId)) return false;
       if (!canTrackLiveAt(await loadLiveSubject(viewer.organizationId, userId, now), now)) return false;
     } catch { return false; }
-    this.liveViewers.set(`${viewer.organizationId}:${userId}`, now + LIVE_VIEWER_TTL_MS);
-    this.io.to(`org:${viewer.organizationId}:user:${userId}`).emit('live_viewer', { ttlMs: LIVE_VIEWER_TTL_MS });
+    // Only one employee's page asks for faster uploads. The dashboard keeps the app's normal rhythm, so nothing is remembered for it.
+    if (!team) this.liveViewers.set(`${viewer.organizationId}:${userId}`, now + LIVE_VIEWER_TTL_MS);
+    this.io.to(`org:${viewer.organizationId}:user:${userId}`).emit('live_viewer', { ttlMs: LIVE_VIEWER_TTL_MS, everyMs: team ? LIVE_VIEWER_TEAM_MS : LIVE_VIEWER_FAST_MS });
     return true;
+  }
+
+  /**
+   * B239 dashboard: the open dashboard re-sends the people on its map. Each one is checked exactly like watchEmployee; a phone
+   * that is already tracking then answers with where it is now, so a person standing still is not shown as lost signal.
+   */
+  async watchTeam(viewer: AuthUser, userIds: unknown, now = Date.now()): Promise<number> {
+    if (!Array.isArray(userIds)) return 0;
+    let watched = 0;
+    for (const userId of [...new Set(userIds)].slice(0, MAX_TEAM_WATCH)) if (await this.watchEmployee(viewer, userId, now, true)) watched++;
+    return watched;
   }
 
   /** Milliseconds left of "someone is watching this employee" (0 = nobody). Sent as a duration so a wrong phone clock cannot stretch it. */
@@ -377,13 +393,20 @@ export class SocketService {
         }
       });
 
-      // One open page re-sends every 30 s; anything faster from one socket is dropped before it reaches the database.
+      // One open page re-sends every 20 s; anything faster from one socket is dropped before it reaches the database.
       let lastWatchAt = 0;
       socket.on('watch_employee', (data: any) => {
         const now = Date.now();
         if (now - lastWatchAt < 5000) return;
         lastWatchAt = now;
         void this.watchEmployee(authUser, data?.userId, now);
+      });
+      let lastTeamWatchAt = 0;
+      socket.on('watch_dashboard', (data: any) => {
+        const now = Date.now();
+        if (now - lastTeamWatchAt < 15000) return;
+        lastTeamWatchAt = now;
+        void this.watchTeam(authUser, data?.userIds, now);
       });
 
       socket.emit('ready');

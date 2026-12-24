@@ -6,7 +6,7 @@ import { Server as SocketIOServer } from 'socket.io';
 import { io as Client, Socket as ClientSocket } from 'socket.io-client';
 import { PrismaClient } from '@prisma/client';
 import jwt from 'jsonwebtoken';
-import { SocketService, LIVE_VIEWER_TTL_MS } from '../src/services/SocketService';
+import { SocketService, LIVE_VIEWER_TTL_MS, LIVE_VIEWER_FAST_MS, LIVE_VIEWER_TEAM_MS } from '../src/services/SocketService';
 
 // B239: "an admin is watching this employee". Who may switch it on (right person, wrong person, other organization),
 // that it ends by itself, that it stays off outside tracked hours, and that a live point reaches the viewer with
@@ -90,7 +90,7 @@ const ready = (socket: ClientSocket) => new Promise(resolve => { socket.on('read
     heard = waitFor(cEmp1, 'live_viewer');
     const others = [waitFor(cEmp2, 'live_viewer', 600), waitFor(cAdminB, 'live_viewer', 600), waitFor(cAdminA, 'live_viewer', 600)];
     cAdminA.emit('watch_employee', { userId: emp1.id });
-    assert.deepEqual(await heard, { ttlMs: LIVE_VIEWER_TTL_MS });
+    assert.deepEqual(await heard, { ttlMs: LIVE_VIEWER_TTL_MS, everyMs: LIVE_VIEWER_FAST_MS });
     assert.deepEqual(await Promise.all(others), [null, null, null], 'nobody else is told');
     assert.ok(service.liveViewerMs(orgA.id, emp1.id) > LIVE_VIEWER_TTL_MS - 5000);
     // A flood from one socket is cut before the database: the second request inside 5 s is dropped.
@@ -119,6 +119,27 @@ const ready = (socket: ClientSocket) => new Promise(resolve => { socket.on('read
     assert.ok(junk, 'the point itself is still shown');
     assert.deepEqual([junk.speed, junk.heading], [undefined, undefined], 'out-of-range extras are dropped, not passed on');
     console.log(`PASS 3: live point with speed/heading reached the viewer in ${delayMs} ms (same machine, no network); junk extras dropped`);
+
+    // 4. The dashboard watches a list of people. Each one is checked like a single watch; nobody's uploads are sped up.
+    assert.equal(await service.watchTeam(auth(adminA, 'ADMIN'), [emp2.id, adminB.id, 'junk', 42, null, emp2.id], workTime), 1, 'only the people the viewer may see are counted, once each');
+    assert.equal(service.liveViewerMs(orgA.id, emp2.id, workTime), 0, 'the dashboard does not ask the phone for faster uploads');
+    assert.equal(await service.watchTeam(auth(managerA, 'MANAGER'), [emp1.id, emp2.id], workTime), 1, 'a manager reaches only the assigned department');
+    assert.equal(await service.watchTeam(auth(emp2, 'EMPLOYEE'), [emp1.id], workTime), 0, 'another employee reaches nobody');
+    assert.equal(await service.watchTeam(auth(adminB, 'ADMIN'), [emp1.id, emp2.id], workTime), 0, 'another organization reaches nobody');
+    assert.equal(await service.watchTeam(auth(adminA, 'ADMIN'), [emp1.id, emp2.id], night), 0, 'outside tracked hours nobody is asked');
+    for (const bad of [undefined, null, 'x', 42, { 0: emp1.id, length: 1 }]) assert.equal(await service.watchTeam(auth(adminA, 'ADMIN'), bad, workTime), 0, 'a malformed list is ignored');
+    assert.equal(await service.watchTeam(auth(adminA, 'ADMIN'), [...Array.from({ length: 50 }, (_, i) => `nobody-${i}`), emp1.id], workTime), 0, 'only the first 50 ids are looked at');
+    const cManagerA = connect(managerA);
+    assert.equal(await ready(cManagerA), true);
+    let teamHeard = [waitFor(cEmp1, 'live_viewer', 1500), waitFor(cEmp2, 'live_viewer', 800), waitFor(cAdminB, 'live_viewer', 800)];
+    cManagerA.emit('watch_dashboard', { userIds: [emp1.id, emp2.id, adminB.id] });
+    assert.deepEqual(await Promise.all(teamHeard), [{ ttlMs: LIVE_VIEWER_TTL_MS, everyMs: LIVE_VIEWER_TEAM_MS }, null, null], 'only the phone the manager may see hears the dashboard');
+    teamHeard = [waitFor(cEmp1, 'live_viewer', 600), waitFor(cEmp2, 'live_viewer', 600)];
+    cManagerA.emit('watch_dashboard', { userIds: [emp1.id] });
+    cEmp2.emit('watch_dashboard', { userIds: [emp1.id] });
+    cAdminB.emit('watch_dashboard', { userIds: [emp1.id, emp2.id] });
+    assert.deepEqual(await Promise.all(teamHeard), [null, null], 'a repeat inside 15 s is dropped; another employee and another organization reach nobody');
+    console.log('PASS 4: watch_dashboard checks every person like a single watch, takes at most 50, is rate limited and never speeds a phone up');
   } catch (error) {
     failed = true;
     console.error(error);

@@ -15,14 +15,24 @@ const live = load('src/services/LiveViewer.ts', {});
 // 1. Viewer mode turns on, ends by itself, and cannot be stretched or switched on by junk.
 const t0 = 1_800_000_000_000;
 assert.equal(live.liveViewerActive(t0), false, 'off until the server says someone is watching');
-live.noteLiveViewer(120000, t0);
+assert.equal(live.noteLiveViewer(120000, 1000, t0), true);
 assert.equal(live.liveViewerActive(t0 + 119999), true);
 assert.equal(live.liveViewerActive(t0 + 120000), false, 'ends after 2 minutes without a new signal');
-live.noteLiveViewer(10 * 3600 * 1000, t0);
+live.noteLiveViewer(10 * 3600 * 1000, 1000, t0);
 assert.equal(live.liveViewerActive(t0 + 120001), false, 'a longer value from the server is cut to 2 minutes');
 live.resetLiveViewerForTest();
-for (const junk of [undefined, null, 'abc', NaN, -5, 0, {}]) live.noteLiveViewer(junk, t0);
+for (const junk of [undefined, null, 'abc', NaN, -5, 0, {}]) assert.equal(live.noteLiveViewer(junk, 1000, t0), false);
 assert.equal(live.liveViewerActive(t0), false, 'junk never turns the mode on');
+// The app takes only two rhythms from the server. Anything else is refused and changes nothing.
+for (const rhythm of [undefined, null, 0, 1, 500, 999, 2000, 3000, 4999, 60000, '1000', -1000, NaN, {}]) assert.equal(live.noteLiveViewer(120000, rhythm, t0), false, `rhythm ${String(rhythm)} is refused`);
+assert.equal(live.liveViewerActive(t0), false, 'an unknown rhythm never speeds the phone up');
+assert.equal(live.noteLiveViewer(120000, 5000, t0), true, 'the dashboard rhythm is accepted');
+assert.equal(live.liveViewerActive(t0), false, 'and it is the normal rhythm: uploads are not sped up');
+live.noteLiveViewer(120000, 1000, t0);
+live.noteLiveViewer(120000, 5000, t0 + 60000);
+assert.equal(live.liveViewerActive(t0 + 119999), true, 'a dashboard viewer does not cut short the faster viewer');
+assert.equal(live.liveViewerActive(t0 + 120000), false, 'nor stretch it');
+live.resetLiveViewerForTest();
 
 // 2. Replay a sample route: 60 fixes, 3 s apart, about 8 m/s, with one turn. Every clean fix is kept.
 const sample = [];
@@ -54,7 +64,7 @@ assert.equal(live.keepLiveFix({ ...far, time: t0 + 12000 }), false, '600 m in 12
 assert.equal(live.keepLiveFix({ ...far, time: t0 + 20000 }), true, 'the same place 20 s after the anchor is a normal ride');
 
 // 5. Socket handler: the signal alone never starts tracking; with tracking running it answers with the current position.
-const run = async trackingRunning => {
+const run = async (trackingRunning, signal = { ttlMs: 120000, everyMs: 1000 }) => {
   const sockets = [], emitted = [];
   const viewer = load('src/services/LiveViewer.ts', {});
   const api = load('src/services/SocketClient.ts', {
@@ -69,7 +79,7 @@ const run = async trackingRunning => {
       startLocationUpdatesAsync: async () => { throw new Error('viewer mode must not start tracking'); } },
   });
   await api.connectSocket();
-  await sockets[0].handlers.live_viewer({ ttlMs: 120000 });
+  await sockets[0].handlers.live_viewer(signal);
   return { emitted, active: viewer.liveViewerActive() };
 };
 
@@ -82,6 +92,16 @@ const run = async trackingRunning => {
   assert.equal(on.emitted[0][0], 'client_location_update');
   assert.equal(on.emitted[0][1].heading, 90);
   assert.equal(on.emitted[0][1].speed, 0);
+  // The dashboard signal: the phone says where it is now, uploads are not sped up. An unknown rhythm does nothing at all.
+  const team = await run(true, { ttlMs: 120000, everyMs: 5000 });
+  assert.equal(team.active, false);
+  assert.equal(team.emitted.length, 1);
+  for (const signal of [{ ttlMs: 120000 }, { ttlMs: 120000, everyMs: 250 }, { everyMs: 1000 }, null]) {
+    const refused = await run(true, signal);
+    assert.equal(refused.active, false);
+    assert.equal(refused.emitted.length, 0, 'a signal the app does not accept sends nothing');
+  }
+  assert.equal((await run(false, { ttlMs: 120000, everyMs: 5000 })).emitted.length, 0, 'tracking is off: the dashboard signal sends nothing');
 
   // 6. The mode's own code has no way to start or restart tracking, and the background task only shortens the upload gap.
   assert.doesNotMatch(read('src/services/LiveViewer.ts'), /startLocationUpdatesAsync|startBackgroundTracking|expo-location/);
@@ -89,5 +109,5 @@ const run = async trackingRunning => {
   assert.doesNotMatch(handler, /startLocationUpdatesAsync|startBackgroundTracking/);
   assert.match(read('src/services/BackgroundTasks.ts'), /syncLocationsOnly\(userId, liveViewerActive\(\) \? LIVE_SYNC_MIN_INTERVAL_MS : undefined\)/);
   assert.match(read('src/services/BackgroundTasks.ts'), /timeInterval: LOCATION_TRACKING_INTERVAL_MS,\s+distanceInterval: LOCATION_TRACKING_DISTANCE_M,/, 'native cadence is unchanged');
-  console.log('PASS: viewer mode on/off, 2-minute cap, sample route replay with bad fixes dropped, socket signal never starts tracking');
+  console.log('PASS: viewer mode on/off, 2-minute cap, only the two allowed rhythms accepted, sample route replay with bad fixes dropped, socket signal never starts tracking');
 })().catch(error => { console.error(error); process.exitCode = 1; });

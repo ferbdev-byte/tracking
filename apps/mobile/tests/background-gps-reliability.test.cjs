@@ -65,7 +65,7 @@ const deliver = async (...locations) => task({ data: { locations } });
   assert.equal(startCalls, 1, 'background delivery does not restart native service');
   // B239: nobody watching keeps the default upload gap; an admin watching sends each fix after 1 s; the mode ends by itself.
   assert.equal(lastGap, undefined, 'nobody watching: default 5 s upload gap');
-  live.noteLiveViewer(120000, now); now += 3000; await deliver(location(100));
+  live.noteLiveViewer(120000, 1000, now); now += 3000; await deliver(location(100));
   assert.equal(lastGap, 1000, 'an admin watching: each fix goes out after 1 s');
   assert.equal(startCalls, 1, 'viewer mode does not restart the native service');
   now += 1000; await deliver({ timestamp: now, coords: { ...location(100).coords, latitude: 10.5 } });
