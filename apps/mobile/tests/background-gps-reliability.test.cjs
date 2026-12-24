@@ -1,4 +1,4 @@
-// Native delivery/Android scheduling are mocked; policy, filter and callback are production code.
+// Native delivery/Android scheduling are mocked; policy and callback are production code.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -20,7 +20,6 @@ function load(relative, mocks = {}) {
   return output.exports;
 }
 const policy = load('src/utils/trackingPolicy.ts');
-const filter = load('src/services/LocationKalmanFilter.ts');
 const appState = { currentState: 'active' };
 let task, running = false, startCalls = 0, stopCalls = 0, serial = 0, syncCalls = 0;
 let userId = 'synthetic-gps-user', status = 'ACTIVE', offline = false, overtimeStart = null, lastOptions;
@@ -42,11 +41,11 @@ const tracking = load('src/services/BackgroundTasks.ts', {
   '@react-native-async-storage/async-storage': { default: storage },
   './LocationQueue': { initDatabase: async () => {}, insertLocation: async (...args) => queue.push({ args, synced: false }) },
   './SyncService': { syncAll: async () => {}, syncLocationsOnly: async id => { syncCalls++; if (offline) throw Error('simulated network loss'); queue.filter(x => x.args[1] === id).forEach(x => { x.synced = true; }); } },
-  './LocationKalmanFilter': filter,
   './StorageMigration': { ensureMigrated: async () => {} },
   './DiagnosticHelper': { appendDiagnosticLog: async () => {}, recordDiagnosticTaskRun: async info => diagnostics.push(info) },
 });
-const location = (i, accuracy = 8) => ({ timestamp: now, coords: { latitude: 10 + i * 0.00003, longitude: 106, accuracy, speed: 1, heading: 0 } });
+// A motorbike at 36 km/h: about 10 m north per 3-second fix.
+const location = (i, accuracy = 8) => ({ timestamp: now, coords: { latitude: 10 + i * 0.00009, longitude: 106, accuracy, speed: 10, heading: 0 } });
 const deliver = async (...locations) => task({ data: { locations } });
 (async () => {
   assert.equal(await tracking.startBackgroundTracking(), true);
@@ -57,7 +56,9 @@ const deliver = async (...locations) => task({ data: { locations } });
   assert.equal(queue.length, 100);
   assert.equal(syncCalls, 100);
   assert.ok(queue.every(x => x.synced));
-  assert.ok(queue.at(-1).args[2] - queue[0].args[2] > 0.002, 'real filter follows sustained movement');
+  // B228: each stored point is the fix the phone delivered. Smoothing kept points ~9.5 fixes behind the bike (~250 m on the emulator).
+  const worst = Math.max(...queue.map((x, i) => Math.abs(x.args[2] - location(i).coords.latitude) * 111320));
+  assert.ok(worst < 1, `stored point must be the delivered fix, worst gap ${worst.toFixed(1)} m`);
   assert.equal(queue.at(-1).args[7], new Date(now).toISOString(), 'device timestamp preserved');
   assert.equal(startCalls, 1, 'background delivery does not restart native service');
   offline = true; now += 3000; await deliver(location(101));
@@ -95,5 +96,5 @@ const deliver = async (...locations) => task({ data: { locations } });
   assert.equal(running, false, 'GPS stops at the overtime cutoff');
   overtimeStart = '2026-10-25T10:05:00.000Z'; now = Date.parse('2026-10-26T12:00:00Z'); assert.equal(await tracking.startBackgroundTracking(), true, 'stale overtime key falls back to OVERTIME status (17:00)');
   status = 'ACTIVE'; assert.equal(await tracking.startBackgroundTracking(), false, 'yesterday overtime never extends today');
-  console.log('PASS: 100 background callbacks with real policy/filter/privacy; movement, offline retry, break/resume, ownership, accuracy, native error, restart, 17:30 cutoff and overtime to 22:00');
+  console.log('PASS: 100 background callbacks with real policy/privacy; each fix stored as delivered at 36 km/h, offline retry, break/resume, ownership, accuracy, native error, restart, 17:30 cutoff and overtime to 22:00');
 })().catch(error => { console.error(error); process.exitCode = 1; });

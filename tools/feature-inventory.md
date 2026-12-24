@@ -133,6 +133,6 @@
    - Khi mất mạng: Tất cả tọa độ GPS, sự kiện ca làm việc, ảnh check-in đều ghi vào SQLite cục bộ (`LocationQueue`, `AttendanceQueue`, `CheckinQueue`).
    - Ảnh chụp được copy sang `documentDirectory` bền vững để không bị Android/iOS dọn rác bộ nhớ tạm.
    - Khi có mạng trở lại: `NetInfo.addEventListener` tự động kích hoạt `syncAll` đẩy dữ liệu lên server theo cơ chế tuần tự, chống nghẽn mạng.
-3. **Quy tắc GPS & Lọc nhiễu Kalman**:
-   - Tọa độ trước khi phát socket hoặc lưu DB phải chạy qua bộ lọc `LocationKalmanFilter` để triệt tiêu hiện tượng giật bước (jitter) khi đứng yên.
+3. **Quy tắc GPS**:
+   - Tọa độ phát socket và lưu DB là đúng điểm máy giao, không làm mượt. Bộ lọc `LocationKalmanFilter` từng kéo điểm lùi khoảng 250 m khi xe chạy nên đã bỏ khỏi tác vụ nền (B228). Máy bỏ điểm sai số trên 500 m; server bỏ bước nhảy trên 150 km/h khi vẽ lộ trình.
    - Không spam socket: chỉ phát socket khi di chuyển hoặc sau chu kỳ định kỳ.

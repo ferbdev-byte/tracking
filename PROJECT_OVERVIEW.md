@@ -126,7 +126,7 @@ Web Admin (Next) ──authFetch──►     │
     - Khi gặp 409 thì chờ 30s.
     - Khi gặp 400/403/422 thì đưa bản ghi vào quarantine.
     - Có watchdog.
-- **GPS nền** (`BackgroundTasks.ts`): lọc nhiễu bằng Kalman, bỏ điểm khi đang nghỉ hoặc ngoài khung giờ (`trackingPolicy`), lưu vào SQLite rồi gọi `syncLocationsOnly`.
+- **GPS nền** (`BackgroundTasks.ts`): lưu đúng điểm máy giao, không làm mượt (bộ lọc Kalman cũ kéo điểm lùi khoảng 250 m khi xe chạy, B228); bỏ điểm sai số trên 500 m, khi đang nghỉ hoặc ngoài khung giờ (`trackingPolicy`), lưu vào SQLite rồi gọi `syncLocationsOnly`.
 - **Token**: lưu ở `TokenStorage.ts` (SecureStore, fallback sang AsyncStorage). Profile lưu ở AsyncStorage key `user`.
 
 ### 2.4 Luồng dữ liệu chính (ví dụ check-in)

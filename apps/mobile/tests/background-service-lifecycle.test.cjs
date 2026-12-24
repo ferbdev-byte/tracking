@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),ts=require('typescript');
-let task, running=true, status='ACTIVE', starts=0, resets=0, syncs=0, policyStatus, policy='ALLOWED', overtime=null, lastOptions, stops=0;
+let task, running=true, status='ACTIVE', starts=0, syncs=0, policyStatus, policy='ALLOWED', overtime=null, lastOptions, stops=0;
 const inserted=[];
 const now=Date.parse('2026-10-26T19:00:00+07:00');class Clock extends Date{constructor(...a){super(...(a.length?a:[now]));}static now(){return now;}}
 const appState={currentState:'active'};
@@ -17,7 +17,6 @@ const mocks={
  '@react-native-async-storage/async-storage':{default:store},
  './LocationQueue':{initDatabase:async()=>{},insertLocation:async(...args)=>inserted.push(args)},
  './SyncService':{syncAll:async()=>{},syncLocationsOnly:async id=>{assert.equal(id,'synthetic-user');syncs++;}},
- './LocationKalmanFilter':{LocationKalmanFilter:class{reset(){resets++;}shouldReset(){return false;}process(latitude,longitude){return {latitude,longitude};}}},
  './StorageMigration':{ensureMigrated:async()=>{}},
  './DiagnosticHelper':{appendDiagnosticLog:async()=>{},recordDiagnosticTaskRun:async()=>{}}
 };
@@ -25,11 +24,11 @@ const output={exports:{}};
 vm.runInNewContext(ts.transpileModule(fs.readFileSync(require('node:path').join(__dirname,'../src/services/BackgroundTasks.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{module:output,exports:output.exports,console:{log(){},warn(){},error(){}},Date:Clock,require:id=>{if(id in mocks)return mocks[id];throw Error(id);}});
 (async()=>{
  const start=output.exports.startBackgroundTracking;
- assert.equal(await start(),true);assert.equal(starts,1,'refresh existing native registration while app is visible');assert.equal(resets,0,'keep smoothing session');
+ assert.equal(await start(),true);assert.equal(starts,1,'refresh existing native registration while app is visible');
  appState.currentState='background';await start();assert.equal(starts,1,'never restart Android foreground service from background');
  running=false;assert.equal(await start(),false);assert.equal(starts,1);
  appState.currentState='active';status='ON_BREAK';assert.equal(await start(),false);
- status='OVERTIME';assert.equal(await start(),true);assert.equal(policyStatus,'OVERTIME');assert.equal(starts,2);assert.equal(resets,1);
+ status='OVERTIME';assert.equal(await start(),true);assert.equal(policyStatus,'OVERTIME');assert.equal(starts,2);
  const timestamp=Date.parse('2026-10-26T03:00:00Z');
  await task({data:{locations:[{timestamp,coords:{latitude:10,longitude:106,accuracy:10,speed:1,heading:0}}]}});
  assert.equal(inserted.length,1);assert.equal(inserted[0][1],'synthetic-user');assert.equal(inserted[0][7],new Date(timestamp).toISOString());assert.equal(syncs,1,'native callback uploads without relying on JS interval/socket');
