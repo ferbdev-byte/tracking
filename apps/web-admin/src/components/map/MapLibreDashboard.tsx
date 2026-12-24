@@ -15,14 +15,14 @@ import {
   toLngLat,
   calculateLngLatBounds,
   geofencesToGeoJson,
-  getDistanceMeters,
   isValidLatitude,
   isValidLongitude,
   LngLatTuple,
 } from '../../lib/geoUtils';
+import { createLiveMotion, liveStatusText, LOST_MS, type LiveMotion } from '../../lib/liveMotion';
 import { Building2, Maximize2, MapPin, AlertTriangle, Layers, Satellite, Map as MapIcon } from '@/icons';
 import OfficeMarker from './OfficeMarker';
-import type { StyleSpecification } from 'maplibre-gl';
+import type { GeoJSONSource, Marker as MapLibreMarker, StyleSpecification } from 'maplibre-gl';
 
 function isReducedMotion(): boolean {
   if (typeof window === 'undefined') return false;
@@ -67,6 +67,13 @@ export interface MapLibreDashboardProps {
   selectedEmployeeId?: string | null;
   geofences?: any[];
   onSwitchToLeaflet?: () => void;
+  /** Called when a person's dot is clicked. */
+  onSelectEmployee?: (userId: string) => void;
+  /** Zoom reached when the map flies to the selected person (default 16). */
+  selectedZoom?: number;
+  /** Demo pages only: silence after which a dot is shown as lost, and how many times faster than real time points are replayed. */
+  liveLostMs?: number;
+  liveTimeScale?: number;
 }
 
 type MapMode = 'satellite' | 'hybrid' | 'streets';
@@ -171,132 +178,112 @@ function getStatusBorderColor(trackingStatus?: string, isStale?: boolean): strin
   return '#94a3b8'; // slate-400
 }
 
-// ─── Global Animation Registry for Unmount/Tween Cancellation ───────────────
-const globalRafMap = new globalThis.Map<string, number>();
+// Markers by employee: the cluster layer hides a dot that is inside a bubble, and the map flies to where a dot is drawn.
+const teamMarkers = new globalThis.Map<string, MapLibreMarker>();
+const STATUS_COLOR = { moving: '#15803d', standing: '#b45309', lost: '#64748b' };
 
 /**
- * Marker Animator Subcomponent:
- * Sits inside <MapMarker> to gain direct access to the MapLibre Marker instance via useMarkerContext.
- * Performs rAF + Lerp position updates directly via marker.setLngLat without causing React re-renders.
+ * Marker animator: sits inside <MapMarker> and moves it with the live-dot engine (lib/liveMotion), the same one the
+ * employee page uses: drawn one beat late, smooth, pinned while standing, never teleported.
+ * Position, heading and the status words go straight to the DOM; React does not re-render.
  */
 function MarkerPositionAnimator({
-  userId,
-  targetLng,
-  targetLat,
+  data,
   isOffline,
+  isSelected,
+  lostMs = LOST_MS,
+  timeScale = 1,
 }: {
-  userId: string;
-  targetLng: number;
-  targetLat: number;
+  data: LocationData;
   isOffline: boolean;
+  isSelected?: boolean;
+  lostMs?: number;
+  timeScale?: number;
 }) {
   const { marker } = useMarkerContext();
-  const currentPosRef = useRef<[number, number]>([targetLng, targetLat]);
-  const isAnimatingRef = useRef(false);
+  const { map } = useMap();
+  const motionRef = useRef<LiveMotion | null>(null);
+  const followRef = useRef(false);
+  const { userId, latitude, longitude, deviceTime, accuracy, speed, heading, trackingStatusLabel } = data;
 
+  // Every new position from the server is one point for the engine.
   useEffect(() => {
     if (!marker) return;
-
-    // 1. Cancel any in-flight tween for this userId
-    const existingRaf = globalRafMap.get(userId);
-    if (existingRaf) {
-      cancelAnimationFrame(existingRaf);
-      globalRafMap.delete(userId);
-    }
-
-    // 2. Reduced motion or Offline: Snap directly, no animation
-    if (isReducedMotion() || isOffline) {
-      marker.setLngLat([targetLng, targetLat]);
-      currentPosRef.current = [targetLng, targetLat];
-      isAnimatingRef.current = false;
+    const t = Date.parse(deviceTime);
+    if (isOffline || !Number.isFinite(t)) {
+      motionRef.current = null;
+      marker.setLngLat([longitude, latitude]);
+      const status = marker.getElement().querySelector<HTMLElement>('[data-live-status]');
+      if (status) { status.textContent = trackingStatusLabel || 'Mất kết nối'; status.style.color = STATUS_COLOR.lost; }
       return;
     }
+    if (isReducedMotion()) marker.setLngLat([longitude, latitude]);
+    const now = performance.now(), age = Date.now() - t;
+    // A last-known position loaded with the page is as old as it says, so an old one shows as lost at once.
+    const wall = !motionRef.current && age > lostMs ? now - age : now;
+    (motionRef.current ??= createLiveMotion(lostMs, timeScale)).push({ lat: latitude, lng: longitude, t, accuracy, speed, heading }, wall);
+  }, [marker, latitude, longitude, deviceTime, accuracy, speed, heading, isOffline, trackingStatusLabel, lostMs, timeScale]);
 
-    const [currLng, currLat] = currentPosRef.current;
-    const distMeters = getDistanceMeters(currLat, currLng, targetLat, targetLng);
-
-    // 3. Huge distance (>1000m): Teleport immediately
-    if (distMeters > 1000) {
-      marker.setLngLat([targetLng, targetLat]);
-      currentPosRef.current = [targetLng, targetLat];
-      isAnimatingRef.current = false;
-      return;
-    }
-
-    // 4. Tiny distance (<= 0.5m): Snap and stop
-    if (distMeters <= 0.5) {
-      marker.setLngLat([targetLng, targetLat]);
-      currentPosRef.current = [targetLng, targetLat];
-      isAnimatingRef.current = false;
-      return;
-    }
-
-    // 5. rAF + Lerp smooth tweening
-    isAnimatingRef.current = true;
-    let lastTime = performance.now();
-
-    const tick = (now: number) => {
-      const delta = now - lastTime;
-      lastTime = now;
-
-      const [cLng, cLat] = currentPosRef.current;
-      const d = getDistanceMeters(cLat, cLng, targetLat, targetLng);
-
-      if (d > 0.5) {
-        const lerpFactor = Math.min(delta * 0.003, 1);
-        const nextLng = cLng + (targetLng - cLng) * lerpFactor;
-        const nextLat = cLat + (targetLat - cLat) * lerpFactor;
-
-        marker.setLngLat([nextLng, nextLat]);
-        currentPosRef.current = [nextLng, nextLat];
-
-        const raf = requestAnimationFrame(tick);
-        globalRafMap.set(userId, raf);
-      } else {
-        // Snap to exact target and finish
-        marker.setLngLat([targetLng, targetLat]);
-        currentPosRef.current = [targetLng, targetLat];
-        isAnimatingRef.current = false;
-        globalRafMap.delete(userId);
-      }
-    };
-
-    const initialRaf = requestAnimationFrame(tick);
-    globalRafMap.set(userId, initialRaf);
-
-    return () => {
-      const r = globalRafMap.get(userId);
-      if (r) {
-        cancelAnimationFrame(r);
-        globalRafMap.delete(userId);
-      }
-    };
-  }, [marker, targetLng, targetLat, userId, isOffline]);
-
-  // Cleanup when marker unmounts
   useEffect(() => {
-    return () => {
-      const r = globalRafMap.get(userId);
-      if (r) {
-        cancelAnimationFrame(r);
-        globalRafMap.delete(userId);
+    if (!marker || !map) return;
+    const element = marker.getElement(), reduced = isReducedMotion();
+    teamMarkers.set(userId, marker);
+    let raf = 0, words = '', beak: HTMLElement | null = null, status: HTMLElement | null = null;
+    const tick = () => {
+      raf = requestAnimationFrame(tick);
+      const frame = motionRef.current?.frame(performance.now());
+      if (!frame) return;
+      if (!reduced) marker.setLngLat([frame.lng, frame.lat]);
+      beak ??= element.querySelector<HTMLElement>('[data-live-beak]');
+      status ??= element.querySelector<HTMLElement>('[data-live-status]');
+      const state = frame.lost ? 'lost' : frame.standingSince !== null || frame.speedKmh === 0 ? 'standing' : 'moving';
+      if (beak) {
+        beak.style.transform = `rotate(${frame.heading - map.getBearing()}deg)`;
+        beak.style.opacity = state === 'moving' ? '1' : '0';
+      }
+      const next = liveStatusText(frame);
+      if (status && next !== words) { status.textContent = words = next; status.style.color = STATUS_COLOR[state]; }
+      // The selected person stays in the middle; easing towards the dot hands over from the fly-to without a jump.
+      if (followRef.current && !reduced && !map.isZooming() && !map.isRotating()) {
+        const center = map.getCenter(), dLng = frame.lng - center.lng, dLat = frame.lat - center.lat;
+        if (Math.abs(dLng) + Math.abs(dLat) > 1e-7) map.jumpTo({ center: [center.lng + dLng * 0.15, center.lat + dLat * 0.15] });
       }
     };
-  }, [userId]);
+    raf = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(raf);
+      teamMarkers.delete(userId);
+    };
+  }, [marker, map, userId]);
+
+  // Following stops when the viewer drags the map away.
+  useEffect(() => {
+    followRef.current = !!isSelected;
+    if (!isSelected || !map) return;
+    const release = () => { followRef.current = false; };
+    map.on('dragstart', release);
+    return () => { map.off('dragstart', release); };
+  }, [isSelected, map]);
 
   return null;
 }
 
 /**
  * Animated MapLibre Employee Marker (Memoized by userId and state):
- * Renders pulse ring, avatar badge, and interactive popup.
+ * Renders pulse ring, avatar badge, heading beak, name and status label, and interactive popup.
  */
 const AnimatedMapLibreEmployeeMarker = memo(function AnimatedMapLibreEmployeeMarker({
   marker,
   isSelected,
+  onSelect,
+  lostMs,
+  timeScale,
 }: {
   marker: LocationData;
   isSelected?: boolean;
+  onSelect?: (userId: string) => void;
+  lostMs?: number;
+  timeScale?: number;
 }) {
   const initialPos = useMemo<LngLatTuple>(
     () => [marker.longitude, marker.latitude],
@@ -308,6 +295,10 @@ const AnimatedMapLibreEmployeeMarker = memo(function AnimatedMapLibreEmployeeMar
     return (marker.userName || marker.userId).substring(0, 2).toUpperCase();
   }, [marker.userName, marker.userId]);
 
+  // The label stays narrow: a long full name shows its last two words (given name with middle name).
+  const fullName = marker.userName || marker.userId;
+  const shortName = fullName.length <= 14 ? fullName : fullName.trim().split(/\s+/).slice(-2).join(' ');
+
   const borderColor = useMemo(() => {
     return getStatusBorderColor(marker.trackingStatus, marker.isLocationStale);
   }, [marker.trackingStatus, marker.isLocationStale]);
@@ -317,13 +308,14 @@ const AnimatedMapLibreEmployeeMarker = memo(function AnimatedMapLibreEmployeeMar
   const isOffline = !isLive && !isStale;
 
   return (
-    <MapMarker longitude={initialPos[0]} latitude={initialPos[1]}>
-      {/* Position Tween Controller (setLngLat directly without React re-render) */}
+    <MapMarker longitude={initialPos[0]} latitude={initialPos[1]} onClick={() => onSelect?.(marker.userId)}>
+      {/* Position controller (setLngLat directly without React re-render) */}
       <MarkerPositionAnimator
-        userId={marker.userId}
-        targetLng={marker.longitude}
-        targetLat={marker.latitude}
+        data={marker}
         isOffline={isOffline}
+        isSelected={isSelected}
+        lostMs={lostMs}
+        timeScale={timeScale}
       />
 
       <MarkerContent>
@@ -344,6 +336,22 @@ const AnimatedMapLibreEmployeeMarker = memo(function AnimatedMapLibreEmployeeMar
           {isStale && (
             <div className="absolute -inset-1 rounded-full bg-amber-400 animate-pulse opacity-40 z-0" />
           )}
+
+          {/* Heading beak: turned by the animator, shown only while moving */}
+          <div data-live-beak aria-hidden="true" className="absolute -inset-2 z-[5] opacity-0 transition-opacity duration-300 pointer-events-none">
+            <div
+              className="absolute left-1/2 top-0 -translate-x-1/2 w-0 h-0 border-l-[6px] border-r-[6px] border-b-[9px] border-l-transparent border-r-transparent"
+              style={{ borderBottomColor: isSelected ? '#3b82f6' : borderColor }}
+            />
+          </div>
+
+          {/* Name, place and status under the dot; the animator writes the status words */}
+          <div className="absolute left-1/2 top-full z-20 mt-2 -translate-x-1/2 whitespace-nowrap rounded-lg border border-slate-200 bg-white/95 px-2 py-0.5 text-center shadow-md pointer-events-none dark:border-slate-700 dark:bg-slate-900/95">
+            <div className="text-[11px] font-bold leading-4 text-slate-800 dark:text-slate-100">
+              {shortName}{marker.department ? ` · ${marker.department}` : ''}
+            </div>
+            <div data-live-status className="text-[11px] font-semibold leading-4" />
+          </div>
 
           {/* Main Avatar Badge */}
           <div
@@ -433,26 +441,119 @@ const AnimatedMapLibreEmployeeMarker = memo(function AnimatedMapLibreEmployeeMar
 function FlyToSelectedController({
   markers,
   selectedId,
+  zoom = 16,
 }: {
   markers: Record<string, LocationData>;
   selectedId?: string | null;
+  zoom?: number;
 }) {
   const { map, isLoaded } = useMap();
+  const selected = selectedId ? markers[selectedId] : undefined;
+  const known = !!selected && isValidLatitude(selected.latitude) && isValidLongitude(selected.longitude);
+  const selectedRef = useRef(selected);
+  useEffect(() => { selectedRef.current = selected; });
 
+  // One flight per selection, to where the dot is drawn; after that the dot keeps the map centred (MarkerPositionAnimator).
   useEffect(() => {
-    if (!isLoaded || !map || !selectedId) return;
-    const m = markers[selectedId];
-    if (m && isValidLatitude(m.latitude) && isValidLongitude(m.longitude)) {
-      const reduced = isReducedMotion();
-      map.flyTo({
-        center: [m.longitude, m.latitude],
-        zoom: Math.max(map.getZoom(), 16),
-        duration: reduced ? 0 : 1000,
-      });
-    }
-  }, [selectedId, markers, isLoaded, map]);
+    const m = selectedRef.current;
+    if (!isLoaded || !map || !selectedId || !known || !m) return;
+    const drawn = teamMarkers.get(selectedId)?.getLngLat();
+    map.flyTo({
+      center: drawn ? [drawn.lng, drawn.lat] : [m.longitude, m.latitude],
+      zoom: Math.max(map.getZoom(), zoom),
+      duration: isReducedMotion() ? 0 : 1000,
+    });
+  }, [selectedId, known, zoom, isLoaded, map]);
 
   return null;
+}
+
+const TEAM_CLUSTER = 'fieldpulse-team-cluster';
+type TeamBubble = { id: number; lng: number; lat: number; count: number };
+
+/**
+ * Near dots merge into one bubble with a head count when the map is zoomed out, and split again when zoomed in.
+ * MapLibre's own GeoJSON clustering decides who merges; the dot of a person inside a bubble is hidden.
+ */
+function TeamClusterLayer({ markers }: { markers: LocationData[] }) {
+  const { map, isLoaded } = useMap();
+  const [bubbles, setBubbles] = useState<TeamBubble[]>([]);
+  const data = useMemo(() => ({
+    type: 'FeatureCollection' as const,
+    features: markers.map((m) => ({
+      type: 'Feature' as const,
+      properties: { userId: m.userId },
+      geometry: { type: 'Point' as const, coordinates: [m.longitude, m.latitude] },
+    })),
+  }), [markers]);
+
+  useEffect(() => {
+    if (!isLoaded || !map) return;
+    map.addSource(TEAM_CLUSTER, { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, cluster: true, clusterRadius: 50, clusterMaxZoom: 13 });
+    // MapLibre only loads a source that a layer uses. The bubbles are drawn as markers, so no map font is needed.
+    map.addLayer({ id: TEAM_CLUSTER, type: 'circle', source: TEAM_CLUSTER, paint: { 'circle-radius': 1, 'circle-opacity': 0 } });
+    const read = () => {
+      if (!map.getSource(TEAM_CLUSTER) || !map.isSourceLoaded(TEAM_CLUSTER)) return;
+      const alone = new Set<string>(), found = new globalThis.Map<number, TeamBubble>();
+      for (const feature of map.querySourceFeatures(TEAM_CLUSTER)) {
+        const properties = feature.properties, [lng, lat] = (feature.geometry as GeoJSON.Point).coordinates;
+        if (properties?.cluster) found.set(properties.cluster_id, { id: properties.cluster_id, lng, lat, count: properties.point_count });
+        else if (properties?.userId) alone.add(properties.userId);
+      }
+      const view = map.getBounds();
+      teamMarkers.forEach((marker, userId) => {
+        // Only tiles in view are known; a dot outside the view is left as it is.
+        marker.getElement().style.visibility = alone.has(userId) || !view.contains(marker.getLngLat()) ? '' : 'hidden';
+      });
+      const next = [...found.values()].sort((a, b) => a.lng - b.lng);
+      setBubbles((previous) => (JSON.stringify(previous) === JSON.stringify(next) ? previous : next));
+    };
+    const onSource = (event: { sourceId?: string }) => { if (event.sourceId === TEAM_CLUSTER) read(); };
+    map.on('sourcedata', onSource);
+    map.on('idle', read);
+    return () => {
+      map.off('sourcedata', onSource);
+      map.off('idle', read);
+      teamMarkers.forEach((marker) => { marker.getElement().style.visibility = ''; });
+      try {
+        if (map.getLayer(TEAM_CLUSTER)) map.removeLayer(TEAM_CLUSTER);
+        if (map.getSource(TEAM_CLUSTER)) map.removeSource(TEAM_CLUSTER);
+      } catch {
+        // the style is already gone
+      }
+    };
+  }, [isLoaded, map]);
+
+  useEffect(() => {
+    if (!isLoaded || !map) return;
+    (map.getSource(TEAM_CLUSTER) as GeoJSONSource | undefined)?.setData(data);
+  }, [isLoaded, map, data]);
+
+  const zoomInto = async (bubble: TeamBubble) => {
+    if (!map) return;
+    const source = map.getSource(TEAM_CLUSTER) as GeoJSONSource | undefined;
+    // A bubble's id goes stale when new positions arrive; then two zoom steps do.
+    const zoom = (await source?.getClusterExpansionZoom(bubble.id).catch(() => null)) ?? map.getZoom() + 2;
+    map.easeTo({ center: [bubble.lng, bubble.lat], zoom });
+  };
+
+  return (
+    <>
+      {bubbles.map((bubble, index) => (
+        <MapMarker key={index} longitude={bubble.lng} latitude={bubble.lat} onClick={() => zoomInto(bubble)}>
+          <MarkerContent>
+            <div
+              role="button"
+              aria-label={`${bubble.count} người ở gần nhau, bấm để phóng to`}
+              className="flex h-11 w-11 items-center justify-center rounded-full border-[3px] border-white bg-blue-600 text-sm font-bold text-white shadow-lg"
+            >
+              {bubble.count}
+            </div>
+          </MarkerContent>
+        </MapMarker>
+      ))}
+    </>
+  );
 }
 
 function InitialFitBoundsController({
@@ -745,6 +846,10 @@ const MapLibreDashboard = memo(function MapLibreDashboard({
   selectedEmployeeId = null,
   geofences = [],
   onSwitchToLeaflet,
+  onSelectEmployee,
+  selectedZoom,
+  liveLostMs,
+  liveTimeScale,
 }: MapLibreDashboardProps) {
   const [isWebGLAvailable, setIsWebGLAvailable] = useState<boolean>(true);
   const [mapMode, setMapMode] = useState<MapMode>('satellite');
@@ -828,7 +933,8 @@ const MapLibreDashboard = memo(function MapLibreDashboard({
       >
         {/* Controllers */}
         <InitialFitBoundsController markers={markers} isInitialLoading={isInitialLoading} />
-        <FlyToSelectedController markers={markers} selectedId={selectedEmployeeId} />
+        <FlyToSelectedController markers={markers} selectedId={selectedEmployeeId} zoom={selectedZoom} />
+        <TeamClusterLayer markers={markerArray} />
         <DashboardMapOverlayControls
           markers={markers}
           mode={mapMode}
@@ -880,12 +986,15 @@ const MapLibreDashboard = memo(function MapLibreDashboard({
           </MapMarker>
         ))}
 
-        {/* Employee Markers (Realtime GPS with rAF+Lerp animation) */}
+        {/* Employee markers (realtime GPS, moved by the live-dot engine; dots only, no lines) */}
         {markerArray.map((marker) => (
           <AnimatedMapLibreEmployeeMarker
             key={marker.userId}
             marker={marker}
             isSelected={marker.userId === selectedEmployeeId}
+            onSelect={onSelectEmployee}
+            lostMs={liveLostMs}
+            timeScale={liveTimeScale}
           />
         ))}
       </Map>
