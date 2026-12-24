@@ -122,7 +122,8 @@ app.get('/', (req, res) => {
 app.get('/health', async (req, res) => {
   try {
     await prisma.$queryRaw`SELECT 1`;
-    res.status(200).json({ status: 'ok', time: new Date().toISOString() });
+    // instance: the random id tests/helpers/apiServer.ts gives an API it starts, to tell it from another server on the port; unset in production, so left out
+    res.status(200).json({ status: 'ok', time: new Date().toISOString(), instance: process.env.API_TEST_INSTANCE_ID });
   } catch (error) {
     console.error('Health check DB error:', error);
     res.status(503).json({ status: 'error', message: 'Database unavailable' });

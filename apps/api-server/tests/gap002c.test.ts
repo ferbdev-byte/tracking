@@ -158,6 +158,12 @@ async function runTest() {
       assert(e.response?.status >= 400, "Legacy image returns error gracefully"); 
     }
 
+    // Case 9 (gap002c-verification only printed PASS): a storage key where the check-in id goes -> 404, the route never signs its parameter
+    try {
+      await axios.get(`${API_URL}/files/checkins/${encodeURIComponent(`checkins/${orgA.id}/test_photo.jpg`)}/url`, { headers: { Authorization: `Bearer ${tokenAdminA}` }});
+      assert(false, "Storage key instead of check-in id -> 404 (allowed instead)");
+    } catch(e: any) { assert(e.response?.status === 404, "Storage key instead of check-in id -> 404"); }
+
     // --- 2. DASHBOARD DATA ---
     console.log("\n--- DASHBOARD DATA ---");
     const dRes = await axios.get(`${API_URL}/admin/dashboard`, { headers: { Authorization: `Bearer ${tokenAdminA}` }});
@@ -168,6 +174,9 @@ async function runTest() {
     assert(actWithPhoto?.hasPhoto === true, "Dashboard CHECK_IN hasPhoto: true");
     assert(actWithoutPhoto?.hasPhoto === false, "Dashboard CHECK_IN hasPhoto: false");
     assert(actWithPhoto?.imageUrl === undefined, "Dashboard CHECK_IN does not leak imageUrl");
+    // As gap002c-verification checked: no CHECK_IN activity has an imageUrl key, also the one without a photo and the legacy /uploads one
+    const checkinActs = acts.filter((a: any) => a.type === 'CHECK_IN');
+    assert(checkinActs.length > 0 && checkinActs.every((a: any) => !('imageUrl' in a)), `Dashboard: none of the ${checkinActs.length} CHECK_IN activities has an imageUrl key`);
 
     // --- 3. EMPLOYEE HISTORY ---
     console.log("\n--- EMPLOYEE HISTORY ---");
@@ -201,7 +210,7 @@ async function runTest() {
       socketA.on('new_activity', (act: any) => {
         if (act.type === 'CHECK_IN' && act.hasPhoto === true) {
           receivedA = true;
-          assert(!act.imageUrl, "Socket payload does not leak imageUrl");
+          assert(!('imageUrl' in act), "Socket payload does not leak imageUrl"); // no key at all, as gap002c-verification checked (imageUrl: null used to pass)
         }
       });
       socketB.on('new_activity', () => { receivedB = true; });

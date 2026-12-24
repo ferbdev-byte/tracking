@@ -1,37 +1,49 @@
 import { spawn, spawnSync } from 'child_process';
+import { randomUUID } from 'crypto';
 
 const HEALTH_URL = 'http://127.0.0.1:4000/health';
 
-async function healthy(): Promise<boolean> {
+/** GET /health on port 4000: null when nothing answers, else the status and the `instance` id the server echoes. */
+async function health(): Promise<{ status: number; instance?: string } | null> {
   try {
-    return (await fetch(HEALTH_URL, { signal: AbortSignal.timeout(2000) })).status === 200;
+    const res = await fetch(HEALTH_URL, { signal: AbortSignal.timeout(2000) });
+    const body = await res.json().catch(() => null);
+    return { status: res.status, instance: body?.instance };
   } catch {
-    return false;
+    return null;
   }
 }
 
+function fail(message: string): never {
+  console.error(message);
+  process.exit(1);
+}
+
 /**
- * The API on port 4000 for HTTP tests: reuse the one already answering /health (test:all may start one), else start
- * `npx tsx src/index.ts` with `env` and poll /health until 200 (90 s). Returns a stop function that kills only what it
- * started; on Windows shell:true spawns cmd.exe, so the whole tree is killed with taskkill, or the server would outlive
- * the test and serve the next file with this file's env. Exits the process when the API never comes up.
+ * The API on port 4000 for HTTP tests, always one this test starts: `npx tsx src/index.ts` with `env` and a random
+ * API_TEST_INSTANCE_ID, polled until /health answers 200 with that id (90 s). Port 4000 already answering, a 200 with
+ * another id, or the server exiting first ends the test with exit 1: a leftover API, another worktree's code or another
+ * env must never run in its place. Returns a stop function; on Windows shell:true spawns cmd.exe, so the whole tree is
+ * killed with taskkill, or the server would outlive the test and hold port 4000 for the next file.
  */
 export async function startApiServer(env: NodeJS.ProcessEnv = process.env): Promise<() => void> {
-  if (await healthy()) return () => {};
-  const child = spawn('npx', ['--yes', 'tsx', 'src/index.ts'], { cwd: process.cwd(), shell: true, env, stdio: 'inherit' });
+  if (await health()) fail('Cổng 4000 đang có server không do bài này bật (API sót lại, worktree hay phiên khác). Bài không chạy trên server lạ: tắt server đó (netstat -ano | findstr :4000) rồi chạy lại.');
+  const instance = randomUUID();
+  const child = spawn('npx', ['--yes', 'tsx', 'src/index.ts'], { cwd: process.cwd(), shell: true, env: { ...env, API_TEST_INSTANCE_ID: instance }, stdio: 'inherit' });
   const stop = () => {
     if (!child.pid || child.exitCode !== null) return;
     if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
     else child.kill();
   };
-  // Keep polling even if the child exits (EADDRINUSE): another API may still be booting on 4000.
   for (const end = Date.now() + 90000; Date.now() < end;) {
-    if (await healthy()) return stop;
+    const h = await health();
+    if (h?.status === 200 && h.instance === instance) return stop;
+    if (h?.status === 200) { stop(); fail('Server khác trả /health ở cổng 4000 trong lúc API của bài đang bật. Bài không chạy trên server lạ: tắt server đó rồi chạy lại.'); }
+    if (child.exitCode !== null || child.signalCode !== null) fail(`API do bài bật đã thoát (${child.exitCode ?? child.signalCode}) trước khi /health trả 200: xem lỗi của nó ở trên.`);
     await new Promise((r) => setTimeout(r, 1000));
   }
   stop();
-  console.error('API server did not answer GET /health on port 4000 within 90 s');
-  process.exit(1);
+  fail('API do bài bật không trả /health 200 ở cổng 4000 trong 90 s.');
 }
 
 /**
