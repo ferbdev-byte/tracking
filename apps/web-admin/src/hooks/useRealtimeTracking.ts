@@ -354,6 +354,13 @@ export function useRealtimeTracking() {
   // Socket đang nối thì vị trí đã về tức thì: chỉ cần bù sự kiện lỡ mỗi 45 s (tiết kiệm mạng di động). Mất socket: 15 s như cũ.
   useVisibilityInterval(fetchInitialState, isConnected ? 45_000 : 15_000);
 
+  // B239: tells the server who is on this dashboard (it checks the right to see each person). A phone that is already
+  // tracking answers with where it is now, so a person standing still is not shown as lost. Silent while the tab is hidden.
+  useVisibilityInterval(() => {
+    const userIds = Object.keys(markers).slice(0, 50);
+    if (socket && isConnected && userIds.length) socket.emit('watch_dashboard', { userIds });
+  }, 20_000);
+
   useEffect(() => {
     fetchInitialState();
 
