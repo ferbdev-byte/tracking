@@ -18,6 +18,7 @@ async function runTests() {
 
   let passed = 0;
   let failed = 0;
+  let skipped = 0;
 
   function assert(condition: boolean, testName: string, detail?: string) {
     if (condition) {
@@ -27,6 +28,12 @@ async function runTests() {
       console.error(`  ❌ FAIL: ${testName} ${detail ? `(${detail})` : ''}`);
       failed++;
     }
+  }
+
+  // An item this DB cannot check: print why and count it as SKIP, never as PASS.
+  function skip(item: string, why: string) {
+    console.log(`  ⏭️ SKIP ${item}: ${why}`);
+    skipped++;
   }
 
   // ----------------------------------------------------
@@ -145,9 +152,8 @@ async function runTests() {
     }
   });
 
-  // vongoccuong is a real production account (item added in 3e7392fd); a local test DB has none, so skip with a reason instead of failing.
-  if (!user) console.log('  SKIP item 6: tài khoản thật vongoccuong (nv000025, EXEMPT) không có trong DB thử nghiệm này; nhóm 7 cũng bỏ qua vì cần tài khoản đó');
-  else assert(!!user, 'Tài khoản vongoccuong tồn tại trong DB');
+  // vongoccuong is a real production account (item added in 3e7392fd); a local test DB has none, so items 6 and 7 are SKIP with a reason, not PASS.
+  if (!user) skip('muc 6', 'cần tài khoản thật vongoccuong (nv000025, EXEMPT), DB thử nghiệm không có; bài chỉ được chạy trên DB thử nghiệm');
   if (user) {
     assert(user.attendanceMode === 'EXEMPT', `attendanceMode của vongoccuong = EXEMPT (thực tế: ${user.attendanceMode})`);
     assert(user.employeeCode === 'nv000025', `employeeCode của vongoccuong = nv000025 (thực tế: ${user.employeeCode})`);
@@ -209,7 +215,7 @@ async function runTests() {
       }
     });
     console.log('  🧹 Đã dọn dẹp các bản ghi test trong ExemptDayOff');
-  }
+  } else skip('muc 7', 'cần tài khoản vongoccuong của mục 6');
 
   // ----------------------------------------------------
   // TEST 8: Kiểm tra Permission attendance.exempt.manage
@@ -222,7 +228,7 @@ async function runTests() {
 
   // Tổng kết
   console.log('\n====================================================');
-  console.log(`🎉 KẾT QUẢ: ${passed} PASS, ${failed} FAIL`);
+  console.log(`🎉 KẾT QUẢ: ${passed} PASS, ${failed} FAIL, ${skipped} SKIP`);
   console.log('====================================================');
 
   if (failed > 0) {
