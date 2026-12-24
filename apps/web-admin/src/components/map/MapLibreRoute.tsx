@@ -134,10 +134,12 @@ function MapViewController({
   bounds,
   focusedPoint,
   fitTrigger,
+  live,
 }: {
   bounds: [[number, number], [number, number]] | null;
   focusedPoint: { lat: number; lng: number } | null;
   fitTrigger?: number;
+  live?: boolean; // B239: the camera is with the live dot, so the first automatic fit to the day's route is skipped
 }) {
   const { map, isLoaded } = useMap();
   const fitted = useRef<number | null>(null);
@@ -156,7 +158,7 @@ function MapViewController({
 
   useEffect(() => {
     if (!isLoaded || !map || !bounds || fitted.current === fitTrigger) return;
-    if (fitted.current === null && focusedPoint) { fitted.current = fitTrigger ?? 0; return; }
+    if (fitted.current === null && (focusedPoint || live)) { fitted.current = fitTrigger ?? 0; return; }
     fitted.current = fitTrigger ?? 0;
 
     const reduced = isReducedMotion();
@@ -182,7 +184,7 @@ function MapViewController({
         duration: reduced ? 0 : 800,
       }
     );
-  }, [bounds, fitTrigger, isLoaded, map]);
+  }, [bounds, fitTrigger, isLoaded, map, live]);
 
   return null;
 }
@@ -598,6 +600,7 @@ export default function MapLibreRoute({
           bounds={routeBounds}
           focusedPoint={focusedPoint}
           fitTrigger={onFitRouteRequest + fitTriggerCount}
+          live={isLive}
         />
 
         {/* 1. Read-only Geofences Layer */}

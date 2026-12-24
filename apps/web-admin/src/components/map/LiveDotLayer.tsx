@@ -78,8 +78,8 @@ export default function LiveDotLayer({ points, follow, onStatus, onUserDrag, los
       if (following && !map.isZooming() && !map.isRotating()) {
         // First frame of following: come in to street level once; after that only the centre moves.
         map.jumpTo(wasFollowing ? { center: at } : { center: at, zoom: Math.max(map.getZoom(), 16) });
-      }
-      wasFollowing = following;
+        wasFollowing = true; // only once the jump is really made: a frame skipped during a zoom must not use up the come-in
+      } else if (!following) wasFollowing = false;
       const nextStatusKey = `${frame.speedKmh}|${frame.standingSince}|${frame.lost}|${frame.lastT}|${frame.shownT}`;
       if (nextStatusKey !== statusKey) {
         statusKey = nextStatusKey;
