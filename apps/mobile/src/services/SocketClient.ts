@@ -3,6 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { authEvents } from './SyncService';
 import { getAuthToken } from './TokenStorage';
 import { canCollectLocation } from './ShiftPrivacy';
+import { noteLiveViewer } from './LiveViewer';
 
 let socket: Socket | null = null;
 let connecting: Promise<void> | null = null;
@@ -56,6 +57,19 @@ export const connectSocket = async () => {
       console.warn('[Socket] Connection error:', err.message);
     });
 
+    // B239: an admin opened this employee's page. Only speeds up tracking that is already running; a phone standing still
+    // gets no new fix (2 m distance filter), so answer with where it is now and the viewer does not read silence as lost signal.
+    socket.on('live_viewer', async (payload: { ttlMs?: number }) => {
+      noteLiveViewer(payload?.ttlMs);
+      try {
+        const { isBackgroundTrackingRunning } = await import('./BackgroundTasks');
+        if (!await isBackgroundTrackingRunning()) return;
+        const Location = await import('expo-location');
+        const fix = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+        await emitLocationUpdate(fix.coords.latitude, fix.coords.longitude, fix.coords.accuracy ?? 50, new Date(fix.timestamp).toISOString(), fix.coords.speed, fix.coords.heading);
+      } catch {}
+    });
+
     socket.on('force_logout', async (payload: { userId: string }) => {
       try {
         const userData = await AsyncStorage.getItem('user');
@@ -96,9 +110,9 @@ export const initSocketEvents = () => {
   isInitialized = true;
 };
 
-export const emitLocationUpdate = async (latitude: number, longitude: number, accuracy: number, deviceTime: string) => {
+export const emitLocationUpdate = async (latitude: number, longitude: number, accuracy: number, deviceTime: string, speed?: number | null, heading?: number | null) => {
   if (!await canCollectLocation(Date.parse(deviceTime))) return;
   if (socket && socket.connected) {
-    socket.emit('client_location_update', { latitude, longitude, accuracy, deviceTime });
+    socket.emit('client_location_update', { latitude, longitude, accuracy, deviceTime, speed, heading });
   }
 };

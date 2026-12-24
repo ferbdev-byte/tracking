@@ -229,9 +229,12 @@ export const processLocationBatch = async (req: AuthorizedRequest, res: Response
       liveSubject
     );
 
+    // B239: tells the phone an admin is watching, for apps whose socket is not connected (task running with the app closed).
+    const liveViewerMs = socketService.liveViewerMs(authUser.organizationId, authUser.id);
     res.status(201).json({
       success: true,
       count: data.length,
+      ...(liveViewerMs > 0 ? { liveViewerMs } : {}),
       acceptedEventIds: [...data.map((d) => d.eventId).filter(Boolean), ...intentionallySkippedEventIds],
       rejectedEventIds,
     });

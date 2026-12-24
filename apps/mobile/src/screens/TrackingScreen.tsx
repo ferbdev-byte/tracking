@@ -76,6 +76,7 @@ import {
   disconnectSocket,
   emitLocationUpdate,
 } from "../services/SocketClient";
+import { keepLiveFix } from "../services/LiveViewer";
 import {
   startBackgroundTracking,
   stopBackgroundTracking,
@@ -674,6 +675,7 @@ export default function TrackingScreen({ navigation, route }: any) {
 
           // Skip implausible readings (> 500m accuracy means GPS not locked)
           if (acc > 500) return;
+          if (!keepLiveFix({ latitude, longitude, accuracy: acc, time: loc.timestamp })) return; // B239: no leap on the live map
 
           // Apply Kalman filter — smooths jitter the same way Google Maps does
           if (fgKalman.shouldReset(latitude, longitude)) {
@@ -723,6 +725,8 @@ export default function TrackingScreen({ navigation, route }: any) {
               smoothed.longitude,
               acc,
               new Date(loc.timestamp).toISOString(),
+              speed,
+              heading,
             );
             lastEmittedRef.current = {
               lat: smoothed.latitude,

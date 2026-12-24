@@ -26,6 +26,7 @@ import { initDatabase, insertLocation } from './LocationQueue';
 import { syncAll, syncLocationsOnly } from './SyncService';
 import { ensureMigrated } from './StorageMigration';
 import { appendDiagnosticLog, recordDiagnosticTaskRun } from './DiagnosticHelper';
+import { keepLiveFix, liveViewerActive, LIVE_SYNC_MIN_INTERVAL_MS } from './LiveViewer';
 import { canCollectLocation, enforceLocalPrivacy, privacyDay, readOvertimeStart, SHIFT_HOURS, SHIFT_TIMES, trackingWindowOpen } from './ShiftPrivacy';
 
 const logBgDiag = (msg: string) => {
@@ -202,6 +203,13 @@ try {
         continue;
       }
 
+      // B239: a poor fix right after a good one, or an impossible jump, is dropped (not smoothed) so the live dot does not leap.
+      if (!keepLiveFix({ latitude, longitude, accuracy, time: loc.timestamp })) {
+        logBgDiag(`[BG_DROP] reason=UNSTABLE_FIX acc=${accuracy}m ts=${isoTime}`);
+        droppedPoints.push({ reason: 'UNSTABLE_FIX', timestamp: isoTime, accuracy });
+        continue;
+      }
+
       // Store the fix as delivered: the old smoothing kept a moving bike ~25 s (~250 m) behind it (B228).
       const eventId = uuid.v4() as string;
       console.log(`[BACKGROUND GPS] raw=(${latitude.toFixed(6)},${longitude.toFixed(6)}) acc=${accuracy}m ts=${isoTime}`);
@@ -243,7 +251,8 @@ try {
     try {
       console.log('[BACKGROUND GPS] Triggering syncLocationsOnly...');
       logBgDiag(`[BG_RUN] received=${received}, appState=${currentAppState}, syncCalled=true`);
-      await syncLocationsOnly(userId);
+      // B239: with an admin watching, send each fix at once instead of waiting out the 5 s battery-saving gap.
+      await syncLocationsOnly(userId, liveViewerActive() ? LIVE_SYNC_MIN_INTERVAL_MS : undefined);
     } catch (syncError: any) {
       console.error('[BACKGROUND GPS] Background sync failed:', syncError);
       logBgDiag(`[BG_RUN] received=${received}, appState=${currentAppState}, syncCalled=true, error=${syncError?.message || syncError}`);

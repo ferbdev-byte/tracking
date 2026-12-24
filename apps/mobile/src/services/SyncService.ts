@@ -171,6 +171,7 @@ const getAuthHeaders = async (timeoutMs: number = 10000): Promise<{ headers: Rec
 import { stopBackgroundTracking } from './BackgroundTasks';
 import { stopHeartbeatService } from './HeartbeatService';
 import { disconnectSocket } from './SocketClient';
+import { noteLiveViewer } from './LiveViewer';
 
 /**
  * Perform a complete logout, clearing local auth state.
@@ -541,11 +542,11 @@ export const __setLastBackgroundSyncTimeForTest = (t: number) => {
  * - Only sends if there are pending synced = 0 locations
  * - Logs all branches to diagnostic buffer ([SYNC_DIAG], [SYNC_SKIP], [SYNC_ERROR])
  */
-export const syncLocationsOnly = async (userId: string): Promise<void> => {
+export const syncLocationsOnly = async (userId: string, minIntervalMs = BG_SYNC_MIN_INTERVAL_MS): Promise<void> => {
   const now = Date.now();
   const elapsedSinceLast = now - lastBackgroundSyncTime;
-  if (elapsedSinceLast < BG_SYNC_MIN_INTERVAL_MS) {
-    logSyncDiag(`[SYNC_SKIP] background sync throttled (${BG_SYNC_MIN_INTERVAL_MS - elapsedSinceLast}ms remaining)`);
+  if (elapsedSinceLast < minIntervalMs) {
+    logSyncDiag(`[SYNC_SKIP] background sync throttled (${minIntervalMs - elapsedSinceLast}ms remaining)`);
     return;
   }
 
@@ -627,6 +628,7 @@ export const syncLocationsOnly = async (userId: string): Promise<void> => {
       if (response.status === 200 || response.status === 201) {
         resetSyncBackoff();
         locationRetryCooldownUntil = 0;
+        noteLiveViewer(response.data?.liveViewerMs); // B239: an admin is watching -> next fixes go out at once
         const accepted = Array.isArray(response.data?.acceptedEventIds)
           ? response.data.acceptedEventIds.filter(Boolean)
           : chunk.map((loc: any) => loc.eventId);
