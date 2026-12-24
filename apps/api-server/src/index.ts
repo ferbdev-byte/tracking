@@ -145,13 +145,15 @@ setupCronJobs();
 export { app, io, httpServer, socketService };
 
 const PORT = process.env.PORT || 4000;
+// Render needs every interface; tests and e2e on a dev machine set API_LISTEN_HOST=127.0.0.1 to keep the API off the LAN and Tailscale.
+const LISTEN_HOST = process.env.API_LISTEN_HOST || '0.0.0.0';
 
 // Prevent auto-start if imported in tests
 if (require.main === module) {
   if (process.env.NODE_ENV === 'production' && process.env.TEST_MODE_MOCK_STORAGE === 'true') {
     console.error('🚨 [CRITICAL WARNING] Server is starting in PRODUCTION mode but TEST_MODE_MOCK_STORAGE is TRUE! All uploaded files will be written to ephemeral local disk and WILL BE LOST on restart.');
   }
-  httpServer.listen(PORT as number, '0.0.0.0', async () => {
+  httpServer.listen(PORT as number, LISTEN_HOST, async () => {
     console.log(`API Server running on port ${PORT}`);
 
     if (process.env.PERF_LOG === '1') {

@@ -87,6 +87,7 @@ function e2eEnv(cfg, extra = {}) {
     PRISMA_HIDE_UPDATE_MESSAGE: '1',
     // server
     PORT: String(cfg.api.port),
+    API_LISTEN_HOST: '127.0.0.1', // the e2e API stays off the LAN and Tailscale
     NEXT_PUBLIC_API_URL: api,
     EXPO_PUBLIC_API_URL: api,
     JWT_SECRET: cfg.api.jwtSecret,

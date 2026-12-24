@@ -55,7 +55,7 @@ const waitForEvent = (socket: ClientSocket, event: string, timeout = 1000): Prom
         socketService.handleConnection(socket);
       });
 
-      server.listen(PORT);
+      server.listen(PORT, '127.0.0.1');
 
       console.log('2. Setup Database Data...');
       const ts = Date.now();
@@ -84,11 +84,11 @@ const waitForEvent = (socket: ClientSocket, event: string, timeout = 1000): Prom
       });
 
       console.log('3. Connect Clients...');
-      clientAdminA = Client(`http://localhost:${PORT}`, { auth: { token: generateToken(adminA.id, 'ADMIN') }, forceNew: true });
-      clientManagerA = Client(`http://localhost:${PORT}`, { auth: { token: generateToken(managerA.id, 'MANAGER') }, forceNew: true });
-      clientEmployeeA1 = Client(`http://localhost:${PORT}`, { auth: { token: generateToken(employeeA1.id, 'EMPLOYEE') }, forceNew: true });
-      clientEmployeeA2 = Client(`http://localhost:${PORT}`, { auth: { token: generateToken(employeeA2.id, 'EMPLOYEE') }, forceNew: true });
-      clientAdminB = Client(`http://localhost:${PORT}`, { auth: { token: generateToken(adminB.id, 'ADMIN') }, forceNew: true });
+      clientAdminA = Client(`http://127.0.0.1:${PORT}`, { auth: { token: generateToken(adminA.id, 'ADMIN') }, forceNew: true });
+      clientManagerA = Client(`http://127.0.0.1:${PORT}`, { auth: { token: generateToken(managerA.id, 'MANAGER') }, forceNew: true });
+      clientEmployeeA1 = Client(`http://127.0.0.1:${PORT}`, { auth: { token: generateToken(employeeA1.id, 'EMPLOYEE') }, forceNew: true });
+      clientEmployeeA2 = Client(`http://127.0.0.1:${PORT}`, { auth: { token: generateToken(employeeA2.id, 'EMPLOYEE') }, forceNew: true });
+      clientAdminB = Client(`http://127.0.0.1:${PORT}`, { auth: { token: generateToken(adminB.id, 'ADMIN') }, forceNew: true });
 
       const connectClient = (client: any, name: string) => new Promise(resolve => {
         client.on('ready', () => {
@@ -156,7 +156,7 @@ const waitForEvent = (socket: ClientSocket, event: string, timeout = 1000): Prom
       }
 
       console.log('--- TEST 3: Unauthorized socket rejection ---');
-      const badClient = Client(`http://localhost:${PORT}`, { forceNew: true });
+      const badClient = Client(`http://127.0.0.1:${PORT}`, { forceNew: true });
       const rejected = await new Promise(resolve => {
         badClient.on('disconnect', () => resolve(true));
         setTimeout(() => resolve(false), 500);
