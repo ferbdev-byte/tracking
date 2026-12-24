@@ -24,6 +24,7 @@ export class SocketService {
   private presenceSockets = new Map<string, Set<string>>();
   private readonly MAX_TRACKED_USERS = 500;
   private liveViewers = new Map<string, number>(); // `${organizationId}:${userId}` -> expiry (ms)
+  private watchBudget = new Map<string, { from: number; used: number }>(); // per viewer and kind of watch
 
   constructor(io: Server) {
     this.io = io;
@@ -54,27 +55,53 @@ export class SocketService {
    * B239 live view: an admin page watching one employee re-sends `watch_employee` while it is open; the entry expires by itself.
    * Same rights as the history page (tracking.history on that user), and only while the employee may be tracked right now.
    */
-  async watchEmployee(viewer: AuthUser, userId: unknown, now = Date.now(), team = false): Promise<boolean> {
+  async watchEmployee(viewer: AuthUser, userId: unknown, now = Date.now()): Promise<boolean> {
     if (typeof userId !== 'string' || !userId || userId.length > 64) return false;
     try {
       if (!await authService.canAccessResource(viewer, 'tracking.history', 'User', userId)) return false;
       if (!canTrackLiveAt(await loadLiveSubject(viewer.organizationId, userId, now), now)) return false;
     } catch { return false; }
-    // Only one employee's page asks for faster uploads. The dashboard keeps the app's normal rhythm, so nothing is remembered for it.
-    if (!team) this.liveViewers.set(`${viewer.organizationId}:${userId}`, now + LIVE_VIEWER_TTL_MS);
-    this.io.to(`org:${viewer.organizationId}:user:${userId}`).emit('live_viewer', { ttlMs: LIVE_VIEWER_TTL_MS, everyMs: team ? LIVE_VIEWER_TEAM_MS : LIVE_VIEWER_FAST_MS });
+    this.liveViewers.set(`${viewer.organizationId}:${userId}`, now + LIVE_VIEWER_TTL_MS);
+    this.io.to(`org:${viewer.organizationId}:user:${userId}`).emit('live_viewer', { ttlMs: LIVE_VIEWER_TTL_MS, everyMs: LIVE_VIEWER_FAST_MS });
     return true;
   }
 
   /**
-   * B239 dashboard: the open dashboard re-sends the people on its map. Each one is checked exactly like watchEmployee; a phone
-   * that is already tracking then answers with where it is now, so a person standing still is not shown as lost signal.
+   * B239 dashboard: the open dashboard re-sends the people on its map. The rule is the one of watchEmployee, asked once for the
+   * whole list. A phone that is already tracking then answers with where it is now, so a person standing still is not shown as
+   * lost signal. Only one employee's page asks for faster uploads: the dashboard keeps the app's normal rhythm, so nothing is
+   * remembered for it.
    */
   async watchTeam(viewer: AuthUser, userIds: unknown, now = Date.now()): Promise<number> {
     if (!Array.isArray(userIds)) return 0;
+    const ids = [...new Set(userIds)].slice(0, MAX_TEAM_WATCH).filter((id): id is string => typeof id === 'string' && !!id && id.length <= 64);
     let watched = 0;
-    for (const userId of [...new Set(userIds)].slice(0, MAX_TEAM_WATCH)) if (await this.watchEmployee(viewer, userId, now, true)) watched++;
+    try {
+      for (const userId of await authService.accessibleIds(viewer, 'tracking.history', 'User', ids)) {
+        if (!canTrackLiveAt(await loadLiveSubject(viewer.organizationId, userId, now), now)) continue;
+        this.io.to(`org:${viewer.organizationId}:user:${userId}`).emit('live_viewer', { ttlMs: LIVE_VIEWER_TTL_MS, everyMs: LIVE_VIEWER_TEAM_MS });
+        watched++;
+      }
+    } catch {
+      // a database error ends this round; the dashboard asks again in 20 s
+    }
     return watched;
+  }
+
+  /**
+   * At most `max` watch requests per viewer in each `windowMs`, counted across all of that viewer's tabs and sockets, so
+   * opening many sockets does not multiply the database work.
+   */
+  private takeWatch(key: string, max: number, windowMs: number, now: number): boolean {
+    const slot = this.watchBudget.get(key);
+    if (slot && now - slot.from < windowMs) {
+      if (slot.used >= max) return false;
+      slot.used++;
+      return true;
+    }
+    if (this.watchBudget.size >= this.MAX_TRACKED_USERS) this.watchBudget.clear(); // bounded memory; a cleared viewer just starts a new window
+    this.watchBudget.set(key, { from: now, used: 1 });
+    return true;
   }
 
   /** Milliseconds left of "someone is watching this employee" (0 = nobody). Sent as a duration so a wrong phone clock cannot stretch it. */
@@ -393,20 +420,15 @@ export class SocketService {
         }
       });
 
-      // One open page re-sends every 20 s; anything faster from one socket is dropped before it reaches the database.
-      let lastWatchAt = 0;
+      // One open page re-sends every 20 s; anything faster is dropped before it reaches the database. The budget is per
+      // viewer, not per socket: 4 single watches in 5 s (several employee pages open at once) and one dashboard list in 15 s.
       socket.on('watch_employee', (data: any) => {
         const now = Date.now();
-        if (now - lastWatchAt < 5000) return;
-        lastWatchAt = now;
-        void this.watchEmployee(authUser, data?.userId, now);
+        if (this.takeWatch(`e:${authUser.id}`, 4, 5000, now)) void this.watchEmployee(authUser, data?.userId, now);
       });
-      let lastTeamWatchAt = 0;
       socket.on('watch_dashboard', (data: any) => {
         const now = Date.now();
-        if (now - lastTeamWatchAt < 15000) return;
-        lastTeamWatchAt = now;
-        void this.watchTeam(authUser, data?.userIds, now);
+        if (this.takeWatch(`t:${authUser.id}`, 1, 15000, now)) void this.watchTeam(authUser, data?.userIds, now);
       });
 
       socket.emit('ready');
