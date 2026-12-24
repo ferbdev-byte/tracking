@@ -20,7 +20,7 @@ function fail(message: string): never {
 }
 
 /**
- * The API on port 4000 for HTTP tests, always one this test starts: `npx tsx src/index.ts` with `env` and a random
+ * The API on port 4000 for HTTP tests, always one this test starts: `npx tsx src/index.ts` with `env`, API_LISTEN_HOST=127.0.0.1 and a random
  * API_TEST_INSTANCE_ID, polled until /health answers 200 with that id (90 s). Port 4000 already answering, a 200 with
  * another id, or the server exiting first ends the test with exit 1: a leftover API, another worktree's code or another
  * env must never run in its place. Returns a stop function; on Windows shell:true spawns cmd.exe, so the whole tree is
@@ -29,7 +29,7 @@ function fail(message: string): never {
 export async function startApiServer(env: NodeJS.ProcessEnv = process.env): Promise<() => void> {
   if (await health()) fail('Cổng 4000 đang có server không do bài này bật (API sót lại, worktree hay phiên khác). Bài không chạy trên server lạ: tắt server đó (netstat -ano | findstr :4000) rồi chạy lại.');
   const instance = randomUUID();
-  const child = spawn('npx', ['--yes', 'tsx', 'src/index.ts'], { cwd: process.cwd(), shell: true, env: { ...env, API_TEST_INSTANCE_ID: instance }, stdio: 'inherit' });
+  const child = spawn('npx', ['--yes', 'tsx', 'src/index.ts'], { cwd: process.cwd(), shell: true, env: { ...env, API_LISTEN_HOST: '127.0.0.1', API_TEST_INSTANCE_ID: instance }, stdio: 'inherit' });
   const stop = () => {
     if (!child.pid || child.exitCode !== null) return;
     if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
