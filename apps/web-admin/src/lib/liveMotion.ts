@@ -43,7 +43,8 @@ function bearing(a: { lat: number; lng: number }, b: { lat: number; lng: number 
 
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 
-export function createLiveMotion() {
+/** lostMs: silence after which the dot is shown as lost (the demo page shortens it so a short video can show it). */
+export function createLiveMotion(lostMs = LOST_MS) {
   let last: Fix | null = null;   // newest accepted point
   let lastWall = 0;              // when it arrived
   let pos: { lat: number; lng: number } | null = null;
@@ -70,7 +71,7 @@ export function createLiveMotion() {
     if (point.t <= last.t) return false; // the history line already has it
     const seconds = (point.t - last.t) / 1000, moved = metersBetween(last, point);
     if (moved / seconds > MAX_SPEED) return false;
-    if (acc > POOR_ACCURACY && moved > POOR_ACCURACY && seconds * 1000 < LOST_MS) return false; // a vague fix far away
+    if (acc > POOR_ACCURACY && moved > POOR_ACCURACY && seconds * 1000 < lostMs) return false; // a vague fix far away
     const raw = Number.isFinite(point.speed) && (point.speed as number) >= 0 ? (point.speed as number) : moved / seconds;
     const fix: Fix = { lat: point.lat, lng: point.lng, t: point.t, acc, raw, heading: fixHeading };
     const gapMs = point.t - last.t;
@@ -93,7 +94,7 @@ export function createLiveMotion() {
         return true;
       }
     }
-    queue.push({ ...fix, interval: clamp(wall - lastWall, 250, 4000), bridge: gapMs > LOST_MS && moved > 30 });
+    queue.push({ ...fix, interval: clamp(wall - lastWall, 250, 4000), bridge: gapMs > lostMs && moved > 30 });
     last = fix; lastWall = wall;
     return true;
   }
@@ -132,7 +133,7 @@ export function createLiveMotion() {
     }
     const turn = ((headingTarget - heading + 540) % 360) - 180; // shortest way round
     heading = (heading + turn * Math.min(1, elapsed / 250) + 360) % 360;
-    const lost = wall - lastWall > LOST_MS;
+    const lost = wall - lastWall > lostMs;
     const still = standing !== null && !segment && queue.length === 0;
     if (still) speed = 0;
     return {

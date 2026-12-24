@@ -10,6 +10,7 @@ import { ChevronLeft, ChevronRight, Calendar as CalendarIcon, Map as MapIcon, Ed
 import { io, Socket } from 'socket.io-client';
 import styles from './RouteWorkspace.module.css';
 import { normalizeRoute, splitRoute, routeTimeLabel } from '../../../lib/routeTimeline';
+import type { LivePoint } from '../../../lib/liveMotion';
 import { LocationDataTable } from '../../../components/LocationDataTable';
 import { StateBlock } from '../../../components/calm/StateBlock';
 import { CalmDialog } from '../../../components/calm/dashboard/CalmDialog';
@@ -70,6 +71,8 @@ export default function EmployeeDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [focusedPoint, setFocusedPoint] = useState<{lat: number, lng: number, time?: number} | null>(null);
   const [fitRouteRequest, setFitRouteRequest] = useState(0);
+  // B239: points arriving now for this person (today only); the map glides its live dot between them.
+  const [livePoints, setLivePoints] = useState<LivePoint[]>([]);
 
   // Map engine feature flag: URL param > localStorage > NEXT_PUBLIC_MAP_ENGINE > default leaflet
   const [mapEngine, setMapEngine] = useState<'leaflet' | 'maplibre'>('leaflet');
@@ -289,6 +292,19 @@ export default function EmployeeDetailPage() {
       reconnectionDelayMax: 5000,
     });
 
+    // B239 live view, today only. "watch_employee" tells the server (which checks the right to see this person) that the
+    // page is open, so the phone sends each point at once; it is repeated because the server forgets after 2 minutes.
+    const isToday = date === getTodayDateStringGMT7();
+    const toLive = (point: any): LivePoint => ({ lat: Number(point.latitude), lng: Number(point.longitude), t: Date.parse(point.deviceTime),
+      accuracy: point.accuracy ?? null, speed: point.speed ?? null, heading: point.heading ?? null });
+    const addLive = (points: any[]) => { if (isToday) setLivePoints(previous => [...previous, ...points.map(toLive)].slice(-300)); };
+    const watch = () => { if (isToday && document.visibilityState === 'visible') newSocket.emit('watch_employee', { userId: employeeId }); };
+    newSocket.on('ready', watch);
+    const watchTimer = setInterval(watch, 30000);
+    setLivePoints([]);
+
+    newSocket.on('user_location_update', (point: any) => { if (point?.userId === employeeId) addLive([point]); });
+
     newSocket.on('user_locations_batch', (batch: any) => {
       if (batch.userId !== employeeId || !Array.isArray(batch.locations)) return;
       const incoming = batch.locations.filter((point: any) => {
@@ -296,6 +312,7 @@ export default function EmployeeDetailPage() {
         return Number.isFinite(at) && new Date(at + 25200000).toISOString().slice(0, 10) === date;
       });
       if (!incoming.length) return;
+      addLive(incoming);
       setData((previous: any) => {
         if (!previous) return previous;
         const ids = new Set(previous.locations.map((point: any) => Date.parse(point.deviceTime)));
@@ -318,6 +335,7 @@ export default function EmployeeDetailPage() {
     });
 
     return () => {
+      clearInterval(watchTimer);
       newSocket.close();
     };
   }, [employeeId, date]);
@@ -402,6 +420,7 @@ export default function EmployeeDetailPage() {
             selectedDate={date}
             routeKey={`${employeeId}:${date}`}
             onSwitchToLeaflet={() => handleSwitchMapEngine('leaflet')}
+            livePoints={livePoints}
           />
         ) : (
           <HistoryMap

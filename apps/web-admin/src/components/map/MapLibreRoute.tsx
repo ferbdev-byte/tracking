@@ -26,6 +26,8 @@ import { normalizeRoute, splitRoute } from '../../lib/routeTimeline';
 import RouteReplayControl from '../RouteReplayControl';
 import { Camera, AlertTriangle, RefreshCw } from '@/icons';
 import OfficeMarker from './OfficeMarker';
+import LiveDotLayer, { LiveStatus } from './LiveDotLayer';
+import type { LivePoint } from '@/lib/liveMotion';
 
 export interface LocationRecord {
   id?: string;
@@ -61,7 +63,13 @@ export interface MapLibreRouteProps {
   geofences?: any[];
   className?: string;
   onSwitchToLeaflet?: () => void;
+  /** B239: points arriving right now for the person on this page. The dot glides between them; leave empty for a past day. */
+  livePoints?: LivePoint[];
+  /** Demo page only: show "lost signal" sooner than the real 60 s. */
+  liveLostMs?: number;
 }
+
+const timeLabel = (ms: number) => new Date(ms).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
 
 const EMPTY_GEOFENCES: any[] = [];
 const EMPTY_ROUTE_POINTS: [number, number, number, number | null, number | null][] = [];
@@ -373,7 +381,17 @@ export default function MapLibreRoute({
   geofences = EMPTY_GEOFENCES,
   className = '',
   onSwitchToLeaflet,
+  livePoints,
+  liveLostMs,
 }: MapLibreRouteProps) {
+  const isLive = !!livePoints && livePoints.length > 0;
+  const [liveStatus, setLiveStatus] = useState<LiveStatus | null>(null);
+  const [followLive, setFollowLive] = useState(true);
+  const stopFollowing = useCallback(() => setFollowLive(false), []);
+  // The recorded line stops where the live dot is, so it never runs ahead of the dot by one beat.
+  const liveCut = isLive ? liveStatus?.shownT ?? null : null;
+  // Asking for another place on the map (a timeline point, the whole route) lets go of the dot; "Bám theo" takes it back.
+  useEffect(() => { if (focusedPoint) setFollowLive(false); }, [focusedPoint]);
   const appTheme = useAppTheme();
   const [isWebGLAvailable, setIsWebGLAvailable] = useState<boolean>(true);
 
@@ -408,10 +426,11 @@ export default function MapLibreRoute({
             Number.isFinite(p[0]) &&
             Number.isFinite(p[1]) &&
             isValidLatitude(p[0]) &&
-            isValidLongitude(p[1])
+            isValidLongitude(p[1]) &&
+            (liveCut === null || p[2] <= liveCut)
         )
     );
-  }, [routePoints]);
+  }, [routePoints, liveCut]);
 
   // Process route coordinates: strictly [lng, lat]
   const routeCoordinates = useMemo<LngLatTuple[]>(() => {
@@ -591,11 +610,13 @@ export default function MapLibreRoute({
         })}
         {currentGpsPoint && !replay.isGap && <MapMarker longitude={currentGpsPoint[1]} latitude={currentGpsPoint[0]}><MarkerContent><div className="h-5 w-5 rounded-full border-[3px] border-white bg-blue-600 shadow-lg" /></MarkerContent><MarkerPopup><p className="text-sm font-semibold">Ghi nhận lúc {currentTimeStr}</p><p className="text-xs">Sai số: {accuracyMeters == null ? 'Chưa có' : `±${accuracyMeters} m`}</p></MarkerPopup></MapMarker>}
 
+        {isLive && <LiveDotLayer points={livePoints!} lostMs={liveLostMs} follow={followLive} onStatus={setLiveStatus} onUserDrag={stopFollowing} />}
+
         {/* 3. Static Markers Layer (Memoized) */}
         <StaticMarkersLayer
           companyLngLat={companyLngLat}
           startPoint={startPoint}
-          endPoint={endPoint}
+          endPoint={isLive ? null : endPoint}
           checkins={validCheckins}
           latestLocation={latestLocation}
           hasRoutePoints={hasRoutePoints}
@@ -622,6 +643,24 @@ export default function MapLibreRoute({
         </div>
       </div>
 
+      {isLive && liveStatus && (
+        <div className="absolute top-4 left-1/2 -translate-x-1/2 z-10 flex items-center gap-2 select-none" aria-live="polite">
+          <div className="bg-white/95 dark:bg-slate-900/95 backdrop-blur px-3 py-2 rounded-xl shadow-lg border border-slate-200 dark:border-slate-800 text-sm font-semibold text-slate-800 dark:text-slate-100 flex items-center gap-2">
+            <span className={`w-2.5 h-2.5 rounded-full ${liveStatus.lost ? 'bg-slate-400' : 'bg-blue-600'}`} />
+            {liveStatus.lost
+              ? `Mất tín hiệu lúc ${timeLabel(liveStatus.lastT)}`
+              : liveStatus.standingSince !== null
+              ? `Đứng từ ${timeLabel(liveStatus.standingSince)}`
+              : `Đang đi · ${liveStatus.speedKmh} km/h`}
+          </div>
+          {!followLive && (
+            <button type="button" onClick={() => setFollowLive(true)} className="bg-blue-600 hover:bg-blue-700 text-white px-3 py-2 rounded-xl shadow-lg text-sm font-semibold">
+              Bám theo
+            </button>
+          )}
+        </div>
+      )}
+
       {/* 4. Floating Route Replay Control Dock (outside Map container to prevent event capturing) */}
       <RouteReplayControl
         routePoints={replay.points}
@@ -634,7 +673,7 @@ export default function MapLibreRoute({
         onTogglePlay={replay.toggle}
         onSpeedChange={replay.setSpeed}
         onReset={replay.reset}
-        onFitRoute={() => setFitTriggerCount((c) => c + 1)}
+        onFitRoute={() => { setFollowLive(false); setFitTriggerCount((c) => c + 1); }}
         loading={routeLoading}
         error={routeError}
         truncated={routeMeta?.truncated}
