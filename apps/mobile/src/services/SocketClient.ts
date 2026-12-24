@@ -3,7 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { authEvents } from './SyncService';
 import { getAuthToken } from './TokenStorage';
 import { canCollectLocation } from './ShiftPrivacy';
-import { noteLiveViewer, isNewViewer, keepLiveFix } from './LiveViewer';
+import { noteLiveViewer, shouldAnswerViewer, keepLiveFix } from './LiveViewer';
 
 let socket: Socket | null = null;
 let connecting: Promise<void> | null = null;
@@ -61,7 +61,7 @@ export const connectSocket = async () => {
     // gets no new fix (2 m distance filter), so answer with where it is now and the viewer does not read silence as lost signal.
     socket.on('live_viewer', async (payload: { ttlMs?: number; everyMs?: number }) => {
       if (!noteLiveViewer(payload?.ttlMs, payload?.everyMs)) return; // a rhythm the app does not know: nothing changes
-      if (!isNewViewer(payload?.ttlMs)) return; // the page re-sends every 30 s: answer only when the watch starts
+      if (!shouldAnswerViewer()) return; // pages re-send every 20 s: answer at most once per 30 s, so 5 tabs cost no more GPS
       try {
         const { isBackgroundTrackingRunning } = await import('./BackgroundTasks');
         if (!await isBackgroundTrackingRunning()) return;

@@ -13,7 +13,6 @@ export const LIVE_TEAM_INTERVAL_MS = 5000;
 export const LIVE_UPLOAD_GAP_MS = 2500;
 
 let viewerUntil = 0;
-let signalUntil = 0; // any accepted viewer signal (page or dashboard) is current until then
 
 /**
  * False for a message the app does not accept (unknown rhythm, junk duration): everything stays as it was.
@@ -31,11 +30,17 @@ export const liveViewerActive = (now = Date.now()): boolean => {
   return now < viewerUntil;
 };
 
-/** True only for the first accepted signal after nobody was watching: the phone then answers once with a fresh position. */
-export const isNewViewer = (ttlMs: unknown, now = Date.now()): boolean => {
-  const fresh = now >= signalUntil || signalUntil - now > LIVE_VIEWER_MAX_MS;
-  signalUntil = now + Math.min(Number(ttlMs) || 0, LIVE_VIEWER_MAX_MS);
-  return fresh;
+// Viewer pages re-send every 20 s and show "lost signal" after 60 s without a point. A phone standing still has no new
+// fix (2 m distance filter), so it answers the re-sends, but at most once per 30 s however many tabs or admins are watching.
+export const LIVE_ANSWER_GAP_MS = 30 * 1000;
+
+let answeredAt = 0;
+
+/** True when the phone should answer this viewer signal with where it is now. A clock set back counts as time to answer. */
+export const shouldAnswerViewer = (now = Date.now()): boolean => {
+  if (now >= answeredAt && now - answeredAt < LIVE_ANSWER_GAP_MS) return false;
+  answeredAt = now;
+  return true;
 };
 
 export type LiveFix = { latitude: number; longitude: number; accuracy: number; time: number };
@@ -79,4 +84,4 @@ export const keepLiveFix = (fix: LiveFix): boolean => {
   return true;
 };
 
-export const resetLiveViewerForTest = (): void => { viewerUntil = 0; signalUntil = 0; lastGood = null; rejected = null; };
+export const resetLiveViewerForTest = (): void => { viewerUntil = 0; answeredAt = 0; lastGood = null; rejected = null; };

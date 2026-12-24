@@ -3,10 +3,10 @@
 const assert = require('assert/strict'), fs = require('fs'), vm = require('vm'), ts = require('typescript'), path = require('path');
 const root = process.argv[2] || path.join(__dirname, '..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
-const load = (file, mocks) => {
+const load = (file, mocks, ClockDate = Date) => {
   const mod = { exports: {} };
   const js = ts.transpileModule(read(file), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
-  vm.runInNewContext(js, { module: mod, exports: mod.exports, require: id => mocks[id], process: { env: {} }, console: { log() {}, warn() {} }, Date, Promise, Math, Number });
+  vm.runInNewContext(js, { module: mod, exports: mod.exports, require: id => mocks[id], process: { env: {} }, console: { log() {}, warn() {} }, Date: ClockDate, Promise, Math, Number });
   return mod.exports;
 };
 
@@ -82,31 +82,32 @@ live.resetLiveViewerForTest();
 live.noteLiveViewer(120000, 1000, t0);
 assert.equal(live.liveViewerActive(t0 - 3600 * 1000), false, 'clock went back an hour: not watched any more');
 assert.equal(live.liveViewerActive(t0 + 1000), false, 'and it stays off until the server says so again');
-// 4d. Only the first signal of a watch asks the phone for a fresh position; the page's 30 s re-sends do not.
+// 4d. The phone answers viewer signals at most once per 30 s, whatever the number of tabs; a clock set back answers at once.
 live.resetLiveViewerForTest();
-assert.deepEqual([live.isNewViewer(120000, t0), live.isNewViewer(120000, t0 + 30000), live.isNewViewer(120000, t0 + 60000)], [true, false, false]);
-assert.equal(live.isNewViewer(120000, t0 + 60000 + 120000), true, 'a watch that starts after the last one ended answers again');
-assert.equal(live.isNewViewer(120000, t0), true, 'clock set back: treated as a new watch, not stuck');
+assert.deepEqual([0, 1000, 15000, 29999, 30000, 50000, 60000].map(dt => live.shouldAnswerViewer(t0 + dt)), [true, false, false, false, true, false, true]);
+assert.equal(live.shouldAnswerViewer(t0), true, 'clock set back: answers instead of staying silent');
+assert.equal(live.shouldAnswerViewer(t0 + 10000), false, 'and counts the 30 s from there');
 live.resetLiveViewerForTest();
 
 // 5. Socket handler: the signal alone never starts tracking; with tracking running it answers with the current position.
-const run = async (trackingRunning, signal = { ttlMs: 120000, everyMs: 1000 }, { times = 1, prime, coords = { latitude: 10.78, longitude: 106.7, accuracy: 6, speed: 0, heading: 90 } } = {}) => {
-  const sockets = [], emitted = [];
-  const viewer = load('src/services/LiveViewer.ts', {});
+const run = async (trackingRunning, signal = { ttlMs: 120000, everyMs: 1000 }, { times = 1, prime, coords = { latitude: 10.78, longitude: 106.7, accuracy: 6, speed: 0, heading: 90 }, at } = {}) => {
+  const sockets = [], emitted = [], clock = { t: t0 };
+  class ClockDate extends Date { constructor(...args) { super(...(args.length ? args : [clock.t])); } static now() { return clock.t; } }
+  const viewer = load('src/services/LiveViewer.ts', {}, ClockDate);
   const api = load('src/services/SocketClient.ts', {
-    'socket.io-client': { io: () => { const handlers = {}; const socket = { connected: true, active: true, on: (k, fn) => { handlers[k] = fn; return socket; }, connect() {}, disconnect() {}, emit: (...args) => emitted.push(args), handlers }; sockets.push(socket); return socket; } },
+    'socket.io-client': { io: () => { const handlers = {}; const socket = { connected: true, active: true, on: (k, fn) => { handlers[k] = fn; return socket; }, connect() {}, disconnect() {}, emit: (...args) => emitted.push([...args, clock.t]), handlers }; sockets.push(socket); return socket; } },
     '@react-native-async-storage/async-storage': { default: { getItem: async () => null } },
     './SyncService': { authEvents: { on() {} } },
     './TokenStorage': { getAuthToken: async () => 'synthetic-token' },
     './ShiftPrivacy': { canCollectLocation: async () => true },
     './LiveViewer': viewer,
     './BackgroundTasks': { isBackgroundTrackingRunning: async () => trackingRunning, startBackgroundTracking: async () => { throw new Error('viewer mode must not start tracking'); } },
-    'expo-location': { Accuracy: { High: 4 }, getCurrentPositionAsync: async () => ({ timestamp: t0, coords }),
+    'expo-location': { Accuracy: { High: 4 }, getCurrentPositionAsync: async () => ({ timestamp: clock.t, coords }),
       startLocationUpdatesAsync: async () => { throw new Error('viewer mode must not start tracking'); } },
-  });
+  }, ClockDate);
   if (prime) prime(viewer);
   await api.connectSocket();
-  for (let i = 0; i < times; i++) await sockets[0].handlers.live_viewer(signal);
+  for (const ms of at || Array(times).fill(0)) { clock.t = t0 + ms; await sockets[0].handlers.live_viewer(typeof signal === 'function' ? signal(ms) : signal); }
   return { emitted, active: viewer.liveViewerActive() };
 };
 
@@ -129,7 +130,19 @@ const run = async (trackingRunning, signal = { ttlMs: 120000, everyMs: 1000 }, {
     assert.equal(refused.emitted.length, 0, 'a signal the app does not accept sends nothing');
   }
   assert.equal((await run(false, { ttlMs: 120000, everyMs: 5000 })).emitted.length, 0, 'tracking is off: the dashboard signal sends nothing');
-  assert.equal((await run(true, undefined, { times: 3 })).emitted.length, 1, 're-sent signals of the same watch get one answer, not three');
+  assert.equal((await run(true, undefined, { times: 3 })).emitted.length, 1, 'three tabs sending at once get one answer, not three');
+  // A person standing still for 5 minutes (no new fix) while the page (every 20 s, a few ms late) and the dashboard
+  // (every 20 s, offset) stay open: the viewer never goes 60 s without a point, and the phone answers at most every 30 s.
+  const signals = [];
+  for (let ms = 0; ms <= 300000; ms += 20000) signals.push({ ms: ms + (ms / 20000) % 3 * 7, everyMs: 1000 }, { ms: ms + 9000, everyMs: 5000 });
+  signals.sort((a, b) => a.ms - b.ms);
+  const still = await run(true, ms => ({ ttlMs: 120000, everyMs: signals.find(item => item.ms === ms).everyMs }), { at: signals.map(item => item.ms) });
+  const times = [...still.emitted.map(args => args[args.length - 1] - t0), 300000];
+  const gaps = times.slice(1).map((ms, i) => ms - times[i]);
+  assert.ok(still.emitted.every(args => args[0] === 'client_location_update'));
+  assert.ok(Math.max(...gaps) <= 60000, `longest silence ${Math.max(...gaps)} ms`);
+  assert.ok(Math.min(...gaps.slice(0, -1)) >= 30000, `answers ${Math.min(...gaps.slice(0, -1))} ms apart`);
+  assert.ok(still.emitted.length >= 8 && still.emitted.length <= 11, `${still.emitted.length} answers in 5 minutes for ${signals.length} signals`);
   const jumpy = await run(true, undefined, { prime: v => v.keepLiveFix({ latitude: 10.78, longitude: 106.7, accuracy: 6, time: t0 - 1000 }), coords: { latitude: 10.83, longitude: 106.7, accuracy: 6, speed: 0, heading: 90 } });
   assert.equal(jumpy.emitted.length, 0, 'the answer goes through the same jump filter: 5.5 km in 1 s is not sent');
 
