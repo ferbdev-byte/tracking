@@ -3,32 +3,13 @@ import { assertTestDbStillActive } from './helpers/requireTestDb';
 import { PrismaClient } from '@prisma/client';
 import axios from 'axios';
 import jwt from 'jsonwebtoken';
-import { spawn, ChildProcess } from 'child_process';
+import { startApiServer } from './helpers/apiServer';
 
 const prisma = new PrismaClient();
 const API_URL = 'http://127.0.0.1:4000/api/v1';
 const JWT_SECRET = process.env.JWT_SECRET || 'fallback_secret';
 
-let spawnedServer: ChildProcess | null = null;
-
-async function ensureServerRunning() {
-  try {
-    await axios.get('http://127.0.0.1:4000/health', { timeout: 1000 });
-    return;
-  } catch (e) {
-    console.log("Starting API server for manager-assignment tests...");
-    spawnedServer = spawn('npx', ['ts-node', 'src/index.ts'], { cwd: process.cwd(), shell: true, stdio: 'ignore' });
-    for (let i = 0; i < 30; i++) {
-      await new Promise(r => setTimeout(r, 500));
-      try {
-        await axios.get('http://127.0.0.1:4000/health', { timeout: 500 });
-        console.log("API Server ready on port 4000.");
-        return;
-      } catch (err) {}
-    }
-    throw new Error('Failed to start API server for testing');
-  }
-}
+let stopServer = () => {};
 
 async function runManagerAssignmentTests() {
   const postfix = Date.now().toString();
@@ -55,7 +36,7 @@ async function runManagerAssignmentTests() {
   };
 
   try {
-    await ensureServerRunning();
+    stopServer = await startApiServer(); // starts its own API on 4000 and waits for /health (90 s)
 
     console.log("Setting up Orgs...");
     assertTestDbStillActive();
@@ -140,12 +121,7 @@ async function runManagerAssignmentTests() {
     console.error("Test execution failed:", error);
     testsFailed++;
   } finally {
-    if (spawnedServer && spawnedServer.pid) {
-      try {
-        const { execSync } = require('child_process');
-        execSync(`taskkill /pid ${spawnedServer.pid} /T /F`, { stdio: 'ignore' });
-      } catch (e) {}
-    }
+    stopServer();
     await prisma.$disconnect();
     if (testsFailed > 0) {
       console.error(`\n❌ gap004-manager-assignment.test.ts: ${testsFailed} tests failed.`);

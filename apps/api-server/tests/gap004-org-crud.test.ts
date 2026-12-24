@@ -36,7 +36,7 @@ async function runOrgCrudTests() {
   };
 
   try {
-    stopServer = await startApiServer(); // reuses a running API, else starts one and waits for /health (90 s)
+    stopServer = await startApiServer(); // starts its own API on 4000 and waits for /health (90 s)
 
     console.log("Setting up Orgs...");
     assertTestDbStillActive();
