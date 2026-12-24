@@ -468,8 +468,9 @@ function FlyToSelectedController({
   return null;
 }
 
-// Fitted dots and their labels stay clear of the buttons on top and of the legend box at the bottom left, when it is shown.
-const fitPadding = () => ({ top: 100, bottom: 60, right: 90, left: 90 + (document.querySelector<HTMLElement>('.calm-map-legend')?.offsetWidth ?? 0) });
+// Fitted dots and their labels stay clear of the buttons on top, of the map credit line at the bottom and of the legend box
+// at the bottom left, when it is shown.
+const fitPadding = () => ({ top: 100, bottom: 100, right: 90, left: 90 + (document.querySelector<HTMLElement>('.calm-map-legend')?.offsetWidth ?? 0) });
 
 const overlaps = (a: DOMRect, b: DOMRect) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 
@@ -512,7 +513,8 @@ function TeamClusterLayer({ markers, selectedId }: { markers: LocationData[]; se
         // Only tiles in view are known; a dot outside the view is left as it is.
         marker.getElement().style.visibility = alone.has(userId) || !view.contains(marker.getLngLat()) ? '' : 'hidden';
       });
-      // A label gives way when it would sit on another dot, on a bubble, under the legend box or on a label already placed. The picked person goes first.
+      // A label may not sit on another dot, on a bubble, under the legend box or on a label already placed: it moves above
+      // its dot, and is hidden only when there is no room there either. The picked person goes first.
       const shown = [...teamMarkers].filter(([, marker]) => marker.getElement().style.visibility !== 'hidden');
       shown.sort(([a], [b]) => Number(b === selectedRef.current) - Number(a === selectedRef.current));
       const dots = shown.map(([, marker]) => marker.getElement().getBoundingClientRect());
@@ -520,10 +522,18 @@ function TeamClusterLayer({ markers, selectedId }: { markers: LocationData[]; se
       shown.forEach(([, marker], index) => {
         const label = marker.getElement().querySelector<HTMLElement>('[data-live-label]');
         if (!label) return;
-        const box = label.getBoundingClientRect();
-        const covered = taken.some((other) => overlaps(box, other)) || dots.some((dot, other) => other !== index && overlaps(box, dot));
-        label.style.visibility = covered ? 'hidden' : '';
-        if (!covered) taken.push(box);
+        const room = () => {
+          const box = label.getBoundingClientRect();
+          return taken.some((other) => overlaps(box, other)) || dots.some((dot, other) => other !== index && overlaps(box, dot)) ? null : box;
+        };
+        label.style.top = label.style.bottom = label.style.margin = ''; // under the dot, as styled
+        let box = room();
+        if (!box) {
+          label.style.top = 'auto'; label.style.bottom = '100%'; label.style.margin = '0 0 12px';
+          box = room();
+        }
+        label.style.visibility = box ? '' : 'hidden';
+        if (box) taken.push(box);
       });
       const next = [...found.values()].sort((a, b) => a.lng - b.lng);
       setBubbles((previous) => (JSON.stringify(previous) === JSON.stringify(next) ? previous : next));
