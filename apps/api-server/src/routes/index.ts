@@ -27,6 +27,7 @@ import path from 'path';
 import { authenticate } from '../middleware/auth';
 import { loadAuthContext, requirePermission } from '../middleware/authorization';
 import { checkinUploadLimiter } from '../middleware/apiSecurity';
+import { uploadErrors, fileTypeError } from '../middleware/uploadErrors';
 
 import devRouter from './dev';
 import { devToolsEnabled } from '../middleware/requireDeveloper';
@@ -60,7 +61,7 @@ const avatarUpload = multer({
   limits: { fileSize: 5 * 1024 * 1024 },
   fileFilter: (req, file, cb) => {
     if (file.mimetype.startsWith('image/')) cb(null, true);
-    else cb(new Error('Invalid file type'));
+    else cb(fileTypeError('Ảnh đại diện phải là tệp ảnh.'));
   }
 });
 
@@ -129,10 +130,7 @@ router.put('/tasks/:taskId/status', updateTaskStatus);
 router.put('/tasks/points/:pointId/status', updateTaskPointStatus);
 
 router.post('/location/batch', processLocationBatch);
-// A photo over 5MB: the 400 processCheckin means to send. multer's error used to reach Express's default handler (500 with an
-// HTML stack), which the phone's check-in queue treats as a server error and retries without end.
-router.post('/checkins', checkinUploadLimiter, (req, res, next) => upload.single('photo')(req, res, (error: any) =>
-  error?.code === 'LIMIT_FILE_SIZE' ? res.status(400).json({ error: 'File size exceeds 5MB limit.' }) : next(error)), requirePermission('checkin.create'), processCheckin);
+router.post('/checkins', checkinUploadLimiter, upload.single('photo'), requirePermission('checkin.create'), processCheckin);
 router.post('/checkins/batch', requirePermission('checkin.create'), processCheckinBatch);
 router.get('/attendance/current', getCurrentShift);
 router.get('/attendance/my-shift-plan', getMyShiftPlan);
@@ -197,5 +195,8 @@ router.use('/admin/payroll', adminPayrollRouter);
 router.use('/payroll', payrollRouter);
 
 router.use('/admin', adminRouter);
+
+// Last: a refused upload on any route above (here, /admin, /admin/payroll) is a 400 with its reason, not a 500.
+router.use(uploadErrors);
 
 export default router;

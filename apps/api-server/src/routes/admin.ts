@@ -14,6 +14,7 @@ import { getGeofences, createGeofence, updateGeofence, deleteGeofence } from '..
 
 import multer from 'multer';
 import path from 'path';
+import { fileTypeError } from '../middleware/uploadErrors';
 
 const router = Router();
 
@@ -52,7 +53,7 @@ const upload = multer({
        ['image/jpeg', 'image/png', 'image/webp'].includes(file.mimetype)) {
       cb(null, true);
     } else {
-      cb(new Error('Invalid file type. Only JPEG, PNG and WEBP images are allowed.'));
+      cb(fileTypeError('Ảnh đại diện phải là JPG, PNG hoặc WEBP.'));
     }
   }
 });
