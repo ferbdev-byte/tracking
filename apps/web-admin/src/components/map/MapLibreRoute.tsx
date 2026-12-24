@@ -637,10 +637,13 @@ export default function MapLibreRoute({
           <div className="w-2.5 h-2.5 rounded-full bg-blue-500 border border-white" />
           <span>CHECK-IN</span>
         </div>
-        <div className="flex items-center gap-2">
-          <div className="w-4 h-1 bg-blue-600 rounded" />
-          <span>ĐÃ ĐI QUA</span>
-        </div>
+        {/* B239: live view draws only the dot; the entry stays while a recorded line of the day is on the map. */}
+        {(!isLive || hasRoutePoints) && (
+          <div className="flex items-center gap-2">
+            <div className="w-4 h-1 bg-blue-600 rounded" />
+            <span>ĐÃ ĐI QUA</span>
+          </div>
+        )}
       </div>
 
       {isLive && liveStatus && (

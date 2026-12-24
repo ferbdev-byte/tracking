@@ -64,15 +64,15 @@ console.log('=== B239 LIVE DOT: ACCEPTANCE ON SIMULATED TRIPS ===');
   }
   assert.ok(worstSpeed <= 3, `speed shown is off by ${worstSpeed.toFixed(1)} km/h`);
 
-  // Lost signal: said after a minute of silence, and the far reappearance is run with a dashed join, not teleported.
+  // Lost signal: said after a minute of silence, and the far reappearance is run (worst frame step above), not teleported.
   const silent = run.frames.filter(item => item.wall > 372000 + LATENCY_MS + 61000 && item.wall < 465000);
   assert.ok(silent.length > 0 && silent.every(item => item.frame.lost), 'more than 60 s of silence is shown as lost signal');
   assert.strictEqual(silent[0].frame.lastT, startT + 372000, 'the last point time is kept for "lost at HH:MM"');
   const after = run.frames.filter(item => item.wall > 465000 + LATENCY_MS + 3000);
   assert.ok(after.every(item => !item.frame.lost), 'signal back: no longer lost');
-  assert.strictEqual(after[0].frame.bridges.length, 1, 'one dashed join across the gap');
-  const gap = metersBetween({ lat: after[0].frame.bridges[0][0][1], lng: after[0].frame.bridges[0][0][0] }, { lat: after[0].frame.bridges[0][1][1], lng: after[0].frame.bridges[0][1][0] });
-  assert.ok(gap > 500, `the gap in the sample trip is far (${gap.toFixed(0)} m)`);
+  const gap = metersBetween(silent[silent.length - 1].frame, after[0].frame);
+  assert.ok(gap > 500, `the dot crossed the far gap of the sample trip within 3 s (${gap.toFixed(0)} m)`);
+  assert.ok(!('trail' in after[0].frame) && !('bridges' in after[0].frame), 'live view carries no trail and no join line');
 
   // Delay: from the phone taking a fix to the dot reaching it, while riding with signal.
   const riding = run.delays.filter((_, index) => index > 1);
@@ -108,7 +108,6 @@ console.log('=== B239 LIVE DOT: ACCEPTANCE ON SIMULATED TRIPS ===');
   assert.strictEqual(run.refused.length, 0, 'no point of the batch is dropped');
   const shownTimes = run.frames.map(item => item.frame.shownT);
   assert.ok(shownTimes.every((t, index) => index === 0 || t >= shownTimes[index - 1]), 'the dot never goes back in time');
-  assert.ok(run.frames.every(item => item.frame.bridges.length === 0), 'a late batch is not a lost-signal gap');
   const caughtUp = run.frames.find(item => item.frame.shownT >= startT + 102000)!;
   assert.ok(caughtUp.wall - (103000 + LATENCY_MS) < 4000, `the batch is replayed in ${((caughtUp.wall - 103000 - LATENCY_MS) / 1000).toFixed(1)} s`);
   console.log(`PASS 3: late batch of 8 points replayed in order in ${((caughtUp.wall - 103000 - LATENCY_MS) / 1000).toFixed(1)} s, worst frame step ${worstStep.toFixed(1)} m`);

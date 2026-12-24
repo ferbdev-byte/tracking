@@ -8,8 +8,7 @@ import { createLiveMotion, LiveMotion, LivePoint } from '@/lib/liveMotion';
 /** What the info chip next to the map needs; sent only when one of these values changes, not every frame. */
 export type LiveStatus = { speedKmh: number; standingSince: number | null; lost: boolean; lastT: number; shownT: number };
 
-const DOT_SOURCE = 'fieldpulse-live-dot', TRAIL_SOURCE = 'fieldpulse-live-trail';
-const LAYERS = ['fieldpulse-live-accuracy', 'fieldpulse-live-tail', 'fieldpulse-live-trail-line', 'fieldpulse-live-bridge'];
+const DOT_SOURCE = 'fieldpulse-live-dot', ACCURACY_LAYER = 'fieldpulse-live-accuracy';
 const BLUE = '#2563eb', GREY = '#64748b';
 
 function ring(lat: number, lng: number, radiusM: number): [number, number][] {
@@ -25,7 +24,7 @@ const DOT_HTML = `<svg width="34" height="34" viewBox="0 0 34 34" style="display
 
 /**
  * B239: the live dot of one employee. Lives inside <Map>. Points go into the motion engine; every animation frame the engine
- * says where the dot is, and this layer moves the marker, the accuracy circle, the trail and (when asked) the camera.
+ * says where the dot is, and this layer moves the marker, the accuracy circle and (when asked) the camera. No trail is drawn.
  */
 export default function LiveDotLayer({ points, follow, onStatus, onUserDrag, lostMs }: {
   points: LivePoint[];
@@ -55,13 +54,9 @@ export default function LiveDotLayer({ points, follow, onStatus, onUserDrag, los
     const marker = new mapLib.Marker({ element, rotationAlignment: 'map', pitchAlignment: 'map' });
     const empty = { type: 'FeatureCollection' as const, features: [] };
     map.addSource(DOT_SOURCE, { type: 'geojson', data: empty });
-    map.addSource(TRAIL_SOURCE, { type: 'geojson', data: empty });
-    map.addLayer({ id: LAYERS[0], type: 'fill', source: DOT_SOURCE, filter: ['==', ['get', 'kind'], 'accuracy'], paint: { 'fill-color': BLUE, 'fill-opacity': 0.12 } });
-    map.addLayer({ id: LAYERS[2], type: 'line', source: TRAIL_SOURCE, filter: ['==', ['get', 'kind'], 'trail'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': BLUE, 'line-width': 5 } });
-    map.addLayer({ id: LAYERS[3], type: 'line', source: TRAIL_SOURCE, filter: ['==', ['get', 'kind'], 'bridge'], paint: { 'line-color': GREY, 'line-width': 3, 'line-dasharray': [2, 2] } });
-    map.addLayer({ id: LAYERS[1], type: 'line', source: DOT_SOURCE, filter: ['==', ['get', 'kind'], 'tail'], layout: { 'line-cap': 'round' }, paint: { 'line-color': BLUE, 'line-width': 5 } });
+    map.addLayer({ id: ACCURACY_LAYER, type: 'fill', source: DOT_SOURCE, paint: { 'fill-color': BLUE, 'fill-opacity': 0.12 } });
 
-    let request = 0, onMap = false, statusKey = '', trailKey = '', dotKey = '', wasFollowing = false;
+    let request = 0, onMap = false, statusKey = '', dotKey = '', wasFollowing = false;
     const tick = () => {
       request = requestAnimationFrame(tick);
       const frame = motion.current!.frame(performance.now());
@@ -73,28 +68,10 @@ export default function LiveDotLayer({ points, follow, onStatus, onUserDrag, los
       beak.style.display = plain ? 'none' : '';
       body.setAttribute('fill', frame.lost ? GREY : BLUE);
 
-      const nextDotKey = `${frame.lng},${frame.lat},${frame.accuracy},${frame.trail.length}`;
+      const nextDotKey = `${frame.lng},${frame.lat},${frame.accuracy}`;
       if (nextDotKey !== dotKey) {
         dotKey = nextDotKey;
-        const from = frame.trail[frame.trail.length - 1];
-        // While the dot runs across a lost-signal gap the dashed join is already drawn; no solid tail on top of it.
-        const crossingGap = frame.bridges.length > 0 && frame.bridges[frame.bridges.length - 1][0].join(',') === from.join(',');
-        (map.getSource(DOT_SOURCE) as GeoJSONSource | undefined)?.setData({ type: 'FeatureCollection', features: [
-          { type: 'Feature' as const, properties: { kind: 'accuracy' }, geometry: { type: 'Polygon' as const, coordinates: [ring(frame.lat, frame.lng, frame.accuracy)] } },
-          ...(crossingGap ? [] : [{ type: 'Feature' as const, properties: { kind: 'tail' }, geometry: { type: 'LineString' as const, coordinates: [from, at] } }]),
-        ] });
-      }
-      // The long trail changes only when the dot reaches a point; a dashed join replaces the solid line across a lost-signal gap.
-      const nextTrailKey = `${frame.trail.length}|${frame.bridges.length}|${frame.shownT}`;
-      if (nextTrailKey !== trailKey) {
-        trailKey = nextTrailKey;
-        const gaps = new Set(frame.bridges.map(bridge => bridge[1].join(',')));
-        const lines: [number, number][][] = [[]];
-        for (const point of frame.trail) { if (gaps.has(point.join(','))) lines.push([]); lines[lines.length - 1].push(point); }
-        (map.getSource(TRAIL_SOURCE) as GeoJSONSource | undefined)?.setData({ type: 'FeatureCollection', features: [
-          ...lines.filter(line => line.length > 1).map(line => ({ type: 'Feature' as const, properties: { kind: 'trail' }, geometry: { type: 'LineString' as const, coordinates: line } })),
-          ...frame.bridges.map(bridge => ({ type: 'Feature' as const, properties: { kind: 'bridge' }, geometry: { type: 'LineString' as const, coordinates: bridge } })),
-        ] });
+        (map.getSource(DOT_SOURCE) as GeoJSONSource | undefined)?.setData({ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [ring(frame.lat, frame.lng, frame.accuracy)] } });
       }
 
       const { follow: following, onStatus: report } = latest.current;
@@ -118,8 +95,8 @@ export default function LiveDotLayer({ points, follow, onStatus, onUserDrag, los
       map.off('dragstart', dragged);
       marker.remove();
       try {
-        for (const id of LAYERS) if (map.getLayer(id)) map.removeLayer(id);
-        for (const id of [DOT_SOURCE, TRAIL_SOURCE]) if (map.getSource(id)) map.removeSource(id);
+        if (map.getLayer(ACCURACY_LAYER)) map.removeLayer(ACCURACY_LAYER);
+        if (map.getSource(DOT_SOURCE)) map.removeSource(DOT_SOURCE);
       } catch { /* the map is already gone */ }
     };
   }, [isLoaded, map, mapLib]);

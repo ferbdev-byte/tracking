@@ -3,6 +3,7 @@
  * The dot is drawn one beat late: it glides from the point it has reached to the next point already received, taking as long
  * as the gap between the two arrivals. It never guesses ahead, so it never overshoots and snaps back.
  * Standing still pins the dot, impossible jumps are dropped, and a real far move after lost signal is run, not teleported.
+ * Only the dot is drawn: no trail behind it and no line across a lost-signal gap (owner's decision, 25/12).
  * No DOM here: the map layer calls push() for each point and frame() on every requestAnimationFrame.
  */
 export type LivePoint = { lat: number; lng: number; t: number; accuracy?: number | null; speed?: number | null; heading?: number | null };
@@ -13,8 +14,6 @@ export type LiveFrame = {
   lost: boolean;                // nothing received for more than a minute
   lastT: number;                // device time of the newest accepted point
   shownT: number;               // device time of the point the dot has reached (history may be drawn up to here)
-  trail: [number, number][];    // [lng, lat] the dot has passed while this page was open
-  bridges: [number, number][][]; // dashed joins across lost-signal gaps
 };
 
 const MAX_SPEED = 160 / 3.6;   // m/s: faster than this between two points is a GPS jump
@@ -24,7 +23,6 @@ const STILL_SPEED = 1;         // m/s
 const RESUME_SPEED = 1.5;      // m/s: above STILL_SPEED so the state does not flicker
 const STILL_RADIUS_MIN = 10;   // m: a phone reporting ±3 m still wanders a few metres
 const DRAW_SPEED_MAX = 500;    // m/s: catch-up after a gap or a late batch, at most ~8 m per frame at 60 fps
-const TRAIL_MAX = 2000;
 
 type Fix = { lat: number; lng: number; t: number; acc: number; raw: number; heading: number | null };
 
@@ -53,8 +51,6 @@ export function createLiveMotion(lostMs = LOST_MS) {
   let heading = 0, headingTarget = 0, speed = 0, accuracy = 0, shownT = 0, frameWall = 0;
   let standing: { anchor: Fix; since: number } | null = null;
   let slowRun = 0, slowSince = 0, awayRun = 0;
-  const trail: [number, number][] = [];
-  const bridges: [number, number][][] = [];
 
   /** Returns false when the point is ignored (old, duplicate, or an impossible jump). */
   function push(point: LivePoint, wall: number): boolean {
@@ -67,7 +63,6 @@ export function createLiveMotion(lostMs = LOST_MS) {
       heading = headingTarget = fixHeading ?? 0;
       // A first point that is already slow counts towards standing, so a parked person is not shown as moving for long.
       if (Number.isFinite(point.speed) && (point.speed as number) < STILL_SPEED) { slowRun = 1; slowSince = point.t; }
-      trail.push([point.lng, point.lat]);
       return true;
     }
     if (point.t <= last.t) return false; // the history line already has it
@@ -120,7 +115,6 @@ export function createLiveMotion(lostMs = LOST_MS) {
         accuracy = next.acc;
         if (next.heading !== null && next.raw > STILL_SPEED) headingTarget = next.heading;
         else if (distance > 3) headingTarget = bearing(pos, next);
-        if (next.bridge) { bridges.push([[pos.lng, pos.lat], [next.lng, next.lat]]); if (bridges.length > 50) bridges.shift(); }
       }
       const progress = (wall - segment.start) / segment.duration;
       if (progress < 1) {
@@ -129,7 +123,6 @@ export function createLiveMotion(lostMs = LOST_MS) {
       }
       pos = { lat: segment.to.lat, lng: segment.to.lng };
       shownT = segment.to.t;
-      trail.push([pos.lng, pos.lat]); if (trail.length > TRAIL_MAX) trail.shift();
       carry = segment.start + segment.duration;
       segment = null;
     }
@@ -142,7 +135,7 @@ export function createLiveMotion(lostMs = LOST_MS) {
       lat: pos.lat, lng: pos.lng, heading, accuracy,
       speedKmh: still || lost ? 0 : Math.round(speed * 3.6),
       standingSince: still ? standing!.since : null,
-      lost, lastT: last.t, shownT, trail, bridges,
+      lost, lastT: last.t, shownT,
     };
   }
 
