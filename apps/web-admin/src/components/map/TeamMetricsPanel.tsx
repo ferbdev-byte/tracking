@@ -123,12 +123,14 @@ export function TeamMetricsPanel({ people, now, lostMs = LOST_MS, selectedId, on
   );
 }
 
-export function PersonDayCard({ person, now, lostMs = LOST_MS, placeOf, onBack }: {
+export function PersonDayCard({ person, now, lostMs = LOST_MS, placeOf, onBack, live = true }: {
   person: TeamPerson;
   now: number;
   lostMs?: number;
   placeOf?: (stop: DayStop) => string | undefined;
   onBack?: () => void;
+  /** false for a past day: there is no "right now" state and no data delay to show. */
+  live?: boolean;
 }) {
   const { day } = person;
   const state = stateNow(day, now, lostMs);
@@ -148,11 +150,13 @@ export function PersonDayCard({ person, now, lostMs = LOST_MS, placeOf, onBack }
           <h2 className="hr-h2">{person.name}</h2>
           {person.place && <p className="hr-note">{person.place}</p>}
         </div>
-        {state && <Chip tone={STATE[state].tone}>{STATE[state].label}</Chip>}
+        {live && state && <Chip tone={STATE[state].tone}>{STATE[state].label}</Chip>}
       </div>
-      <p className="hr-note" aria-live="off">
-        {day.lastT === null || late === null ? 'Chưa có vị trí hôm nay.' : `Cập nhật lúc ${clock(day.lastT, true)}, trễ ${late < 60000 ? `${Math.round(late / 1000)} giây` : duration(late)}.`}
-      </p>
+      {live && (
+        <p className="hr-note">
+          {day.lastT === null || late === null ? 'Chưa có vị trí hôm nay.' : `Cập nhật lúc ${clock(day.lastT, true)}, trễ ${late < 60000 ? `${Math.round(late / 1000)} giây` : duration(late)}.`}
+        </p>
+      )}
 
       <div className="hr-tiles">
         <div className="hr-tile" style={{ cursor: 'default' }}>

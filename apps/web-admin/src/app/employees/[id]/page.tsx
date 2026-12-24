@@ -11,6 +11,8 @@ import { io, Socket } from 'socket.io-client';
 import styles from './RouteWorkspace.module.css';
 import { normalizeRoute, splitRoute, routeTimeLabel } from '../../../lib/routeTimeline';
 import type { LivePoint } from '../../../lib/liveMotion';
+import { dayMetrics } from '../../../lib/liveMetrics';
+import { PersonDayCard } from '../../../components/map/TeamMetricsPanel';
 import { LocationDataTable } from '../../../components/LocationDataTable';
 import { StateBlock } from '../../../components/calm/StateBlock';
 import { CalmDialog } from '../../../components/calm/dashboard/CalmDialog';
@@ -392,6 +394,11 @@ export default function EmployeeDetailPage() {
   const handleDateChange = (daysOffset: number) => selectDate(addDaysToDateString(date, daysOffset));
 
   const today = getTodayDateStringGMT7();
+  // B239 day figures: the day's recorded points plus the live ones, read with the live dot's standing rule.
+  const dayFigures = useMemo(
+    () => dayMetrics([...routePoints.map(([lat, lng, t, speed, accuracy]) => ({ lat, lng, t, speed, accuracy })), ...livePoints]),
+    [routePoints, livePoints],
+  );
   const yesterday = addDaysToDateString(today, -1);
   const knownName = accountDisplayName(employeeInfo);
   const displayName = knownName || (employeeId.substring(0, 8) + '...');
@@ -618,6 +625,11 @@ export default function EmployeeDetailPage() {
                   <div className="calm-amt" style={{ fontSize: 16, lineHeight: '24px' }}>{checkins.length}</div>
                 </div>
               </div>
+
+              {/* B239 · day figures from the GPS points; a past day has no "right now" */}
+              {dayFigures.lastT !== null && (
+                <PersonDayCard person={{ id: employeeId, name: 'Chỉ số trong ngày', day: dayFigures }} now={date === today ? Date.now() : dayFigures.lastT} live={date === today} />
+              )}
 
               {/* DB-313 · NHẬT KÝ HÀNH TRÌNH */}
               <div className="calm-card" style={{ padding: 4 }}>
