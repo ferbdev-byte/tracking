@@ -27,7 +27,7 @@ import RouteReplayControl from '../RouteReplayControl';
 import { Camera, AlertTriangle, RefreshCw } from '@/icons';
 import OfficeMarker from './OfficeMarker';
 import LiveDotLayer, { LiveStatus } from './LiveDotLayer';
-import { showRecordedLine } from '@/lib/liveMotion';
+import { liveStatusText, showRecordedLine } from '@/lib/liveMotion';
 import type { LivePoint } from '@/lib/liveMotion';
 
 export interface LocationRecord {
@@ -70,7 +70,6 @@ export interface MapLibreRouteProps {
   liveLostMs?: number;
 }
 
-const timeLabel = (ms: number) => new Date(ms).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
 
 const EMPTY_GEOFENCES: any[] = [];
 const EMPTY_ROUTE_POINTS: [number, number, number, number | null, number | null][] = [];
@@ -654,13 +653,7 @@ export default function MapLibreRoute({
         <div className="absolute top-4 left-1/2 -translate-x-1/2 z-10 flex items-center gap-2 select-none" aria-live="polite">
           <div className="bg-white/95 dark:bg-slate-900/95 backdrop-blur px-3 py-2 rounded-xl shadow-lg border border-slate-200 dark:border-slate-800 text-sm font-semibold text-slate-800 dark:text-slate-100 flex items-center gap-2">
             <span className={`w-2.5 h-2.5 rounded-full ${liveStatus.lost ? 'bg-slate-400' : 'bg-blue-600'}`} />
-            {liveStatus.lost
-              ? `Mất tín hiệu lúc ${timeLabel(liveStatus.lastT)}`
-              : liveStatus.standingSince !== null
-              ? `Dừng từ ${timeLabel(liveStatus.standingSince)}`
-              : liveStatus.speedKmh > 0
-              ? `Đang đi · ${liveStatus.speedKmh} km/h`
-              : 'Đứng yên'}
+            {liveStatusText(liveStatus)}
           </div>
           {(reviewing || !followLive) && (
             <button type="button" onClick={() => { if (isPlaying) replay.toggle(); setReviewing(false); setFollowLive(true); }} className="bg-blue-600 hover:bg-blue-700 text-white px-3 py-2 rounded-xl shadow-lg text-sm font-semibold">

@@ -13,18 +13,21 @@ export type LiveFrame = {
   standingSince: number | null; // device time the person stopped
   lost: boolean;                // nothing received for more than a minute
   lastT: number;                // device time of the newest accepted point
-  shownT: number;               // device time of the point the dot has reached (history may be drawn up to here)
+  shownT: number;               // device time of the point the dot has reached
 };
 
 const MAX_SPEED = 160 / 3.6;   // m/s: faster than this between two points is a GPS jump
 const POOR_ACCURACY = 50;      // m
-const LOST_MS = 60000;
+export const LOST_MS = 60000;
 const STILL_SPEED = 1;         // m/s
 const RESUME_SPEED = 1.5;      // m/s: above STILL_SPEED so the state does not flicker
 const STILL_RADIUS_MIN = 10;   // m: a phone reporting ±3 m still wanders a few metres
 const DRAW_SPEED_MAX = 500;    // m/s: catch-up after a gap or a late batch, at most ~8 m per frame at 60 fps
+const GLIDE_MAX = 6000;        // ms: longest glide between two arrivals; covers the dashboard's 5 s rhythm without a pause
 
-type Fix = { lat: number; lng: number; t: number; acc: number; raw: number; heading: number | null };
+export type Fix = { lat: number; lng: number; t: number; acc: number; raw: number; heading: number | null };
+/** pinned: the person is standing, so this point does not move the dot and adds no distance. */
+export type Accepted = { fix: Fix; pinned: boolean; standingSince: number | null; gapMs: number; moved: number };
 
 export function metersBetween(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
   const rad = Math.PI / 180, dLat = (b.lat - a.lat) * rad, dLng = (b.lng - a.lng) * rad;
@@ -41,34 +44,29 @@ function bearing(a: { lat: number; lng: number }, b: { lat: number; lng: number 
 
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 
-/** lostMs: silence after which the dot is shown as lost (the demo page shortens it so a short video can show it). */
-export function createLiveMotion(lostMs = LOST_MS) {
-  let last: Fix | null = null;   // newest accepted point
-  let lastWall = 0;              // when it arrived
-  let pos: { lat: number; lng: number } | null = null;
-  let segment: { from: { lat: number; lng: number }; to: Fix; start: number; duration: number } | null = null;
-  const queue: (Fix & { interval: number; bridge: boolean })[] = [];
-  let heading = 0, headingTarget = 0, speed = 0, accuracy = 0, shownT = 0, frameWall = 0;
+/**
+ * One rule for the live dot and for the day's figures (liveMetrics): which points count and when a person is standing.
+ * Feed points in time order; null means the point is ignored (old, duplicate, junk, or an impossible jump).
+ */
+export function createLiveFilter(lostMs = LOST_MS) {
+  let last: Fix | null = null;
   let standing: { anchor: Fix; since: number } | null = null;
   let slowRun = 0, slowSince = 0, awayRun = 0;
 
-  /** Returns false when the point is ignored (old, duplicate, or an impossible jump). */
-  function push(point: LivePoint, wall: number): boolean {
-    if (!point || !Number.isFinite(point.lat) || !Number.isFinite(point.lng) || !Number.isFinite(point.t)) return false;
+  return function accept(point: LivePoint): Accepted | null {
+    if (!point || !Number.isFinite(point.lat) || !Number.isFinite(point.lng) || !Number.isFinite(point.t)) return null;
     const acc = Number.isFinite(point.accuracy) && (point.accuracy as number) > 0 ? (point.accuracy as number) : 20;
     const fixHeading = Number.isFinite(point.heading) ? (point.heading as number) : null;
     if (!last) {
       last = { lat: point.lat, lng: point.lng, t: point.t, acc, raw: 0, heading: fixHeading };
-      lastWall = wall; pos = { lat: point.lat, lng: point.lng }; accuracy = acc; shownT = point.t;
-      heading = headingTarget = fixHeading ?? 0;
       // A first point that is already slow counts towards standing, so a parked person is not shown as moving for long.
       if (Number.isFinite(point.speed) && (point.speed as number) < STILL_SPEED) { slowRun = 1; slowSince = point.t; }
-      return true;
+      return { fix: last, pinned: false, standingSince: null, gapMs: 0, moved: 0 };
     }
-    if (point.t <= last.t) return false; // the history line already has it
+    if (point.t <= last.t) return null; // already have it
     const seconds = (point.t - last.t) / 1000, moved = metersBetween(last, point);
-    if (moved / seconds > MAX_SPEED) return false;
-    if (acc > POOR_ACCURACY && moved > POOR_ACCURACY && seconds * 1000 < lostMs) return false; // a vague fix far away
+    if (moved / seconds > MAX_SPEED) return null;
+    if (acc > POOR_ACCURACY && moved > POOR_ACCURACY && seconds * 1000 < lostMs) return null; // a vague fix far away
     const raw = Number.isFinite(point.speed) && (point.speed as number) >= 0 ? (point.speed as number) : moved / seconds;
     const fix: Fix = { lat: point.lat, lng: point.lng, t: point.t, acc, raw, heading: fixHeading };
     const gapMs = point.t - last.t;
@@ -78,7 +76,7 @@ export function createLiveMotion(lostMs = LOST_MS) {
       const leaving = away > radius || raw > RESUME_SPEED;
       awayRun = leaving ? awayRun + 1 : 0;
       // One stray point does not unpin the dot; two in a row, or one clearly outside, does.
-      if (!(awayRun >= 2 || away > 2 * radius || raw > 2 * RESUME_SPEED)) { last = fix; lastWall = wall; return true; }
+      if (!(awayRun >= 2 || away > 2 * radius || raw > 2 * RESUME_SPEED)) { last = fix; return { fix, pinned: true, standingSince: standing.since, gapMs, moved }; }
       standing = null; awayRun = 0; slowRun = 0;
     } else {
       const slow = raw < STILL_SPEED && moved <= Math.max(last.acc, STILL_RADIUS_MIN);
@@ -87,12 +85,41 @@ export function createLiveMotion(lostMs = LOST_MS) {
       if (slowRun >= 2) {
         // The dot rests on the first slow point (it is already heading there); later points are only noise around it.
         standing = { anchor: last, since: slowSince };
-        awayRun = 0; last = fix; lastWall = wall;
-        return true;
+        awayRun = 0; last = fix;
+        return { fix, pinned: true, standingSince: slowSince, gapMs, moved };
       }
     }
-    queue.push({ ...fix, interval: clamp(wall - lastWall, 250, 4000), bridge: gapMs > lostMs && moved > 30 });
-    last = fix; lastWall = wall;
+    last = fix;
+    return { fix, pinned: false, standingSince: null, gapMs, moved };
+  };
+}
+
+/**
+ * lostMs: silence after which the dot is shown as lost. timeScale: how many times faster than real time the points are
+ * replayed (demo pages only); the silence is counted in replayed time, the points keep their real device times.
+ */
+export function createLiveMotion(lostMs = LOST_MS, timeScale = 1) {
+  const accept = createLiveFilter(lostMs);
+  let last: Fix | null = null;   // newest accepted point
+  let lastWall = 0;              // when it arrived
+  let pos: { lat: number; lng: number } | null = null;
+  let segment: { from: { lat: number; lng: number }; to: Fix; start: number; duration: number } | null = null;
+  const queue: (Fix & { interval: number; bridge: boolean })[] = [];
+  let heading = 0, headingTarget = 0, speed = 0, accuracy = 0, shownT = 0, frameWall = 0;
+  let standingSince: number | null = null;
+
+  /** Returns false when the point is ignored (old, duplicate, or an impossible jump). */
+  function push(point: LivePoint, wall: number): boolean {
+    const got = accept(point);
+    if (!got) return false;
+    const { fix } = got;
+    if (!last) {
+      pos = { lat: fix.lat, lng: fix.lng }; accuracy = fix.acc; shownT = fix.t;
+      heading = headingTarget = fix.heading ?? 0;
+    } else if (!got.pinned) {
+      queue.push({ ...fix, interval: clamp(wall - lastWall, 250, GLIDE_MAX), bridge: got.gapMs > lostMs && got.moved > 30 });
+    }
+    last = fix; lastWall = wall; standingSince = got.standingSince;
     return true;
   }
 
@@ -128,13 +155,13 @@ export function createLiveMotion(lostMs = LOST_MS) {
     }
     const turn = ((headingTarget - heading + 540) % 360) - 180; // shortest way round
     heading = (heading + turn * Math.min(1, elapsed / 250) + 360) % 360;
-    const lost = wall - lastWall > lostMs;
-    const still = standing !== null && !segment && queue.length === 0;
+    const lost = wall - lastWall > lostMs / timeScale;
+    const still = standingSince !== null && !segment && queue.length === 0;
     if (still) speed = 0;
     return {
       lat: pos.lat, lng: pos.lng, heading, accuracy,
       speedKmh: still || lost ? 0 : Math.round(speed * 3.6),
-      standingSince: still ? standing!.since : null,
+      standingSince: still ? standingSince : null,
       lost, lastT: last.t, shownT,
     };
   }
@@ -150,4 +177,13 @@ export type LiveMotion = ReturnType<typeof createLiveMotion>;
  */
 export function showRecordedLine(isLive: boolean, reviewing: boolean): boolean {
   return !isLive || reviewing;
+}
+
+const clock = (ms: number) => new Date(ms).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+
+/** The words next to a live dot, the same on the employee page and on the dashboard. */
+export function liveStatusText(status: { lost: boolean; standingSince: number | null; speedKmh: number; lastT: number }): string {
+  if (status.lost) return `Mất tín hiệu lúc ${clock(status.lastT)}`;
+  if (status.standingSince !== null) return `Dừng từ ${clock(status.standingSince)}`;
+  return status.speedKmh > 0 ? `Đang đi · ${status.speedKmh} km/h` : 'Đứng yên';
 }
