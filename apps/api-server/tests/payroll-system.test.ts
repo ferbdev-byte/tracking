@@ -15,8 +15,9 @@ const hasInitialDirectUrl = Boolean(process.env.DIRECT_URL && process.env.DIRECT
 const hasInitialDevRef = Boolean(process.env.PAYROLL_DEV_PROJECT_REF && process.env.PAYROLL_DEV_PROJECT_REF.trim().length > 0);
 const hasInitialAllowTest = Boolean(process.env.ALLOW_PAYROLL_TEST === '1');
 
-// Runs only on a Supabase dev DB (ce1b2aed); without its opt-in vars this host cannot run it, so skip instead of failing.
-if (!hasInitialDevRef || !hasInitialAllowTest) {
+// Runs only on a Supabase dev DB (ce1b2aed); with neither opt-in var set this host cannot run it, so skip (test:all counts it SKIP).
+// Only one of the two set is a broken setup, not a skip: the refusal below fails it.
+if (!hasInitialDevRef && !hasInitialAllowTest) {
   console.log('SKIP payroll-system: cần DB Supabase dev (PAYROLL_DEV_PROJECT_REF và ALLOW_PAYROLL_TEST=1 chưa đặt)');
   process.exit(0);
 }

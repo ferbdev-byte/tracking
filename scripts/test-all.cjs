@@ -5,7 +5,8 @@
  * - tests/*.test.ts run with tsx, tests/*.test.cjs|mjs|js with node, one process per file, cwd = the app folder.
  * - Files written for Jest (global jest./expect) run in one Jest call per app.
  * - Tests that need a database are skipped, with the reason, when their variable is missing:
- *   P0_REALDB_URL (local database named *p0test*) or TEST_DATABASE_URL (requireTestDb).
+ *   P0_REALDB_URL (local database named *p0test*), TEST_DATABASE_URL (requireTestDb) or, for payroll-system (Supabase dev),
+ *   both PAYROLL_DEV_PROJECT_REF and ALLOW_PAYROLL_TEST.
  * - DATABASE_URL and DIRECT_URL are replaced by a dead local address for every child, so a half-mocked test can never
  *   reach the database named in apps/api-server/.env (production).
  * - A file that fails does not stop the run; the exit code is 1 when any file failed.
@@ -41,6 +42,8 @@ const PROBES = {
 function skipReason(text, env, canLoad) {
   if (/P0_REALDB_URL/.test(text) && !env.P0_REALDB_URL) return { why: 'cần P0_REALDB_URL (Postgres cục bộ tên chứa p0test)', tool: false };
   if (/requireTestDb|TEST_DATABASE_URL/.test(text) && !env.TEST_DATABASE_URL) return { why: 'cần TEST_DATABASE_URL (Postgres thử nghiệm)', tool: false };
+  // Same condition as the file's own skip: it would exit 0 without running a check, which must not count as PASS.
+  if (/PAYROLL_DEV_PROJECT_REF/.test(text) && !env.PAYROLL_DEV_PROJECT_REF?.trim() && env.ALLOW_PAYROLL_TEST !== '1') return { why: 'cần DB Supabase dev (PAYROLL_DEV_PROJECT_REF và ALLOW_PAYROLL_TEST=1)', tool: false };
   if (/['"]better-sqlite3['"]/.test(text) && !canLoad('sqlite')) return { why: 'thiếu better-sqlite3 đã biên dịch', tool: true };
   if (/accounting-fixture|@electric-sql\/pglite/.test(text) && !canLoad('pglite')) return { why: 'thiếu PGlite (đặt ACCOUNTING_TEST_PGLITE)', tool: true };
   if (/['"]lucide-react['"]/.test(text) && !canLoad('lucide')) return { why: 'thiếu lucide-react (đặt NODE_PATH tới thư mục công cụ kiểm)', tool: true };
@@ -69,6 +72,8 @@ function selfCheck() {
   assert.equal(skipReason("process.env.P0_REALDB_URL", {}, yes).tool, false);
   assert.equal(skipReason("process.env.P0_REALDB_URL", { P0_REALDB_URL: 'x' }, yes), null);
   assert.equal(skipReason("import './helpers/requireTestDb'", {}, yes).tool, false);
+  assert.equal(skipReason("process.env.PAYROLL_DEV_PROJECT_REF", {}, yes).tool, false);
+  assert.equal(skipReason("process.env.PAYROLL_DEV_PROJECT_REF", { PAYROLL_DEV_PROJECT_REF: 'ref' }, yes), null); // half set: runs and fails loudly
   assert.equal(skipReason("require('./accounting-fixture.cjs')", {}, no).tool, true);
   assert.equal(skipReason("require('./accounting-fixture.cjs')", {}, yes), null);
   assert.equal(skipReason("import Database from 'better-sqlite3'", {}, no).tool, true);
