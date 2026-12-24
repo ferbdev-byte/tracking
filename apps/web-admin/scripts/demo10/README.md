@@ -40,4 +40,19 @@ Script đo:
 - CPU, RAM của tiến trình API (tìm theo cổng đang nghe) và của mọi tiến trình postgres trên máy, mỗi 5 giây. Postgres dùng chung với các phiên khác nên con số chỉ là trần trên;
 - số giao dịch và số dòng đọc/ghi của CSDL thử trên mỗi điểm, lấy từ `pg_stat_database`.
 
-Kết quả đo: chưa chạy.
+## Kết quả đo 25/12/2026 (máy Host, CỤC BỘ, không phải Render)
+
+API của PR #126 (03fe4947) chạy `ts-node-dev --transpile-only` trên cổng 4240. Postgres cục bộ 55433, CSDL `p0test_b239d_e2e`. Chạy 5 phút, 10 người, mỗi người một điểm mỗi 5 giây.
+Lúc đo máy còn chạy việc khác (Chrome của phiên khác). CPU cả máy trung bình 23,8, cao nhất 39,5 (24 nhân). Vì vậy độ trễ và CPU theo phần trăm có nhiễu; số giây CPU trên mỗi điểm thì ít phụ thuộc tải máy.
+
+| Chỉ số | Kết quả |
+|---|---|
+| Điểm gửi / được nhận | 600 / 600 (HTTP 201 cả 600) |
+| HTTP | trung vị 13 ms, p90 20 ms, p99 60 ms, cao nhất 163 ms |
+| Gửi → người xem nhận socket | trung vị 13 ms, p90 21 ms, p99 60 ms, cao nhất 164 ms; mất 0 sự kiện (mục tiêu dưới 5 s: đạt) |
+| CPU tiến trình API | trung bình 2,9% của một nhân, cao nhất 6,7%; 0,015 giây CPU mỗi điểm |
+| RAM tiến trình API | 171 MB lúc đầu, cao nhất 175 MB |
+| Postgres (mọi tiến trình trên máy, dùng chung) | 0,0045 giây CPU mỗi điểm; RAM tổng 416 MB cho 19 tiến trình |
+| CSDL mỗi điểm | 9,1 giao dịch (gần bằng số câu truy vấn, vì Prisma tự commit từng câu), đọc 238 dòng, ghi 1,3 dòng |
+
+Ước lượng cho Render free (CHƯA đo trên Render): 2 điểm/giây × 0,015 giây CPU = 0,03 nhân. Gói free có khoảng 0,1 nhân, nên dùng chừng 30%. Nếu nhân Render chậm hơn máy này 2-3 lần thì lên 60-90%: chạy được nhưng sát. RAM khoảng 175 MB, dưới mức 512 MB. Từ Render tới Supabase, mỗi câu truy vấn tốn thêm vài ms đường mạng, 9 câu mỗi điểm nên HTTP có thể lên khoảng 50-150 ms, vẫn xa mức 5 giây. Đọc 238 dòng mỗi điểm là chỗ đáng xem nếu cần giảm tải. Cần đo lại trên Render sau khi deploy.

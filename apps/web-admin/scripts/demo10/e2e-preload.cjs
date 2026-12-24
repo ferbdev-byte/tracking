@@ -6,6 +6,16 @@ const fs = require('node:fs');
 const path = require('node:path');
 const DB = process.env.DEMO10_DB || 'p0test_b239d_e2e', API_PORT = Number(process.env.DEMO10_API_PORT || 4240);
 if (!DB.includes('p0test')) throw new Error('DEMO10_DB must contain p0test');
+// DEMO10_SKIP_GENERATE=1: `setup` must not run `prisma generate`, node_modules is shared with other worktrees (the schema
+// of the API under test equals the one already generated there; check before using this).
+if (process.env.DEMO10_SKIP_GENERATE === '1') {
+  const childProcess = require('node:child_process');
+  const realSpawnSync = childProcess.spawnSync;
+  childProcess.spawnSync = function guarded(command, ...rest) {
+    if (typeof command === 'string' && /prisma(\.cmd)?\s+generate/.test(command)) { console.error('[demo10] prisma generate skipped'); return { status: 0, signal: null }; }
+    return realSpawnSync.call(this, command, ...rest);
+  };
+}
 const original = fs.readFileSync;
 fs.readFileSync = function patched(file, ...rest) {
   const name = typeof file === 'string' ? file : file && file.toString ? file.toString() : '';

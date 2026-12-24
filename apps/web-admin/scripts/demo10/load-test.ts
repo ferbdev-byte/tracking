@@ -137,6 +137,7 @@ async function dbStats(client: any) {
     apiRamMb: { start: usage[0].apiMb, max: Math.max(...usage.map((u) => u.apiMb)), end: usage[usage.length - 1].apiMb },
     postgresCpuPctOfOneCore: { avg: rates.reduce((a, r) => a + r.pg, 0) / rates.length, max: Math.max(...rates.map((r) => r.pg)), note: 'all postgres processes on the machine, shared server' },
     postgresRamMb: { max: Math.max(...usage.map((u) => u.pgMb)), processes: usage[usage.length - 1].pgCount },
+    cpuSecondsPerPoint: posted ? { api: (usage[usage.length - 1].apiCpu - usage[0].apiCpu) / posted, postgres: (usage[usage.length - 1].pgCpu - usage[0].pgCpu) / posted } : null,
     dbPerPoint: before && after && posted ? { transactions: (after.xacts - before.xacts) / posted, rowsRead: (after.read - before.read) / posted, rowsWritten: (after.written - before.written) / posted } : null,
   };
   console.log(JSON.stringify(report, null, 2));
