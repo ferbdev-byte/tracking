@@ -1,5 +1,7 @@
 import assert from 'assert';
-import { createLiveMotion, metersBetween, LiveFrame } from '../src/lib/liveMotion';
+import fs from 'fs';
+import path from 'path';
+import { createLiveMotion, metersBetween, showRecordedLine, LiveFrame } from '../src/lib/liveMotion';
 import { buildDemoRoute, DemoSample } from '../src/lib/liveDemoRoute';
 
 // B239 acceptance: replay simulated trips through the live-dot engine at 60 frames a second and measure what the viewer sees.
@@ -127,6 +129,21 @@ console.log('=== B239 LIVE DOT: ACCEPTANCE ON SIMULATED TRIPS ===');
   assert.strictEqual(motion.push(samples[1].point, 200), false, 'older than what is shown');
   assert.strictEqual(motion.push({ lat: NaN, lng: 106.7, t: startT }, 300), false, 'junk');
   console.log(`PASS 4: no device speed -> computed ${Math.min(...speeds)}..${Math.max(...speeds)} km/h on a 32 km/h cruise; duplicate, old and junk points ignored`);
+}
+
+// 5. Two states of the route map: live view draws only the dot; the day's recorded line shows while reviewing.
+{
+  assert.strictEqual(showRecordedLine(true, false), false, 'watching live: no recorded line');
+  assert.strictEqual(showRecordedLine(true, true), true, 'reviewing while live: the recorded line is back');
+  assert.strictEqual(showRecordedLine(false, false), true, 'a past day (no live dot) always shows its line');
+  assert.strictEqual(showRecordedLine(false, true), true);
+  const source = fs.readFileSync(path.join(__dirname, '../src/components/map/MapLibreRoute.tsx'), 'utf8');
+  for (const gated of ['{recordedLine && segmentCoordinates.map(', '{recordedLine && hasRoutePoints && passedCoordinates.map(', '{recordedLine && currentGpsPoint &&', '{recordedLine && (']) {
+    assert.ok(source.includes(gated), `the route map hides this while live: ${gated}`);
+  }
+  assert.ok(source.includes("{reviewing ? 'Về trực tiếp' : 'Bám theo'}"), 'a button leads back from review to live');
+  assert.ok(!/liveCut|fieldpulse-live-trail|fieldpulse-live-bridge/.test(source + fs.readFileSync(path.join(__dirname, '../src/components/map/LiveDotLayer.tsx'), 'utf8')), 'no live trail or dashed join is left');
+  console.log('PASS 5: live view hides the recorded line, review shows it, "Về trực tiếp" goes back');
 }
 
 console.log('=== ALL LIVE DOT TESTS PASSED ===');

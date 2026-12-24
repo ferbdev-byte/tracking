@@ -143,3 +143,11 @@ export function createLiveMotion(lostMs = LOST_MS) {
 }
 
 export type LiveMotion = ReturnType<typeof createLiveMotion>;
+
+/**
+ * Whether the route map draws the day's recorded line. While a person is watched live only the dot is shown; the line
+ * comes back when the viewer reviews the route ("Xem lại") and goes away again on "Về trực tiếp".
+ */
+export function showRecordedLine(isLive: boolean, reviewing: boolean): boolean {
+  return !isLive || reviewing;
+}

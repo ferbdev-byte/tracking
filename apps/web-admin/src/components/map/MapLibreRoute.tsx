@@ -27,6 +27,7 @@ import RouteReplayControl from '../RouteReplayControl';
 import { Camera, AlertTriangle, RefreshCw } from '@/icons';
 import OfficeMarker from './OfficeMarker';
 import LiveDotLayer, { LiveStatus } from './LiveDotLayer';
+import { showRecordedLine } from '@/lib/liveMotion';
 import type { LivePoint } from '@/lib/liveMotion';
 
 export interface LocationRecord {
@@ -390,10 +391,12 @@ export default function MapLibreRoute({
   const [liveStatus, setLiveStatus] = useState<LiveStatus | null>(null);
   const [followLive, setFollowLive] = useState(true);
   const stopFollowing = useCallback(() => setFollowLive(false), []);
-  // The recorded line stops where the live dot is, so it never runs ahead of the dot by one beat.
-  const liveCut = isLive ? liveStatus?.shownT ?? null : null;
-  // Asking for another place on the map (a timeline point, the whole route) lets go of the dot; "Bám theo" takes it back.
-  useEffect(() => { if (focusedPoint) setFollowLive(false); }, [focusedPoint]);
+  // Live view shows only the dot. Using the review dock or picking a timeline point turns on the review of the day's
+  // recorded line and lets go of the dot; "Về trực tiếp" hides the line and follows the dot again.
+  const [reviewing, setReviewing] = useState(false);
+  const review = useCallback(() => { setReviewing(true); setFollowLive(false); }, []);
+  const recordedLine = showRecordedLine(isLive, reviewing);
+  useEffect(() => { if (focusedPoint) review(); }, [focusedPoint, review]);
   const appTheme = useAppTheme();
   const [isWebGLAvailable, setIsWebGLAvailable] = useState<boolean>(true);
 
@@ -428,11 +431,10 @@ export default function MapLibreRoute({
             Number.isFinite(p[0]) &&
             Number.isFinite(p[1]) &&
             isValidLatitude(p[0]) &&
-            isValidLongitude(p[1]) &&
-            (liveCut === null || p[2] <= liveCut)
+            isValidLongitude(p[1])
         )
     );
-  }, [routePoints, liveCut]);
+  }, [routePoints]);
 
   // Process route coordinates: strictly [lng, lat]
   const routeCoordinates = useMemo<LngLatTuple[]>(() => {
@@ -607,11 +609,11 @@ export default function MapLibreRoute({
         <GeofencesLayer geofences={geofences} />
 
         {/* Only join consecutive recorded points; never bridge missing GPS intervals. */}
-        {segmentCoordinates.map((segment, index) => segment.length > 1 && <MapRoute key={`segment-${index}`} id={`fieldpulse-segment-${index}`} coordinates={segment} color="#64748b" width={4} opacity={0.45} />)}
-        {hasRoutePoints && passedCoordinates.map((passed, index) => {
+        {recordedLine && segmentCoordinates.map((segment, index) => segment.length > 1 && <MapRoute key={`segment-${index}`} id={`fieldpulse-segment-${index}`} coordinates={segment} color="#64748b" width={4} opacity={0.45} />)}
+        {recordedLine && hasRoutePoints && passedCoordinates.map((passed, index) => {
           return passed.length > 1 ? <MapRoute key={`passed-${index}`} id={`fieldpulse-passed-${index}`} coordinates={passed} color="#2563eb" width={5} opacity={0.95} /> : null;
         })}
-        {currentGpsPoint && !replay.isGap && <MapMarker longitude={currentGpsPoint[1]} latitude={currentGpsPoint[0]}><MarkerContent><div className="h-5 w-5 rounded-full border-[3px] border-white bg-blue-600 shadow-lg" /></MarkerContent><MarkerPopup><p className="text-sm font-semibold">Ghi nhận lúc {currentTimeStr}</p><p className="text-xs">Sai số: {accuracyMeters == null ? 'Chưa có' : `±${accuracyMeters} m`}</p></MarkerPopup></MapMarker>}
+        {recordedLine && currentGpsPoint && !replay.isGap && <MapMarker longitude={currentGpsPoint[1]} latitude={currentGpsPoint[0]}><MarkerContent><div className="h-5 w-5 rounded-full border-[3px] border-white bg-blue-600 shadow-lg" /></MarkerContent><MarkerPopup><p className="text-sm font-semibold">Ghi nhận lúc {currentTimeStr}</p><p className="text-xs">Sai số: {accuracyMeters == null ? 'Chưa có' : `±${accuracyMeters} m`}</p></MarkerPopup></MapMarker>}
 
         {isLive && <LiveDotLayer points={livePoints!} lostMs={liveLostMs} follow={followLive} onStatus={setLiveStatus} onUserDrag={stopFollowing} />}
 
@@ -640,8 +642,7 @@ export default function MapLibreRoute({
           <div className="w-2.5 h-2.5 rounded-full bg-blue-500 border border-white" />
           <span>CHECK-IN</span>
         </div>
-        {/* B239: live view draws only the dot; the entry stays while a recorded line of the day is on the map. */}
-        {(!isLive || hasRoutePoints) && (
+        {recordedLine && (
           <div className="flex items-center gap-2">
             <div className="w-4 h-1 bg-blue-600 rounded" />
             <span>ĐÃ ĐI QUA</span>
@@ -661,9 +662,9 @@ export default function MapLibreRoute({
               ? `Đang đi · ${liveStatus.speedKmh} km/h`
               : 'Đứng yên'}
           </div>
-          {!followLive && (
-            <button type="button" onClick={() => setFollowLive(true)} className="bg-blue-600 hover:bg-blue-700 text-white px-3 py-2 rounded-xl shadow-lg text-sm font-semibold">
-              Bám theo
+          {(reviewing || !followLive) && (
+            <button type="button" onClick={() => { if (isPlaying) replay.toggle(); setReviewing(false); setFollowLive(true); }} className="bg-blue-600 hover:bg-blue-700 text-white px-3 py-2 rounded-xl shadow-lg text-sm font-semibold">
+              {reviewing ? 'Về trực tiếp' : 'Bám theo'}
             </button>
           )}
         </div>
@@ -677,11 +678,11 @@ export default function MapLibreRoute({
         speed={speed}
         missingInterval={replay.isGap}
         currentTime={replay.time}
-        onTimeChange={replay.seek}
-        onTogglePlay={replay.toggle}
+        onTimeChange={time => { review(); replay.seek(time); }}
+        onTogglePlay={() => { review(); replay.toggle(); }}
         onSpeedChange={replay.setSpeed}
         onReset={replay.reset}
-        onFitRoute={() => { setFollowLive(false); setFitTriggerCount((c) => c + 1); }}
+        onFitRoute={() => { review(); setFitTriggerCount((c) => c + 1); }}
         loading={routeLoading}
         error={routeError}
         truncated={routeMeta?.truncated}
