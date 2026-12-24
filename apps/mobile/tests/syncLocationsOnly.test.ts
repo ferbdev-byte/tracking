@@ -11,6 +11,7 @@ let shouldReturn409ForBatch = false;
 let batch409AcceptedEventIds: string[] = [];
 let batchLiveViewerMs: number | undefined; // B239: the server's "an admin is watching" answer
 let batchNetworkDown = false; // B192 kb06: no response at all, like a phone with wifi and 4G off
+let batchRateLimited = false; // B239: the server's location budget is used up (429)
 
 // tsx (esbuild) makes a module's exports read-only getters, so the queues below are writable copies served to SyncService by name.
 const writable: Record<string, any> = {};
@@ -97,6 +98,11 @@ Module.prototype.require = function(id: string) {
           return { status: 201, data: { success: true } };
         }
         if (url.includes('/api/v1/location/batch')) {
+          if (batchRateLimited) {
+            const err: any = new Error('Request failed with status code 429');
+            err.response = { status: 429, headers: { 'retry-after': '20' }, data: { error: 'Quá nhiều yêu cầu. Vui lòng thử lại sau.' } };
+            throw err;
+          }
           if (batchNetworkDown) {
             const err: any = new Error('Network Error');
             err.code = 'ERR_NETWORK';
@@ -776,6 +782,35 @@ async function runTests() {
     throw new Error(`Case 17 failed: backlog not fully sent oldest first in 5 background calls (sent ${sentCase17.length}/420)`);
   }
   console.log('✅ Case 17: Network outage keeps points pending with no per-point delay; a 420-point backlog drains in 5 background calls');
+
+  // Case 18 (B239): a 429 on /location/batch (its own budget on the server) keeps every point queued, pauses only location
+  // sending for Retry-After, and leaves attendance syncing (no global backoff).
+  mockLocations = [{ eventId: 'loc-rate-limited', userId: 'user1', latitude: 10.78, longitude: 106.70, accuracy: 5, speed: 8, heading: 90, deviceTime: new Date().toISOString(), synced: 0 }];
+  mockAttendances = [];
+  networkCalls = [];
+  __setLocationRetryCooldownUntilForTest(0);
+  __setNextAllowedSyncTimeForTest(0);
+  __setLastBackgroundSyncTimeForTest(0);
+  batchRateLimited = true;
+  await syncLocationsOnly('user1');
+  if (mockLocations[0].synced !== 0) throw new Error('Case 18 failed: a rate-limited point must stay queued (synced=0), not be marked or quarantined');
+  if (getNextAllowedSyncTime() !== 0) throw new Error('Case 18 failed: a location 429 must not set the global backoff that blocks attendance');
+  const pause18 = getLocationRetryCooldownUntil() - Date.now();
+  if (pause18 < 15000 || pause18 > 20000) throw new Error(`Case 18 failed: location sending should pause for Retry-After 20 s (got ${pause18} ms)`);
+  networkCalls = [];
+  __setLastBackgroundSyncTimeForTest(0);
+  await syncLocationsOnly('user1');
+  if (networkCalls.some(c => c.url.includes('/api/v1/location/batch'))) throw new Error('Case 18 failed: no location request during the pause');
+  mockAttendances = [{ eventId: 'att-start-while-rate-limited', userId: 'user1', type: 'START', latitude: 10.78, longitude: 106.70, accuracy: 5, deviceTime: new Date().toISOString(), synced: 0 }];
+  shouldFailStart = false;
+  await syncAll('user1');
+  if (mockAttendances[0].synced !== 1) throw new Error('Case 18 failed: START attendance must still sync while location sending is paused');
+  batchRateLimited = false;
+  __setLocationRetryCooldownUntilForTest(0);
+  __setLastBackgroundSyncTimeForTest(0);
+  await syncLocationsOnly('user1');
+  if (mockLocations[0].synced !== 1) throw new Error('Case 18 failed: after the pause the queued point is sent');
+  console.log('✅ Case 18: location 429 keeps the point queued, pauses only locations for Retry-After, attendance keeps syncing');
 
   console.log('=== ALL syncLocationsOnly TESTS PASSED ===');
 }

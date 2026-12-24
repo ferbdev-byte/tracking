@@ -75,6 +75,14 @@ let isSyncLoopRunning = false;
 
 let locationRetryCooldownUntil = 0;
 export const LOCATION_RETRYABLE_COOLDOWN_MS = 30000; // 30s cooldown strictly for location sending on 409
+/**
+ * B239: /location/batch has its own budget on the server, so its 429 pauses only location sending (Retry-After, at most
+ * 60 s, else 15 s). The points stay queued; attendance and check-ins keep syncing.
+ */
+const applyLocationRateLimit = (error: any) => {
+  const seconds = parseInt(error?.response?.headers?.['retry-after'], 10);
+  locationRetryCooldownUntil = Date.now() + (seconds > 0 ? Math.min(seconds * 1000, 60000) : 15000);
+};
 export const getLocationRetryCooldownUntil = () => locationRetryCooldownUntil;
 export const __setLocationRetryCooldownUntilForTest = (time: number) => {
   locationRetryCooldownUntil = time;
@@ -431,13 +439,13 @@ export const syncLocations = async (userId: string) => {
         }
 
         if (error?.response?.status === 429) {
-          applySyncBackoff(error);
-          logSyncDiag(`[SYNC_ERROR] status=429 message="Rate limited" backoff=${currentBackoffMs}ms`, true);
+          applyLocationRateLimit(error);
+          logSyncDiag(`[SYNC_ERROR] status=429 message="Rate limited" location cooldown=${locationRetryCooldownUntil - Date.now()}ms`, true);
           try {
             await recordDiagnosticSync({
               isSyncing,
               unsyncedCount: locations.length,
-              backoffRemainingMs: Math.max(0, nextAllowedSyncTime - Date.now()),
+              backoffRemainingMs: Math.max(0, locationRetryCooldownUntil - Date.now()),
               result: 'FAILED',
               error: { status: 429, message: 'Rate limited' },
             });
@@ -663,13 +671,13 @@ export const syncLocationsOnly = async (userId: string, minIntervalMs = BG_SYNC_
       }
 
       if (error?.response?.status === 429) {
-        applySyncBackoff(error);
-        logSyncDiag(`[SYNC_ERROR] BG sync status=429 message="Rate limited" backoff=${currentBackoffMs}ms`, true);
+        applyLocationRateLimit(error);
+        logSyncDiag(`[SYNC_ERROR] BG sync status=429 message="Rate limited" location cooldown=${locationRetryCooldownUntil - Date.now()}ms`, true);
         try {
           await recordDiagnosticSync({
             isSyncing: false,
             unsyncedCount: locations.length,
-            backoffRemainingMs: Math.max(0, nextAllowedSyncTime - Date.now()),
+            backoffRemainingMs: Math.max(0, locationRetryCooldownUntil - Date.now()),
             result: 'FAILED',
             error: { status: 429, message: 'Rate limited' },
           });

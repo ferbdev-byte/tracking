@@ -62,6 +62,18 @@ export const createUserAwareRateLimiter = (options: {
 };
 
 /**
+ * B239: live location uploads get their own per-user budget. A phone whose page an admin is watching sends a point every
+ * 2.5 s (360 per 15 min), which would otherwise eat the shared budget that attendance and check-ins also need.
+ */
+export const LOCATION_BATCH_LIMIT = 1200;
+export const createApiRateLimiter = (max = parseInt(process.env.RATE_LIMIT_API || '400', 10)) => {
+  const general = createUserAwareRateLimiter({ windowMs: 15 * 60 * 1000, max });
+  const locations = createUserAwareRateLimiter({ windowMs: 15 * 60 * 1000, max: LOCATION_BATCH_LIMIT });
+  return (req: Request, res: Response, next: NextFunction) =>
+    (req.method === 'POST' && req.path === '/location/batch' ? locations : general)(req, res, next);
+};
+
+/**
  * Rate Limiter for individual photo uploads & check-ins (/checkins).
  * Set to 120 requests / 10 minutes per user/IP to allow offline sync retries
  * while preventing malicious storage/S3 flooding DoS.
