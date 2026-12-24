@@ -192,10 +192,13 @@ async function runTest() {
     console.log("\n--- 4. FILE SIZE LIMIT TESTS ---");
     let testLargePath = path.join(__dirname, 'test_large.jpg');
     fs.writeFileSync(testLargePath, Buffer.alloc(6 * 1024 * 1024, 'a')); // 6MB
+    const checkinsBefore = await prisma.checkin.count({ where: { userId: userA.id } });
     r = await callApiForm('/checkins', tokenA, testLargePath, 'image/jpeg', 'test.jpg', {
       userId: userA.id, latitude: '10.0', longitude: '10.0', accuracy: '10', deviceTime: new Date().toISOString()
     });
-    assert(r.status === 413 || r.status === 400 || r.status === 500, `oversized image > 5MB -> DENY (Status: ${r.status})`);
+    // B225: 500 was accepted too, and it was what came back (multer's error as an HTML page), which the phone retries without end
+    assert(r.status === 400 && r.data?.error === 'File size exceeds 5MB limit.', `oversized image > 5MB -> DENY 400 with the size message (Status: ${r.status})`, typeof r.data === 'string' ? r.data.slice(0, 160) : r.data);
+    assert(await prisma.checkin.count({ where: { userId: userA.id } }) === checkinsBefore, "oversized image -> no check-in saved");
     if (fs.existsSync(testLargePath)) fs.unlinkSync(testLargePath);
 
     console.log("\n--- 5. ARBITRARY STORAGE PATH & LEGACY IMAGE TESTS ---");
@@ -217,7 +220,8 @@ async function runTest() {
 
     // Test passing directory traversal in checkinId
     r = await callApiGet(`/files/checkins/..%2F..%2Fetc%2Fpasswd/url`, tokenA);
-    assert(r.status === 404 || r.status === 400, "arbitrary path traversal in checkinId -> DENY", r.data);
+    // only a check-in id is looked up: no such check-in -> 404 (as gap002c Case 6), never a URL
+    assert(r.status === 404 && r.data?.error === 'Check-in not found' && !r.data?.url, "arbitrary path traversal in checkinId -> 404 Check-in not found, no URL", r.data);
 
   } catch(error: any) {
     console.error("Test failed", error.message);

@@ -129,7 +129,10 @@ router.put('/tasks/:taskId/status', updateTaskStatus);
 router.put('/tasks/points/:pointId/status', updateTaskPointStatus);
 
 router.post('/location/batch', processLocationBatch);
-router.post('/checkins', checkinUploadLimiter, upload.single('photo'), requirePermission('checkin.create'), processCheckin);
+// A photo over 5MB: the 400 processCheckin means to send. multer's error used to reach Express's default handler (500 with an
+// HTML stack), which the phone's check-in queue treats as a server error and retries without end.
+router.post('/checkins', checkinUploadLimiter, (req, res, next) => upload.single('photo')(req, res, (error: any) =>
+  error?.code === 'LIMIT_FILE_SIZE' ? res.status(400).json({ error: 'File size exceeds 5MB limit.' }) : next(error)), requirePermission('checkin.create'), processCheckin);
 router.post('/checkins/batch', requirePermission('checkin.create'), processCheckinBatch);
 router.get('/attendance/current', getCurrentShift);
 router.get('/attendance/my-shift-plan', getMyShiftPlan);

@@ -90,6 +90,10 @@ async function runTest() {
     const legacyCheckin = await prisma.checkin.create({
       data: { userId: userA.id, organizationId: orgA.id, latitude: 10, longitude: 106, deviceTime: new Date(), imageUrl: `/uploads/test.jpg` }
     });
+    // B225: a stored key that climbs out of its folder (checkins.ts refuses '..' before signing; no test sent one)
+    const dotDotCheckin = await prisma.checkin.create({
+      data: { userId: userA.id, organizationId: orgA.id, latitude: 10, longitude: 106, deviceTime: new Date(), imageUrl: `checkins/${orgA.id}/../../secret.jpg` }
+    });
 
     console.log("Users and checkins created. Testing APIs...");
 
@@ -153,9 +157,9 @@ async function runTest() {
     try {
       await axios.get(`${API_URL}/files/checkins/${legacyCheckin.id}/url`, { headers: { Authorization: `Bearer ${tokenAdminA}` }});
       assert(false, "Legacy /uploads -> 404 (allowed instead)");
-    } catch(e: any) { 
-      // Current implementation returns 404 or fails to create. Let's ensure it's not 200.
-      assert(e.response?.status >= 400, "Legacy image returns error gracefully"); 
+    } catch(e: any) {
+      // B225: any code from 400 used to pass, a 500 crash too; an /uploads path without a bucket is refused with 404 and no URL
+      assert(e.response?.status === 404 && !e.response?.data?.url, "Legacy /uploads image without a bucket -> 404, no URL", e.response?.status);
     }
 
     // Case 9 (gap002c-verification only printed PASS): a storage key where the check-in id goes -> 404, the route never signs its parameter
@@ -163,6 +167,12 @@ async function runTest() {
       await axios.get(`${API_URL}/files/checkins/${encodeURIComponent(`checkins/${orgA.id}/test_photo.jpg`)}/url`, { headers: { Authorization: `Bearer ${tokenAdminA}` }});
       assert(false, "Storage key instead of check-in id -> 404 (allowed instead)");
     } catch(e: any) { assert(e.response?.status === 404, "Storage key instead of check-in id -> 404"); }
+
+    // Case 10 (B225): a stored key with '..' -> 400 before anything is signed
+    try {
+      await axios.get(`${API_URL}/files/checkins/${dotDotCheckin.id}/url`, { headers: { Authorization: `Bearer ${tokenAdminA}` }});
+      assert(false, "Image key with '..' -> 400 (allowed instead)");
+    } catch(e: any) { assert(e.response?.status === 400 && e.response?.data?.error === 'Invalid image URL' && !e.response?.data?.url, "Image key with '..' -> 400 Invalid image URL, no URL", e.response?.status); }
 
     // --- 2. DASHBOARD DATA ---
     console.log("\n--- DASHBOARD DATA ---");
@@ -192,7 +202,7 @@ async function runTest() {
     
     assert(tWithPhoto?.imageUrl === `checkins/${orgA.id}/test_photo.jpg`, "History returns raw DB key as indicator");
     assert(tWithoutPhoto?.imageUrl === null, "History returns null for no photo");
-    assert(!tWithPhoto?.imageUrl?.includes('?token='), "History does not leak pre-signed URL");
+    assert(!!tWithPhoto && !tWithPhoto.imageUrl?.includes('?token='), "History does not leak pre-signed URL"); // B225: passed when the check-in was missing
 
     try {
       await axios.get(`${API_URL}/admin/employees/${userA.id}/history?date=${gmt7Date}`, { headers: { Authorization: `Bearer ${tokenAdminB}` }});
@@ -217,13 +227,15 @@ async function runTest() {
     try {
       // Awaited here, not in nested 'connect' handlers: B's listener was added inside A's, so B connecting first hung the test
       // until test:all killed it at 600 s (its API stayed on port 4000), and a failed request crashed it without stopping the API.
-      const connected = (s: typeof socketA) => new Promise<boolean>((resolve) => {
-        if (s.connected) return resolve(true);
-        s.once('connect', () => resolve(true));
+      // B225: 'ready', not 'connect'. The server sends 'ready' after it has looked the user up and joined the org rooms;
+      // 'connect' comes before, so a check-in sent then could reach no admin and "B did NOT receive" proved nothing.
+      // Listened to before the first await, so it cannot be missed.
+      const ready = (s: typeof socketA) => new Promise<boolean>((resolve) => {
+        s.once('ready', () => resolve(true));
         setTimeout(() => resolve(false), 20000);
       });
-      const [connectedA, connectedB] = await Promise.all([connected(socketA), connected(socketB)]);
-      assert(connectedA && connectedB, `Socket Admin A and Admin B connected within 20 s (A: ${connectedA}, B: ${connectedB})`);
+      const [connectedA, connectedB] = await Promise.all([ready(socketA), ready(socketB)]);
+      assert(connectedA && connectedB, `Socket Admin A and Admin B connected and in their rooms within 20 s (A: ${connectedA}, B: ${connectedB})`);
       if (connectedA && connectedB) {
         // B116 5814cc2b: check-ins only inside the shift's hours; a plan at the start time keeps "now" inside them
         const socketShiftStart = new Date();
