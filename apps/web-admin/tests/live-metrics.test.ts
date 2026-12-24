@@ -1,7 +1,7 @@
 import assert from 'assert';
 import { createLiveMotion, metersBetween, LivePoint } from '../src/lib/liveMotion';
 import { dayMetrics } from '../src/lib/liveMetrics';
-import { buildDemoTeam } from '../src/lib/liveDemoTeam';
+import { buildDemoTeam } from '../src/lib/demo10/team';
 
 // B239 team: ten simulated people on real roads, one point every 5 s (the dashboard's rhythm).
 // 1. The day's figures come out of the raw points right: distance, stops, time split.
