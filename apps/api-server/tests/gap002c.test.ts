@@ -201,52 +201,58 @@ async function runTest() {
 
     // --- 4. REALTIME SOCKET ---
     console.log("\n--- REALTIME SOCKET ---");
-    await new Promise<void>((resolve) => {
-      const socketA = io(SOCKET_URL, { auth: { token: tokenAdminA }});
-      const socketB = io(SOCKET_URL, { auth: { token: tokenAdminB }});
-      let receivedA = false;
-      let receivedB = false;
+    const socketA = io(SOCKET_URL, { auth: { token: tokenAdminA }});
+    const socketB = io(SOCKET_URL, { auth: { token: tokenAdminB }});
+    let receivedA = false;
+    let receivedB = false;
 
-      socketA.on('new_activity', (act: any) => {
-        if (act.type === 'CHECK_IN' && act.hasPhoto === true) {
-          receivedA = true;
-          assert(!('imageUrl' in act), "Socket payload does not leak imageUrl"); // no key at all, as gap002c-verification checked (imageUrl: null used to pass)
-        }
-      });
-      socketB.on('new_activity', () => { receivedB = true; });
-
-      socketA.on('connect', async () => {
-        socketB.on('connect', async () => {
-           // B116 5814cc2b: check-ins only inside the shift's hours; a plan at the start time keeps "now" inside them
-           const socketShiftStart = new Date();
-           await prisma.attendance.create({
-             data: { userId: userA.id, organizationId: orgA.id, startTime: socketShiftStart, startLatitude: 10, startLongitude: 106, startAccuracy: 5, shiftPlan: shiftPlanAt(socketShiftStart) }
-           });
-           const userToken = await login(userA, 'EMPLOYEE');
-           
-           const FormData = require('form-data');
-           const form = new FormData();
-           form.append('userId', userA.id);
-           form.append('latitude', '10');
-           form.append('longitude', '106');
-           form.append('accuracy', '5');
-           form.append('deviceTime', new Date().toISOString());
-           form.append('photo', Buffer.from('dummy image data'), { filename: 'socket_photo.jpg', contentType: 'image/jpeg' });
-
-           await axios.post(`${API_URL}/checkins`, form, { 
-             headers: { ...form.getHeaders(), Authorization: `Bearer ${userToken}` }
-           });
-           
-           setTimeout(() => {
-             assert(receivedA, "Socket Admin A received checkin with photo");
-             assert(!receivedB, "Socket Admin B (cross org) did NOT receive checkin");
-             socketA.disconnect();
-             socketB.disconnect();
-             resolve();
-           }, 1000);
-        });
-      });
+    socketA.on('new_activity', (act: any) => {
+      if (act.type === 'CHECK_IN' && act.hasPhoto === true) {
+        receivedA = true;
+        assert(!('imageUrl' in act), "Socket payload does not leak imageUrl"); // no key at all, as gap002c-verification checked (imageUrl: null used to pass)
+      }
     });
+    socketB.on('new_activity', () => { receivedB = true; });
+
+    try {
+      // Awaited here, not in nested 'connect' handlers: B's listener was added inside A's, so B connecting first hung the test
+      // until test:all killed it at 600 s (its API stayed on port 4000), and a failed request crashed it without stopping the API.
+      const connected = (s: typeof socketA) => new Promise<boolean>((resolve) => {
+        if (s.connected) return resolve(true);
+        s.once('connect', () => resolve(true));
+        setTimeout(() => resolve(false), 20000);
+      });
+      const [connectedA, connectedB] = await Promise.all([connected(socketA), connected(socketB)]);
+      assert(connectedA && connectedB, `Socket Admin A and Admin B connected within 20 s (A: ${connectedA}, B: ${connectedB})`);
+      if (connectedA && connectedB) {
+        // B116 5814cc2b: check-ins only inside the shift's hours; a plan at the start time keeps "now" inside them
+        const socketShiftStart = new Date();
+        await prisma.attendance.create({
+          data: { userId: userA.id, organizationId: orgA.id, startTime: socketShiftStart, startLatitude: 10, startLongitude: 106, startAccuracy: 5, shiftPlan: shiftPlanAt(socketShiftStart) }
+        });
+        const userToken = await login(userA, 'EMPLOYEE');
+
+        const FormData = require('form-data');
+        const form = new FormData();
+        form.append('userId', userA.id);
+        form.append('latitude', '10');
+        form.append('longitude', '106');
+        form.append('accuracy', '5');
+        form.append('deviceTime', new Date().toISOString());
+        form.append('photo', Buffer.from('dummy image data'), { filename: 'socket_photo.jpg', contentType: 'image/jpeg' });
+
+        await axios.post(`${API_URL}/checkins`, form, {
+          headers: { ...form.getHeaders(), Authorization: `Bearer ${userToken}` }
+        });
+
+        await new Promise((r) => setTimeout(r, 1000));
+        assert(receivedA, "Socket Admin A received checkin with photo");
+        assert(!receivedB, "Socket Admin B (cross org) did NOT receive checkin");
+      }
+    } finally {
+      socketA.disconnect();
+      socketB.disconnect();
+    }
 
   } catch(e: any) {
     console.error("Test Exception:", e.response?.data || e.message);
