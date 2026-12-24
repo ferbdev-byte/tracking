@@ -10,6 +10,20 @@ Dữ liệu GIẢ LẬP cho demo Bảng điều khiển nhiều người. Mườ
 | `scripts/demo10/stop-places.ts` | Chạy một lần, cần mạng: đặt tên điểm dừng bằng OSRM `nearest`, cắt tuyến dài quá 25 km. Không chạy lại khi demo hay test. |
 | `scripts/demo10/e2e-preload.cjs`, `mkdb.cjs`, `load-test.ts` | Đo tải trên máy này: 10 người, mỗi người gửi một điểm mỗi 5 giây. |
 
+## Hai trang demo chỉ mở trên máy này
+
+`/employees/demo-vi-tri` và `/employees/demo-10-nguoi` dùng dữ liệu giả lập, có nút Phát lại và dải báo giả lập. Mặc định hai trang trả 404, kể cả trên admin.baolongscrap.vn.
+
+Bật trên máy này:
+
+```bash
+cd apps/web-admin && NEXT_PUBLIC_DEMO_PAGES=1 npm run dev
+```
+
+- Chỉ giá trị `1` mới bật. Không đặt biến này trên Vercel hay trong tệp `.env` nào.
+- Biến được đọc lúc build. Bản build không có biến thì hai trang luôn trả 404.
+- Cổng chặn nằm ở `src/lib/demoPages.ts` và `layout.tsx` của hai thư mục. Bài kiểm: `npx tsx tests/demo-pages-gate.test.ts`.
+
 ## Đo tải (chỉ trên máy này, không dùng Render hay CSDL production)
 
 Đây là bước nặng, phải chờ tới lượt. Ba worktree:
