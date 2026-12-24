@@ -346,7 +346,7 @@ const AnimatedMapLibreEmployeeMarker = memo(function AnimatedMapLibreEmployeeMar
           </div>
 
           {/* Name, place and status under the dot; the animator writes the status words */}
-          <div className="absolute left-1/2 top-full z-20 mt-2 -translate-x-1/2 whitespace-nowrap rounded-lg border border-slate-200 bg-white/95 px-2 py-0.5 text-center shadow-md pointer-events-none dark:border-slate-700 dark:bg-slate-900/95">
+          <div data-live-label className="absolute left-1/2 top-full z-20 mt-2 -translate-x-1/2 whitespace-nowrap rounded-lg border border-slate-200 bg-white/95 px-2 py-0.5 text-center shadow-md pointer-events-none dark:border-slate-700 dark:bg-slate-900/95">
             <div className="text-[11px] font-bold leading-4 text-slate-800 dark:text-slate-100">
               {shortName}{marker.department ? ` · ${marker.department}` : ''}
             </div>
@@ -468,6 +468,11 @@ function FlyToSelectedController({
   return null;
 }
 
+// Fitted dots and their labels stay clear of the buttons on top and of the legend box at the bottom left, when it is shown.
+const fitPadding = () => ({ top: 100, bottom: 60, right: 90, left: 90 + (document.querySelector<HTMLElement>('.calm-map-legend')?.offsetWidth ?? 0) });
+
+const overlaps = (a: DOMRect, b: DOMRect) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+
 const TEAM_CLUSTER = 'fieldpulse-team-cluster';
 type TeamBubble = { id: number; lng: number; lat: number; count: number };
 
@@ -475,9 +480,11 @@ type TeamBubble = { id: number; lng: number; lat: number; count: number };
  * Near dots merge into one bubble with a head count when the map is zoomed out, and split again when zoomed in.
  * MapLibre's own GeoJSON clustering decides who merges; the dot of a person inside a bubble is hidden.
  */
-function TeamClusterLayer({ markers }: { markers: LocationData[] }) {
+function TeamClusterLayer({ markers, selectedId }: { markers: LocationData[]; selectedId?: string | null }) {
   const { map, isLoaded } = useMap();
   const [bubbles, setBubbles] = useState<TeamBubble[]>([]);
+  const selectedRef = useRef(selectedId);
+  useEffect(() => { selectedRef.current = selectedId; });
   const data = useMemo(() => ({
     type: 'FeatureCollection' as const,
     features: markers.map((m) => ({
@@ -504,6 +511,19 @@ function TeamClusterLayer({ markers }: { markers: LocationData[] }) {
       teamMarkers.forEach((marker, userId) => {
         // Only tiles in view are known; a dot outside the view is left as it is.
         marker.getElement().style.visibility = alone.has(userId) || !view.contains(marker.getLngLat()) ? '' : 'hidden';
+      });
+      // A label gives way when it would sit on another dot, on a bubble, under the legend box or on a label already placed. The picked person goes first.
+      const shown = [...teamMarkers].filter(([, marker]) => marker.getElement().style.visibility !== 'hidden');
+      shown.sort(([a], [b]) => Number(b === selectedRef.current) - Number(a === selectedRef.current));
+      const dots = shown.map(([, marker]) => marker.getElement().getBoundingClientRect());
+      const taken = [...map.getContainer().querySelectorAll('[data-team-bubble]'), ...document.querySelectorAll('.calm-map-legend')].map((box) => box.getBoundingClientRect());
+      shown.forEach(([, marker], index) => {
+        const label = marker.getElement().querySelector<HTMLElement>('[data-live-label]');
+        if (!label) return;
+        const box = label.getBoundingClientRect();
+        const covered = taken.some((other) => overlaps(box, other)) || dots.some((dot, other) => other !== index && overlaps(box, dot));
+        label.style.visibility = covered ? 'hidden' : '';
+        if (!covered) taken.push(box);
       });
       const next = [...found.values()].sort((a, b) => a.lng - b.lng);
       setBubbles((previous) => (JSON.stringify(previous) === JSON.stringify(next) ? previous : next));
@@ -544,6 +564,7 @@ function TeamClusterLayer({ markers }: { markers: LocationData[] }) {
           <MarkerContent>
             <div
               role="button"
+              data-team-bubble
               aria-label={`${bubble.count} người ở gần nhau, bấm để phóng to`}
               className="flex h-11 w-11 items-center justify-center rounded-full border-[3px] border-white bg-blue-600 text-sm font-bold text-white shadow-lg"
             >
@@ -590,7 +611,7 @@ function InitialFitBoundsController({
 
     const reduced = isReducedMotion();
     map.fitBounds(bounds, {
-      padding: { top: 50, bottom: 50, left: 50, right: 50 },
+      padding: fitPadding(),
       maxZoom: 16,
       duration: reduced ? 0 : 800,
     });
@@ -727,7 +748,7 @@ function DashboardMapOverlayControls({
 
       const reduced = isReducedMotion();
       map.fitBounds(bounds, {
-        padding: { top: 50, bottom: 50, left: 50, right: 50 },
+        padding: fitPadding(),
         maxZoom: 16,
         duration: reduced ? 0 : 800,
       });
@@ -934,7 +955,7 @@ const MapLibreDashboard = memo(function MapLibreDashboard({
         {/* Controllers */}
         <InitialFitBoundsController markers={markers} isInitialLoading={isInitialLoading} />
         <FlyToSelectedController markers={markers} selectedId={selectedEmployeeId} zoom={selectedZoom} />
-        <TeamClusterLayer markers={markerArray} />
+        <TeamClusterLayer markers={markerArray} selectedId={selectedEmployeeId} />
         <DashboardMapOverlayControls
           markers={markers}
           mode={mapMode}
