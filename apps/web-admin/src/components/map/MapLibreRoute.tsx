@@ -650,7 +650,7 @@ export default function MapLibreRoute({
             {liveStatus.lost
               ? `Mất tín hiệu lúc ${timeLabel(liveStatus.lastT)}`
               : liveStatus.standingSince !== null
-              ? `Đứng từ ${timeLabel(liveStatus.standingSince)}`
+              ? `Dừng từ ${timeLabel(liveStatus.standingSince)}`
               : liveStatus.speedKmh > 0
               ? `Đang đi · ${liveStatus.speedKmh} km/h`
               : 'Đứng yên'}

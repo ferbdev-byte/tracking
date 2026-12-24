@@ -106,6 +106,7 @@ export default function LiveDotLayer({ points, follow, onStatus, onUserDrag, los
       const nextStatusKey = `${frame.speedKmh}|${frame.standingSince}|${frame.lost}|${frame.lastT}|${frame.shownT}`;
       if (nextStatusKey !== statusKey) {
         statusKey = nextStatusKey;
+        element.dataset.shownT = String(frame.shownT); // lets a browser check time the dot reaching a point
         report({ speedKmh: frame.speedKmh, standingSince: frame.standingSince, lost: frame.lost, lastT: frame.lastT, shownT: frame.shownT });
       }
     };

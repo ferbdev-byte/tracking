@@ -76,6 +76,9 @@ export default function EmployeeDetailPage() {
 
   // Map engine feature flag: URL param > localStorage > NEXT_PUBLIC_MAP_ENGINE > default leaflet
   const [mapEngine, setMapEngine] = useState<'leaflet' | 'maplibre'>('leaflet');
+  // B239: the live dot is drawn on MapLibre only, so a live position shows that map unless the viewer picked Leaflet on this visit.
+  const [leafletPicked, setLeafletPicked] = useState(false);
+  const shownEngine = livePoints.length > 0 && !leafletPicked ? 'maplibre' : mapEngine;
 
   useEffect(() => {
     // 1. Query parameter ?map=maplibre | leaflet (always synchronizes to localStorage so ?map=leaflet can reset)
@@ -110,6 +113,7 @@ export default function EmployeeDetailPage() {
 
   const handleSwitchMapEngine = (target: 'leaflet' | 'maplibre') => {
     setMapEngine(target);
+    setLeafletPicked(target === 'leaflet');
     try {
       localStorage.setItem('fp_map_engine', target);
     } catch {}
@@ -407,7 +411,7 @@ export default function EmployeeDetailPage() {
     <div className={styles.workspace}>
       {/* Bản đồ (Leaflet / MapLibre giữ nguyên bên trong) */}
       <div className={styles.map}>
-        {mapEngine === 'maplibre' ? (
+        {shownEngine === 'maplibre' ? (
           <MapLibreRoute
             locations={locations || []}
             checkins={checkins || []}
@@ -513,7 +517,7 @@ export default function EmployeeDetailPage() {
               <button
                 type="button"
                 onClick={() => handleSwitchMapEngine('leaflet')}
-                aria-pressed={mapEngine === 'leaflet'}
+                aria-pressed={shownEngine === 'leaflet'}
                 title="Bản đồ Leaflet tiêu chuẩn"
               >
                 Leaflet
@@ -521,7 +525,7 @@ export default function EmployeeDetailPage() {
               <button
                 type="button"
                 onClick={() => handleSwitchMapEngine('maplibre')}
-                aria-pressed={mapEngine === 'maplibre'}
+                aria-pressed={shownEngine === 'maplibre'}
                 title="Bản đồ MapLibre GL (Thử nghiệm)"
               >
                 MapLibre
