@@ -122,7 +122,7 @@ const bcrypt = require('bcryptjs');
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { signState } = require('../src/services/storage/googleDrive');
 // eslint-disable-next-line @typescript-eslint/no-var-requires
-const { resetCaches, ROOT_FOLDER } = require('../src/services/storage/fileStore');
+const { resetCaches, ROOT_FOLDER, finish } = require('../src/services/storage/fileStore');
 
 const db = new PrismaClient({ datasources: { db: { url } } });
 const server = app.listen(0, '127.0.0.1');
@@ -255,7 +255,8 @@ async function main() {
     const good = signState(orgA, sa.id);
     const cases: Array<[Record<string, string>, string]> = [
       [{ state: 'abc.def', code: grant().code }, 'DRIVE_STATE'],
-      [{ state: good.slice(0, -2) + 'xx', code: grant().code }, 'DRIVE_STATE'],
+      // a changed first MAC character (6 whole bits): the old `good.slice(0, -2) + 'xx'` decoded to the true MAC about 1 in 1000 runs
+      [{ state: good.replace(/\.(.)/, (_, c) => '.' + (c === 'A' ? 'B' : 'A')), code: grant().code }, 'DRIVE_STATE'],
       [{ state: signState(orgA, sa.id, -1000), code: grant().code }, 'DRIVE_STATE'],
       [{ state: signState(orgA, kt.id), code: grant().code }, 'OWNER_ONLY'],
       [{ state: signState(orgB, sa.id), code: grant().code }, 'OWNER_ONLY'],
@@ -509,6 +510,27 @@ async function main() {
       assert.equal(r.status, 410, r.text);
       assert.equal(r.json.code, 'DRIVE_FILE_MISSING');
     } finally { fake.files.set(kept.id, kept); }
+  });
+
+  await test('two Google returns where B reads before A commits and writes after: no permission stays granted at Google unseen', async () => {
+    // The order the reconnect race above can take (B225: its one red run in test:all), forced through finish()'s db handle:
+    // B's SELECT … FOR UPDATE sees nothing, then A's transaction commits, then B goes on (its UPDATE takes a new snapshot).
+    assert.equal((await call(tSA, 'POST', '/accounting/storage/google/disconnect')).status, 200);
+    let bRead = () => {}, aCommitted = () => {};
+    const bReadDone = new Promise<void>((r) => { bRead = r; }), aDone = new Promise<void>((r) => { aCommitted = r; });
+    const plain = { $queryRaw: db.$queryRaw.bind(db), $executeRaw: db.$executeRaw.bind(db) };
+    const dbA = { ...plain, $transaction: async (fn: any) => { await bReadDone; const out = await db.$transaction(fn); aCommitted(); return out; } };
+    const pauseAfterLock = (tx: any) => new Proxy(tx, {
+      get: (t, k) => k === '$queryRaw'
+        ? async (q: TemplateStringsArray, ...v: unknown[]) => { const rows = await t.$queryRaw(q, ...v); if (q.join('').includes('FOR UPDATE')) { bRead(); await aDone; } return rows; }
+        : typeof t[k] === 'function' ? t[k].bind(t) : t[k],
+    });
+    const dbB = { ...plain, $transaction: (fn: any) => db.$transaction((tx: any) => fn(pauseAfterLock(tx))) };
+    const [gA, gB] = [grant(), grant()];
+    const out = await Promise.allSettled([finish(dbA, { state: signState(orgA, sa.id), code: gA.code }), finish(dbB, { state: signState(orgA, sa.id), code: gB.code })]);
+    const active = (await conns(orgA)).filter((c) => c.status === 'ACTIVE');
+    assert.equal(active.length, 1, out.map((o) => o.status).join(' '));
+    assert.equal([gA.rt, gB.rt].filter((rt) => fake.revoked.has(rt)).length, 1, 'the permission of the connection that is not ACTIVE is dropped at Google, the ACTIVE one kept');
   });
 }
 

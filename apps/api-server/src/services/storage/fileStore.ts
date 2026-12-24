@@ -182,7 +182,9 @@ export async function finish(db: Tx, query: any) {
   const secret = encryptSecret(granted.refreshToken, secretContext(id));
   const ended = await db.$transaction(async (tx) => {
     const old = await tx.$queryRaw<any[]>`SELECT "id","secret" FROM "StorageConnection" WHERE "organizationId"=${org} AND "status"='ACTIVE' FOR UPDATE`;
-    await tx.$executeRaw`UPDATE "StorageConnection" SET "status"='REVOKED',"secret"=NULL,"revokedBy"=${state.userId},"revokedAt"=NOW() WHERE "organizationId"=${org} AND "status"='ACTIVE'`;
+    // Only the rows locked above (READ COMMITTED: this UPDATE takes a new snapshot). One committed since then by a return at the
+    // same moment makes the INSERT fail instead, rather than being ended here without its permission revoked at Google.
+    await tx.$executeRaw`UPDATE "StorageConnection" SET "status"='REVOKED',"secret"=NULL,"revokedBy"=${state.userId},"revokedAt"=NOW() WHERE "organizationId"=${org} AND "id" = ANY(${old.map((o) => o.id)}::text[])`;
     await tx.$executeRaw`INSERT INTO "StorageConnection" ("id","organizationId","provider","status","accountEmail","rootFolderId","secret","connectedBy")
       VALUES (${id},${org},'GOOGLE_DRIVE','ACTIVE',${email},${rootFolderId},${secret},${state.userId})`;
     await audit(tx, org, state.userId, "STORAGE_CONNECTED", id, { provider: "GOOGLE_DRIVE", accountEmail: email, replaced: old.map((o) => o.id) });

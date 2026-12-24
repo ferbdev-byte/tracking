@@ -152,7 +152,9 @@ async function main() {
     assert.equal(total(r.json, 'DEBT_DUE'), 1);
     assert.equal(total(r.json, 'PAYMENT'), 1);
     for (const id of ['RETURNED', 'DRAFT', 'PAYROLL_ADJUSTMENT_WAITING']) assert.equal(total(r.json, id), undefined, `${id} only means something to one person`);
-    for (const secret of [PARTY, `Phieu-${tag}`, '4987651', `Ly-do-${tag}`, `Nguoi-`, tag, org.id, unpaid.id]) assert.ok(!r.text.includes(secret), `the answer must not carry "${secret}"`);
+    // amounts also as people write them (4.987.651, 4,987,651), the payslip and its adjustment too, and the employee codes (upper case)
+    const amounts = [4_987_651, 6_500_000, 500_000].flatMap((n) => [String(n), n.toLocaleString('vi-VN'), n.toLocaleString('en-US')]);
+    for (const secret of [PARTY, `Phieu-${tag}`, ...amounts, `Ly-do-${tag}`, `Nguoi-`, tag, tag.toUpperCase(), org.id, unpaid.id]) assert.ok(!r.text.includes(secret), `the answer must not carry "${secret}"`);
     answer = r.json;
   });
 
