@@ -6,6 +6,7 @@ const appState={currentState:'active'};
 const store={getItem:async key=>key==='attendance_shift_status'?status:key==='user'?JSON.stringify({id:'synthetic-user'}):null,setItem:async()=>{}};
 const location={Accuracy:{High:4},hasStartedLocationUpdatesAsync:async()=>running,startLocationUpdatesAsync:async(_,options)=>{starts++;running=true;lastOptions=options;},stopLocationUpdatesAsync:async()=>{stops++;running=false;}};
 const mocks={
+ './LiveViewer':{keepLiveFix:()=>true,liveViewerActive:()=>false,LIVE_SYNC_MIN_INTERVAL_MS:1000},
  './ShiftPrivacy':{canCollectLocation:async()=>status!=='ON_BREAK',enforceLocalPrivacy:async()=>false,readOvertimeStart:async()=>overtime,
   // Khung tăng ca: chỉ khi ca đã đăng ký tăng ca và trước 22:00 (giá trị thật được kiểm ở shift-privacy.test.cjs).
   trackingWindowOpen:(at,start)=>start!=null&&at<Date.parse('2026-10-26T22:00:00+07:00'),privacyDay:at=>Date.parse('2026-10-26T00:00:00+07:00'),SHIFT_TIMES:{overtimeEnd:79200000},SHIFT_HOURS:{gps:'07:30 - 11:30, 13:00 - 17:30',overtimeEnd:'22:00'}},

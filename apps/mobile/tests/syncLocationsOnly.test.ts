@@ -9,6 +9,7 @@ let startFailStatus = 500;
 
 let shouldReturn409ForBatch = false;
 let batch409AcceptedEventIds: string[] = [];
+let batchLiveViewerMs: number | undefined; // B239: the server's "an admin is watching" answer
 let batchNetworkDown = false; // B192 kb06: no response at all, like a phone with wifi and 4G off
 
 // tsx (esbuild) makes a module's exports read-only getters, so the queues below are writable copies served to SyncService by name.
@@ -116,7 +117,7 @@ Module.prototype.require = function(id: string) {
             throw err;
           }
         }
-        return { status: 200, data: { accepted: data.locations?.length, acceptedEventIds: data.locations?.map((l: any) => l.eventId) } };
+        return { status: 200, data: { accepted: data.locations?.length, acceptedEventIds: data.locations?.map((l: any) => l.eventId), liveViewerMs: batchLiveViewerMs } };
       },
       put: async () => ({ status: 200, data: {} }),
       get: async () => ({ status: 200, data: [] }),
@@ -288,6 +289,22 @@ async function runTests() {
     throw new Error('Case 4 failed: evt-2 was not marked as synced');
   }
   console.log('✅ Case 4: Allows sync after 5s throttle expires');
+
+  // Case 4b (B239): nobody watching keeps the 5 s gap; with a viewer the gap is 1 s, and the answer's liveViewerMs turns the mode on
+  const { liveViewerActive, LIVE_SYNC_MIN_INTERVAL_MS, resetLiveViewerForTest } = require('../src/services/LiveViewer');
+  mockLocations = [{ eventId: 'evt-live', userId: 'user1', latitude: 10.78, longitude: 106.70, accuracy: 5, speed: 3, heading: 90, deviceTime: new Date().toISOString(), synced: 0 }];
+  networkCalls = [];
+  __setLastBackgroundSyncTimeForTest(Date.now() - 1500);
+  await syncLocationsOnly('user1');
+  if (networkCalls.length !== 0) throw new Error('Case 4b failed: without a viewer the 5 s gap must still hold');
+  if (liveViewerActive()) throw new Error('Case 4b failed: viewer mode must be off before the server says so');
+  batchLiveViewerMs = 120000;
+  await syncLocationsOnly('user1', LIVE_SYNC_MIN_INTERVAL_MS);
+  if ((networkCalls.length as number) !== 1) throw new Error('Case 4b failed: with a viewer the fix must go out after 1 s');
+  if (networkCalls[0].data.locations[0].speed !== 3 || networkCalls[0].data.locations[0].heading !== 90) throw new Error('Case 4b failed: speed and heading must be sent');
+  if (!liveViewerActive()) throw new Error('Case 4b failed: liveViewerMs in the answer must turn viewer mode on');
+  batchLiveViewerMs = undefined; resetLiveViewerForTest();
+  console.log('✅ Case 4b: viewer mode sends after 1 s and is switched on by the batch answer');
 
   // Case 5: When attendance START is pending (synced=0) and network push fails -> skip locations
   mockLocations = [

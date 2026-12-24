@@ -22,14 +22,16 @@ function load(relative, mocks = {}) {
 const policy = load('src/utils/trackingPolicy.ts');
 const appState = { currentState: 'active' };
 let task, running = false, startCalls = 0, stopCalls = 0, serial = 0, syncCalls = 0;
-let userId = 'synthetic-gps-user', status = 'ACTIVE', offline = false, overtimeStart = null, lastOptions;
+let userId = 'synthetic-gps-user', status = 'ACTIVE', offline = false, overtimeStart = null, lastOptions, lastGap;
 const shiftStart = String(now);
 const queue = [], diagnostics = [];
 // Writes are ignored so each step controls the shift state; the privacy rules themselves are production code.
 const storage = { getItem: async key => key === 'user' ? (userId ? JSON.stringify({ id: userId }) : null) : key === 'attendance_shift_status' ? status : key === 'attendance_shift_start_time' ? shiftStart : key === 'attendance_shift_overtime_start' ? overtimeStart : null, setItem: async () => {} };
 const privacy = load('src/services/ShiftPrivacy.ts', { '@react-native-async-storage/async-storage': { default: storage }, '../utils/trackingPolicy': policy, './DeveloperGpsPrivacyState': { gpsLocallyPaused: async () => false } });
+const live = load('src/services/LiveViewer.ts'); // production filter and viewer mode (B239)
 const tracking = load('src/services/BackgroundTasks.ts', {
   './ShiftPrivacy': privacy,
+  './LiveViewer': live,
   'expo-task-manager': { defineTask(_name, callback) { task = callback; } },
   'expo-location': { Accuracy: { High: 4 }, hasStartedLocationUpdatesAsync: async () => running,
     startLocationUpdatesAsync: async (_name, options) => { assert.equal(appState.currentState, 'active'); assert.ok(options.foregroundService); startCalls++; running = true; lastOptions = options; },
@@ -40,7 +42,7 @@ const tracking = load('src/services/BackgroundTasks.ts', {
   'expo-constants': { default: { executionEnvironment: 'standalone' }, ExecutionEnvironment: { StoreClient: 'expo-go' } },
   '@react-native-async-storage/async-storage': { default: storage },
   './LocationQueue': { initDatabase: async () => {}, insertLocation: async (...args) => queue.push({ args, synced: false }) },
-  './SyncService': { syncAll: async () => {}, syncLocationsOnly: async id => { syncCalls++; if (offline) throw Error('simulated network loss'); queue.filter(x => x.args[1] === id).forEach(x => { x.synced = true; }); } },
+  './SyncService': { syncAll: async () => {}, syncLocationsOnly: async (id, gap) => { syncCalls++; lastGap = gap; if (offline) throw Error('simulated network loss'); queue.filter(x => x.args[1] === id).forEach(x => { x.synced = true; }); } },
   './StorageMigration': { ensureMigrated: async () => {} },
   './DiagnosticHelper': { appendDiagnosticLog: async () => {}, recordDiagnosticTaskRun: async info => diagnostics.push(info) },
 });
@@ -61,6 +63,16 @@ const deliver = async (...locations) => task({ data: { locations } });
   assert.ok(worst < 1, `stored point must be the delivered fix, worst gap ${worst.toFixed(1)} m`);
   assert.equal(queue.at(-1).args[7], new Date(now).toISOString(), 'device timestamp preserved');
   assert.equal(startCalls, 1, 'background delivery does not restart native service');
+  // B239: nobody watching keeps the default upload gap; an admin watching sends each fix after 1 s; the mode ends by itself.
+  assert.equal(lastGap, undefined, 'nobody watching: default 5 s upload gap');
+  live.noteLiveViewer(120000, now); now += 3000; await deliver(location(100));
+  assert.equal(lastGap, 1000, 'an admin watching: each fix goes out after 1 s');
+  assert.equal(startCalls, 1, 'viewer mode does not restart the native service');
+  now += 1000; await deliver({ timestamp: now, coords: { ...location(100).coords, latitude: 10.5 } });
+  assert.equal(queue.length, 101, 'an impossible jump is not stored');
+  assert.equal(diagnostics.at(-1).dropped[0].reason, 'UNSTABLE_FIX');
+  now += 120000; await deliver(location(100.5));
+  assert.equal(lastGap, undefined, 'two minutes without a viewer: back to the battery-saving gap');
   offline = true; now += 3000; await deliver(location(101));
   assert.equal(queue.at(-1).synced, false, 'network failure preserves the queued point');
   offline = false; now += 3000; await deliver(location(102));

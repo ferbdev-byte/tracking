@@ -1,0 +1,93 @@
+// B239: "someone is watching" mode on the phone. Viewer mode on/off, the fix filter on a replayed sample route (made-up
+// coordinates, nobody's real trip), and the socket handler that must never start tracking by itself.
+const assert = require('assert/strict'), fs = require('fs'), vm = require('vm'), ts = require('typescript'), path = require('path');
+const root = process.argv[2] || path.join(__dirname, '..');
+const read = file => fs.readFileSync(path.join(root, file), 'utf8');
+const load = (file, mocks) => {
+  const mod = { exports: {} };
+  const js = ts.transpileModule(read(file), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
+  vm.runInNewContext(js, { module: mod, exports: mod.exports, require: id => mocks[id], process: { env: {} }, console: { log() {}, warn() {} }, Date, Promise, Math, Number });
+  return mod.exports;
+};
+
+const live = load('src/services/LiveViewer.ts', {});
+
+// 1. Viewer mode turns on, ends by itself, and cannot be stretched or switched on by junk.
+const t0 = 1_800_000_000_000;
+assert.equal(live.liveViewerActive(t0), false, 'off until the server says someone is watching');
+live.noteLiveViewer(120000, t0);
+assert.equal(live.liveViewerActive(t0 + 119999), true);
+assert.equal(live.liveViewerActive(t0 + 120000), false, 'ends after 2 minutes without a new signal');
+live.noteLiveViewer(10 * 3600 * 1000, t0);
+assert.equal(live.liveViewerActive(t0 + 120001), false, 'a longer value from the server is cut to 2 minutes');
+live.resetLiveViewerForTest();
+for (const junk of [undefined, null, 'abc', NaN, -5, 0, {}]) live.noteLiveViewer(junk, t0);
+assert.equal(live.liveViewerActive(t0), false, 'junk never turns the mode on');
+
+// 2. Replay a sample route: 60 fixes, 3 s apart, about 8 m/s, with one turn. Every clean fix is kept.
+const sample = [];
+for (let i = 0, lat = 10.7769, lng = 106.7009; i < 60; i++) {
+  sample.push({ latitude: lat, longitude: lng, accuracy: 8, time: t0 + i * 3000 });
+  if (i < 30) lat += 24 / 111320; else lng += 24 / (111320 * Math.cos(lat * Math.PI / 180));
+}
+assert.equal(sample.filter(fix => live.keepLiveFix(fix)).length, 60, 'a clean ride loses no fix');
+
+// 3. The same ride with trouble mixed in: only the bad fixes are dropped and the ride goes on right after.
+live.resetLiveViewerForTest();
+const kept = [], dropped = [];
+sample.forEach((fix, i) => {
+  const feed = [fix];
+  if (i === 10) feed.push({ ...fix, latitude: fix.latitude + 800 / 111320, time: fix.time + 1000, accuracy: 10, bad: 'jump 800 m in 1 s' });
+  if (i === 20) feed.push({ ...fix, accuracy: 120, time: fix.time + 1500, bad: 'poor accuracy right after a good fix' });
+  for (const item of feed) (live.keepLiveFix(item) ? kept : dropped).push(item);
+});
+assert.deepEqual(dropped.map(item => item.bad), ['jump 800 m in 1 s', 'poor accuracy right after a good fix']);
+assert.equal(kept.length, 60);
+
+// 4. Poor accuracy is still accepted once no good fix has come for 10 s (indoors), and a wrong anchor heals with time.
+live.resetLiveViewerForTest();
+assert.equal(live.keepLiveFix({ latitude: 10.78, longitude: 106.7, accuracy: 10, time: t0 }), true);
+assert.equal(live.keepLiveFix({ latitude: 10.78, longitude: 106.7, accuracy: 90, time: t0 + 4000 }), false);
+assert.equal(live.keepLiveFix({ latitude: 10.78, longitude: 106.7, accuracy: 90, time: t0 + 11000 }), true);
+const far = { latitude: 10.78 + 600 / 111320, longitude: 106.7, accuracy: 10 };
+assert.equal(live.keepLiveFix({ ...far, time: t0 + 12000 }), false, '600 m in 12 s is 180 km/h');
+assert.equal(live.keepLiveFix({ ...far, time: t0 + 20000 }), true, 'the same place 20 s after the anchor is a normal ride');
+
+// 5. Socket handler: the signal alone never starts tracking; with tracking running it answers with the current position.
+const run = async trackingRunning => {
+  const sockets = [], emitted = [];
+  const viewer = load('src/services/LiveViewer.ts', {});
+  const api = load('src/services/SocketClient.ts', {
+    'socket.io-client': { io: () => { const handlers = {}; const socket = { connected: true, active: true, on: (k, fn) => { handlers[k] = fn; return socket; }, connect() {}, disconnect() {}, emit: (...args) => emitted.push(args), handlers }; sockets.push(socket); return socket; } },
+    '@react-native-async-storage/async-storage': { default: { getItem: async () => null } },
+    './SyncService': { authEvents: { on() {} } },
+    './TokenStorage': { getAuthToken: async () => 'synthetic-token' },
+    './ShiftPrivacy': { canCollectLocation: async () => true },
+    './LiveViewer': viewer,
+    './BackgroundTasks': { isBackgroundTrackingRunning: async () => trackingRunning, startBackgroundTracking: async () => { throw new Error('viewer mode must not start tracking'); } },
+    'expo-location': { Accuracy: { High: 4 }, getCurrentPositionAsync: async () => ({ timestamp: t0, coords: { latitude: 10.78, longitude: 106.7, accuracy: 6, speed: 0, heading: 90 } }),
+      startLocationUpdatesAsync: async () => { throw new Error('viewer mode must not start tracking'); } },
+  });
+  await api.connectSocket();
+  await sockets[0].handlers.live_viewer({ ttlMs: 120000 });
+  return { emitted, active: viewer.liveViewerActive() };
+};
+
+(async () => {
+  const off = await run(false);
+  assert.equal(off.emitted.length, 0, 'tracking is off: nothing is sent');
+  const on = await run(true);
+  assert.equal(on.active, true);
+  assert.equal(on.emitted.length, 1);
+  assert.equal(on.emitted[0][0], 'client_location_update');
+  assert.equal(on.emitted[0][1].heading, 90);
+  assert.equal(on.emitted[0][1].speed, 0);
+
+  // 6. The mode's own code has no way to start or restart tracking, and the background task only shortens the upload gap.
+  assert.doesNotMatch(read('src/services/LiveViewer.ts'), /startLocationUpdatesAsync|startBackgroundTracking|expo-location/);
+  const handler = read('src/services/SocketClient.ts').split("socket.on('live_viewer'")[1].split("socket.on('force_logout'")[0];
+  assert.doesNotMatch(handler, /startLocationUpdatesAsync|startBackgroundTracking/);
+  assert.match(read('src/services/BackgroundTasks.ts'), /syncLocationsOnly\(userId, liveViewerActive\(\) \? LIVE_SYNC_MIN_INTERVAL_MS : undefined\)/);
+  assert.match(read('src/services/BackgroundTasks.ts'), /timeInterval: LOCATION_TRACKING_INTERVAL_MS,\s+distanceInterval: LOCATION_TRACKING_DISTANCE_M,/, 'native cadence is unchanged');
+  console.log('PASS: viewer mode on/off, 2-minute cap, sample route replay with bad fixes dropped, socket signal never starts tracking');
+})().catch(error => { console.error(error); process.exitCode = 1; });
