@@ -24,7 +24,6 @@ import Constants, { ExecutionEnvironment } from 'expo-constants';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { initDatabase, insertLocation } from './LocationQueue';
 import { syncAll, syncLocationsOnly } from './SyncService';
-import { LocationKalmanFilter } from './LocationKalmanFilter';
 import { ensureMigrated } from './StorageMigration';
 import { appendDiagnosticLog, recordDiagnosticTaskRun } from './DiagnosticHelper';
 import { canCollectLocation, enforceLocalPrivacy, privacyDay, readOvertimeStart, SHIFT_HOURS, SHIFT_TIMES, trackingWindowOpen } from './ShiftPrivacy';
@@ -45,8 +44,6 @@ export const LOCATION_TRACKING_INTERVAL_MS = 3000;  // 3 seconds (Maps uses ~1s 
 export const LOCATION_TRACKING_DISTANCE_M = 2;      // 2 meters minimum movement
 
 let dbInitialized = false;
-// One Kalman filter per background session — persists across task firings
-const bgKalman = new LocationKalmanFilter(0.0001, 0.01);
 
 // Task definition MUST be at module scope (top-level), not inside any component.
 try {
@@ -205,26 +202,15 @@ try {
         continue;
       }
 
-      // Apply Kalman filter: same smoothing algorithm Google Maps uses internally
-      // Reset filter if position jumped implausibly far (e.g. GPS re-acquisition after tunnel)
-      if (bgKalman.shouldReset(latitude, longitude)) {
-        console.log('[BACKGROUND GPS] Large position jump detected — resetting Kalman filter');
-        bgKalman.reset();
-      }
-      const smoothed = bgKalman.process(latitude, longitude, accuracy);
-
+      // Store the fix as delivered: the old smoothing kept a moving bike ~25 s (~250 m) behind it (B228).
       const eventId = uuid.v4() as string;
-      console.log(
-        `[BACKGROUND GPS] raw=(${latitude.toFixed(6)},${longitude.toFixed(6)}) ` +
-        `smoothed=(${smoothed.latitude.toFixed(6)},${smoothed.longitude.toFixed(6)}) ` +
-        `acc=${accuracy}m ts=${isoTime}`
-      );
+      console.log(`[BACKGROUND GPS] raw=(${latitude.toFixed(6)},${longitude.toFixed(6)}) acc=${accuracy}m ts=${isoTime}`);
 
       const inserted = await insertLocation(
         eventId,
         userId,
-        smoothed.latitude,
-        smoothed.longitude,
+        latitude,
+        longitude,
         accuracy,
         loc.coords.speed ?? 0,
         loc.coords.heading ?? 0,
@@ -312,9 +298,6 @@ export const startBackgroundTracking = async (): Promise<boolean> => {
 
     // Android requires the app to be visible when (re)starting its foreground service.
     if (Platform.OS === 'android' && AppState.currentState !== 'active') return false;
-
-    // Reset Kalman filter state when a new tracking session starts
-    if (!isAlreadyRunning) bgKalman.reset();
 
     await Location.startLocationUpdatesAsync(LOCATION_TRACKING_TASK, {
       // BestForNavigation = sensor fusion: GPS + WiFi + Cell tower (same as Google Maps)
