@@ -1,6 +1,6 @@
 import assert from 'assert';
-import { createLiveMotion, metersBetween, LivePoint } from '../src/lib/liveMotion';
-import { dayMetrics } from '../src/lib/liveMetrics';
+import { createLiveFilter, createLiveMotion, liveStateOf, metersBetween, LivePoint } from '../src/lib/liveMotion';
+import { dayMetrics, gpsNow, stateNow } from '../src/lib/liveMetrics';
 import { buildDemoTeam } from '../src/lib/demo10/team';
 
 // B239 team: ten simulated people on real roads, one point every 5 s (the dashboard's rhythm).
@@ -85,5 +85,67 @@ console.log('PASS 1: ten people, distance within 4 % of the road ridden, stops a
   assert.ok(worstDrift < 3, `standing drift ${worstDrift.toFixed(2)} m`);
   assert.ok(worstSpeed <= 3, `speed shown off by ${worstSpeed.toFixed(1)} km/h`);
   console.log(`PASS 3: ten dots at a 5 s rhythm: worst frame step ${worstStep.toFixed(1)} m, standing drift ${worstDrift.toFixed(2)} m, speed off ${worstSpeed.toFixed(1)} km/h, point made -> dot arrives at most ${(worstDelay / 1000).toFixed(1)} s (800 ms network assumed)`);
+}
+// 4. The day card and the live dot say the same thing. Found on the real employee page with test data (25/12): old points
+// at the office, then a trip 195 km away. The filter kept the office as its anchor, dropped every later point as a jump,
+// and the card read "lost signal" under a dot that was standing still.
+{
+  const office = { lat: 9.9777, lng: 105.1014 }, town = { lat: 10.7769, lng: 106.7009 };
+  const T0 = Date.UTC(2026, 0, 5, 1, 10, 0);
+  const points: LivePoint[] = [];
+  for (let i = 0; i < 12; i++) points.push({ lat: office.lat + i * 0.00002, lng: office.lng, t: T0 + i * 300000, accuracy: 8, speed: 0 });
+  const tripStart = T0 + 11 * 300000 + 8 * 60000;
+  for (let i = 0; i < 20; i++) points.push({ lat: town.lat + i * 0.00027, lng: town.lng, t: tripStart + i * 3000, accuracy: 6, speed: 10 }); // 30 m every 3 s
+  for (let i = 20; i < 24; i++) points.push({ lat: town.lat + 19 * 0.00027, lng: town.lng, t: tripStart + i * 3000, accuracy: 6, speed: 0 });
+  const lastT = points[points.length - 1].t;
+
+  const day = dayMetrics(points);
+  assert.strictEqual(day.lastT, lastT, 'the trip after the far-away start is kept, not dropped as jumps');
+  assert.ok(day.km > 0.5 && day.km < 0.7, `${day.km.toFixed(2)} km: the 195 km from the wrong place is not counted as travelled`);
+  assert.ok(day.spans.some(span => span.state === 'lost' && span.to === tripStart + 3000), 'the stretch nobody knows about is lost signal');
+
+  // The dot of the same person: it only gets the points that arrive while the page is open (the trip), on a viewer's
+  // computer whose clock is 3 hours behind the phone's.
+  const SKEW = 3 * 3600000;
+  const dot = createLiveMotion();
+  let arrival: { t: number; wall: number } | null = null, wall = 0;
+  for (const point of points.slice(12)) {
+    wall = point.t - SKEW + 400; // 400 ms on the way
+    dot.push(point, wall);
+    arrival = { t: point.t, wall };
+  }
+  const word = (at: number) => liveStateOf(dot.frame(at)!);
+  for (let at = wall; at < wall + 8000; at += 16) dot.frame(at); // let the dot reach its last point
+  assert.strictEqual(word(wall + 8000), 'standing');
+  assert.strictEqual(stateNow(day, gpsNow(arrival, wall + 8000)), 'standing', 'card = dot while the person stands');
+  assert.strictEqual(gpsNow(arrival, wall + 8000) - lastT, 8000, 'the delay shown is the time since the newest point arrived, whatever the two clocks say');
+  assert.strictEqual(stateNow(day, wall + 8000), 'standing', 'reading this computer\'s clock instead would still pass here, by luck of the sign');
+  assert.strictEqual(stateNow(day, wall + 8000 + 2 * SKEW), 'lost', 'and would read lost at once with the clocks off the other way: hence gpsNow');
+  assert.strictEqual(word(wall + 59000), 'standing');
+  assert.strictEqual(stateNow(day, gpsNow(arrival, wall + 59000)), 'standing');
+  assert.strictEqual(word(wall + 61000), 'lost');
+  assert.strictEqual(stateNow(day, gpsNow(arrival, wall + 61000)), 'lost', 'card and dot turn to lost signal together, 60 s after the last arrival');
+
+  // While moving: the same, checked at the 15th trip point.
+  const moving = dayMetrics(points.slice(0, 12 + 15));
+  const dot2 = createLiveMotion();
+  points.slice(12, 12 + 15).forEach(point => dot2.push(point, point.t));
+  const end = points[12 + 14].t;
+  for (let at = end; at < end + 2000; at += 16) dot2.frame(at);
+  assert.strictEqual(liveStateOf(dot2.frame(end + 2000)!), 'moving');
+  assert.strictEqual(stateNow(moving, gpsNow({ t: end, wall: end }, end + 2000)), 'moving', 'card = dot while the person moves');
+
+  // The rule itself: one wild point is dropped; two accurate ones in a row that agree move the anchor, at the cost of one point.
+  const accept = createLiveFilter();
+  const at = (place: { lat: number; lng: number }, second: number, accuracy = 6): LivePoint => ({ ...place, t: T0 + second * 1000, accuracy, speed: 0 });
+  assert.ok(accept(at(office, 0)));
+  assert.strictEqual(accept(at(town, 3)), null, 'a single jump is dropped');
+  const back = accept(at(office, 6));
+  assert.ok(back && !back.reanchored, 'and the next point at the old place goes on as before');
+  assert.strictEqual(accept(at(town, 9)), null);
+  assert.strictEqual(accept(at(town, 12, 80)), null, 'a vague second point does not move the anchor');
+  const moved = accept(at(town, 15));
+  assert.ok(moved && moved.reanchored, 'two accurate points in a row at the new place move the anchor');
+  console.log(`PASS 4: far-away start kept (${day.km.toFixed(2)} km, not 195); card and dot agree while moving, standing and at lost signal, with the clocks 3 h apart`);
 }
 console.log('ALL PASSED');

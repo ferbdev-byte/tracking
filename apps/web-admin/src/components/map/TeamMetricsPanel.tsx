@@ -1,10 +1,10 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Chip, type ChipTone } from '../calm/Chip';
 import '../calm/hr/calm-hr.css';
 import { LOST_MS } from '../../lib/liveMotion';
-import { stateNow, type DayMetrics, type DayState, type DayStop } from '../../lib/liveMetrics';
+import { gpsNow, stateNow, type DayMetrics, type DayState, type DayStop } from '../../lib/liveMetrics';
 
 /**
  * B239 figures beside the team map: the whole team (who is moving, standing, lost; distance today; a sortable table)
@@ -223,6 +223,19 @@ export function PersonDayCard({ person, now, lostMs = LOST_MS, placeOf, onBack, 
       </div>
     </section>
   );
+}
+
+/**
+ * The day card of a person watched live. Its "now" runs on the phone's clock (gpsNow), counted from when the newest point
+ * arrived, and it reads the clock again by itself, so it turns to lost signal when the dot does, without a new point.
+ */
+export function LivePersonDayCard({ person, arrival }: { person: TeamPerson; arrival: { t: number; wall: number } | null }) {
+  const [wall, setWall] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setWall(Date.now()), 5000);
+    return () => clearInterval(timer);
+  }, []);
+  return <PersonDayCard person={person} now={gpsNow(arrival, wall)} />;
 }
 
 export default TeamMetricsPanel;

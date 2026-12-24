@@ -26,8 +26,11 @@ const DRAW_SPEED_MAX = 500;    // m/s: catch-up after a gap or a late batch, at 
 const GLIDE_MAX = 6000;        // ms: longest glide between two arrivals; covers the dashboard's 5 s rhythm without a pause
 
 export type Fix = { lat: number; lng: number; t: number; acc: number; raw: number; heading: number | null };
-/** pinned: the person is standing, so this point does not move the dot and adds no distance. */
-export type Accepted = { fix: Fix; pinned: boolean; standingSince: number | null; gapMs: number; moved: number };
+/**
+ * pinned: the person is standing, so this point does not move the dot and adds no distance.
+ * reanchored: the point before it was a wrong place, so the way from there to here was never travelled.
+ */
+export type Accepted = { fix: Fix; pinned: boolean; standingSince: number | null; gapMs: number; moved: number; reanchored?: boolean };
 
 export function metersBetween(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
   const rad = Math.PI / 180, dLat = (b.lat - a.lat) * rad, dLng = (b.lng - a.lng) * rad;
@@ -52,6 +55,7 @@ export function createLiveFilter(lostMs = LOST_MS) {
   let last: Fix | null = null;
   let standing: { anchor: Fix; since: number } | null = null;
   let slowRun = 0, slowSince = 0, awayRun = 0;
+  let jump: { lat: number; lng: number; t: number } | null = null; // the last accurate point dropped as an impossible jump
 
   return function accept(point: LivePoint): Accepted | null {
     if (!point || !Number.isFinite(point.lat) || !Number.isFinite(point.lng) || !Number.isFinite(point.t)) return null;
@@ -65,9 +69,21 @@ export function createLiveFilter(lostMs = LOST_MS) {
     }
     if (point.t <= last.t) return null; // already have it
     const seconds = (point.t - last.t) / 1000, moved = metersBetween(last, point);
-    if (moved / seconds > MAX_SPEED) return null;
+    let reanchored = false;
+    if (moved / seconds > MAX_SPEED) {
+      // One wild point is a GPS jump and is dropped. Two accurate ones in a row that agree with each other mean the point
+      // before them was the wrong one (a coarse first fix far off): the person is here, at the cost of one point.
+      const accurate = acc <= POOR_ACCURACY;
+      const agrees = accurate && jump !== null && point.t > jump.t && metersBetween(jump, point) / ((point.t - jump.t) / 1000) <= MAX_SPEED;
+      if (!agrees) {
+        if (accurate) jump = { lat: point.lat, lng: point.lng, t: point.t };
+        return null;
+      }
+      reanchored = true; standing = null; slowRun = 0; awayRun = 0;
+    }
+    jump = null;
     if (acc > POOR_ACCURACY && moved > POOR_ACCURACY && seconds * 1000 < lostMs) return null; // a vague fix far away
-    const raw = Number.isFinite(point.speed) && (point.speed as number) >= 0 ? (point.speed as number) : moved / seconds;
+    const raw = Number.isFinite(point.speed) && (point.speed as number) >= 0 ? (point.speed as number) : reanchored ? 0 : moved / seconds;
     const fix: Fix = { lat: point.lat, lng: point.lng, t: point.t, acc, raw, heading: fixHeading };
     const gapMs = point.t - last.t;
 
@@ -90,7 +106,7 @@ export function createLiveFilter(lostMs = LOST_MS) {
       }
     }
     last = fix;
-    return { fix, pinned: false, standingSince: null, gapMs, moved };
+    return { fix, pinned: false, standingSince: null, gapMs, moved, reanchored };
   };
 }
 
@@ -117,7 +133,7 @@ export function createLiveMotion(lostMs = LOST_MS, timeScale = 1) {
       pos = { lat: fix.lat, lng: fix.lng }; accuracy = fix.acc; shownT = fix.t;
       heading = headingTarget = fix.heading ?? 0;
     } else if (!got.pinned) {
-      queue.push({ ...fix, interval: clamp(wall - lastWall, 250, GLIDE_MAX), bridge: got.gapMs > lostMs && got.moved > 30 });
+      queue.push({ ...fix, interval: clamp(wall - lastWall, 250, GLIDE_MAX), bridge: !!got.reanchored || (got.gapMs > lostMs && got.moved > 30) });
     }
     last = fix; lastWall = wall; standingSince = got.standingSince;
     return true;
@@ -181,9 +197,18 @@ export function showRecordedLine(isLive: boolean, reviewing: boolean): boolean {
 
 const clock = (ms: number) => new Date(ms).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
 
+export type LiveState = 'moving' | 'standing' | 'lost';
+
+/** What a person is doing: one rule for the words next to the dot and for the day's figures (liveMetrics). */
+export function liveStateOf(status: { lost: boolean; standingSince: number | null; speedKmh: number }): LiveState {
+  if (status.lost) return 'lost';
+  return status.standingSince !== null || status.speedKmh <= 0 ? 'standing' : 'moving';
+}
+
 /** The words next to a live dot, the same on the employee page and on the dashboard. */
 export function liveStatusText(status: { lost: boolean; standingSince: number | null; speedKmh: number; lastT: number }): string {
-  if (status.lost) return `Mất tín hiệu lúc ${clock(status.lastT)}`;
-  if (status.standingSince !== null) return `Dừng từ ${clock(status.standingSince)}`;
-  return status.speedKmh > 0 ? `Đang đi · ${status.speedKmh} km/h` : 'Đứng yên';
+  const state = liveStateOf(status);
+  if (state === 'lost') return `Mất tín hiệu lúc ${clock(status.lastT)}`;
+  if (state === 'moving') return `Đang đi · ${status.speedKmh} km/h`;
+  return status.standingSince !== null ? `Dừng từ ${clock(status.standingSince)}` : 'Đứng yên';
 }

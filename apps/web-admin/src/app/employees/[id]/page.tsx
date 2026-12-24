@@ -12,7 +12,7 @@ import styles from './RouteWorkspace.module.css';
 import { normalizeRoute, splitRoute, routeTimeLabel } from '../../../lib/routeTimeline';
 import type { LivePoint } from '../../../lib/liveMotion';
 import { dayMetrics } from '../../../lib/liveMetrics';
-import { PersonDayCard } from '../../../components/map/TeamMetricsPanel';
+import { LivePersonDayCard, PersonDayCard } from '../../../components/map/TeamMetricsPanel';
 import { LocationDataTable } from '../../../components/LocationDataTable';
 import { StateBlock } from '../../../components/calm/StateBlock';
 import { CalmDialog } from '../../../components/calm/dashboard/CalmDialog';
@@ -75,6 +75,8 @@ export default function EmployeeDetailPage() {
   const [fitRouteRequest, setFitRouteRequest] = useState(0);
   // B239: points arriving now for this person (today only); the map glides its live dot between them.
   const [livePoints, setLivePoints] = useState<LivePoint[]>([]);
+  // When the newest live point arrived here, with its own time: the day card counts silence from it, as the dot does.
+  const [liveArrival, setLiveArrival] = useState<{ t: number; wall: number } | null>(null);
 
   // Map engine feature flag: URL param > localStorage > NEXT_PUBLIC_MAP_ENGINE > default leaflet
   const [mapEngine, setMapEngine] = useState<'leaflet' | 'maplibre'>('leaflet');
@@ -303,11 +305,17 @@ export default function EmployeeDetailPage() {
     const isToday = date === getTodayDateStringGMT7();
     const toLive = (point: any): LivePoint => ({ lat: Number(point.latitude), lng: Number(point.longitude), t: Date.parse(point.deviceTime),
       accuracy: point.accuracy ?? null, speed: point.speed ?? null, heading: point.heading ?? null });
-    const addLive = (points: any[]) => { if (isToday) setLivePoints(previous => [...previous, ...points.map(toLive)].slice(-300)); };
+    const addLive = (points: any[]) => {
+      if (!isToday) return;
+      const live = points.map(toLive);
+      setLivePoints(previous => [...previous, ...live].slice(-300));
+      setLiveArrival({ t: Math.max(...live.map(point => point.t)), wall: Date.now() });
+    };
     const watch = () => { if (isToday && document.visibilityState === 'visible') newSocket.emit('watch_employee', { userId: employeeId }); };
     newSocket.on('ready', watch);
     const watchTimer = setInterval(watch, 20000);
     setLivePoints([]);
+    setLiveArrival(null);
 
     newSocket.on('user_location_update', (point: any) => { if (point?.userId === employeeId) addLive([point]); });
 
@@ -628,7 +636,9 @@ export default function EmployeeDetailPage() {
 
               {/* B239 · day figures from the GPS points; a past day has no "right now" */}
               {dayFigures.lastT !== null && (
-                <PersonDayCard person={{ id: employeeId, name: 'Chỉ số trong ngày', day: dayFigures }} now={date === today ? Date.now() : dayFigures.lastT} live={date === today} />
+                date === today
+                  ? <LivePersonDayCard person={{ id: employeeId, name: 'Chỉ số trong ngày', day: dayFigures }} arrival={liveArrival} />
+                  : <PersonDayCard person={{ id: employeeId, name: 'Chỉ số trong ngày', day: dayFigures }} now={dayFigures.lastT} live={false} />
               )}
 
               {/* DB-313 · NHẬT KÝ HÀNH TRÌNH */}

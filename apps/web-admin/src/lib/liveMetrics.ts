@@ -1,11 +1,11 @@
-import { createLiveFilter, LivePoint, LOST_MS } from './liveMotion';
+import { Accepted, createLiveFilter, liveStateOf, LivePoint, LiveState, LOST_MS } from './liveMotion';
 
 /**
  * B239 figures for one person's day, worked out from the raw GPS points with the same rule as the live dot
  * (createLiveFilter): GPS jumps are dropped and wandering while standing adds no distance.
  * moving + standing + lost always add up to the time between the first and the last point.
  */
-export type DayState = 'moving' | 'standing' | 'lost';
+export type DayState = LiveState;
 export type DaySpan = { state: DayState; from: number; to: number };
 export type DayStop = { from: number; ms: number; lat: number; lng: number };
 export type DayMetrics = {
@@ -21,22 +21,37 @@ export type DayMetrics = {
 export const LONG_STOP_MS = 3 * 60 * 1000;
 const SAME_PLACE_M = 10; // as the live dot: a phone standing still wanders a few metres
 
-/** What the person is doing at `now`: lost once nothing has come for lostMs, otherwise as at the last point. */
+/**
+ * What the person is doing at `now`: lost once nothing has come for lostMs, otherwise as at the last point.
+ * `now` must be on the clock of the GPS points (see gpsNow), or a phone clock that is off shows as lost signal.
+ */
 export function stateNow(day: DayMetrics, now: number, lostMs = LOST_MS): DayState | null {
   if (day.lastT === null) return null;
   return now - day.lastT > lostMs ? 'lost' : day.state ?? 'standing';
+}
+
+/**
+ * "Now" on the phone's clock for a person watched live: the newest point's own time plus the time since it arrived here.
+ * The live dot counts silence the same way (from the arrival), so the figures and the dot turn to lost signal together.
+ * Before any live point has arrived there is nothing to go by but this computer's clock.
+ */
+export function gpsNow(arrival: { t: number; wall: number } | null, wall: number): number {
+  return arrival ? arrival.t + Math.max(0, wall - arrival.wall) : wall;
 }
 
 export function dayMetrics(points: LivePoint[], lostMs = LOST_MS): DayMetrics {
   const accept = createLiveFilter(lostMs);
   const parts: { from: number; to: number; state: DayState; meters: number; lat: number; lng: number; kmh: number }[] = [];
   let previous: { lat: number; lng: number; t: number; acc: number } | null = null;
+  let newest: Accepted | null = null;
   for (const point of [...points].sort((a, b) => a.t - b.t)) {
     const got = accept(point);
     if (!got) continue;
     if (previous) {
       // A long silence that ends where it began is a stop (a still phone sends nothing); one that ends far away is lost signal.
-      const state: DayState = got.pinned ? 'standing'
+      // After a wrong place (reanchored) nobody knows where the person was: lost signal, and the way from there is not counted.
+      const state: DayState = got.reanchored ? 'lost'
+        : got.pinned ? 'standing'
         : got.gapMs > lostMs ? (got.moved <= Math.max(previous.acc, SAME_PLACE_M) ? 'standing' : 'lost')
         : 'moving';
       // Standing is recognised two points late; the stretch since the person really stopped is standing too.
@@ -44,9 +59,10 @@ export function dayMetrics(points: LivePoint[], lostMs = LOST_MS): DayMetrics {
         for (let i = parts.length - 1; i >= 0 && parts[i].from >= got.standingSince; i--) { parts[i].state = 'standing'; parts[i].meters = 0; }
       }
       // Across lost signal the straight line is counted: the least the person can have travelled.
-      parts.push({ from: previous.t, to: got.fix.t, state, meters: state === 'standing' ? 0 : got.moved, lat: previous.lat, lng: previous.lng, kmh: got.fix.raw * 3.6 });
+      parts.push({ from: previous.t, to: got.fix.t, state, meters: state === 'standing' || got.reanchored ? 0 : got.moved, lat: previous.lat, lng: previous.lng, kmh: got.fix.raw * 3.6 });
     }
     previous = got.fix;
+    newest = got;
   }
 
   const spans: DaySpan[] = [], stops: DayStop[] = [];
@@ -71,6 +87,7 @@ export function dayMetrics(points: LivePoint[], lostMs = LOST_MS): DayMetrics {
     maxKmh: Math.round(maxKmh),
     firstT: parts.length ? parts[0].from : previous?.t ?? null,
     lastT: previous?.t ?? null,
-    state: spans.length ? spans[spans.length - 1].state : null,
+    // As the live dot words it (liveStateOf): a point that came back after lost signal is a person moving or standing, not lost.
+    state: newest ? liveStateOf({ lost: false, standingSince: newest.pinned ? newest.standingSince : null, speedKmh: Math.round(newest.fix.raw * 3.6) }) : null,
   };
 }
