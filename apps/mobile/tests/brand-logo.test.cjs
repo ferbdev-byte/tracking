@@ -158,7 +158,7 @@ for (const name of ['fieldpulse-logo.svg', 'fieldpulse-foreground.svg']) assert.
 const cfg = read(mobile, 'app.config.js');
 assert.match(cfg, new RegExp(`adaptiveIcon: \\{\\s*backgroundColor: "${fresh.dock}"`), 'adaptive icon ground: the app ink');
 assert.match(cfg, new RegExp(`\\["expo-splash-screen", \\{ backgroundColor: "${fresh.ground}", image: "\\./assets/splash-icon\\.png", imageWidth: ${Intro.LAUNCH_DISC_SIZE} \\}\\]`), 'system splash: the ink disc on the app paper, as wide as the launch picture\'s disc');
-assert.match(cfg, /version: "1\.0\.6"/, 'same runtime: the moving mark goes out as an update, the icon with a new APK');
+assert.match(cfg, /version: "1\.0\.7"/, 'same runtime: the moving mark goes out as an update, the icon with a new APK');
 console.log('✓ 7. Icon files regenerated from the dragon; app.config.js has the ink icon ground and the paper splash');
 
 console.log('\nPASS brand-logo: one drawing for app and icons, native-driver motion, launch picture, login header');
