@@ -21,6 +21,12 @@ export type DayMetrics = {
 export const LONG_STOP_MS = 3 * 60 * 1000;
 const SAME_PLACE_M = 10; // as the live dot: a phone standing still wanders a few metres
 
+/** What the person is doing at `now`: lost once nothing has come for lostMs, otherwise as at the last point. */
+export function stateNow(day: DayMetrics, now: number, lostMs = LOST_MS): DayState | null {
+  if (day.lastT === null) return null;
+  return now - day.lastT > lostMs ? 'lost' : day.state ?? 'standing';
+}
+
 export function dayMetrics(points: LivePoint[], lostMs = LOST_MS): DayMetrics {
   const accept = createLiveFilter(lostMs);
   const parts: { from: number; to: number; state: DayState; meters: number; lat: number; lng: number; kmh: number }[] = [];
