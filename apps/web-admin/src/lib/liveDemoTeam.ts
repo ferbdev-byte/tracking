@@ -60,9 +60,8 @@ export function buildDemoTeam(startT: number, stepMs = 5000): DemoPerson[] {
       if (kind === 'stop') truth.stops.push({ from: startT + clock, ms: minutes * 60000, place: `Đường ${person.from} – ${person.to}, km ${(distance / 1000).toFixed(1)}` });
       if (kind === 'lost') truth.lostMs += minutes * 60000;
       for (; clock < end; clock += 1000) {
-        // 8 s to reach the leg's speed, a stop is reached already braked (the leg before it ends slowing down).
+        // About 8 s to reach the leg's speed; a stop begins with a few seconds of braking.
         speed += Math.max(-3, Math.min(1.5, cruise - speed));
-        if (kind !== 'stop' && end - clock <= 6000 && planOf(index)[planOf(index).indexOf(leg) + 1]?.[0] === 'stop') speed = Math.max(0, speed - 3);
         distance += speed;
         if (kind !== 'lost' && clock % stepMs === 0) {
           const here = along(distance), still = speed < 0.3, noise = still ? 3 : 2;
