@@ -3,6 +3,7 @@ import { assertTestDbStillActive } from './helpers/requireTestDb';
 import { PrismaClient } from '@prisma/client';
 import axios from 'axios';
 import jwt from 'jsonwebtoken';
+import { randomUUID } from 'crypto';
 import { startApiServer, shiftPlanAt } from './helpers/apiServer';
 
 const prisma = new PrismaClient();
@@ -177,13 +178,17 @@ async function runRegression() {
     r = await callApi('POST', '/attendance/start', tkEmp1, { eventId: `att123_${postfix}`, userId: emp2.id, latitude: 10, longitude: 105, deviceTime: new Date().toISOString() });
     assertStatus(r, 403, "Attendance Start fake userId -> DENY");
     
+    // 30586b63: start returns an open shift instead of creating one, so close the mocked shift; B116 5814cc2b: Org A's default plan starts now (±45 min window)
+    await prisma.attendance.update({ where: { id: activeAtt.id }, data: { endTime: new Date() } });
+    await prisma.shiftPlan.create({ data: { id: randomUUID(), organizationId: orgA.id, name: `Test plan ${postfix}`, ...shiftPlanAt(new Date()), isDefault: true } });
     r = await callApi('POST', '/attendance/start', tkEmp1, { eventId: `att124_${postfix}`, userId: emp1.id, latitude: 10, longitude: 105, deviceTime: new Date().toISOString() });
-    assertStatus(r, 200, "Attendance Start self -> ALLOW"); // 30586b63: emp1 already has an open shift (activeAtt), start returns it with 200
+    assertStatus(r, 201, "Attendance Start self -> ALLOW");
 
     // Verify OrganizationID of Checkins and Attendance
     const chk = await prisma.checkin.findFirst({ where: { userId: emp1.id } });
     assert(chk?.organizationId === orgA.id, "Checkin has correct Organization ID (AuthContext driven)");
-    const att = await prisma.attendance.findFirst({ where: { userId: emp1.id } });
+    // The shift the API just created; a lookup by user would read back the mocked shift and could never fail
+    const att = await prisma.attendance.findUnique({ where: { startEventId: `att124_${postfix}` } });
     assert(att?.organizationId === orgA.id, "Attendance has correct Organization ID (AuthContext driven)");
 
     // Data Retention (88215ce6: data is kept at least 90 days, days < 90 is a 400)
