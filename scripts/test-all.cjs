@@ -15,7 +15,7 @@
  *   npm run test:all -- payroll      # only files whose name contains "payroll"
  *   npm run test:all -- --app=web-admin
  */
-const { spawnSync } = require('node:child_process');
+const { spawn, spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -59,10 +59,55 @@ function canLoadFrom(dir, env) {
   };
 }
 
+// A line that says what failed: the tests print "❌ FAIL: …" or "FAIL …", node prints AssertionError for an uncaught assert.
+const FAIL_LINE = /❌|\bFAIL\b|AssertionError/;
+
+/**
+ * What to show under a failed file: each FAIL/assert line with the 3 lines after it (about 40 lines at most), then the
+ * last 8 lines. The last 8 lines of stdout+stderr alone hid the FAIL lines (stdout) behind the stderr of the test.
+ */
 function tail(run) {
-  const out = `${run.stdout || ''}\n${run.stderr || ''}`.trim().split('\n').filter(Boolean).slice(-8).join('\n    ');
+  const lines = `${run.stdout || ''}\n${run.stderr || ''}`.split(/\r?\n/).filter((l) => l.trim());
+  const keep = new Set();
+  lines.forEach((l, i) => { if (FAIL_LINE.test(l) && keep.size < 40) for (let k = i; k <= i + 3 && k < lines.length; k++) keep.add(k); });
+  for (let k = Math.max(0, lines.length - 8); k < lines.length; k++) keep.add(k);
+  const out = [...keep].sort((a, b) => a - b).map((k, n, all) => (n > 0 && k > all[n - 1] + 1 ? '…\n    ' : '') + lines[k].trimEnd()).join('\n    ');
   if (run.error && run.error.code === 'ETIMEDOUT') return `quá ${TIMEOUT_MS / 1000} s\n    ${out}`;
   return out || String(run.error || `exit ${run.status}`);
+}
+
+let current = null; // the test process running now
+
+/** Kill `child` and every process under it: npx, tsx, the test and an API the test started on port 4000. */
+function killTree(child) {
+  if (!child.pid) return;
+  if (isWin) spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
+  else try { process.kill(-child.pid, 'SIGKILL'); } catch { /* the group is already gone */ }
+}
+
+/**
+ * One test process, with a result shaped like spawnSync's ({ status, stdout, stderr, error }). Past `ms` the whole tree
+ * is killed: spawnSync's own timeout killed only the direct child (cmd.exe under shell:true), so the test and the API it
+ * had started lived on, and the next port-4000 test found the port taken.
+ */
+function run(cmd, argv, opts, ms) {
+  return new Promise((resolve) => {
+    // POSIX: an own process group, so killTree also reaches a process whose parent has already exited.
+    const child = spawn(cmd, argv, { ...opts, detached: !isWin });
+    current = child;
+    const res = { status: null, stdout: '', stderr: '', error: null };
+    child.stdout.setEncoding('utf8').on('data', (d) => { res.stdout += d; });
+    child.stderr.setEncoding('utf8').on('data', (d) => { res.stderr += d; });
+    const timer = setTimeout(() => {
+      res.error = Object.assign(new Error(`timeout ${ms} ms`), { code: 'ETIMEDOUT' });
+      killTree(child);
+      // Windows: a process whose parent already exited is outside the tree; stop reading so it cannot hold the run.
+      child.stdout.destroy();
+      child.stderr.destroy();
+    }, ms);
+    child.on('error', (e) => { res.error = e; });
+    child.on('close', (status) => { clearTimeout(timer); current = null; res.status = status; resolve(res); });
+  });
 }
 
 // Self-check of the skip rules, every run: a wrong rule would silently skip real tests.
@@ -80,10 +125,19 @@ function selfCheck() {
   assert.equal(skipReason("const x = 1", {}, no), null);
   assert.equal(isJest("expect(res.status).toBe(200)"), true);
   assert.equal(isJest("assert.equal(a, b)"), false);
+  // tail(): the FAIL line and its assert from stdout stay visible behind 12 lines of stderr noise, and so does the end.
+  const noise = Array.from({ length: 12 }, (_, i) => `[storage] warn ${i}`).join('\n');
+  const shown = tail({ status: 1, stdout: 'PASS a\r\n❌ FAIL: b\n   AssertionError: x\n   at y\nlast stdout', stderr: noise });
+  assert.match(shown, /❌ FAIL: b\n {4}   AssertionError: x/);
+  assert.match(shown, /…\n {4}\[storage\] warn 4\n/);
+  assert.match(shown, /warn 11$/);
+  assert.doesNotMatch(shown, /PASS a|\r/);
 }
 
-function main() {
+async function main() {
   selfCheck();
+  // POSIX: the tests run in their own process group (see run), so Ctrl+C has to take them down from here.
+  for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { if (current) killTree(current); process.exit(130); });
   const results = [];
   const started = Date.now();
   for (const app of APPS) {
@@ -110,23 +164,23 @@ function main() {
       const rel = path.join('tests', file);
       const t0 = Date.now();
       // tsx is not a dependency of the repo: `npx tsx`, the same way apps/web-admin/package.json runs it.
-      const opts = { cwd: appDir, env: childEnv, encoding: 'utf8', timeout: TIMEOUT_MS, maxBuffer: 64 * 1024 * 1024 };
-      const run = file.endsWith('.ts')
-        ? (isWin ? spawnSync(`npx --yes tsx "${rel}"`, { ...opts, shell: true }) : spawnSync('npx', ['--yes', 'tsx', rel], opts))
-        : spawnSync(process.execPath, [rel], opts);
-      const ok = run.status === 0 && !run.error;
+      const opts = { cwd: appDir, env: childEnv };
+      const r = file.endsWith('.ts')
+        ? await (isWin ? run(`npx --yes tsx "${rel}"`, [], { ...opts, shell: true }, TIMEOUT_MS) : run('npx', ['--yes', 'tsx', rel], opts, TIMEOUT_MS))
+        : await run(process.execPath, [rel], opts, TIMEOUT_MS);
+      const ok = r.status === 0 && !r.error;
       results.push({ name, state: ok ? 'PASS' : 'FAIL' });
-      console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}  (${Date.now() - t0} ms)${ok ? '' : `\n    ${tail(run)}`}`);
+      console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}  (${Date.now() - t0} ms)${ok ? '' : `\n    ${tail(r)}`}`);
     }
     if (jestFiles.length > 0) {
       const name = `${app}/jest (${jestFiles.length} file)`;
       const jestBin = require.resolve('jest/bin/jest', { paths: [appDir] });
       const t0 = Date.now();
-      const run = spawnSync(process.execPath, [jestBin, '--ci', '--runTestsByPath', ...jestFiles.map((f) => path.join('tests', f))], { cwd: appDir, env: childEnv, encoding: 'utf8', timeout: TIMEOUT_MS * 3, maxBuffer: 64 * 1024 * 1024 });
-      const ok = run.status === 0 && !run.error;
+      const r = await run(process.execPath, [jestBin, '--ci', '--runTestsByPath', ...jestFiles.map((f) => path.join('tests', f))], { cwd: appDir, env: childEnv }, TIMEOUT_MS * 3);
+      const ok = r.status === 0 && !r.error;
       results.push({ name, state: ok ? 'PASS' : 'FAIL' });
-      const failedSuites = `${run.stderr || ''}`.split('\n').filter((l) => /^FAIL /.test(l)).join('\n    ');
-      console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}  (${Date.now() - t0} ms)${ok ? '' : `\n    ${failedSuites}\n    ${tail(run)}`}`);
+      const failedSuites = `${r.stderr || ''}`.split('\n').filter((l) => /^FAIL /.test(l)).join('\n    ');
+      console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}  (${Date.now() - t0} ms)${ok ? '' : `\n    ${failedSuites}\n    ${tail(r)}`}`);
     }
   }
 
