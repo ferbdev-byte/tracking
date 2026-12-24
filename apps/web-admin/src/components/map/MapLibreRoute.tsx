@@ -651,7 +651,9 @@ export default function MapLibreRoute({
               ? `Mất tín hiệu lúc ${timeLabel(liveStatus.lastT)}`
               : liveStatus.standingSince !== null
               ? `Đứng từ ${timeLabel(liveStatus.standingSince)}`
-              : `Đang đi · ${liveStatus.speedKmh} km/h`}
+              : liveStatus.speedKmh > 0
+              ? `Đang đi · ${liveStatus.speedKmh} km/h`
+              : 'Đứng yên'}
           </div>
           {!followLive && (
             <button type="button" onClick={() => setFollowLive(true)} className="bg-blue-600 hover:bg-blue-700 text-white px-3 py-2 rounded-xl shadow-lg text-sm font-semibold">

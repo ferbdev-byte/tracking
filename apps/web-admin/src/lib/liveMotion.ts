@@ -65,6 +65,8 @@ export function createLiveMotion(lostMs = LOST_MS) {
       last = { lat: point.lat, lng: point.lng, t: point.t, acc, raw: 0, heading: fixHeading };
       lastWall = wall; pos = { lat: point.lat, lng: point.lng }; accuracy = acc; shownT = point.t;
       heading = headingTarget = fixHeading ?? 0;
+      // A first point that is already slow counts towards standing, so a parked person is not shown as moving for long.
+      if (Number.isFinite(point.speed) && (point.speed as number) < STILL_SPEED) { slowRun = 1; slowSince = point.t; }
       trail.push([point.lng, point.lat]);
       return true;
     }

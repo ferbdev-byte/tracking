@@ -300,7 +300,7 @@ export default function EmployeeDetailPage() {
     const addLive = (points: any[]) => { if (isToday) setLivePoints(previous => [...previous, ...points.map(toLive)].slice(-300)); };
     const watch = () => { if (isToday && document.visibilityState === 'visible') newSocket.emit('watch_employee', { userId: employeeId }); };
     newSocket.on('ready', watch);
-    const watchTimer = setInterval(watch, 30000);
+    const watchTimer = setInterval(watch, 20000);
     setLivePoints([]);
 
     newSocket.on('user_location_update', (point: any) => { if (point?.userId === employeeId) addLive([point]); });
