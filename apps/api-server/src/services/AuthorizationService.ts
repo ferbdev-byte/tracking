@@ -207,4 +207,16 @@ export class AuthorizationService {
 
     return count > 0;
   }
+
+  /** canAccessResource for a list: which of targetIds this user may reach, in one query instead of one per id. */
+  async accessibleIds(user: AuthUser, permissionAction: string, resource: string, targetIds: string[]): Promise<string[]> {
+    if (!targetIds.length || !await this.hasPermission(user, permissionAction)) return [];
+    const scope = await this.resolveScope(user, permissionAction, resource);
+    const modelDelegate = (this.db as any)[resource.charAt(0).toLowerCase() + resource.slice(1)];
+    if (!modelDelegate) {
+      throw new Error(`Model ${resource} not found in Prisma client.`);
+    }
+    const rows = await modelDelegate.findMany({ where: { AND: [{ id: { in: targetIds } }, scope] }, select: { id: true } });
+    return rows.map((row: { id: string }) => row.id);
+  }
 }

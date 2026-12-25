@@ -75,6 +75,14 @@ let isSyncLoopRunning = false;
 
 let locationRetryCooldownUntil = 0;
 export const LOCATION_RETRYABLE_COOLDOWN_MS = 30000; // 30s cooldown strictly for location sending on 409
+/**
+ * B239: /location/batch has its own budget on the server, so its 429 pauses only location sending (Retry-After, at most
+ * 60 s, else 15 s). The points stay queued; attendance and check-ins keep syncing.
+ */
+const applyLocationRateLimit = (error: any) => {
+  const seconds = parseInt(error?.response?.headers?.['retry-after'], 10);
+  locationRetryCooldownUntil = Date.now() + (seconds > 0 ? Math.min(seconds * 1000, 60000) : 15000);
+};
 export const getLocationRetryCooldownUntil = () => locationRetryCooldownUntil;
 export const __setLocationRetryCooldownUntilForTest = (time: number) => {
   locationRetryCooldownUntil = time;
@@ -171,6 +179,7 @@ const getAuthHeaders = async (timeoutMs: number = 10000): Promise<{ headers: Rec
 import { stopBackgroundTracking } from './BackgroundTasks';
 import { stopHeartbeatService } from './HeartbeatService';
 import { disconnectSocket } from './SocketClient';
+import { noteLiveViewer, LIVE_SYNC_MIN_INTERVAL_MS } from './LiveViewer';
 
 /**
  * Perform a complete logout, clearing local auth state.
@@ -430,13 +439,13 @@ export const syncLocations = async (userId: string) => {
         }
 
         if (error?.response?.status === 429) {
-          applySyncBackoff(error);
-          logSyncDiag(`[SYNC_ERROR] status=429 message="Rate limited" backoff=${currentBackoffMs}ms`, true);
+          applyLocationRateLimit(error);
+          logSyncDiag(`[SYNC_ERROR] status=429 message="Rate limited" location cooldown=${locationRetryCooldownUntil - Date.now()}ms`, true);
           try {
             await recordDiagnosticSync({
               isSyncing,
               unsyncedCount: locations.length,
-              backoffRemainingMs: Math.max(0, nextAllowedSyncTime - Date.now()),
+              backoffRemainingMs: Math.max(0, locationRetryCooldownUntil - Date.now()),
               result: 'FAILED',
               error: { status: 429, message: 'Rate limited' },
             });
@@ -541,11 +550,11 @@ export const __setLastBackgroundSyncTimeForTest = (t: number) => {
  * - Only sends if there are pending synced = 0 locations
  * - Logs all branches to diagnostic buffer ([SYNC_DIAG], [SYNC_SKIP], [SYNC_ERROR])
  */
-export const syncLocationsOnly = async (userId: string): Promise<void> => {
+export const syncLocationsOnly = async (userId: string, minIntervalMs = BG_SYNC_MIN_INTERVAL_MS): Promise<void> => {
   const now = Date.now();
   const elapsedSinceLast = now - lastBackgroundSyncTime;
-  if (elapsedSinceLast < BG_SYNC_MIN_INTERVAL_MS) {
-    logSyncDiag(`[SYNC_SKIP] background sync throttled (${BG_SYNC_MIN_INTERVAL_MS - elapsedSinceLast}ms remaining)`);
+  if (elapsedSinceLast < minIntervalMs) {
+    logSyncDiag(`[SYNC_SKIP] background sync throttled (${minIntervalMs - elapsedSinceLast}ms remaining)`);
     return;
   }
 
@@ -627,6 +636,7 @@ export const syncLocationsOnly = async (userId: string): Promise<void> => {
       if (response.status === 200 || response.status === 201) {
         resetSyncBackoff();
         locationRetryCooldownUntil = 0;
+        noteLiveViewer(response.data?.liveViewerMs, LIVE_SYNC_MIN_INTERVAL_MS); // B239: an admin has this employee's page open -> next fixes go out at once
         const accepted = Array.isArray(response.data?.acceptedEventIds)
           ? response.data.acceptedEventIds.filter(Boolean)
           : chunk.map((loc: any) => loc.eventId);
@@ -661,13 +671,13 @@ export const syncLocationsOnly = async (userId: string): Promise<void> => {
       }
 
       if (error?.response?.status === 429) {
-        applySyncBackoff(error);
-        logSyncDiag(`[SYNC_ERROR] BG sync status=429 message="Rate limited" backoff=${currentBackoffMs}ms`, true);
+        applyLocationRateLimit(error);
+        logSyncDiag(`[SYNC_ERROR] BG sync status=429 message="Rate limited" location cooldown=${locationRetryCooldownUntil - Date.now()}ms`, true);
         try {
           await recordDiagnosticSync({
             isSyncing: false,
             unsyncedCount: locations.length,
-            backoffRemainingMs: Math.max(0, nextAllowedSyncTime - Date.now()),
+            backoffRemainingMs: Math.max(0, locationRetryCooldownUntil - Date.now()),
             result: 'FAILED',
             error: { status: 429, message: 'Rate limited' },
           });
