@@ -280,7 +280,8 @@ const notFound = () => { const e = new Error('404'); e.response = { status: 404,
   assert.match(fs.readFileSync(src('navigation/TabBar.tsx'), 'utf8'), /styles\.tabTextActive\]\} numberOfLines=\{1\} adjustsFontSizeToFit minimumFontScale=\{0\.75\}/, 'tab labels shrink instead of being cut');
   const sheetSrc = fs.readFileSync(src('screens/MyTimesheetScreen.tsx'), 'utf8');
   assert.doesNotMatch(sheetSrc, /100 \/ 7/, 'seven 100/7 % cells overflow one row on Android: CN wrapped and dates sat under the wrong weekday');
-  assert.equal((sheetSrc.match(/width: '14\.28%'/g) || []).length, 2, 'weekday heads and day cells use 14.28 %, like DatePickerModal, so a week fits one row');
+  // Đề xuất B240 replaced the calendar of small cells (and its 14.28 % week rows) with one full-width day chart.
+  assert.match(sheetSrc, /<DayBars cells=\{cells\} details=\{data\.details\} selected=\{day\}/, 'Ngày công draws every day as a bar across the full width');
   ok('figure tiles: web tints by meaning (blue/green/amber/violet/slate), counts white, no orange');
 
   const qe = render(h(Quick.default, { navigation: nav(), route: { params: { kind: 'EXPENSE' } } }));

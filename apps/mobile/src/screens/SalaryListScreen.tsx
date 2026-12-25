@@ -13,7 +13,7 @@ import {
   SALARY_FILE_LABEL,
   LAST_SEEN_SALARY_SLIP_KEY,
 } from '../api/payroll';
-import { Card, ScreenHeader } from '../components/ui';
+import { Card, HeroFigure, ScreenHeader } from '../components/ui';
 import { theme, motionSpec, fresh } from '../theme';
 import { useReduceMotion } from '../theme/motion';
 import type { HubTint } from '../accounting/hub';
@@ -67,7 +67,8 @@ function SalaryHero({ item, isNew, onPress }: { item: SalarySlipSummary; isNew: 
       <View style={styles.heroAmountRow}>
         <View style={styles.headText}>
           <Text style={styles.heroCaption}>Thực lĩnh</Text>
-          <Text style={styles.heroAmount} numberOfLines={1} adjustsFontSizeToFit>{shown ? net : '•••••• ₫'}</Text>
+          {/* Đề xuất B240: the month's pay is the screen's one big figure (one line, shrinks to fit, hidden until the eye) */}
+          <HeroFigure value={shown ? net : '•••••• ₫'} color={fresh.onTeal} />
         </View>
         <TouchableOpacity style={styles.eye} onPress={() => { hapticFeedback.selection(); setShown(v => !v); }}
           accessibilityRole="button" accessibilityLabel={shown ? 'Ẩn số tiền' : 'Hiện số tiền'} hitSlop={6}>
@@ -240,7 +241,6 @@ const styles = StyleSheet.create({
   heroCaption: { ...theme.typography.caption, color: fresh.onTealMuted },
   heroNew: { ...theme.typography.captionBold, fontWeight: '800', overflow: 'hidden', paddingHorizontal: 10, paddingVertical: 3, borderRadius: 8, backgroundColor: fresh.onTealMuted, color: fresh.tealDeep },
   heroAmountRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 12 },
-  heroAmount: { ...theme.typography.figureLg, fontSize: 32, lineHeight: 40, color: fresh.onTeal, fontVariant: ['tabular-nums'] },
   eye: { width: 44, height: 44, borderRadius: 16, backgroundColor: fresh.glassDark, alignItems: 'center', justifyContent: 'center' },
   heroCells: { flexDirection: 'row', gap: 8 },
   heroCell: { flex: 1, minWidth: 0, borderRadius: 12, backgroundColor: fresh.glassDark, paddingHorizontal: 12, paddingVertical: 10, gap: 2 },

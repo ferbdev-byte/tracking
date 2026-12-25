@@ -175,6 +175,15 @@ const Push = require(src('services/PushNotifications.ts'));
   assert.equal(M.dayTitle('2026-11-04'), 'Thứ Tư, 04/11');
   assert.equal(M.hours(7.5), '7,5 giờ');
   assert.equal(M.hours(0), '—');
+  // Đề xuất B240: Ngày công as one day chart; the picked day is read out to screen readers.
+  const Bars = require(src('components/timesheet/DayBars.tsx'));
+  assert.equal(Bars.barRatio('ok', 8), 0.8); assert.equal(Bars.barRatio('late', 0), 0.18, 'a worked day never vanishes'); assert.equal(Bars.barRatio('ok', 14), 1);
+  assert.equal(Bars.barRatio('leave'), 0.5); assert.equal(Bars.barRatio('future'), 0.07);
+  const bars = render(h(Bars.default, { cells: [{ key: 'a', day: 1, date: '2026-12-01', state: 'ok' }, { key: 'b', day: 2, date: '2026-12-02', state: 'leave' }, { key: 'c', day: null, date: null, state: null }],
+    details: [{ date: '2026-12-01', workHours: 8.5 }], selected: '2026-12-01', colors: Sheet.DAY_COLOR, onSelect() {} }));
+  assert.match(bars, /aria-label="Giờ làm theo từng ngày" role="slider"/, 'one adjustable chart: a screen reader swipes between days');
+  assert.match(bars, /height:149\.6px;background-color:rgba\(15,107,69/, '8,5 giờ stands at 85 % of the chart in the worked colour');
+  assert.match(bars, /height:88px;background-color:rgba\(35,55,214/, 'a leave day shows at half height in its own colour');
   const tiles = render(h(Sheet.SummaryTiles, { s: { totalWorkDays: 18, lateCount: 2, totalWorkHours: 140, totalOvertimeHours: 3.5, approvedLeaveDays: 1, unauthorizedLeaveDays: 0, forgotEndShiftDays: 1 } }));
   for (const t of ['Ngày công: 18', 'Đi trễ: 2', 'Tăng ca: 3,5h', 'Nghỉ phép: 1', 'Vắng: 0', 'Quên kết ca: 1']) assert.match(tiles, new RegExp(`aria-label="${t}"`));
   assert.match(render(h(Sheet.SummaryTiles, { s: null })), /aria-label="Ngày công: 0"/);

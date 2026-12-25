@@ -6,7 +6,8 @@ import axios from 'axios';
 import { ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { getAuthToken } from '../services/TokenStorage';
 import { theme } from '../theme';
-import { Card, FigureTile, ScreenHeader, StateView, Skeleton } from '../components/ui';
+import { Card, FigureTile, HeroFigure, ScreenHeader, StateView, Skeleton } from '../components/ui';
+import DayBars from '../components/timesheet/DayBars';
 import type { TintName } from '../theme/designTokens';
 import { hapticFeedback } from '../utils/haptics';
 import {
@@ -91,20 +92,14 @@ export default function MyTimesheetScreen({ navigation }: any) {
         {error && !data ? <StateView kind="error" error={error} title="Không tải được ngày công" onRetry={() => load(ym.y, ym.m)} />
           : !data ? <View style={{ gap: theme.spacing.s3 }}><Skeleton height={132} borderRadius={theme.radius.card} /><Skeleton height={260} borderRadius={theme.radius.card} /></View>
           : <>
+            {/* Đề xuất B240: the month's one big number, then every day as a bar across the full width (tap or drag to pick a day) */}
+            <View accessible accessibilityLabel={`Ngày công tháng ${ym.m}: ${data.summary?.totalWorkDays ?? 0}`}>
+              <Text style={st.hint}>Ngày công tháng {ym.m} (tạm tính)</Text>
+              <HeroFigure value={String(data.summary?.totalWorkDays ?? 0)} tail=" công" />
+            </View>
             <SummaryTiles s={data.summary} />
             <Card style={{ gap: theme.spacing.s3 }}>
-              <View style={st.grid}>
-                {['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'].map(d => <Text key={d} style={st.dow}>{d}</Text>)}
-                {cells.map(cell => cell.day === null ? <View key={cell.key} style={st.cellWrap} /> : (
-                  <View key={cell.key} style={st.cellWrap}>
-                    <TouchableOpacity onPress={() => setDay(cell.date)} accessibilityRole="button" accessibilityState={{ selected: cell.date === day }} aria-selected={cell.date === day}
-                      accessibilityLabel={`Ngày ${cell.day}, ${DAY_LABEL[cell.state!]}`}
-                      style={[st.cell, { backgroundColor: DAY_COLOR[cell.state!].bg }, cell.state === 'future' && st.cellFuture, cell.date === day && st.cellOn]}>
-                      <Text style={[st.cellText, { color: DAY_COLOR[cell.state!].fg }]}>{cell.day}</Text>
-                    </TouchableOpacity>
-                  </View>
-                ))}
-              </View>
+              <DayBars cells={cells} details={data.details} selected={day} colors={DAY_COLOR} onSelect={setDay} />
               <View style={st.key}>
                 {(['ok', 'late', 'leave', 'absent', 'forgot', 'off'] as DayState[]).map(k => (
                   <View key={k} style={st.keyItem}><View style={[st.keyDot, { backgroundColor: DAY_COLOR[k].bg }]} /><Text style={st.hint}>{DAY_LABEL[k]}</Text></View>
@@ -142,13 +137,6 @@ const st = StyleSheet.create({
   tiles: { gap: theme.spacing.sm },
   tileRow: { flexDirection: 'row', gap: theme.spacing.sm },
   tileCell: { flex: 1 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap' },
-  dow: { width: '14.28%', textAlign: 'center', ...theme.typography.captionBold, color: c.inkMuted, paddingBottom: 4 },
-  cellWrap: { width: '14.28%', padding: 3 }, // not 100/7 %: Android wraps the 7th cell (CN) to a new line
-  cell: { aspectRatio: 1, borderRadius: 10, alignItems: 'center', justifyContent: 'center', minHeight: 40 },
-  cellFuture: { borderWidth: 1, borderColor: c.line },
-  cellOn: { borderWidth: 2, borderColor: c.navy },
-  cellText: { ...theme.typography.bodyStrong, fontVariant: ['tabular-nums'] },
   key: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.s3 },
   keyItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   keyDot: { width: 12, height: 12, borderRadius: 4 },
