@@ -456,7 +456,7 @@ export default function TasksScreen({ navigation, route }: any) {
 
 const c = theme.colors;
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: c.canvas },
+  container: { flex: 1, backgroundColor: c.screenGround },
   iconBtn: { width: 44, height: 44, borderRadius: 16, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface, justifyContent: 'center', alignItems: 'center' },
   scrollContent: { paddingHorizontal: theme.spacing.md, paddingTop: theme.spacing.xs, paddingBottom: TAB_BAR_HEIGHT + theme.spacing.xl, gap: theme.spacing.s3 },
   hint: { ...theme.typography.caption, color: c.inkMuted },

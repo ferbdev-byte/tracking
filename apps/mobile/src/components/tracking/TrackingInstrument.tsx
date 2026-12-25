@@ -6,7 +6,7 @@ import AnimatedButton from '../AnimatedButton';
 import { ChipTone, LivePulse } from '../ui';
 import { SHIFT_HOURS, SHIFT_TIMES, privacyDay } from '../../services/ShiftPrivacy';
 import { useReduceMotion } from '../../theme/motion';
-import { theme } from '../../theme';
+import { theme, UI_KIEU } from '../../theme';
 
 /** Two rings that spread from the card's corner while the shift is running (canvas B-CaLam), still on a break. */
 function Radar({ live }: { live: boolean }) {
@@ -93,7 +93,8 @@ export default function TrackingInstrument({ status, location, collecting, onlin
 }
 const c = theme.colors, t = theme.typography, sp = theme.spacing;
 const s = StyleSheet.create({
-  card: { backgroundColor: c.surface, borderRadius: 20, borderWidth: 1.5, borderColor: c.ink, padding: 20, gap: sp.s3, overflow: 'hidden' },
+  // B240b: kiểu A and B draw it as a solid white card with the look's big corners, no ink line
+  card: { backgroundColor: c.surface, borderRadius: UI_KIEU === 'hien-tai' ? 20 : theme.radius.card, borderWidth: UI_KIEU === 'hien-tai' ? 1.5 : 0, borderColor: c.ink, padding: 20, gap: sp.s3, overflow: 'hidden' },
   radar: { position: 'absolute', right: -40, top: -40, width: 180, height: 180, borderRadius: 90, borderWidth: 2, borderColor: c.line },
   row: { flexDirection: 'row', alignItems: 'center', gap: sp.s2 },
   note: { ...t.caption, color: c.inkMuted }, h2: { ...t.sectionTitle, fontSize: 22, lineHeight: 28, color: c.ink }, k: { ...t.caption, color: c.inkMuted },

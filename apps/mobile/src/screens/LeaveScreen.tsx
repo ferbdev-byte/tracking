@@ -693,7 +693,7 @@ export default function LeaveScreen({ navigation, route }: any) {
 
 const c = theme.colors;
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: c.canvas },
+  container: { flex: 1, backgroundColor: c.screenGround },
   inset: { marginHorizontal: theme.spacing.md },
   fab: { position: 'absolute', right: theme.spacing.md, minHeight: 56, paddingHorizontal: 20, borderRadius: 18, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: theme.brand.coral, ...theme.shadows.elevated },
   fabText: { ...theme.typography.bodyStrong, fontSize: 17, color: theme.colors.onNavy },

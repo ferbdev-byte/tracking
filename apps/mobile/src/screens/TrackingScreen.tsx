@@ -88,8 +88,9 @@ import {
 } from "../services/BackgroundTasks";
 import { LocationKalmanFilter } from "../services/LocationKalmanFilter";
 import { getTrackingPolicy, canStartAttendance, TrackingPolicy } from "../utils/trackingPolicy";
-import { theme } from "../theme";
+import { theme, stateBlocks, blockKey, glass, UI_KIEU } from "../theme";
 import { isReduceMotionEnabled } from "../theme/motion";
+import { BlurView } from "expo-blur";
 import AnimatedButton from "../components/AnimatedButton";
 import BatteryOptimizationGuard from "../components/BatteryOptimizationGuard";
 import DiagnosticModal from "../components/DiagnosticModal";
@@ -1766,23 +1767,38 @@ export default function TrackingScreen({ navigation, route }: any) {
   const resumeOpen = trackingWindowOpen(Date.now(), overtimeMs);
   const showOvertimeStart = shiftStatus === "ACTIVE" && overtimeRegistrationOpen(Date.now());
   const openHistory = () => { hapticFeedback.touch(); navigation.navigate("CheckinHistory", { from: "shift" }); };
+  // Đề xuất B240b (theme/uiKieu.ts): kiểu A sets the header on the shift's colour block; kiểu B lays today's route full screen
+  // under a glass sheet that the page scrolls up over.
+  const tone = stateBlocks[blockKey(shiftStatus)];
+  const endPad = bottomOffsetWithTabBar + 24 + (inShift ? stubHeight : 0);
 
   return (
     <>
       <SafeAreaView style={styles.container} edges={["left", "right"]}>
-        <View style={[styles.header, { paddingTop: insets.top + sp.s3 }]}>
-          <Text style={styles.headerTitle} accessibilityRole="header">Ca làm</Text>
+        {KIEU_B && <View style={StyleSheet.absoluteFill} pointerEvents="none">
+          <RouteSheet full top={insets.top + 72} points={routePoints} checkins={todayCheckins} live={shiftStatus !== "ON_BREAK"} paused={shiftStatus === "ON_BREAK" || !gpsAllowed || devPaused} />
+        </View>}
+        <View style={KIEU_A ? [styles.block, { backgroundColor: tone.bg, paddingTop: insets.top }] : undefined}>
+        <View style={[styles.header, { paddingTop: (KIEU_A ? 0 : insets.top) + sp.s3 }]}>
+          <Text style={[styles.headerTitle, KIEU_A && { color: tone.on }]} accessibilityRole="header">Ca làm</Text>
           {/* Chạm 5 lần trong 2 giây để mở bảng chẩn đoán (chỉ developer). */}
           {isDeveloper && <Button title="DIAGNOSTIC ACTIVE" variant="secondary" size="sm" haptic={false} onPress={handleDiagBadgePress} accessibilityLabel="Chẩn đoán đang bật, chạm 5 lần để mở" />}
-          <AnimatedButton onPress={openHistory} style={styles.iconBtn} accessibilityRole="button" accessibilityLabel="Lịch sử check-in và ca">
-            <History size={22} color={c.ink} />
+          <AnimatedButton onPress={openHistory} style={[styles.iconBtn, KIEU_A && { backgroundColor: tone.chip, borderColor: tone.chip }]} accessibilityRole="button" accessibilityLabel="Lịch sử check-in và ca">
+            <History size={22} color={KIEU_A ? tone.on : c.ink} />
           </AnimatedButton>
         </View>
-        <ScreenPurpose guide="Tracking" style={{ paddingHorizontal: sp.s4 }} />
+        {KIEU_A && <Text style={[styles.blockWord, { color: tone.on }]}>{BLOCK_WORD[shiftStatus] || "Chưa vào ca"}</Text>}
+        </View>
+        {!KIEU_B && <ScreenPurpose guide="Tracking" style={{ paddingHorizontal: sp.s4 }} />}
         <ScrollView
-          contentContainerStyle={[styles.scrollContent, { paddingBottom: bottomOffsetWithTabBar + 24 + (inShift ? stubHeight : 0) }]}
+          contentContainerStyle={[styles.scrollContent, !KIEU_B && { paddingBottom: endPad }]}
           showsVerticalScrollIndicator={false}
         >
+          {KIEU_B && <View style={styles.mapWindow} pointerEvents="none" />}
+          <View style={[styles.sheetBody, KIEU_B && [styles.sheet, { paddingBottom: endPad }]]}>
+          {KIEU_B && <BlurView pointerEvents="none" intensity={50} tint="default" style={StyleSheet.absoluteFill} />}
+          {KIEU_B && <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.sheetVeil]} />}
+          {KIEU_B && <ScreenPurpose guide="Tracking" style={{ paddingHorizontal: sp.s4 }} />}
           <View style={styles.pad}>
             <ShiftStatusChips status={shiftStatus} now={now} overtimeStart={overtimeMs} collecting={gpsAllowed} devPaused={devPaused}
               shiftless={!!user?.allowTrackingWithoutShift} hasLocation={!!currentLocation} online={isOnline} pending={pendingCount} />
@@ -1819,7 +1835,7 @@ export default function TrackingScreen({ navigation, route }: any) {
                 </Text>
               </View>
 
-              <RouteSheet points={routePoints} checkins={todayCheckins} live={shiftStatus !== "ON_BREAK"} paused={shiftStatus === "ON_BREAK" || !gpsAllowed || devPaused} />
+              {!KIEU_B && <RouteSheet points={routePoints} checkins={todayCheckins} live={shiftStatus !== "ON_BREAK"} paused={shiftStatus === "ON_BREAK" || !gpsAllowed || devPaused} />}
               <TrackingInstrument elapsed={elapsedTime} status={shiftStatus} location={currentLocation} collecting={gpsAllowed} online={isOnline} motion={visualMotion} onSync={handleManualSync} syncNote={syncNote} />
               <Text style={styles.note} accessibilityRole="text">{policyLine}</Text>
 
@@ -1887,6 +1903,7 @@ export default function TrackingScreen({ navigation, route }: any) {
               </View>
             </View>
           )}
+          </View>
         </ScrollView>
         {inShift && <ShiftAction status={shiftStatus} elapsed={elapsedTime} speed={currentLocation?.speed} paused={!gpsAllowed || devPaused}
           locked={lockedAfterCutoff} ending={isShiftLoading} endingLabel={shiftLoadingStep} resumeOpen={resumeOpen} resuming={isBreakLoading}
@@ -1902,8 +1919,17 @@ export default function TrackingScreen({ navigation, route }: any) {
 }
 
 const c = theme.colors, t = theme.typography, sp = theme.spacing;
+const KIEU_A = UI_KIEU === "a", KIEU_B = UI_KIEU === "b";
+const BLOCK_WORD: Record<string, string> = { ACTIVE: "Đang trong ca", ON_BREAK: "Đang tạm nghỉ", OVERTIME: "Đang tăng ca", ENDED: "Đã kết thúc ca" };
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: c.canvas },
+  container: { flex: 1, backgroundColor: c.screenGround },
+  // B240b kiểu A: the header on one colour block with the state in big words; kiểu B: the map window and the glass sheet
+  block: { borderBottomLeftRadius: 40, borderBottomRightRadius: 40, paddingBottom: 24, marginBottom: sp.s3 },
+  blockWord: { ...t.pageTitleXl, paddingHorizontal: sp.s4 },
+  sheetBody: { gap: sp.s4 },
+  mapWindow: { height: 250 },
+  sheet: { flexGrow: 1, paddingTop: sp.s4, borderTopLeftRadius: 30, borderTopRightRadius: 30, overflow: "hidden", borderWidth: 1, borderBottomWidth: 0, borderColor: glass.edge },
+  sheetVeil: { backgroundColor: glass.sheet },
   // App v2: the large title sits on the page ground like every tab (ui/ScreenHeader); the history button is a white circle.
   header: { flexDirection: "row", alignItems: "center", gap: sp.s2, minHeight: 60, paddingLeft: sp.s4, paddingRight: sp.s4, paddingBottom: sp.s2 },
   headerTitle: { ...t.pageTitle, color: c.ink, flex: 1 },

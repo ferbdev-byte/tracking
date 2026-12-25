@@ -1,9 +1,9 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import ActionStub from '../home/ActionStub';
+import ActionStub, { stubInk, stubInkMuted, stubMain, stubMark, stubSlide } from '../home/ActionStub';
 import SlideToStart from '../home/SlideToStart';
 import { Button, HeroFigure, LivePulse } from '../ui';
-import { theme, fresh, dockTop } from '../../theme';
+import { theme, dockTop } from '../../theme';
 
 /** Words for the latest fix's speed (m/s, as the phone reports it); empty when the phone gave none. */
 export function motionLine(speed?: number | null) {
@@ -28,17 +28,17 @@ export default function ShiftAction({ status, elapsed, speed, paused, locked, en
   const moving = onBreak ? '' : paused ? 'Tạm dừng ghi vị trí' : motionLine(speed);
   const [hms, secs] = [elapsed.slice(0, -3), elapsed.slice(-3)];
   const head = <View style={s.head}>
-    <LivePulse live={live} color={fresh.glow} size={8} />
+    <LivePulse live={live} color={stubMark} size={8} />
     <Text style={s.headText} numberOfLines={2}>{moving ? `${state} · ${moving}` : state}</Text>
   </View>;
   return <View pointerEvents="box-none" style={[s.pin, { bottom: dockTop(insetBottom) + 8 }]}>
     <ActionStub shape={onBreak ? 'resume' : locked ? 'locked' : 'end'} live={live} head={head} onHeight={onHeight}>
       <View accessible accessibilityLabel={`Thời gian làm việc ${elapsed}`}>
         <Text style={s.k}>Thời gian làm việc</Text>
-        <HeroFigure value={hms} tail={secs} color={fresh.onTeal} tailColor={fresh.onTealMuted} />
+        <HeroFigure value={hms} tail={secs} color={stubInk} tailColor={stubInkMuted} />
       </View>
-      {onBreak ? <Button title="Tiếp tục làm việc" variant="inverse" size="lg" onPress={onResume} loading={resuming} disabled={!resumeOpen} accessibilityLabel="Tiếp tục làm việc" />
-        : !locked && <SlideToStart ground="cobalt" label={ending ? endingLabel || 'Đang kết thúc ca...' : 'Trượt để kết thúc ca'} onComplete={onEnd} onActivate={onConfirmEnd}
+      {onBreak ? <Button title="Tiếp tục làm việc" variant={stubMain} size="lg" onPress={onResume} loading={resuming} disabled={!resumeOpen} accessibilityLabel="Tiếp tục làm việc" />
+        : !locked && <SlideToStart ground={stubSlide} label={ending ? endingLabel || 'Đang kết thúc ca...' : 'Trượt để kết thúc ca'} onComplete={onEnd} onActivate={onConfirmEnd}
           disabled={ending} accessibilityLabel="Kết thúc ca" accessibilityHint="Trượt hết thanh để kết thúc ca; với trình đọc màn hình, app hỏi lại trước khi kết thúc" />}
     </ActionStub>
   </View>;
@@ -48,6 +48,6 @@ const t = theme.typography;
 const s = StyleSheet.create({
   pin: { position: 'absolute', left: 12, right: 12 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 24 },
-  headText: { ...t.bodyStrong, color: fresh.onTeal, flex: 1 },
-  k: { ...t.caption, color: fresh.onTealMuted },
+  headText: { ...t.bodyStrong, color: stubInk, flex: 1 },
+  k: { ...t.caption, color: stubInkMuted },
 });

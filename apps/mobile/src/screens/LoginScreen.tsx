@@ -230,7 +230,7 @@ export default function LoginScreen({ navigation }: { navigation: any }) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: theme.colors.canvas },
+  container: { flex: 1, backgroundColor: theme.colors.screenGround },
   safeArea: { flex: 1 },
   scrollContent: { flexGrow: 1, paddingHorizontal: theme.spacing.md, paddingTop: theme.spacing.xl, paddingBottom: theme.spacing.xxl },
   links: { flexDirection: 'row', flexWrap: 'wrap', columnGap: theme.spacing.md },

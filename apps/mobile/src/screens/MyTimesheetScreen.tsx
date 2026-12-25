@@ -128,7 +128,7 @@ export default function MyTimesheetScreen({ navigation }: any) {
 }
 
 const st = StyleSheet.create({
-  container: { flex: 1, backgroundColor: c.canvas },
+  container: { flex: 1, backgroundColor: c.screenGround },
   content: { paddingHorizontal: theme.spacing.md, paddingTop: theme.spacing.xs, paddingBottom: 120, gap: theme.spacing.s3 },
   hint: { ...theme.typography.caption, color: c.inkMuted },
   monthRow: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm },

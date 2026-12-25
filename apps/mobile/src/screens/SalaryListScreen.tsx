@@ -215,7 +215,7 @@ export default function SalaryListScreen({ navigation, route }: any) {
 }
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: c.canvas },
+  safeArea: { flex: 1, backgroundColor: c.screenGround },
   // Direction B (canvas B-Luong): a white pill segmented control; the chosen part filled teal with white text, the others ink.
   tabs: { flexDirection: 'row', gap: 4, marginHorizontal: theme.spacing.md, marginBottom: theme.spacing.sm, padding: 4, borderRadius: theme.radius.pill, backgroundColor: c.surface, ...theme.shadows.card },
   tab: { flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: theme.spacing.xs, borderRadius: theme.radius.pill, paddingHorizontal: 6 },

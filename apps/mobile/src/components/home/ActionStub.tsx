@@ -13,6 +13,7 @@ const R = KIEU_A ? 32 : KIEU_B ? 28 : 20, BITE = 9, PAD = KIEU_A ? 14 : 12, GAP 
 const FILL = KIEU_A ? fresh.dock : fresh.teal;
 /** What the stub's words, marks and buttons are drawn in: white on cobalt or ink; ink and cobalt on kiểu B's glass. */
 export const stubInk = KIEU_B ? fresh.ink : fresh.onTeal;
+export const stubInkMuted = KIEU_B ? fresh.inkMuted : KIEU_A ? fresh.onDockMuted : fresh.onTealMuted;
 export const stubMark = KIEU_B ? fresh.teal : fresh.glow;
 export const stubMain: ButtonVariant = KIEU_B ? 'primary' : 'inverse';
 export const stubMainIcon = KIEU_B ? fresh.onTeal : fresh.teal;

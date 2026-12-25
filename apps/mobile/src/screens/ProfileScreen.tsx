@@ -397,8 +397,8 @@ export default function ProfileScreen({ navigation }: any) {
 const c = theme.colors;
 const st = StyleSheet.create({
   // App v2: the page ground behind the status bar too (the large title sits on it); room at the bottom for the floating tab bar.
-  container: { flex: 1, backgroundColor: c.canvas },
-  scroll: { flex: 1, backgroundColor: c.canvas },
+  container: { flex: 1, backgroundColor: c.screenGround },
+  scroll: { flex: 1, backgroundColor: c.screenGround },
   scrollContent: { paddingHorizontal: theme.spacing.md, paddingBottom: TAB_BAR_HEIGHT + theme.spacing.xl, gap: theme.spacing.s3 },
   header: { marginHorizontal: -theme.spacing.md },
   block: { marginBottom: 0 },
