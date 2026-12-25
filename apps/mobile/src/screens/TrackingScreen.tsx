@@ -64,6 +64,8 @@ import {
   startSyncInterval,
   stopSyncInterval,
   getIsSyncing,
+  sendCheckinNow,
+  isCheckinSending,
 } from "../services/SyncService";
 import { insertCheckin, getTodayCheckins, getUnsyncedCheckins } from "../services/CheckinQueue";
 import {
@@ -175,7 +177,7 @@ export default function TrackingScreen({ navigation, route }: any) {
   const [uploadingStep, setUploadingStep] = useState<string>("");
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [showSuccess, setShowSuccess] = useState(false);
-  const [successSynced, setSuccessSynced] = useState(false);
+  const [successSending, setSuccessSending] = useState(false);
   const [checkinType, setCheckinType] = useState<"REGULAR" | "OVERTIME">(
     "REGULAR",
   );
@@ -1362,7 +1364,8 @@ export default function TrackingScreen({ navigation, route }: any) {
     try {
       const photo = await cameraRef.current.takePictureAsync({ quality: 0.5 });
       if (photo && photo.uri) {
-        shrunkPhotoRef.current = { from: photo.uri, task: shrinkCheckinPhoto(photo) };
+        const tShrink = Date.now();
+        shrunkPhotoRef.current = { from: photo.uri, task: shrinkCheckinPhoto(photo).then(uri => { void appendDiagnosticLog(`[CHECKIN_TIME] shrink=${Date.now() - tShrink}ms`); return uri; }) };
         LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
         setCapturedImageUri(photo.uri);
         setIsCheckingIn(false);
@@ -1412,6 +1415,7 @@ export default function TrackingScreen({ navigation, route }: any) {
 
     try {
       let persistentUri = "";
+      let photoMs = 0, gpsMs = 0; // B244c: step times for the app log
       if (capturedImageUri) {
         setUploadingStep("Lưu trữ ảnh...");
         const tImg = Date.now();
@@ -1436,6 +1440,7 @@ export default function TrackingScreen({ navigation, route }: any) {
             persistentUri = source;
           }
         }
+        photoMs = Date.now() - tImg;
       }
 
       let loc: { latitude: number; longitude: number; accuracy: number } | null = null;
@@ -1490,6 +1495,7 @@ export default function TrackingScreen({ navigation, route }: any) {
             }
           }
         }
+        gpsMs = Date.now() - tGps;
 
         // Nếu không lấy được GPS và người dùng chưa xác nhận tiếp tục không GPS
         if (!loc && !allowNoGps) {
@@ -1525,74 +1531,24 @@ export default function TrackingScreen({ navigation, route }: any) {
 
       const eventId = uuid.v4() as string;
       const deviceTime = new Date().toISOString();
-      let isSynced = 0;
-
-      const netState = await NetInfo.fetch();
-
-      if (netState.isConnected && API_URL) {
-        setUploadingStep("Đang tải dữ liệu...");
-        const tUpload = Date.now();
-        try {
-          const formData = new FormData();
-          formData.append("eventId", eventId);
-          formData.append("userId", user.id);
-          if (loc && !locationUnavailable) {
-            formData.append("latitude", String(loc.latitude));
-            formData.append("longitude", String(loc.longitude));
-            if (loc.accuracy) formData.append("accuracy", String(loc.accuracy));
-          }
-          formData.append("deviceTime", deviceTime);
-          formData.append("type", effectiveType);
-          if (persistentUri) {
-            formData.append("photo", {
-              uri: persistentUri,
-              name: "photo.jpg",
-              type: "image/jpeg",
-            } as any);
-          }
-
-          const token = await getAuthToken();
-          await axios.post(`${API_URL}/api/v1/checkins`, formData, {
-            headers: {
-              ...(token ? { Authorization: `Bearer ${token}` } : {}),
-              "Content-Type": "multipart/form-data",
-            },
-            timeout: 60000,
-          });
-          isSynced = 1;
-          if (__DEV__) console.log(`[PERF][${Date.now()}] Checkin upload took ${Date.now() - tUpload}ms`);
-        } catch (apiErr: any) {
-          const httpStatus = apiErr.response?.status ?? "network";
-          console.warn(`[Checkin] POST /checkins failed: status=${httpStatus}`);
-          if (apiErr.response) {
-            const errMsg = apiErr.response?.data?.error ?? 'Lỗi không xác định từ máy chủ';
-            Alert.alert(
-              'Lỗi máy chủ',
-              `Gửi dữ liệu thất bại (Mã lỗi: ${httpStatus}).\nChi tiết: ${errMsg}\n\nẢnh chụp vẫn được giữ lại để bạn có thể bấm "TẢI LÊN" thử lại.`
-            );
-            setIsUploading(false);
-            setUploadingStep("");
-            return;
-          }
-          // Network error or timeout: fall back to offline queue with isSynced = 0
-          console.log("[Checkin] Lỗi mạng, chuyển sang lưu hàng đợi ngoại tuyến");
-          isSynced = 0;
-        }
-      }
 
       setUploadingStep("Lưu cơ sở dữ liệu...");
-      await insertCheckin(
+      const tSave = Date.now();
+      const netState = await NetInfo.fetch();
+      // B244c: queue first, as offline mode does, and show "Đã check-in" now; the photo goes up in the background.
+      const row = {
         eventId,
-        user.id,
-        loc ? loc.latitude : null,
-        loc ? loc.longitude : null,
-        loc ? loc.accuracy : null,
+        latitude: loc ? loc.latitude : null,
+        longitude: loc ? loc.longitude : null,
+        accuracy: loc ? loc.accuracy : null,
         deviceTime,
-        persistentUri,
-        isSynced,
-        effectiveType,
-        locationUnavailable ? 1 : 0,
-      );
+        imageUri: persistentUri,
+        type: effectiveType,
+        locationUnavailable: locationUnavailable ? 1 : 0,
+      };
+      await insertCheckin(eventId, user.id, row.latitude, row.longitude, row.accuracy, deviceTime, persistentUri, 0, effectiveType, row.locationUnavailable);
+      // Started right after the insert with no await in between, so the sync pass already skips this row.
+      const sending = netState.isConnected && API_URL ? sendCheckinNow(user.id, row) : null;
 
       // --- Update Marker (chỉ cập nhật khi có tọa độ thực sự) ---
       if (effectiveType !== "OVERTIME" && loc && !locationUnavailable) {
@@ -1615,10 +1571,15 @@ export default function TrackingScreen({ navigation, route }: any) {
       }
 
       await loadCheckins();
-      setSuccessSynced(isSynced === 1);
+      setSuccessSending(!!sending);
       setShowSuccess(true);
       hapticFeedback.success();
+      void appendDiagnosticLog(`[CHECKIN_TIME] photo=${photoMs}ms gps=${gpsMs}ms save=${Date.now() - tSave}ms shown=${Date.now() - tCheckinStart}ms`);
       if (__DEV__) console.log(`[PERF][${Date.now()}] Total confirmAndUploadCheckin took ${Date.now() - tCheckinStart}ms`);
+      // A refusal (outside the shift, bad photo...) used to block this screen; it now comes back a few seconds later.
+      sending?.then(refused => {
+        if (refused) Alert.alert("Máy chủ không nhận check-in", `Chi tiết: ${refused}\n\nẢnh vẫn lưu trên máy. Báo quản lý nếu cần check-in lại.`);
+      }).catch(() => {}).finally(() => { void loadCheckins(); });
       setTimeout(() => {
         LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
         setShowSuccess(false);
@@ -1660,6 +1621,20 @@ export default function TrackingScreen({ navigation, route }: any) {
       if (timer) clearTimeout(timer);
     };
   }, [isCheckingIn, cameraReady]);
+
+  // B244: every hook stays above the camera/preview early returns below. A hook under them ran on some renders only and
+  // React threw "Rendered fewer hooks than expected" the moment "Check-in ảnh" opened the camera (blank app).
+  const checkinBlocked = (shiftStatus === "ACTIVE" && policy !== "ALLOWED") || devPaused;
+  // "Check-in ảnh" ở Hôm nay: mở camera một lần cho mỗi yêu cầu (hết hạn sau 60 giây). Khi bị chặn (ngoài giờ GPS,
+  // GPS tạm dừng) chỉ mở màn này, nơi checkinWhy giải thích lý do.
+  useEffect(() => {
+    const requested = Number(route?.params?.openCheckin);
+    if (!requested || !user || checkinRequestRef.current === requested) return;
+    if (shiftStatus !== "ACTIVE" && shiftStatus !== "OVERTIME") return;
+    checkinRequestRef.current = requested;
+    navigation.setParams?.({ openCheckin: undefined });
+    if (Date.now() - requested < 60000 && !checkinBlocked && !capturedImageUri && !isCheckingIn) void handleCapturePhoto("REGULAR");
+  }, [route?.params?.openCheckin, user?.id, shiftStatus, checkinBlocked]);
 
   if (isCheckingIn) {
     return (
@@ -1709,15 +1684,11 @@ export default function TrackingScreen({ navigation, route }: any) {
       >
         {showSuccess ? (
           <SafeAreaView style={styles.successContainer}>
-            <View style={[styles.successCircle, { backgroundColor: successSynced ? c.successTint : c.warningTint }]}>
-              <CheckCircle2 color={successSynced ? c.successText : c.warningText} size={64} />
+            <View style={[styles.successCircle, { backgroundColor: successSending ? c.successTint : c.warningTint }]}>
+              <CheckCircle2 color={successSending ? c.successText : c.warningText} size={64} />
             </View>
-            <Text style={styles.successText} accessibilityRole="alert">
-              {successSynced
-                ? "Đã Check-in"
-                : "Đã lưu trên máy, chưa gửi lên máy chủ"}
-            </Text>
-            <Text style={[styles.sub, { textAlign: "center" }]}>{successSynced ? "Ảnh và vị trí đã gửi lên máy chủ." : "Sẽ tự gửi khi có mạng. Xem trạng thái ở Nhật ký hoạt động."}</Text>
+            <Text style={styles.successText} accessibilityRole="alert">Đã check-in</Text>
+            <Text style={[styles.sub, { textAlign: "center" }]}>{successSending ? "Ảnh đang gửi lên máy chủ. Xem trạng thái ở Nhật ký hoạt động." : "Máy chưa có mạng. Ảnh sẽ tự gửi khi có mạng."}</Text>
           </SafeAreaView>
         ) : (
           <View style={styles.cameraRoot}>
@@ -1772,21 +1743,10 @@ export default function TrackingScreen({ navigation, route }: any) {
     : `Ngoài giờ GPS (${SHIFT_HOURS.gps})`;
   const banner = shiftStatus === "ON_BREAK" ? (policy === "LUNCH_BREAK" ? `NGHỈ TRƯA ${SHIFT_HOURS.lunch.replace("–", " - ")} (GPS TẠM DỪNG)` : "ĐANG TẠM RỜI CA (GPS TẠM DỪNG)")
     : shiftStatus === "OVERTIME" ? `ĐANG TĂNG CA · GPS THEO DÕI ĐẾN ${SHIFT_HOURS.overtimeEnd}` : null;
-  const checkinBlocked = (shiftStatus === "ACTIVE" && policy !== "ALLOWED") || devPaused;
   const checkinWhy = devPaused ? "GPS đang tạm dừng. Bật lại GPS trong Phòng kỹ thuật trước khi check-in."
     : shiftStatus === "ACTIVE" && policy !== "ALLOWED" ? "Check-in chỉ mở trong giờ GPS."
     : !isOnline ? "Ngoại tuyến: ảnh và vị trí lưu trên máy, tự gửi khi có mạng." : "";
 
-  // "Check-in ảnh" ở Hôm nay: mở camera một lần cho mỗi yêu cầu (hết hạn sau 60 giây). Khi bị chặn (ngoài giờ GPS,
-  // GPS tạm dừng) chỉ mở màn này, nơi checkinWhy giải thích lý do.
-  useEffect(() => {
-    const requested = Number(route?.params?.openCheckin);
-    if (!requested || !user || checkinRequestRef.current === requested) return;
-    if (shiftStatus !== "ACTIVE" && shiftStatus !== "OVERTIME") return;
-    checkinRequestRef.current = requested;
-    navigation.setParams?.({ openCheckin: undefined });
-    if (Date.now() - requested < 60000 && !checkinBlocked && !capturedImageUri && !isCheckingIn) void handleCapturePhoto("REGULAR");
-  }, [route?.params?.openCheckin, user?.id, shiftStatus, checkinBlocked]);
   const resumeOpen = trackingWindowOpen(Date.now(), overtimeMs);
   const showOvertimeStart = shiftStatus === "ACTIVE" && overtimeRegistrationOpen(Date.now());
   const openHistory = () => { hapticFeedback.touch(); navigation.navigate("CheckinHistory", { from: "shift" }); };
@@ -1887,7 +1847,9 @@ export default function TrackingScreen({ navigation, route }: any) {
                   <Card padding="xs">
                     {todayCheckins.map((item: any) => {
                       const timeStr = new Date(item.deviceTime).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
-                      const [label, tone]: [string, ChipTone] = item.synced === 1 ? ["Đã đồng bộ máy chủ", "ok"] : item.synced === -1 ? ["Lỗi mạng", "danger"] : ["Đang tải lên...", "info"];
+                      // -1 is only set when the server refused the check-in (400/403/413/422), never for a network error.
+                      const [label, tone]: [string, ChipTone] = item.synced === 1 ? ["Đã đồng bộ máy chủ", "ok"] : item.synced === -1 ? ["Máy chủ không nhận", "danger"]
+                        : isCheckinSending(item.eventId) ? ["Đang tải lên...", "info"] : ["Chưa gửi, sẽ tự gửi lại", "warn"];
                       const position = item.locationUnavailable === 1 || item.latitude == null || (item.latitude === 0 && item.longitude === 0)
                         ? (item.type === "OVERTIME" ? "Tăng ca (Không vị trí)" : "Vị trí không xác định")
                         : `${Number(item.latitude).toFixed(5)}, ${Number(item.longitude).toFixed(5)}`;

@@ -12,7 +12,7 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://tracking-ih70.onrender.com",
+        "EXPO_PUBLIC_API_URL": "https://tracking-sg.onrender.com",
         "EXPO_PUBLIC_GOOGLE_MAPS_API_KEY": "AIzaSyANVMdnkPqFSG8pnjQvT0b8NYHne4_nfg4",
         "EXPO_PUBLIC_FIREBASE_API_KEY": "AIzaSyCtMAnvYhc8oXR317e9YAg8r1EmN2WfwSM",
         "EXPO_PUBLIC_FIREBASE_PROJECT_ID": "fieldpulse-bao-long",
@@ -28,7 +28,7 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://tracking-ih70.onrender.com",
+        "EXPO_PUBLIC_API_URL": "https://tracking-sg.onrender.com",
         "EXPO_PUBLIC_GOOGLE_MAPS_API_KEY": "AIzaSyANVMdnkPqFSG8pnjQvT0b8NYHne4_nfg4",
         "EXPO_PUBLIC_FIREBASE_API_KEY": "AIzaSyCtMAnvYhc8oXR317e9YAg8r1EmN2WfwSM",
         "EXPO_PUBLIC_FIREBASE_PROJECT_ID": "fieldpulse-bao-long",
@@ -43,7 +43,7 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://tracking-ih70.onrender.com",
+        "EXPO_PUBLIC_API_URL": "https://tracking-sg.onrender.com",
         "EXPO_PUBLIC_GOOGLE_MAPS_API_KEY": "AIzaSyANVMdnkPqFSG8pnjQvT0b8NYHne4_nfg4",
         "EXPO_PUBLIC_FIREBASE_API_KEY": "AIzaSyCtMAnvYhc8oXR317e9YAg8r1EmN2WfwSM",
         "EXPO_PUBLIC_FIREBASE_PROJECT_ID": "fieldpulse-bao-long",
