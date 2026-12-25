@@ -1,7 +1,7 @@
 /**
  * Kế toán, giao diện mới (07/11/2026): the owner asked for one clear menu — "nhìn vào là biết cái tab này là cái gì".
- * Seven colour-coded tabs, each with a one-line "what this is for"; the old pages live one level down inside their tab.
- * The accountant sees the first five; "Tiền công ty" and "Thiết lập" are the SUPER_ADMIN's (balances, account setup).
+ * Colour-coded tabs, each with a one-line "what this is for"; the old pages live one level down inside their tab.
+ * The accountant sees the first six (B242: "Dòng tiền" first); "Tiền công ty" and "Thiết lập" are the SUPER_ADMIN's (balances, account setup).
  * Pure data and rules only (no React), so the menu per role can be tested without a browser. Page URLs do not change; since
  * 11/11/2026 the job screen open on /accounting is named in the address (`?muc=thu-chi`), so F5 and the browser's Back keep it.
  */
@@ -9,7 +9,7 @@
 export type AccountingModuleSection = "overview" | "cash" | "advances" | "debts" | "payroll";
 export type AccountingSection =
   | AccountingModuleSection
-  | "feed" | "money" | "worklist" | "cashbook" | "cashflow" | "entries" | "bank" | "reports" | "settings" | "guide" | "data" | "contracts" | "transparency" | "rounds" | "sepay";
+  | "feed" | "money" | "worklist" | "cashbook" | "cashflow" | "entries" | "bank" | "reports" | "settings" | "guide" | "data" | "contracts" | "transparency" | "rounds" | "sepay" | "flow";
 export const MODULE_SECTIONS: AccountingModuleSection[] = ["overview", "cash", "advances", "debts", "payroll"];
 export const isModuleSection = (s: string): s is AccountingModuleSection => (MODULE_SECTIONS as string[]).includes(s);
 
@@ -25,7 +25,7 @@ export function moduleFromSearch(search: string): AccountingModuleSection {
   return MODULE_SECTIONS.find((m) => MODULE_SLUG[m] !== "" && MODULE_SLUG[m] === asked) ?? "overview";
 }
 
-export type AccountingTabId = "today" | "feed" | "cash" | "owed" | "papers" | "money" | "settings";
+export type AccountingTabId = "flow" | "today" | "feed" | "cash" | "owed" | "papers" | "money" | "settings";
 export type AccountingTab = {
   id: AccountingTabId;
   label: string;
@@ -42,6 +42,8 @@ export type AccountingTab = {
 };
 
 export const ACCOUNTING_TABS: AccountingTab[] = [
+  // B242 (owner 25/12/2026): accounting is now first of all the money flow; its colour is the calm system's own (--calm-navy)
+  { id: "flow", label: "Dòng tiền", href: "/accounting/dong-tien", hint: "Tiền vào, tiền ra mỗi ngày", color: "#0F766E", tint: "#DAF3EE" },
   { id: "today", label: "Hôm nay", href: "/accounting", hint: "Việc cần làm hôm nay", color: "#185FA5", tint: "#E6F1FB", module: "overview" },
   { id: "feed", label: "Biến động ACB", href: "/accounting/feed", hint: "Tiền ra vào tài khoản, tự về", color: "#0F6E56", tint: "#E1F5EE" },
   { id: "cash", label: "Thu chi", href: "/accounting", hint: "Sổ thu chi · ghi tay khoản tiền mặt", color: "#854F0B", tint: "#FAEEDA", module: "cash" },
@@ -51,13 +53,14 @@ export const ACCOUNTING_TABS: AccountingTab[] = [
   { id: "settings", label: "Thiết lập", href: "/accounting/accounts", hint: "Tài khoản, người giữ, nối tự động", color: "#5F5E5A", tint: "#F1EFE8", ownerOnly: true },
 ];
 
-/** The tabs a role sees: the SUPER_ADMIN all seven, everyone else (the accountant) the first five. */
+/** The tabs a role sees: the SUPER_ADMIN all eight, everyone else (the accountant) the first six. */
 export const tabsFor = (owner: boolean) => ACCOUNTING_TABS.filter((t) => owner || !t.ownerOnly);
 export const tabById = (id: AccountingTabId) => ACCOUNTING_TABS.find((t) => t.id === id)!;
 
 export type AreaPage = { id: AccountingSection; label: string; href: string; ownerOnly?: boolean; accountantOnly?: boolean };
 /** The pages inside each tab (a row of sub-tabs, shown when a tab holds two or more pages). Nothing from the old menu is removed. */
 export const TAB_PAGES: Record<AccountingTabId, AreaPage[]> = {
+  flow: [],
   today: [],
   feed: [
     { id: "feed", label: "Biến động", href: "/accounting/feed" },
@@ -97,6 +100,7 @@ export const pagesFor = (tab: AccountingTabId, owner: boolean) =>
   TAB_PAGES[tab].filter((p) => (owner ? !p.accountantOnly : !p.ownerOnly));
 
 const TAB_OF: Record<AccountingSection, AccountingTabId> = {
+  flow: "flow",
   overview: "today",
   feed: "feed",
   cash: "cash", entries: "cash",

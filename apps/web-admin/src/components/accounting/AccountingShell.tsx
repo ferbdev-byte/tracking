@@ -11,6 +11,7 @@ import {
   NotebookPen,
   PlayCircle,
   Settings,
+  Wallet,
 } from "@/icons";
 import { Chip } from "../calm/Chip";
 import { StateBlock } from "../calm/StateBlock";
@@ -43,6 +44,7 @@ export const isAccountingOwner = (role: string | null | undefined) => role === "
 
 /** One icon per tab (the colours and words live in accountingTabs.ts). */
 const TAB_ICON: Record<AccountingTabId, React.ElementType> = {
+  flow: Wallet,
   today: ListTodo,
   feed: ArrowLeftRight,
   cash: NotebookPen,
