@@ -60,7 +60,8 @@ export default function SlideToStart({ label, onComplete, onActivate, disabled =
   return <View onLayout={e => setWidth(e.nativeEvent.layout.width)} {...pan.panHandlers}
     style={[s.track, disabled && s.trackOff]} accessible accessibilityRole="button" accessibilityLabel={accessibilityLabel} accessibilityHint={accessibilityHint}
     accessibilityState={{ disabled }} aria-disabled={disabled} accessibilityActions={[{ name: 'activate' }]} onAccessibilityAction={() => { if (!disabled) (onActivate ?? onComplete)(); }}>
-    <Animated.Text style={[s.label, disabled && (cobalt ? s.labelOffCobalt : s.labelOff), { opacity: idle.interpolate({ inputRange: [0, 1], outputRange: [1, 0.55] }) }]} numberOfLines={1}>{label}</Animated.Text>
+    {/* the words breathe no fainter than 4.5:1 on their ground: 0.55 on ink (5.1:1), 0.8 on cobalt (4.6:1; 0.55 there is 3:1) */}
+    <Animated.Text style={[s.label, disabled && (cobalt ? s.labelOffCobalt : s.labelOff), { opacity: idle.interpolate({ inputRange: [0, 1], outputRange: [1, cobalt ? 0.8 : 0.55] }) }]} numberOfLines={1}>{label}</Animated.Text>
     <Animated.View style={[s.knob, disabled && (cobalt ? s.knobOffCobalt : s.knobOff), { transform: [{ translateX: x }] }]}>
       <ArrowRight size={24} color={disabled ? (cobalt ? fresh.onTealMuted : fresh.onDockMuted) : fresh.ink} strokeWidth={2.6} />
     </Animated.View>

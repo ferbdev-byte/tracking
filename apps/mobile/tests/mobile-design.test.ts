@@ -70,6 +70,13 @@ pairs.push([brand.onCoral, brand.coral], [brand.onCoral, brand.coralHover], [bra
 // Đề xuất B240: the cobalt action stub — the slide's label on its glass track (blended), the outlined button's white words;
 // the lime live line is a shape, so 3:1.
 pairs.push([fresh.onDock, blend('rgba(255, 253, 248, 0.12)', fresh.teal)], [hero.ink, fresh.teal]);
+// ...and at its faintest breath (SlideToStart's idle opacity floor on cobalt and on ink) the label still meets 4.5:1.
+const slideSource = fs.readFileSync(path.join(__dirname, '../src/components/home/SlideToStart.tsx'), 'utf8');
+const [floorCobalt, floorInk] = slideSource.match(/outputRange: \[1, cobalt \? ([\d.]+) : ([\d.]+)\]/)!.slice(1).map(Number);
+for (const [floor, ground] of [[floorCobalt, fresh.teal], [floorInk, fresh.dock]] as const) {
+  const track = blend('rgba(255, 253, 248, 0.12)', ground);
+  pairs.push([blend(`rgba(255, 253, 248, ${floor})`, track), track]);
+}
 assert.ok(ratio(fresh.glow, fresh.teal) >= 3, 'the lime live line reads on the cobalt stub');
 for (const [text, background] of pairs) assert.ok(ratio(text, background) >= 4.5, `${text} on ${background} must meet normal text contrast (${ratio(text, background).toFixed(2)})`);
 assert.ok(ratio(calm.borderControl, calm.surface) >= 3, 'control border is 3:1 on surface');
