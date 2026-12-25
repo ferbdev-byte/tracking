@@ -266,7 +266,7 @@ export default function BankWorklist() {
             {work.recordsMissingOnBank.items.length > 0 && <ul className="acct-rows text-sm">{work.recordsMissingOnBank.items.map((m) => <li key={m.id}><strong className="acct-strong">{m.title}</strong> · {m.party} · <span className={`acct-num ${m.direction === "IN" ? "acct-ok" : "acct-danger-text"}`}>{m.direction === "IN" ? "+" : "−"}{money(m.amount)}</span> · {day(m.date)}</li>)}</ul>}
             {work.recordsMissingOnBank.count === 0 && <EmptyRow text="Không có." />}
           </Group>
-          <Group id={`${uid}-g7`} title={`Quy tắc tự phân loại (${rules.length})`} hint={scrap ? "Giao dịch mới khớp quy tắc được tự phân loại khi nhập sao kê. Quy tắc chỉ phân loại: không tạo hồ sơ, không ghép, không bao giờ là khoản riêng." : "Đã ngừng: quy tắc cũ không còn tự phân loại giao dịch mới. Chỉ xem lại."}>
+          <Group id={`${uid}-g7`} title={`Quy tắc tự phân loại (${rules.length})`} hint={scrap ? "Giao dịch mới khớp quy tắc được tự phân loại khi nhập sao kê. Quy tắc chỉ phân loại: không tạo hồ sơ, không ghép, không bao giờ là khoản riêng." : "Đã ngừng. Quy tắc cũ chỉ còn để xem, không tự phân loại giao dịch mới."}>
             {rules.length === 0 && <EmptyRow text={scrap ? "Chưa có quy tắc. Khi phân loại một giao dịch, tích “Lưu thành quy tắc” để lần sau hệ thống tự làm." : "Chưa có quy tắc."} />}
             {rules.length > 0 && (
               <ul className="acct-rows text-sm">

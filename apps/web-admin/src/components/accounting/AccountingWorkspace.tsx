@@ -928,7 +928,7 @@ export default function AccountingWorkspace() {
           <p className="acct-eyebrow">Kế toán › {currentModule.label}</p>
           <h1 className="acct-title">{currentModule.label}</h1>
           <p className="acct-lead">{currentModule.description}</p>
-          {lookupOnly && <p className="acct-info" role="status">Phần công nợ đã ngừng. Đây là chế độ tra cứu: chỉ xem lại, không ghi thêm.</p>}
+          {lookupOnly && <p className="acct-info" role="status">Phần công nợ đã ngừng. Chỉ xem lại được khoản cũ, không ghi thêm.</p>}
         </div>
         {(
           <div className="acct-actions" style={{ alignItems: "flex-end" }}>

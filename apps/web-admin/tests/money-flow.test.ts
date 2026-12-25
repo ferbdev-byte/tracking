@@ -95,7 +95,7 @@ test("money held: each bank balance with its date (owner only), the cash book, a
     { accountId: "a2", name: "VCB …1111", amount: null, date: null, time: null, personalHolder: false },
   ] } }));
   assert.deepEqual(owner.map((r) => [r.label, r.value]), [["ACB kế toán …4321", "1.545.678 đ"], ["VCB …1111", null], ["Tiền mặt", "950.000 đ"]]);
-  assert.equal(owner[0].note, "Số dư ngân hàng báo ngày 25/12/2026 lúc 12:00. Tài khoản đứng tên người nên có thể gồm cả tiền riêng của chủ tài khoản.");
+  assert.equal(owner[0].note, "Số dư ngân hàng báo ngày 25/12/2026 lúc 12:00. Tài khoản đứng tên cá nhân nên có thể gồm cả tiền riêng của chủ tài khoản.");
   assert.equal(owner[1].note, "Ngân hàng chưa gửi số dư cho tài khoản này.");
   assert.equal(owner[2].note, "Theo sổ tiền mặt, tính từ ngày 25/11/2026.");
   const accountant = balanceRows(flow({ balance: { bankVisible: false, bank: [], cash: { amount: "-50000", since: null, problem: null } } }));

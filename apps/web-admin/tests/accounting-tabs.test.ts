@@ -126,7 +126,7 @@ test("B242: with the scrap trade off (ACCOUNTING_SCRAP unset) the debts leave th
   assert.ok(shell.includes("const scrap = useScrap() === true;"), "a hidden part shows only once the flag is known to be on");
   const ws = src("components/accounting/AccountingWorkspace.tsx");
   assert.ok(ws.includes('return router.replace("/accounting/dong-tien");') && ws.includes("!hasRequestedEntry()"), "the bare address opens Dòng tiền; a record asked for by another page still opens");
-  assert.ok(ws.includes('const lookupOnly = module === "debts" && scrap !== true;') && ws.includes("Phần công nợ đã ngừng. Đây là chế độ tra cứu: chỉ xem lại, không ghi thêm."));
+  assert.ok(ws.includes('const lookupOnly = module === "debts" && scrap !== true;') && ws.includes("Phần công nợ đã ngừng. Chỉ xem lại được khoản cũ, không ghi thêm."));
   assert.ok(ws.includes("...(scrap && detail.goods?.length ?"), "an old record's goods are not sent back when it is edited");
   const my = src("components/accounting/MyWork.tsx");
   assert.ok(my.includes('{scrap && <button type="button" className="acct-link" onClick={() => setBuying(true)}>Mua hàng (trả ngay hay mua nợ)</button>}'));

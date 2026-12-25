@@ -123,7 +123,7 @@ export function balanceRows(f: Flow) {
     value: b.amount === null ? null : money(b.amount),
     note: b.amount === null
       ? "Ngân hàng chưa gửi số dư cho tài khoản này."
-      : `Số dư ngân hàng báo ngày ${dateLabel(b.date)}${b.time ? ` lúc ${b.time}` : ""}.${b.personalHolder ? " Tài khoản đứng tên người nên có thể gồm cả tiền riêng của chủ tài khoản." : ""}`,
+      : `Số dư ngân hàng báo ngày ${dateLabel(b.date)}${b.time ? ` lúc ${b.time}` : ""}.${b.personalHolder ? " Tài khoản đứng tên cá nhân nên có thể gồm cả tiền riêng của chủ tài khoản." : ""}`,
   }));
   const cash = f.balance.cash;
   rows.push({

@@ -170,7 +170,7 @@ export default function MoneyFlow() {
                 </div>
               ))}
             </dl>
-            {!data.balance.bankVisible && <p className="acct-caption" style={{ margin: 0 }}>Số dư tài khoản ngân hàng: chỉ chủ công ty xem.</p>}
+            {!data.balance.bankVisible && <p className="acct-caption" style={{ margin: 0 }}>Chỉ chủ công ty xem được số dư tài khoản ngân hàng.</p>}
             {data.balance.bankVisible && data.accounts === 0 && (
               <p className="acct-caption" style={{ margin: 0 }}>Chưa có tài khoản ngân hàng nào tính vào sổ công ty. <Link href="/accounting/accounts" className="acct-link">Mở Thiết lập</Link></p>
             )}
