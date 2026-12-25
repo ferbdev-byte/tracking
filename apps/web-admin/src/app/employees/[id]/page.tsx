@@ -10,6 +10,10 @@ import { ChevronLeft, ChevronRight, Calendar as CalendarIcon, Map as MapIcon, Ed
 import { io, Socket } from 'socket.io-client';
 import styles from './RouteWorkspace.module.css';
 import { normalizeRoute, splitRoute, routeTimeLabel } from '../../../lib/routeTimeline';
+import type { LivePoint } from '../../../lib/liveMotion';
+import type { LiveStatus } from '../../../components/map/LiveDotLayer';
+import { dayMetrics } from '../../../lib/liveMetrics';
+import { LivePersonDayCard, PersonDayCard } from '../../../components/map/TeamMetricsPanel';
 import { LocationDataTable } from '../../../components/LocationDataTable';
 import { StateBlock } from '../../../components/calm/StateBlock';
 import { CalmDialog } from '../../../components/calm/dashboard/CalmDialog';
@@ -70,9 +74,17 @@ export default function EmployeeDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [focusedPoint, setFocusedPoint] = useState<{lat: number, lng: number, time?: number} | null>(null);
   const [fitRouteRequest, setFitRouteRequest] = useState(0);
+  // B239: points arriving now for this person (today only); the map glides its live dot between them.
+  const [livePoints, setLivePoints] = useState<LivePoint[]>([]);
+  // When the newest live point arrived here, with its own time: the day card counts silence from it, as the dot does.
+  const [liveArrival, setLiveArrival] = useState<{ t: number; wall: number } | null>(null);
+  const [liveDotStatus, setLiveDotStatus] = useState<LiveStatus | null>(null);
 
   // Map engine feature flag: URL param > localStorage > NEXT_PUBLIC_MAP_ENGINE > default leaflet
   const [mapEngine, setMapEngine] = useState<'leaflet' | 'maplibre'>('leaflet');
+  // B239: the live dot is drawn on MapLibre only, so a live position shows that map unless the viewer picked Leaflet on this visit.
+  const [leafletPicked, setLeafletPicked] = useState(false);
+  const shownEngine = livePoints.length > 0 && !leafletPicked ? 'maplibre' : mapEngine;
 
   useEffect(() => {
     // 1. Query parameter ?map=maplibre | leaflet (always synchronizes to localStorage so ?map=leaflet can reset)
@@ -107,6 +119,7 @@ export default function EmployeeDetailPage() {
 
   const handleSwitchMapEngine = (target: 'leaflet' | 'maplibre') => {
     setMapEngine(target);
+    setLeafletPicked(target === 'leaflet');
     try {
       localStorage.setItem('fp_map_engine', target);
     } catch {}
@@ -289,6 +302,29 @@ export default function EmployeeDetailPage() {
       reconnectionDelayMax: 5000,
     });
 
+    // B239 live view, today only. "watch_employee" tells the server (which checks the right to see this person) that the
+    // page is open, so the phone sends each point at once; it is repeated because the server forgets after 2 minutes.
+    // Asked each time: a page left open past midnight must not take the new day's points into the old day.
+    const isToday = () => date === getTodayDateStringGMT7();
+    const toLive = (point: any): LivePoint => ({ lat: Number(point.latitude), lng: Number(point.longitude), t: Date.parse(point.deviceTime),
+      accuracy: point.accuracy ?? null, speed: point.speed ?? null, heading: point.heading ?? null });
+    const addLive = (points: any[]) => {
+      if (!isToday()) return;
+      const live = points.map(toLive);
+      setLivePoints(previous => [...previous, ...live].slice(-300));
+      // Only a newer point moves the card's clock: each point comes twice, and a catch-up batch is older.
+      const t = Math.max(...live.map(point => point.t)), wall = Date.now();
+      setLiveArrival(previous => (!previous || t > previous.t ? { t, wall } : previous));
+    };
+    const watch = () => { if (isToday() && document.visibilityState === 'visible') newSocket.emit('watch_employee', { userId: employeeId }); };
+    newSocket.on('ready', watch);
+    const watchTimer = setInterval(watch, 20000);
+    setLivePoints([]);
+    setLiveArrival(null);
+    setLiveDotStatus(null);
+
+    newSocket.on('user_location_update', (point: any) => { if (point?.userId === employeeId) addLive([point]); });
+
     newSocket.on('user_locations_batch', (batch: any) => {
       if (batch.userId !== employeeId || !Array.isArray(batch.locations)) return;
       const incoming = batch.locations.filter((point: any) => {
@@ -296,6 +332,7 @@ export default function EmployeeDetailPage() {
         return Number.isFinite(at) && new Date(at + 25200000).toISOString().slice(0, 10) === date;
       });
       if (!incoming.length) return;
+      addLive(incoming);
       setData((previous: any) => {
         if (!previous) return previous;
         const ids = new Set(previous.locations.map((point: any) => Date.parse(point.deviceTime)));
@@ -318,6 +355,7 @@ export default function EmployeeDetailPage() {
     });
 
     return () => {
+      clearInterval(watchTimer);
       newSocket.close();
     };
   }, [employeeId, date]);
@@ -370,6 +408,11 @@ export default function EmployeeDetailPage() {
   const handleDateChange = (daysOffset: number) => selectDate(addDaysToDateString(date, daysOffset));
 
   const today = getTodayDateStringGMT7();
+  // B239 day figures: the day's recorded points plus the live ones, read with the live dot's standing rule.
+  const dayFigures = useMemo(
+    () => dayMetrics([...routePoints.map(([lat, lng, t, speed, accuracy]) => ({ lat, lng, t, speed, accuracy })), ...livePoints]),
+    [routePoints, livePoints],
+  );
   const yesterday = addDaysToDateString(today, -1);
   const knownName = accountDisplayName(employeeInfo);
   const displayName = knownName || (employeeId.substring(0, 8) + '...');
@@ -389,7 +432,7 @@ export default function EmployeeDetailPage() {
     <div className={styles.workspace}>
       {/* Bản đồ (Leaflet / MapLibre giữ nguyên bên trong) */}
       <div className={styles.map}>
-        {mapEngine === 'maplibre' ? (
+        {shownEngine === 'maplibre' ? (
           <MapLibreRoute
             locations={locations || []}
             checkins={checkins || []}
@@ -402,6 +445,8 @@ export default function EmployeeDetailPage() {
             selectedDate={date}
             routeKey={`${employeeId}:${date}`}
             onSwitchToLeaflet={() => handleSwitchMapEngine('leaflet')}
+            livePoints={livePoints}
+            onLiveStatus={setLiveDotStatus}
           />
         ) : (
           <HistoryMap
@@ -494,7 +539,7 @@ export default function EmployeeDetailPage() {
               <button
                 type="button"
                 onClick={() => handleSwitchMapEngine('leaflet')}
-                aria-pressed={mapEngine === 'leaflet'}
+                aria-pressed={shownEngine === 'leaflet'}
                 title="Bản đồ Leaflet tiêu chuẩn"
               >
                 Leaflet
@@ -502,7 +547,7 @@ export default function EmployeeDetailPage() {
               <button
                 type="button"
                 onClick={() => handleSwitchMapEngine('maplibre')}
-                aria-pressed={mapEngine === 'maplibre'}
+                aria-pressed={shownEngine === 'maplibre'}
                 title="Bản đồ MapLibre GL (Thử nghiệm)"
               >
                 MapLibre
@@ -595,6 +640,14 @@ export default function EmployeeDetailPage() {
                   <div className="calm-amt" style={{ fontSize: 16, lineHeight: '24px' }}>{checkins.length}</div>
                 </div>
               </div>
+
+              {/* B239 · day figures from the GPS points; a past day has no "right now" */}
+              {dayFigures.lastT !== null && (
+                date === today
+                  ? <LivePersonDayCard person={{ id: employeeId, name: 'Chỉ số trong ngày', day: dayFigures }} arrival={liveArrival}
+                      status={shownEngine === 'maplibre' && livePoints.length > 0 ? liveDotStatus : null} />
+                  : <PersonDayCard person={{ id: employeeId, name: 'Chỉ số trong ngày', day: dayFigures }} now={dayFigures.lastT} live={false} />
+              )}
 
               {/* DB-313 · NHẬT KÝ HÀNH TRÌNH */}
               <div className="calm-card" style={{ padding: 4 }}>

@@ -830,6 +830,7 @@ export default function DashboardPage() {
                   geofences={geofences}
                   isInitialLoading={isInitialLoading}
                   selectedEmployeeId={selectedEmployee?.id}
+                  onSelectEmployee={handleSelectEmployee}
                   onSwitchToLeaflet={() => handleSwitchMapEngine('leaflet')}
                 />
               ) : (

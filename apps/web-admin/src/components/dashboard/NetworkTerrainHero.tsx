@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useRef, useMemo, useState, useEffect, useCallback } from 'react';
+import Link from 'next/link';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import SceneCanvas from '../three/SceneCanvas';
@@ -894,6 +895,8 @@ export default function NetworkTerrainHero({
           className="calm-db-hero-title truncate"
         />
         <span style={{ flex: 1 }} />
+        {/* B239 · the team map with the day's figures of the people on shift */}
+        <Link href="/employees/vi-tri-ca-doi" className="calm-btn calm-btn--sm">Vị trí cả đội</Link>
         <VisualGuide area="dashboard" />
         {/* DB-031 · nút mở / thu gọn, lưu fp_hero_collapsed, phát resize */}
         <button
