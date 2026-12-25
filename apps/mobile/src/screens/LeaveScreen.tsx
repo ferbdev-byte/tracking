@@ -7,7 +7,7 @@ import AnimatedButton from '../components/AnimatedButton';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
 import { getAuthToken } from '../services/TokenStorage';
-import { theme, TAB_BAR_HEIGHT } from '../theme';
+import { theme, TAB_BAR_HEIGHT, UI_KIEU } from '../theme';
 import DatePickerModal, { formatDay, formatVnTime } from '../components/DatePickerModal';
 import { useFocusEffect } from '@react-navigation/native';
 import { Button, Card, Chip, ChipTone, ScreenHeader, Sheet, StateView, Toast, ToastType, errorStateKind, errorStatus } from '../components/ui';
@@ -695,8 +695,10 @@ const c = theme.colors;
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: c.screenGround },
   inset: { marginHorizontal: theme.spacing.md },
-  fab: { position: 'absolute', right: theme.spacing.md, minHeight: 56, paddingHorizontal: 20, borderRadius: 18, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: theme.brand.coral, ...theme.shadows.elevated },
-  fabText: { ...theme.typography.bodyStrong, fontSize: 17, color: theme.colors.onNavy },
+  // B240b: kiểu A a large 64 px shape, kiểu B a floating pill
+  fab: { position: 'absolute', right: theme.spacing.md, minHeight: UI_KIEU === 'a' ? 64 : 56, paddingHorizontal: UI_KIEU === 'a' ? 24 : 20,
+    borderRadius: UI_KIEU === 'a' ? 24 : UI_KIEU === 'b' ? theme.radius.full : 18, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: theme.brand.coral, ...theme.shadows.elevated },
+  fabText: { ...theme.typography.bodyStrong, fontSize: UI_KIEU === 'a' ? 18 : 17, color: theme.colors.onNavy },
   seg: { flexDirection: 'row', backgroundColor: c.surface, borderWidth: 1, borderColor: c.line, borderRadius: theme.radius.pill, padding: 4 },
   segItem: { flex: 1, minHeight: 44, borderRadius: theme.radius.pill, alignItems: 'center', justifyContent: 'center' },
   segItemOn: { backgroundColor: c.navy },

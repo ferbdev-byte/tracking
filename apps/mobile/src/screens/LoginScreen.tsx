@@ -29,7 +29,7 @@ import LoginBlobs from '../components/login/LoginBlobs';
 import LoginCard, { LoginCardRef, LoginNotice, form } from '../components/login/LoginCard';
 import Button from '../components/ui/Button';
 import ScreenReveal from '../components/ui/ScreenReveal';
-import { theme } from '../theme';
+import { theme, fresh, stateBlocks, UI_KIEU } from '../theme';
 
 const API_URL =
   process.env.EXPO_PUBLIC_API_URL && process.env.EXPO_PUBLIC_API_URL !== 'undefined'
@@ -179,7 +179,7 @@ export default function LoginScreen({ navigation }: { navigation: any }) {
   return (
     <View style={styles.container}>
       {/* Direction B · Bạc hà tươi (Claude Design canvas): the mint ground with three drifting blobs, dark status-bar content. */}
-      <StatusBar style="dark" />
+      <StatusBar style={UI_KIEU === 'a' ? 'light' : 'dark'} />
       <LoginBlobs />
       <ParticleNetwork isSuccess={isSuccess} onSuccessAnimationDone={handleNavigateHome} />
       <SafeAreaView style={styles.safeArea}>
@@ -230,9 +230,10 @@ export default function LoginScreen({ navigation }: { navigation: any }) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: theme.colors.screenGround },
+  // B240b: kiểu A sets Đăng nhập on one cobalt field (white words, the white card), kiểu B on the sky
+  container: { flex: 1, backgroundColor: UI_KIEU === 'a' ? stateBlocks.before.bg : theme.colors.screenGround },
   safeArea: { flex: 1 },
   scrollContent: { flexGrow: 1, paddingHorizontal: theme.spacing.md, paddingTop: theme.spacing.xl, paddingBottom: theme.spacing.xxl },
   links: { flexDirection: 'row', flexWrap: 'wrap', columnGap: theme.spacing.md },
-  footnote: { marginTop: theme.spacing.s3 },
+  footnote: { marginTop: theme.spacing.s3, ...(UI_KIEU === 'a' ? { color: fresh.onTealMuted } : null) },
 });
