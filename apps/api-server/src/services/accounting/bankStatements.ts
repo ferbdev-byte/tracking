@@ -5,6 +5,7 @@ import type { Actor } from "./workflow";
 import { seesPrivateDetail } from "./privacy";
 import { classifyNewLines } from "./bankRules";
 import { isKeptBy, keeperError } from "./keeper";
+import { requireScrap } from "./features";
 
 /**
  * M1: manual bank-statement import per PHYSICAL account (AccountingAccount), preview, classification.
@@ -209,6 +210,7 @@ export async function listImports(db: DB, org: string, accountId?: string) {
 export async function classify(tx: DB, actor: Actor, input: any) {
   const label = input?.classification;
   if (!CLASSIFICATIONS.includes(label)) throw new AccountingError("Loại giao dịch không hợp lệ.", 400);
+  if (label === "PURCHASE") requireScrap(actor.role); // B242: "Mua hàng" (scrap bought) is off with the scrap trade; use "Chi"
   // A personal line leaves the company books entirely: the person must say so explicitly (Đợt 1, T4).
   if (label === "PERSONAL" && input?.confirmPersonal !== true)
     throw new AccountingError("Xác nhận khoản này không liên quan công ty và sẽ không tính vào thu chi công ty.", 400, { code: "CONFIRM_PERSONAL" });

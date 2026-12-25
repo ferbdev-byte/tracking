@@ -23,6 +23,7 @@ import { resolveParty } from "./parties";
 import { bankBalance } from "./cashbook";
 import { salaryAdvancePaid, vnd } from "./salaryAdvanceHook";
 import { goodsOf, parseGoods, requireGoodsTotal, saveGoods } from "./goods";
+import { DEBT_KINDS, requireScrap } from "./features";
 type DB = Pick<Prisma.TransactionClient, "$queryRaw" | "$executeRaw">;
 export interface Actor {
   id: string;
@@ -158,6 +159,8 @@ export async function create(tx: DB, actor: Actor, input: any) {
   const a = fields({ ...input, party: who.party });
   // What was sold or bought (owner 09/11/2026): goods lines whose sum must be the record's amount.
   const goods = parseGoods(a.kind, input.goods);
+  // B242: with the scrap trade off, no new debt (phải thu / phải trả) and no goods lines
+  if (DEBT_KINDS.includes(a.kind) || goods?.length) requireScrap(actor.role);
   requireGoodsTotal(goods, a.amount);
   const count =
     await tx.$executeRaw`INSERT INTO "AccountingEntry" ("id","organizationId","createdBy","kind","title","party","partyId","category","workplace","amount","date","dueDate","note","missingDocumentReason","payrollSlipId") VALUES (${id},${actor.organizationId},${actor.id},${a.kind},${a.title},${a.party},${who.partyId},${a.category},${a.workplace},${a.amount},${a.date}::date,${a.dueDate}::date,${a.note},${a.missingDocumentReason},${source?.id || null}) ON CONFLICT DO NOTHING`;
@@ -199,6 +202,7 @@ export async function edit(tx: DB, actor: Actor, id: string, input: any) {
   // Goods lines are replaced only when sent; otherwise the lines already on the record must still add up to the amount.
   const goods = parseGoods(e.kind, input.goods);
   const before = await goodsOf(tx, actor.organizationId, id);
+  if (goods !== undefined && (goods.length || before.length)) requireScrap(actor.role); // B242: the old goods lines stay as they are
   requireGoodsTotal(goods ?? (before.length ? parseGoods(e.kind, before) : undefined), a.amount);
   if (goods !== undefined) await saveGoods(tx, actor.organizationId, id, goods);
   await tx.$executeRaw`UPDATE "AccountingEntry" SET "title"=${a.title},"party"=${a.party},"partyId"=${who.partyId},"category"=${a.category},"workplace"=${a.workplace},"amount"=${a.amount},"date"=${a.date}::date,"dueDate"=${a.dueDate}::date,"note"=${a.note},"missingDocumentReason"=${a.missingDocumentReason},"status"='DRAFT',"version"="version"+1,"updatedAt"=NOW() WHERE "id"=${id} AND "organizationId"=${actor.organizationId}`;

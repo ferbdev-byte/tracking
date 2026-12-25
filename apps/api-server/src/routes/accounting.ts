@@ -46,6 +46,8 @@ import { ZipWriter } from "../services/accounting/zip";
 import * as transparency from "../services/accounting/transparency";
 import { hasSalaryAdvances } from "../services/accounting/salaryAdvanceHook";
 import { deliverPushNotification } from "../services/notification";
+import * as moneyFlow from "../services/accounting/flow";
+import { DEBT_KINDS, requireScrap, scrapOn } from "../services/accounting/features";
 export function requireAccounting(
   req: AuthorizedRequest,
   res: Response,
@@ -78,6 +80,21 @@ router.use((_req, res, next) => {
   res.setHeader("Cache-Control", "no-store");
   next();
 });
+/**
+ * B242: with the scrap trade off (services/accounting/features.ts) its routes and the old debts are closed here, before the bank
+ * gate, so nobody but the owner learns more than "Phần này đã ngừng" (404); the owner may still look (GET) but not write (403).
+ * A refusal is answered the way safe() answers a business error.
+ */
+const scrapGate = (check: (req: AuthorizedRequest) => unknown) => (req: AuthorizedRequest, res: Response, next: NextFunction) => {
+  if (scrapOn()) return next();
+  Promise.resolve().then(() => check(req)).then(() => next(), (error) => safe(() => Promise.reject(error))(req, res));
+};
+router.use(["/goods", "/bank/rules"], scrapGate((req) => requireScrap(req.authUser?.role, req.method === "GET")));
+router.use("/entries/:id", scrapGate(async (req) => {
+  if (!/^[0-9a-f-]{36}$/i.test(req.params.id)) return; // "/entries/duplicate-check", not a record
+  const [e] = await prisma.$queryRaw<any[]>`SELECT "kind" FROM "AccountingEntry" WHERE "id"=${req.params.id} AND "organizationId"=${req.authUser!.organizationId}`;
+  if (e && DEBT_KINDS.includes(e.kind)) requireScrap(req.authUser?.role, req.method === "GET");
+}));
 /**
  * Owner decision 06/11/2026: importing, labelling and matching statements, bank rules, the old ACB cash book (balances) and
  * account setup are SUPER_ADMIN-only. The accountant may only READ the company's statement lines (GET /bank, below).
@@ -174,17 +191,18 @@ const withTotals = (e: any) => ({
 });
 const overview = (
   org: string,
+  hideDebts = false, // B242: with the scrap trade off, the old debts (phải thu / phải trả) leave the lists and counts
 ) => Prisma.sql`SELECT e.*,u."fullName" AS "creatorName",COALESCE(p.paid,0) AS paid,COALESCE(p.returned,0) AS returned,COALESCE(s.expensed,0) AS expensed,
   (SELECT COUNT(*)::int FROM "AccountingDocument" d WHERE d."entryId"=e."id" AND d."organizationId"=e."organizationId") AS documents,
   (SELECT COUNT(*)::int FROM "AccountingAdjustment" a WHERE a."entryId"=e."id" AND a."organizationId"=e."organizationId" AND a."status"='SUBMITTED') AS "pendingAdjustments",
   (SELECT COUNT(*)::int FROM "AccountingBankTransaction" bt JOIN "AccountingMovement" bm ON bm."id"=bt."movementId" AND bm."organizationId"=bt."organizationId" WHERE bm."entryId"=e."id" AND bt."organizationId"=e."organizationId") AS "bankMatched"
   FROM "AccountingEntry" e JOIN "User" u ON u."id"=e."createdBy"
   LEFT JOIN (SELECT m."entryId",m."organizationId",SUM(CASE WHEN m."kind"='PAYMENT' THEN m."amount" WHEN m."kind"='REVERSAL' AND o."kind"='PAYMENT' THEN -m."amount" ELSE 0 END) AS paid,SUM(CASE WHEN m."kind"='ADVANCE_RETURN' THEN m."amount" WHEN m."kind"='REVERSAL' AND o."kind"='ADVANCE_RETURN' THEN -m."amount" ELSE 0 END) AS returned FROM "AccountingMovement" m LEFT JOIN "AccountingMovement" o ON o."id"=m."originalMovementId" AND o."organizationId"=m."organizationId" WHERE m."organizationId"=${org} GROUP BY m."entryId",m."organizationId") p ON p."entryId"=e."id" AND p."organizationId"=e."organizationId"
-  LEFT JOIN (SELECT "entryId","organizationId",SUM("amount") AS expensed FROM "AccountingSettlement" WHERE "organizationId"=${org} AND "kind"='EXPENSE' AND "status"='RECORDED' GROUP BY "entryId","organizationId") s ON s."entryId"=e."id" AND s."organizationId"=e."organizationId" WHERE e."organizationId"=${org}`;
+  LEFT JOIN (SELECT "entryId","organizationId",SUM("amount") AS expensed FROM "AccountingSettlement" WHERE "organizationId"=${org} AND "kind"='EXPENSE' AND "status"='RECORDED' GROUP BY "entryId","organizationId") s ON s."entryId"=e."id" AND s."organizationId"=e."organizationId" WHERE e."organizationId"=${org}${hideDebts ? Prisma.sql` AND e."kind" NOT IN ('RECEIVABLE','PAYABLE')` : Prisma.empty}`;
 router.get(
   "/context",
   safe(async (req, res) =>
-    res.json({ id: actor(req).id, role: actor(req).role, selfApproval: false, spendLimit: (await spendLimit(prisma, actor(req).organizationId)).toString() }),
+    res.json({ id: actor(req).id, role: actor(req).role, selfApproval: false, spendLimit: (await spendLimit(prisma, actor(req).organizationId)).toString(), scrap: scrapOn() }),
   ),
 );
 // B116 GĐ1: the spending limit above which a record needs the owner's approval. Everyone in accounting reads it; only the owner sets it.
@@ -198,6 +216,9 @@ router.get(
     const m = month(req.query.month),
       module = String(req.query.module || "overview"),
       filter = String(req.query.filter || "ALL");
+    // B242: with the scrap trade off, the old debts are the owner's to look up only
+    const hideDebts = !scrapOn() && !isAccountingOwner(actor(req).role);
+    if (module === "debts") requireScrap(actor(req).role, true);
     const page = Number(req.query.page || 0);
     if (!Number.isInteger(page) || page < 0 || page > 10000)
       throw new AccountingError("Trang không hợp lệ.", 400);
@@ -232,7 +253,7 @@ router.get(
     const found = Prisma.sql`(${files.fold(Prisma.sql`"title"`)} LIKE ${like} OR ${files.fold(Prisma.sql`"party"`)} LIKE ${like} OR ${files.fold(Prisma.sql`"workplace"`)} LIKE ${like}
       OR EXISTS (SELECT 1 FROM "AccountingMovement" sm WHERE sm."entryId"=rows."id" AND sm."organizationId"=rows."organizationId" AND ${files.fold(Prisma.sql`sm."reference"`)} LIKE ${like})${amount === null ? Prisma.empty : Prisma.sql` OR "amount"=${amount}`})`;
     const data = await prisma.$queryRaw<any[]>(
-      Prisma.sql`WITH rows AS (${overview(actor(req).organizationId)}) SELECT * FROM rows WHERE (${modules[module]}) AND (${filters[filter]}) AND ${found} ORDER BY "updatedAt" DESC,"id" LIMIT 51 OFFSET ${page * 50}`,
+      Prisma.sql`WITH rows AS (${overview(actor(req).organizationId, hideDebts)}) SELECT * FROM rows WHERE (${modules[module]}) AND (${filters[filter]}) AND ${found} ORDER BY "updatedAt" DESC,"id" LIMIT 51 OFFSET ${page * 50}`,
     );
     return res.json(
       serialize({
@@ -254,7 +275,7 @@ router.get(
       any[]
     >`SELECT CASE WHEN m."kind"='REVERSAL' THEN o."direction" ELSE m."direction" END AS "direction",m."method",COALESCE(SUM(CASE WHEN m."kind"='REVERSAL' THEN -m."amount" ELSE m."amount" END),0)::text AS amount FROM "AccountingMovement" m LEFT JOIN "AccountingMovement" o ON o."id"=m."originalMovementId" AND o."organizationId"=m."organizationId" WHERE m."organizationId"=${org} AND m."date">=(${m}||'-01')::date AND m."date"<((${m}||'-01')::date+INTERVAL '1 month') AND NOT EXISTS (SELECT 1 FROM "AccountingEntry" te WHERE te."id"=m."entryId" AND te."organizationId"=m."organizationId" AND te."kind" IN ('TRANSFER_OUT','TRANSFER_IN')) GROUP BY CASE WHEN m."kind"='REVERSAL' THEN o."direction" ELSE m."direction" END,m."method"`,
     prisma.$queryRaw<any[]>(
-      Prisma.sql`WITH rows AS (${overview(org)}) SELECT COUNT(*) FILTER (WHERE "status"='SUBMITTED')::int AS review,COALESCE(SUM("pendingAdjustments"),0)::int AS adjustments,COUNT(*) FILTER (WHERE "status"='APPROVED' AND "amount">paid)::int AS payment,COALESCE(SUM(paid-returned-expensed) FILTER (WHERE "kind"='ADVANCE' AND "status"='APPROVED'),0)::text AS "advanceBalance",COUNT(*) FILTER (WHERE "status"='APPROVED' AND "kind" IN ('RECEIVABLE','PAYABLE') AND "amount">paid AND "dueDate"<(NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date)::int AS overdue,COALESCE(SUM("amount"-paid) FILTER (WHERE "status"='APPROVED' AND "kind"='RECEIVABLE'),0)::text AS receivable,COALESCE(SUM("amount"-paid) FILTER (WHERE "status"='APPROVED' AND "kind"='PAYABLE'),0)::text AS payable FROM rows`,
+      Prisma.sql`WITH rows AS (${overview(org, !scrapOn() && !isAccountingOwner(actor(req).role))}) SELECT COUNT(*) FILTER (WHERE "status"='SUBMITTED')::int AS review,COALESCE(SUM("pendingAdjustments"),0)::int AS adjustments,COUNT(*) FILTER (WHERE "status"='APPROVED' AND "amount">paid)::int AS payment,COALESCE(SUM(paid-returned-expensed) FILTER (WHERE "kind"='ADVANCE' AND "status"='APPROVED'),0)::text AS "advanceBalance",COUNT(*) FILTER (WHERE "status"='APPROVED' AND "kind" IN ('RECEIVABLE','PAYABLE') AND "amount">paid AND "dueDate"<(NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date)::int AS overdue,COALESCE(SUM("amount"-paid) FILTER (WHERE "status"='APPROVED' AND "kind"='RECEIVABLE'),0)::text AS receivable,COALESCE(SUM("amount"-paid) FILTER (WHERE "status"='APPROVED' AND "kind"='PAYABLE'),0)::text AS payable FROM rows`,
     )]);
     return res.json(serialize({ cash, open: open[0] }));
   }),
@@ -298,7 +319,7 @@ async function entryGroup(
   action: string,
 ) {
   const rows = await prisma.$queryRaw<any[]>(
-    Prisma.sql`WITH rows AS (${overview(org)}) SELECT *,COUNT(*) OVER()::int AS "groupTotal" FROM rows WHERE (${cond}) ORDER BY ${order} LIMIT ${TASK_LIMIT}`,
+    Prisma.sql`WITH rows AS (${overview(org, !scrapOn())}) SELECT *,COUNT(*) OVER()::int AS "groupTotal" FROM rows WHERE (${cond}) ORDER BY ${order} LIMIT ${TASK_LIMIT}`,
   );
   return { total: rows.length ? Number(rows[0].groupTotal) : 0, items: rows.map((r) => entryTask(r, action)) };
 }
@@ -1118,4 +1139,7 @@ router.post("/bank/:id/unmatch",safe(async(req,res)=>{const user=actor(req);retu
 // approval of one after the fact.
 router.get("/bank/big-spends",safe(async(req,res)=>{const org=actor(req).organizationId,limit=await spendLimit(prisma,org);const g=await bigSpends(prisma,org,limit,50);return res.json(serialize({limit:limit.toString(),total:g.total,items:g.items.map((r)=>({id:r.id,date:r.date,amount:String(r.amount),description:r.description,account:r.account}))}));}));
 router.post("/bank/:id/spend-ok",safe(async(req,res)=>{await prisma.$transaction(tx=>okBigSpend(tx,actor(req),uuid(req.params.id),req.body));return res.json({ok:true});}));
+// B242 Dòng tiền: money in and out per day (read only) and the hand-picked label of one money-out line.
+router.get("/flow",safe(async(req,res)=>res.json(serialize(await moneyFlow.flow(prisma,actor(req),{day:req.query.day})))));
+router.post("/flow/tag",safe(async(req,res)=>res.json(await prisma.$transaction(tx=>moneyFlow.setTag(tx,actor(req),req.body)))));
 export default router;

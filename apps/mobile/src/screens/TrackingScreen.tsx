@@ -40,7 +40,6 @@ import {
   X,
   UploadCloud,
   RefreshCw,
-  CheckCircle2,
   ShieldCheck,
   MapPin,
   Zap,
@@ -94,6 +93,7 @@ import { isReduceMotionEnabled } from "../theme/motion";
 import AnimatedButton from "../components/AnimatedButton";
 import BatteryOptimizationGuard from "../components/BatteryOptimizationGuard";
 import DiagnosticModal from "../components/DiagnosticModal";
+import LogoMotion from "../components/brand/LogoMotion";
 import { canCollectLocation, confirmAfternoonResume, overtimeRegistrationOpen, overtimeStartOf, readOvertimeStart, saveShiftPlan, SHIFT_HOURS, trackingWindowOpen } from '../services/ShiftPrivacy';
 import { gpsLocallyPaused } from '../services/DeveloperGpsPrivacyState';
 import { CUSTOM_TAB_BAR_HEIGHT } from "../navigation/AppNavigator";
@@ -1701,7 +1701,7 @@ export default function TrackingScreen({ navigation, route }: any) {
         {showSuccess ? (
           <SafeAreaView style={styles.successContainer}>
             <View style={[styles.successCircle, { backgroundColor: successSending ? c.successTint : c.warningTint }]}>
-              <CheckCircle2 color={successSending ? c.successText : c.warningText} size={64} />
+              <LogoMotion size={112} state={successSending ? 'checkIn' : 'offline'} />
             </View>
             <Text style={styles.successText} accessibilityRole="alert">Đã check-in</Text>
             <Text style={[styles.sub, { textAlign: "center" }]}>{successSending ? "Ảnh đang gửi lên máy chủ. Xem trạng thái ở Nhật ký hoạt động." : "Máy chưa có mạng. Ảnh sẽ tự gửi khi có mạng."}</Text>

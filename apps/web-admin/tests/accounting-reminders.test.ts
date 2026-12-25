@@ -13,7 +13,8 @@ const bell = readFileSync(join(__dirname, "../src/components/NotificationCenter.
 const server = readFileSync(join(__dirname, "../../api-server/src/services/accounting/reminders.ts"), "utf8");
 
 test("the bell opens Hôm nay for every accounting reminder, and Biến động ACB for the keeper's one; none leads to the statements", () => {
-  assert.ok(bell.includes("row.type === 'ACCOUNTING_REMINDER' ? (row.resourceId === 'BANK_FEED' ? '/accounting/feed' : '/accounting') : ''"));
+  // B242: bare /accounting opens Dòng tiền when ACCOUNTING_SCRAP is off, so Hôm nay is linked by its own slug
+  assert.ok(bell.includes("row.type === 'ACCOUNTING_REMINDER' ? (row.resourceId === 'BANK_FEED' ? '/accounting/feed' : '/accounting?muc=hom-nay') : ''"));
   assert.ok(!bell.includes("BANK_WAITING"), "no statement reminder any more");
 });
 

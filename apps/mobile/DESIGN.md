@@ -248,6 +248,6 @@ Motion contract (unchanged by the Calm redesign): press scales to 0.96; entrance
 
 Assumptions: phone layouts from 360 px through tablet widths, existing navigation and route inventory, no new native dependency (App v2 adds font files only; expo-font ships with Expo and is in the 1.0.6 APK).
 
-The FieldPulse mark is a flat F monogram cut out of a location pin (assets/fieldpulse-logo.svg and components/FieldPulseLogo.tsx); the Calm prototypes draw it in navy. Launcher PNG assets are unchanged by this redesign.
+The app mark is the BLS HUB dragon (owner approved idea 2 on 25/12/2026): a gold dragon whose body closes into a ring, holding a lime pearl, on ink. components/brand/dragon.ts draws it and runs its motion; components/brand/LogoMotion.tsx shows it on the launch picture, Đăng nhập, Kéo để tải lại and Đã check-in. The launcher and splash PNGs are the approved set, copied as they are.
 
 The private technical room is exposed only with a server grant plus the exact username vongoccuong and role IT. Its manual read-only probes and existing diagnostic views do not control GPS policy.

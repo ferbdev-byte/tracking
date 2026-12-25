@@ -178,6 +178,8 @@ export const PURPOSE_GROUPS = [
   "Cấp tiền cho kế toán",
   "Nhà nước: VAT / bảo hiểm / đấu giá",
 ];
+/** B242: the quick-pick groups; "Kinh doanh / mua hàng" (the scrap trade) only while that trade is on. Typing any group still works. */
+export const purposeGroups = (scrap: boolean) => PURPOSE_GROUPS.filter((g) => scrap || g !== "Kinh doanh / mua hàng");
 export const statuses: Record<string, string> = {
   DRAFT: "Bản nháp",
   SUBMITTED: "Chờ duyệt",
