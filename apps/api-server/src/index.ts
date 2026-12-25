@@ -95,7 +95,7 @@ app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 // 3.2. Global Input Sanitization (Anti-Prototype Pollution & Null Bytes)
-import { sanitizeInput, createUserAwareRateLimiter } from './middleware/apiSecurity';
+import { sanitizeInput, createApiRateLimiter } from './middleware/apiSecurity';
 app.use(sanitizeInput);
 
 // 3.5. Simple Request Logger & In-Memory Metrics
@@ -130,17 +130,19 @@ app.get('/health', async (req, res) => {
   }
 });
 
-// 4. User-Aware API Rate Limiter (Protects office NAT IPs while isolating attackers)
-const apiLimiter = createUserAwareRateLimiter({
-  windowMs: 15 * 60 * 1000,
-  max: parseInt(process.env.RATE_LIMIT_API || '400', 10),
-});
+// 4. User-Aware API Rate Limiter (Protects office NAT IPs while isolating attackers); /location/batch has its own budget (B239)
+const apiLimiter = createApiRateLimiter();
 app.use('/api/v1', apiLimiter);
 
 app.use('/api/v1', routes);
 
 // Khởi chạy các Cron Job tự động hóa
-setupCronJobs();
+// CRON_ENABLED=0 turns cron off on a parallel instance (e.g. during a region move) so jobs never run twice.
+if (process.env.CRON_ENABLED !== '0') {
+  setupCronJobs();
+} else {
+  console.log('[CRON] disabled on this instance (CRON_ENABLED=0)');
+}
 
 export { app, io, httpServer, socketService };
 

@@ -75,6 +75,14 @@ let isSyncLoopRunning = false;
 
 let locationRetryCooldownUntil = 0;
 export const LOCATION_RETRYABLE_COOLDOWN_MS = 30000; // 30s cooldown strictly for location sending on 409
+/**
+ * B239: /location/batch has its own budget on the server, so its 429 pauses only location sending (Retry-After, at most
+ * 60 s, else 15 s). The points stay queued; attendance and check-ins keep syncing.
+ */
+const applyLocationRateLimit = (error: any) => {
+  const seconds = parseInt(error?.response?.headers?.['retry-after'], 10);
+  locationRetryCooldownUntil = Date.now() + (seconds > 0 ? Math.min(seconds * 1000, 60000) : 15000);
+};
 export const getLocationRetryCooldownUntil = () => locationRetryCooldownUntil;
 export const __setLocationRetryCooldownUntilForTest = (time: number) => {
   locationRetryCooldownUntil = time;
@@ -171,6 +179,7 @@ const getAuthHeaders = async (timeoutMs: number = 10000): Promise<{ headers: Rec
 import { stopBackgroundTracking } from './BackgroundTasks';
 import { stopHeartbeatService } from './HeartbeatService';
 import { disconnectSocket } from './SocketClient';
+import { noteLiveViewer, LIVE_SYNC_MIN_INTERVAL_MS } from './LiveViewer';
 
 /**
  * Perform a complete logout, clearing local auth state.
@@ -430,13 +439,13 @@ export const syncLocations = async (userId: string) => {
         }
 
         if (error?.response?.status === 429) {
-          applySyncBackoff(error);
-          logSyncDiag(`[SYNC_ERROR] status=429 message="Rate limited" backoff=${currentBackoffMs}ms`, true);
+          applyLocationRateLimit(error);
+          logSyncDiag(`[SYNC_ERROR] status=429 message="Rate limited" location cooldown=${locationRetryCooldownUntil - Date.now()}ms`, true);
           try {
             await recordDiagnosticSync({
               isSyncing,
               unsyncedCount: locations.length,
-              backoffRemainingMs: Math.max(0, nextAllowedSyncTime - Date.now()),
+              backoffRemainingMs: Math.max(0, locationRetryCooldownUntil - Date.now()),
               result: 'FAILED',
               error: { status: 429, message: 'Rate limited' },
             });
@@ -541,11 +550,11 @@ export const __setLastBackgroundSyncTimeForTest = (t: number) => {
  * - Only sends if there are pending synced = 0 locations
  * - Logs all branches to diagnostic buffer ([SYNC_DIAG], [SYNC_SKIP], [SYNC_ERROR])
  */
-export const syncLocationsOnly = async (userId: string): Promise<void> => {
+export const syncLocationsOnly = async (userId: string, minIntervalMs = BG_SYNC_MIN_INTERVAL_MS): Promise<void> => {
   const now = Date.now();
   const elapsedSinceLast = now - lastBackgroundSyncTime;
-  if (elapsedSinceLast < BG_SYNC_MIN_INTERVAL_MS) {
-    logSyncDiag(`[SYNC_SKIP] background sync throttled (${BG_SYNC_MIN_INTERVAL_MS - elapsedSinceLast}ms remaining)`);
+  if (elapsedSinceLast < minIntervalMs) {
+    logSyncDiag(`[SYNC_SKIP] background sync throttled (${minIntervalMs - elapsedSinceLast}ms remaining)`);
     return;
   }
 
@@ -627,6 +636,7 @@ export const syncLocationsOnly = async (userId: string): Promise<void> => {
       if (response.status === 200 || response.status === 201) {
         resetSyncBackoff();
         locationRetryCooldownUntil = 0;
+        noteLiveViewer(response.data?.liveViewerMs, LIVE_SYNC_MIN_INTERVAL_MS); // B239: an admin has this employee's page open -> next fixes go out at once
         const accepted = Array.isArray(response.data?.acceptedEventIds)
           ? response.data.acceptedEventIds.filter(Boolean)
           : chunk.map((loc: any) => loc.eventId);
@@ -661,13 +671,13 @@ export const syncLocationsOnly = async (userId: string): Promise<void> => {
       }
 
       if (error?.response?.status === 429) {
-        applySyncBackoff(error);
-        logSyncDiag(`[SYNC_ERROR] BG sync status=429 message="Rate limited" backoff=${currentBackoffMs}ms`, true);
+        applyLocationRateLimit(error);
+        logSyncDiag(`[SYNC_ERROR] BG sync status=429 message="Rate limited" location cooldown=${locationRetryCooldownUntil - Date.now()}ms`, true);
         try {
           await recordDiagnosticSync({
             isSyncing: false,
             unsyncedCount: locations.length,
-            backoffRemainingMs: Math.max(0, nextAllowedSyncTime - Date.now()),
+            backoffRemainingMs: Math.max(0, locationRetryCooldownUntil - Date.now()),
             result: 'FAILED',
             error: { status: 429, message: 'Rate limited' },
           });
@@ -765,8 +775,10 @@ export const syncCheckins = async (userId: string) => {
     const authConfig = await getAuthHeaders(10000);
     if (!authConfig) return;
 
-    const checkinsWithPhoto = checkins.filter(c => c.imageUri);
-    const checkinsWithoutPhoto = checkins.filter(c => !c.imageUri);
+    // B244c: filtered after the awaits above, so a check-in the screen has just queued and started sending is skipped.
+    const pending = checkins.filter(c => !checkinsSending.has(c.eventId));
+    const checkinsWithPhoto = pending.filter(c => c.imageUri);
+    const checkinsWithoutPhoto = pending.filter(c => !c.imageUri);
 
     // 1. Process batch without photo
     if (checkinsWithoutPhoto.length > 0) {
@@ -822,77 +834,124 @@ export const syncCheckins = async (userId: string) => {
 
     // 2. Process checkins with photo individually
     for (const chk of checkinsWithPhoto) {
-      try {
-        const formData = new FormData();
-        formData.append('eventId', chk.eventId);
-        formData.append('userId', userId);
-        const isLocUnavailable = chk.locationUnavailable === 1 || chk.latitude == null || (chk.latitude === 0 && chk.longitude === 0);
-        if (!isLocUnavailable) {
-          formData.append('latitude', String(chk.latitude));
-          formData.append('longitude', String(chk.longitude));
-          if (chk.accuracy) formData.append('accuracy', String(chk.accuracy));
-        }
-        formData.append('deviceTime', chk.deviceTime);
-        formData.append('type', chk.type || 'REGULAR');
-
-        // Append photo
-        formData.append('photo', {
-          uri: chk.imageUri,
-          name: chk.imageUri.split('/').pop() || 'photo.jpg',
-          type: 'image/jpeg'
-        } as any);
-
-        const response = await axios.post(
-          `${API_URL}/api/v1/checkins`,
-          formData,
-          {
-            headers: {
-              ...authConfig.headers,
-              'Content-Type': 'multipart/form-data',
-            },
-            timeout: 10000
-          }
-        );
-
-        if (response.status === 200 || response.status === 201) {
-          resetSyncBackoff();
-          await markCheckinsAsSynced([chk.eventId]);
-        }
-      } catch (error: any) {
-        const status = error?.response?.status;
-        if (status === 401) {
-          await handleUnauthorized(error);
-          return;
-        }
-
-        if (status === 429) {
-          applySyncBackoff(error);
-          await incrementCheckinRetries([chk.eventId]);
-          return;
-        }
-
-        // 400, 413, or 403: Permanent failure due to invalid payload, size, or forbidden (e.g. outside shift).
-        // Quarantine (synced = -1) without deleting image to prevent infinite loop
-        if (status === 400 || status === 413 || status === 403 || status === 422) {
-          const msg = error.response?.data?.error || error.response?.data?.message || 'unknown';
-          if (status === 403 && String(msg).includes('shift')) {
-            console.error(`Failed to sync checkin ${chk.eventId} permanently: OUT_OF_SHIFT`);
-            await markCheckinsAsFailed([chk.eventId], 'OUT_OF_SHIFT');
-          } else {
-            console.error(`Failed to sync checkin ${chk.eventId} permanently: ${status}`);
-            await markCheckinsAsFailed([chk.eventId], 'HTTP_' + status);
-          }
-          continue;
-        }
-
-        // 5xx or Network Error -> keep synced = 0, increment retries
-        applySyncBackoff(error);
-        console.error(`Failed to sync checkin ${chk.eventId}, will retry:`, error?.message);
-        await incrementCheckinRetries([chk.eventId]);
-      }
+      if ((await postCheckin(userId, chk, authConfig.headers, 10000)).stop) return;
     }
   } catch (error: any) {
     console.error('Failed to sync checkins:', { status: axios.isAxiosError(error) ? error.response?.status ?? null : null });
+  }
+};
+
+/**
+ * POST one queued check-in (with its photo, if any) to /checkins, then mark it synced, refused for good or due for a
+ * retry. `stop` (401, 429) ends the sync pass; `refused` is the server's message for a permanent refusal.
+ */
+const postCheckin = async (
+  userId: string,
+  chk: any,
+  headers: Record<string, string>,
+  timeout: number,
+  onUploadProgress?: (event: any) => void,
+): Promise<{ status: number | string; stop?: boolean; refused?: string }> => {
+  try {
+    const formData = new FormData();
+    formData.append('eventId', chk.eventId);
+    formData.append('userId', userId);
+    const isLocUnavailable = chk.locationUnavailable === 1 || chk.latitude == null || (chk.latitude === 0 && chk.longitude === 0);
+    if (!isLocUnavailable) {
+      formData.append('latitude', String(chk.latitude));
+      formData.append('longitude', String(chk.longitude));
+      if (chk.accuracy) formData.append('accuracy', String(chk.accuracy));
+    }
+    formData.append('deviceTime', chk.deviceTime);
+    formData.append('type', chk.type || 'REGULAR');
+
+    // Append photo
+    if (chk.imageUri) {
+      formData.append('photo', {
+        uri: chk.imageUri,
+        name: chk.imageUri.split('/').pop() || 'photo.jpg',
+        type: 'image/jpeg'
+      } as any);
+    }
+
+    const response = await axios.post(
+      `${API_URL}/api/v1/checkins`,
+      formData,
+      {
+        headers: {
+          ...headers,
+          'Content-Type': 'multipart/form-data',
+        },
+        timeout,
+        onUploadProgress,
+      }
+    );
+
+    if (response.status === 200 || response.status === 201) {
+      resetSyncBackoff();
+      await markCheckinsAsSynced([chk.eventId]);
+    }
+    return { status: response.status };
+  } catch (error: any) {
+    const status = error?.response?.status;
+    if (status === 401) {
+      await handleUnauthorized(error);
+      return { status, stop: true };
+    }
+
+    if (status === 429) {
+      applySyncBackoff(error);
+      await incrementCheckinRetries([chk.eventId]);
+      return { status, stop: true };
+    }
+
+    // 400, 413, or 403: Permanent failure due to invalid payload, size, or forbidden (e.g. outside shift).
+    // Quarantine (synced = -1) without deleting image to prevent infinite loop
+    if (status === 400 || status === 413 || status === 403 || status === 422) {
+      const msg = error.response?.data?.error || error.response?.data?.message || 'unknown';
+      if (status === 403 && String(msg).includes('shift')) {
+        console.error(`Failed to sync checkin ${chk.eventId} permanently: OUT_OF_SHIFT`);
+        await markCheckinsAsFailed([chk.eventId], 'OUT_OF_SHIFT');
+      } else {
+        console.error(`Failed to sync checkin ${chk.eventId} permanently: ${status}`);
+        await markCheckinsAsFailed([chk.eventId], 'HTTP_' + status);
+      }
+      return { status, refused: String(msg) };
+    }
+
+    // 5xx or Network Error -> keep synced = 0, increment retries
+    applySyncBackoff(error);
+    console.error(`Failed to sync checkin ${chk.eventId}, will retry:`, error?.message);
+    await incrementCheckinRetries([chk.eventId]);
+    return { status: status ?? 'network' };
+  }
+};
+
+// B244c: check-ins the Ca làm screen is sending right now; the sync pass skips them so one photo is not uploaded twice.
+const checkinsSending = new Set<string>();
+export const isCheckinSending = (eventId: string) => checkinsSending.has(eventId);
+
+/**
+ * B244c: the Ca làm screen queues a check-in, shows "Đã check-in" at once, then sends it here with the 60 s it used to
+ * wait in front of the user. Returns the server's message if it refuses the check-in for good; any other failure leaves
+ * it queued for the sync pass. Logs how long the upload and the server's answer took.
+ */
+export const sendCheckinNow = async (userId: string, chk: any): Promise<string | null> => {
+  checkinsSending.add(chk.eventId);
+  const startedAt = Date.now();
+  let uploadedAt = 0, kb = 0;
+  try {
+    const auth = await getAuthHeaders();
+    if (!auth) return null;
+    // axios reports upload progress about 3 times a second, so the upload end can be read up to ~0.3 s late.
+    const done = await postCheckin(userId, chk, auth.headers, 60000, event => {
+      if (!uploadedAt && event?.total && event.loaded >= event.total) { uploadedAt = Date.now(); kb = Math.round(event.total / 1024); }
+    });
+    const answeredAt = Date.now();
+    logSyncDiag(`[CHECKIN_SEND] ${uploadedAt ? `upload=${uploadedAt - startedAt}ms server=${answeredAt - uploadedAt}ms kb=${kb}` : `total=${answeredAt - startedAt}ms`} status=${done.status}`);
+    return done.refused ?? null;
+  } finally {
+    checkinsSending.delete(chk.eventId);
   }
 };
 

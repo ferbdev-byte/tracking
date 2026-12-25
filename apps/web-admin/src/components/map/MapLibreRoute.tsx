@@ -26,6 +26,9 @@ import { normalizeRoute, splitRoute } from '../../lib/routeTimeline';
 import RouteReplayControl from '../RouteReplayControl';
 import { Camera, AlertTriangle, RefreshCw } from '@/icons';
 import OfficeMarker from './OfficeMarker';
+import LiveDotLayer, { LiveStatus } from './LiveDotLayer';
+import { liveStatusText, showRecordedLine } from '@/lib/liveMotion';
+import type { LivePoint } from '@/lib/liveMotion';
 
 export interface LocationRecord {
   id?: string;
@@ -61,7 +64,14 @@ export interface MapLibreRouteProps {
   geofences?: any[];
   className?: string;
   onSwitchToLeaflet?: () => void;
+  /** B239: points arriving right now for the person on this page. The dot glides between them; leave empty for a past day. */
+  livePoints?: LivePoint[];
+  /** Demo page only: show "lost signal" sooner than the real 60 s. */
+  liveLostMs?: number;
+  /** What the live dot says (moving, standing, lost), for figures outside the map that must say the same. */
+  onLiveStatus?: (status: LiveStatus) => void;
 }
+
 
 const EMPTY_GEOFENCES: any[] = [];
 const EMPTY_ROUTE_POINTS: [number, number, number, number | null, number | null][] = [];
@@ -126,10 +136,12 @@ function MapViewController({
   bounds,
   focusedPoint,
   fitTrigger,
+  live,
 }: {
   bounds: [[number, number], [number, number]] | null;
   focusedPoint: { lat: number; lng: number } | null;
   fitTrigger?: number;
+  live?: boolean; // B239: the camera is with the live dot, so the first automatic fit to the day's route is skipped
 }) {
   const { map, isLoaded } = useMap();
   const fitted = useRef<number | null>(null);
@@ -148,7 +160,7 @@ function MapViewController({
 
   useEffect(() => {
     if (!isLoaded || !map || !bounds || fitted.current === fitTrigger) return;
-    if (fitted.current === null && focusedPoint) { fitted.current = fitTrigger ?? 0; return; }
+    if (fitted.current === null && (focusedPoint || live)) { fitted.current = fitTrigger ?? 0; return; }
     fitted.current = fitTrigger ?? 0;
 
     const reduced = isReducedMotion();
@@ -174,7 +186,7 @@ function MapViewController({
         duration: reduced ? 0 : 800,
       }
     );
-  }, [bounds, fitTrigger, isLoaded, map]);
+  }, [bounds, fitTrigger, isLoaded, map, live]);
 
   return null;
 }
@@ -373,7 +385,21 @@ export default function MapLibreRoute({
   geofences = EMPTY_GEOFENCES,
   className = '',
   onSwitchToLeaflet,
+  livePoints,
+  liveLostMs,
+  onLiveStatus,
 }: MapLibreRouteProps) {
+  const isLive = !!livePoints && livePoints.length > 0;
+  const [liveStatus, setLiveStatus] = useState<LiveStatus | null>(null);
+  const reportLiveStatus = useCallback((status: LiveStatus) => { setLiveStatus(status); onLiveStatus?.(status); }, [onLiveStatus]);
+  const [followLive, setFollowLive] = useState(true);
+  const stopFollowing = useCallback(() => setFollowLive(false), []);
+  // Live view shows only the dot. Using the review dock or picking a timeline point turns on the review of the day's
+  // recorded line and lets go of the dot; "Về trực tiếp" hides the line and follows the dot again.
+  const [reviewing, setReviewing] = useState(false);
+  const review = useCallback(() => { setReviewing(true); setFollowLive(false); }, []);
+  const recordedLine = showRecordedLine(isLive, reviewing);
+  useEffect(() => { if (focusedPoint) review(); }, [focusedPoint, review]);
   const appTheme = useAppTheme();
   const [isWebGLAvailable, setIsWebGLAvailable] = useState<boolean>(true);
 
@@ -579,23 +605,26 @@ export default function MapLibreRoute({
           bounds={routeBounds}
           focusedPoint={focusedPoint}
           fitTrigger={onFitRouteRequest + fitTriggerCount}
+          live={isLive}
         />
 
         {/* 1. Read-only Geofences Layer */}
         <GeofencesLayer geofences={geofences} />
 
         {/* Only join consecutive recorded points; never bridge missing GPS intervals. */}
-        {segmentCoordinates.map((segment, index) => segment.length > 1 && <MapRoute key={`segment-${index}`} id={`fieldpulse-segment-${index}`} coordinates={segment} color="#64748b" width={4} opacity={0.45} />)}
-        {hasRoutePoints && passedCoordinates.map((passed, index) => {
+        {recordedLine && segmentCoordinates.map((segment, index) => segment.length > 1 && <MapRoute key={`segment-${index}`} id={`fieldpulse-segment-${index}`} coordinates={segment} color="#64748b" width={4} opacity={0.45} />)}
+        {recordedLine && hasRoutePoints && passedCoordinates.map((passed, index) => {
           return passed.length > 1 ? <MapRoute key={`passed-${index}`} id={`fieldpulse-passed-${index}`} coordinates={passed} color="#2563eb" width={5} opacity={0.95} /> : null;
         })}
-        {currentGpsPoint && !replay.isGap && <MapMarker longitude={currentGpsPoint[1]} latitude={currentGpsPoint[0]}><MarkerContent><div className="h-5 w-5 rounded-full border-[3px] border-white bg-blue-600 shadow-lg" /></MarkerContent><MarkerPopup><p className="text-sm font-semibold">Ghi nhận lúc {currentTimeStr}</p><p className="text-xs">Sai số: {accuracyMeters == null ? 'Chưa có' : `±${accuracyMeters} m`}</p></MarkerPopup></MapMarker>}
+        {recordedLine && currentGpsPoint && !replay.isGap && <MapMarker longitude={currentGpsPoint[1]} latitude={currentGpsPoint[0]}><MarkerContent><div className="h-5 w-5 rounded-full border-[3px] border-white bg-blue-600 shadow-lg" /></MarkerContent><MarkerPopup><p className="text-sm font-semibold">Ghi nhận lúc {currentTimeStr}</p><p className="text-xs">Sai số: {accuracyMeters == null ? 'Chưa có' : `±${accuracyMeters} m`}</p></MarkerPopup></MapMarker>}
+
+        {isLive && <LiveDotLayer points={livePoints!} lostMs={liveLostMs} follow={followLive} onStatus={reportLiveStatus} onUserDrag={stopFollowing} />}
 
         {/* 3. Static Markers Layer (Memoized) */}
         <StaticMarkersLayer
           companyLngLat={companyLngLat}
           startPoint={startPoint}
-          endPoint={endPoint}
+          endPoint={isLive ? null : endPoint}
           checkins={validCheckins}
           latestLocation={latestLocation}
           hasRoutePoints={hasRoutePoints}
@@ -616,11 +645,27 @@ export default function MapLibreRoute({
           <div className="w-2.5 h-2.5 rounded-full bg-blue-500 border border-white" />
           <span>CHECK-IN</span>
         </div>
-        <div className="flex items-center gap-2">
-          <div className="w-4 h-1 bg-blue-600 rounded" />
-          <span>ĐÃ ĐI QUA</span>
-        </div>
+        {recordedLine && (
+          <div className="flex items-center gap-2">
+            <div className="w-4 h-1 bg-blue-600 rounded" />
+            <span>ĐÃ ĐI QUA</span>
+          </div>
+        )}
       </div>
+
+      {isLive && liveStatus && (
+        <div className="absolute top-4 left-1/2 -translate-x-1/2 z-10 flex items-center gap-2 select-none" aria-live="polite">
+          <div className="bg-white/95 dark:bg-slate-900/95 backdrop-blur px-3 py-2 rounded-xl shadow-lg border border-slate-200 dark:border-slate-800 text-sm font-semibold text-slate-800 dark:text-slate-100 flex items-center gap-2">
+            <span className={`w-2.5 h-2.5 rounded-full ${liveStatus.lost ? 'bg-slate-400' : 'bg-blue-600'}`} />
+            {liveStatusText(liveStatus)}
+          </div>
+          {(reviewing || !followLive) && (
+            <button type="button" onClick={() => { if (isPlaying) replay.toggle(); setReviewing(false); setFollowLive(true); }} className="bg-blue-600 hover:bg-blue-700 text-white px-3 py-2 rounded-xl shadow-lg text-sm font-semibold">
+              {reviewing ? 'Về trực tiếp' : 'Bám theo'}
+            </button>
+          )}
+        </div>
+      )}
 
       {/* 4. Floating Route Replay Control Dock (outside Map container to prevent event capturing) */}
       <RouteReplayControl
@@ -630,11 +675,11 @@ export default function MapLibreRoute({
         speed={speed}
         missingInterval={replay.isGap}
         currentTime={replay.time}
-        onTimeChange={replay.seek}
-        onTogglePlay={replay.toggle}
+        onTimeChange={time => { review(); replay.seek(time); }}
+        onTogglePlay={() => { review(); replay.toggle(); }}
         onSpeedChange={replay.setSpeed}
         onReset={replay.reset}
-        onFitRoute={() => setFitTriggerCount((c) => c + 1)}
+        onFitRoute={() => { review(); setFitTriggerCount((c) => c + 1); }}
         loading={routeLoading}
         error={routeError}
         truncated={routeMeta?.truncated}

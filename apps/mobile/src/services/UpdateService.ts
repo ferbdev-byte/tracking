@@ -1,5 +1,11 @@
 import * as Updates from 'expo-updates';
 
+/** Which JS this phone runs: install version and the first 8 characters of the update id; null update = the JS inside
+ * the APK (an embedded launch has an id of its own, which would pass for an update). */
+export function runningUpdate(): { install: string; update: string | null } {
+  return { install: Updates.runtimeVersion || '?', update: !Updates.isEmbeddedLaunch && Updates.updateId ? Updates.updateId.slice(0, 8) : null };
+}
+
 let lastCheckTime = 0;
 const ONE_HOUR = 60 * 60 * 1000;
 let inFlight: Promise<void> | null = null;

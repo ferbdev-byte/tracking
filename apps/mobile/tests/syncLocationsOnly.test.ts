@@ -9,7 +9,9 @@ let startFailStatus = 500;
 
 let shouldReturn409ForBatch = false;
 let batch409AcceptedEventIds: string[] = [];
+let batchLiveViewerMs: number | undefined; // B239: the server's "an admin is watching" answer
 let batchNetworkDown = false; // B192 kb06: no response at all, like a phone with wifi and 4G off
+let batchRateLimited = false; // B239: the server's location budget is used up (429)
 
 // tsx (esbuild) makes a module's exports read-only getters, so the queues below are writable copies served to SyncService by name.
 const writable: Record<string, any> = {};
@@ -96,6 +98,11 @@ Module.prototype.require = function(id: string) {
           return { status: 201, data: { success: true } };
         }
         if (url.includes('/api/v1/location/batch')) {
+          if (batchRateLimited) {
+            const err: any = new Error('Request failed with status code 429');
+            err.response = { status: 429, headers: { 'retry-after': '20' }, data: { error: 'Quá nhiều yêu cầu. Vui lòng thử lại sau.' } };
+            throw err;
+          }
           if (batchNetworkDown) {
             const err: any = new Error('Network Error');
             err.code = 'ERR_NETWORK';
@@ -116,7 +123,7 @@ Module.prototype.require = function(id: string) {
             throw err;
           }
         }
-        return { status: 200, data: { accepted: data.locations?.length, acceptedEventIds: data.locations?.map((l: any) => l.eventId) } };
+        return { status: 200, data: { accepted: data.locations?.length, acceptedEventIds: data.locations?.map((l: any) => l.eventId), liveViewerMs: batchLiveViewerMs } };
       },
       put: async () => ({ status: 200, data: {} }),
       get: async () => ({ status: 200, data: [] }),
@@ -288,6 +295,22 @@ async function runTests() {
     throw new Error('Case 4 failed: evt-2 was not marked as synced');
   }
   console.log('✅ Case 4: Allows sync after 5s throttle expires');
+
+  // Case 4b (B239): nobody watching keeps the 5 s gap; with a viewer the gap is 1 s, and the answer's liveViewerMs turns the mode on
+  const { liveViewerActive, LIVE_SYNC_MIN_INTERVAL_MS, resetLiveViewerForTest } = require('../src/services/LiveViewer');
+  mockLocations = [{ eventId: 'evt-live', userId: 'user1', latitude: 10.78, longitude: 106.70, accuracy: 5, speed: 3, heading: 90, deviceTime: new Date().toISOString(), synced: 0 }];
+  networkCalls = [];
+  __setLastBackgroundSyncTimeForTest(Date.now() - 1500);
+  await syncLocationsOnly('user1');
+  if (networkCalls.length !== 0) throw new Error('Case 4b failed: without a viewer the 5 s gap must still hold');
+  if (liveViewerActive()) throw new Error('Case 4b failed: viewer mode must be off before the server says so');
+  batchLiveViewerMs = 120000;
+  await syncLocationsOnly('user1', LIVE_SYNC_MIN_INTERVAL_MS);
+  if ((networkCalls.length as number) !== 1) throw new Error('Case 4b failed: with a viewer the fix must go out after 1 s');
+  if (networkCalls[0].data.locations[0].speed !== 3 || networkCalls[0].data.locations[0].heading !== 90) throw new Error('Case 4b failed: speed and heading must be sent');
+  if (!liveViewerActive()) throw new Error('Case 4b failed: liveViewerMs in the answer must turn viewer mode on');
+  batchLiveViewerMs = undefined; resetLiveViewerForTest();
+  console.log('✅ Case 4b: viewer mode sends after 1 s and is switched on by the batch answer');
 
   // Case 5: When attendance START is pending (synced=0) and network push fails -> skip locations
   mockLocations = [
@@ -759,6 +782,35 @@ async function runTests() {
     throw new Error(`Case 17 failed: backlog not fully sent oldest first in 5 background calls (sent ${sentCase17.length}/420)`);
   }
   console.log('✅ Case 17: Network outage keeps points pending with no per-point delay; a 420-point backlog drains in 5 background calls');
+
+  // Case 18 (B239): a 429 on /location/batch (its own budget on the server) keeps every point queued, pauses only location
+  // sending for Retry-After, and leaves attendance syncing (no global backoff).
+  mockLocations = [{ eventId: 'loc-rate-limited', userId: 'user1', latitude: 10.78, longitude: 106.70, accuracy: 5, speed: 8, heading: 90, deviceTime: new Date().toISOString(), synced: 0 }];
+  mockAttendances = [];
+  networkCalls = [];
+  __setLocationRetryCooldownUntilForTest(0);
+  __setNextAllowedSyncTimeForTest(0);
+  __setLastBackgroundSyncTimeForTest(0);
+  batchRateLimited = true;
+  await syncLocationsOnly('user1');
+  if (mockLocations[0].synced !== 0) throw new Error('Case 18 failed: a rate-limited point must stay queued (synced=0), not be marked or quarantined');
+  if (getNextAllowedSyncTime() !== 0) throw new Error('Case 18 failed: a location 429 must not set the global backoff that blocks attendance');
+  const pause18 = getLocationRetryCooldownUntil() - Date.now();
+  if (pause18 < 15000 || pause18 > 20000) throw new Error(`Case 18 failed: location sending should pause for Retry-After 20 s (got ${pause18} ms)`);
+  networkCalls = [];
+  __setLastBackgroundSyncTimeForTest(0);
+  await syncLocationsOnly('user1');
+  if (networkCalls.some(c => c.url.includes('/api/v1/location/batch'))) throw new Error('Case 18 failed: no location request during the pause');
+  mockAttendances = [{ eventId: 'att-start-while-rate-limited', userId: 'user1', type: 'START', latitude: 10.78, longitude: 106.70, accuracy: 5, deviceTime: new Date().toISOString(), synced: 0 }];
+  shouldFailStart = false;
+  await syncAll('user1');
+  if (mockAttendances[0].synced !== 1) throw new Error('Case 18 failed: START attendance must still sync while location sending is paused');
+  batchRateLimited = false;
+  __setLocationRetryCooldownUntilForTest(0);
+  __setLastBackgroundSyncTimeForTest(0);
+  await syncLocationsOnly('user1');
+  if (mockLocations[0].synced !== 1) throw new Error('Case 18 failed: after the pause the queued point is sent');
+  console.log('✅ Case 18: location 429 keeps the point queued, pauses only locations for Retry-After, attendance keeps syncing');
 
   console.log('=== ALL syncLocationsOnly TESTS PASSED ===');
 }

@@ -11,7 +11,7 @@ const flush=()=>new Promise(resolve=>setImmediate(resolve));
 (async()=>{
  await flush();assert.equal(states[0].synthetic.latitude,10,'ACTIVE shift appears without a socket event');
  employee={...employee,lastKnownLocation:{...employee.lastKnownLocation,latitude:11,timestamp:'2026-10-26T03:01:00Z'}};
- assert.equal(polls.length,1,'REST uses polling; privacy clock has its own exact-boundary timer');
+ assert.equal(polls.length,2,'one REST poll and the B239 watch_dashboard ask over the socket; privacy clock has its own exact-boundary timer');
  const before=requests.length;await Promise.all([polls[0](),polls[0]()]);await flush();
  assert.equal(requests.length-before,3,'overlapping refresh is deduplicated');
  assert.equal(states[0].synthetic.latitude,11,'background HTTP position appears without reload/socket');

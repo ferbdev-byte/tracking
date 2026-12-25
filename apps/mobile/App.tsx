@@ -7,6 +7,7 @@ import { authEvents } from './src/services/SyncService';
 import { initTaskQueue } from './src/services/TaskQueue';
 import { prefetchUpdate } from './src/services/UpdateService';
 import AppUpdateNotice from './src/components/AppUpdateNotice';
+import ScreenErrorBoundary from './src/components/ScreenErrorBoundary';
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppState, AppStateStatus, View, Text, Alert, StyleSheet } from 'react-native';
@@ -210,13 +211,16 @@ export default function App() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       {bootStatus === 'ready' ? (
         <SafeAreaProvider>
-          <NavigationContainer ref={navigationRef}>
-            {/* Calm (owner 06/11/2026, taste-skill redesign): every signed-in screen opens on a white header like the web,
-                so status-bar content is dark. Login and the terms gate push the same style on top. */}
-            <StatusBar style="dark" />
-            <AppNavigator initialRouteName={initialRoute === 'Login' ? 'Login' : 'MainTabs'} />
-            <AppUpdateNotice />
-          </NavigationContainer>
+          {/* B244b: a render error anywhere below shows the error card, not a blank app. */}
+          <ScreenErrorBoundary name="Ứng dụng">
+            <NavigationContainer ref={navigationRef}>
+              {/* Calm (owner 06/11/2026, taste-skill redesign): every signed-in screen opens on a white header like the web,
+                  so status-bar content is dark. Login and the terms gate push the same style on top. */}
+              <StatusBar style="dark" />
+              <AppNavigator initialRouteName={initialRoute === 'Login' ? 'Login' : 'MainTabs'} />
+              <AppUpdateNotice />
+            </NavigationContainer>
+          </ScreenErrorBoundary>
         </SafeAreaProvider>
       ) : (
         <View style={boot.screen}><StatusBar style="dark" /></View>
