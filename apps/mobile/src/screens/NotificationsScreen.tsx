@@ -24,7 +24,7 @@ export function InboxRow({ n, now, onPress, first }: { n: AppNotification; now: 
   const k = KIND[inboxKind(n.type)];
   const when = inboxWhen(n.timestamp, now);
   return (
-    <TouchableOpacity onPress={onPress} style={[s.item, !first && s.itemLine]} accessibilityRole="button"
+    <TouchableOpacity onPress={onPress} style={[s.item, !first && s.itemLine, !n.isRead && s.itemUnread]} accessibilityRole="button"
       accessibilityLabel={`${n.isRead ? '' : 'Chưa đọc. '}${n.title}. ${n.body}. ${when}`}>
       <View style={[s.ic, { backgroundColor: k.bg }]}><k.Icon size={20} color={k.fg} /></View>
       <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
@@ -116,12 +116,14 @@ const s = StyleSheet.create({
   segTextOn: { color: c.onNavy },
   group: { ...theme.typography.captionBold, color: c.inkMuted },
   item: { flexDirection: 'row', alignItems: 'flex-start', gap: theme.spacing.s3, padding: theme.spacing.s3, minHeight: 64 },
-  itemLine: { borderTopWidth: 1, borderTopColor: c.line },
+  // Đề xuất B240: rows cut from one sheet (3 px paper strip, as ListRow); an unread row sits on the cobalt tint
+  itemLine: { borderTopWidth: 3, borderTopColor: c.canvas },
+  itemUnread: { backgroundColor: c.navyTint },
   ic: { width: 40, height: 40, borderRadius: theme.radius.control, borderWidth: 1, borderColor: c.line, alignItems: 'center', justifyContent: 'center' },
   title: { ...theme.typography.body, color: c.ink },
-  titleUnread: { fontWeight: '600' },
+  titleUnread: { ...theme.typography.bodyStrong },
   body: { ...theme.typography.caption, color: c.ink },
-  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: c.navy, marginTop: 8 },
+  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: c.navy, marginTop: 7 },
   empty: { alignItems: 'center', gap: theme.spacing.sm, padding: theme.spacing.lg, backgroundColor: c.surface, borderRadius: theme.radius.card },
   emptyTitle: { ...theme.typography.sectionTitle, color: c.ink },
 });
