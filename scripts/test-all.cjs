@@ -29,7 +29,8 @@ const TIMEOUT_MS = Number(process.env.TEST_ALL_TIMEOUT_MS || 180000);
 const DEAD_DB = 'postgresql://test-all:unused@127.0.0.1:1/test_all_no_database';
 
 // API_LISTEN_HOST: an API a test starts listens on 127.0.0.1 only, not on the LAN or Tailscale.
-const childEnv = { ...process.env, DATABASE_URL: DEAD_DB, DIRECT_URL: DEAD_DB, API_LISTEN_HOST: '127.0.0.1', CI: process.env.CI || '1' };
+// ACCOUNTING_SCRAP (B242): the older tests check the scrap trade working as before, so it is on unless set; the B242 test checks both.
+const childEnv = { ...process.env, DATABASE_URL: DEAD_DB, DIRECT_URL: DEAD_DB, API_LISTEN_HOST: '127.0.0.1', CI: process.env.CI || '1', ACCOUNTING_SCRAP: process.env.ACCOUNTING_SCRAP ?? '1' };
 
 // Test-only tools that are not in package-lock.json: PGlite (docs/accounting/SPEC.md, "Kiểm thử lặp lại") and
 // lucide-react (mobile tests swap lucide-react-native for it). Give them through ACCOUNTING_TEST_PGLITE / NODE_PATH.
