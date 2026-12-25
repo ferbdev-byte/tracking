@@ -8,6 +8,8 @@ import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { ACCOUNTING_TABS, TAB_PAGES, MODULE_SLUG, moduleHref, moduleFromSearch, tabsFor, pagesFor, tabOf, tabById, type AccountingSection } from "../src/components/accounting/accountingTabs";
 import { PURPOSE_GROUPS, purposeGroups } from "../src/components/accounting/types";
+import { labelsFor } from "../src/components/accounting/worklistLogic";
+import { allowedLabels } from "../src/components/accounting/statementImport";
 
 let passed = 0;
 const test = (name: string, fn: () => void) => { fn(); passed++; console.log(`PASS: ${name}`); };
@@ -132,6 +134,12 @@ test("B242: with the scrap trade off (ACCOUNTING_SCRAP unset) the debts leave th
   assert.ok(src("components/accounting/QuickEntryForm.tsx").includes('{mode !== "advance" && scrap && ('), "no goods by weight in the quick form");
   assert.ok(src("components/accounting/EntryWizard.tsx").includes("const goods = GOODS_KINDS.includes(draft.kind) && scrap ? draft.goods ?? [] : null;"));
   assert.ok(src("components/NotificationCenter.tsx").includes("'ACCOUNTING_REVIEW' ? '/accounting?muc=hom-nay'"), "a review notification still opens Hôm nay");
+  // statements: no "Mua hàng" label to give, no new rule by the words in a transfer; an old line still shows its own label
+  assert.ok(!labelsFor("OUT", false).includes("PURCHASE") && labelsFor("OUT").includes("PURCHASE"));
+  assert.ok(!allowedLabels("OUT", false).includes("PURCHASE") && allowedLabels("OUT").includes("PURCHASE"));
+  const wl = src("components/accounting/BankWorklist.tsx");
+  assert.ok(wl.includes("labelsFor(l.direction, scrap)") && wl.includes('{scrap && <button type="button" className={buttonStyle} disabled={busy} onClick={() => void run(async () => { await call(`/bank/rules/${r.id}/disable`'));
+  assert.ok(src("components/accounting/BankReconciliation.tsx").includes('allowedLabels(dir,scrap||r.classification==="PURCHASE")'));
 });
 
 console.log(`\n${passed} passed (accounting tabs)`);

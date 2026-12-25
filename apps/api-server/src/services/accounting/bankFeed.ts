@@ -98,15 +98,17 @@ export async function feed(db: DB, actor: Actor, opts: { accountId?: string | nu
   const parties = await db.$queryRaw<any[]>`SELECT "id","name" FROM "AccountingParty" WHERE "organizationId"=${org} AND "isActive"=TRUE ORDER BY "name" LIMIT 1000`;
   const byId = new Map(accounts.map((a) => [a.id, a]));
   const out = lines.map((l) => {
-    const state = stateOf(l);
+    // B242: with the scrap trade off a rule's label (words in the transfer text) is not offered: its line waits for a press
+    const byRule = !scrapOn() && stateOf(l) === "MACHINE";
+    const state: FeedState = byRule ? "WAITING" : stateOf(l);
     const a = byId.get(l.accountId);
     // B242: with the scrap trade off, nobody is guessed from the name in the transfer and no rule is offered (chosen by hand)
     const party = state === "DONE" || !scrapOn() ? null : l.rulePartyId ? { id: l.rulePartyId, name: l.rulePartyName } : suggestParty(l.description, parties);
     return {
       ...l, state,
       suggestion: state === "DONE" ? null : {
-        classification: l.classification === "UNCLASSIFIED" ? null : l.classification,
-        category: l.ruleCategory ?? (POSTABLE[l.classification]?.defaultCategory ?? null),
+        classification: l.classification === "UNCLASSIFIED" || byRule ? null : l.classification,
+        category: byRule ? null : l.ruleCategory ?? (POSTABLE[l.classification]?.defaultCategory ?? null),
         party,
         pattern: scrapOn() ? suggestPattern(l.description, [a?.name, a?.bankName, a?.accountLast4, a?.statementKey, a?.holderNote], party?.name) : null,
       },

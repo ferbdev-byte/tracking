@@ -10,7 +10,7 @@ import {useFunder,classLabelFor} from "./funderName";
 import {Drawer} from "../calm/Drawer";
 import {StateBlock} from "../calm/StateBlock";
 import {errorWithFix} from "../guide/errorCatalog";
-import {isAccountingOwner,useClientRole} from "./AccountingShell";
+import {isAccountingOwner,useClientRole,useScrap} from "./AccountingShell";
 import {keptAccountIds} from "./companyMoneyLogic";
 type Row={id:string;accountId?:string|null;account:string;accountName?:string|null;reference:string;referenceSource?:string;date:string;direction:string;amount:string;balanceAfter?:string|null;classification?:string;description:string;movementId:string|null;reversed:boolean;title?:string;classifiedByRuleId?:string|null};
 type Movement={id:string;amount:string;direction:string;reference:string;title:string;party:string};
@@ -26,6 +26,7 @@ export default function BankReconciliation(){
  // Owner decision 06/11/2026: the accountant only READS the company's lines here (the server leaves out personal lines and balances);
  // importing, labelling and matching are the SUPER_ADMIN's. Read-only until the role is known.
  const readOnly=!isAccountingOwner(useClientRole());
+ const scrap=useScrap()===true; // B242: no "Mua hàng" with the scrap trade off (an old line still shows its own label)
  const [me,setMe]=useState("");
  const [month,setMonth]=useState(new Date(Date.now()+25200000).toISOString().slice(0,7)),[rows,setRows]=useState<Row[]>([]),[candidates,setCandidates]=useState<Movement[]>([]),[account,setAccount]=useState(""),[preview,setPreview]=useState<Record<string,string>[]>([]),[error,setError]=useState(""),[busy,setBusy]=useState(false),[message,setMessage]=useState(""),[hasMore,setHasMore]=useState(false),[selected,setSelected]=useState<Row|null>(null),[movement,setMovement]=useState(""),[note,setNote]=useState(""),[confirm,setConfirm]=useState(false);
  const [importOpen,setImportOpen]=useState(false);
@@ -80,7 +81,7 @@ export default function BankReconciliation(){
       <td className="acct-td-num acct-ok">{r.direction==="IN"?money(r.amount):""}</td>
       <td className="acct-td-num">{r.direction==="OUT"?money(r.amount):""}</td>
       {!readOnly&&<td className="acct-td-num">{r.balanceAfter!=null?money(r.balanceAfter):""}</td>}
-      <td>{r.movementId?<span className="acct-caption">Theo hồ sơ thu/chi</span>:readOnly?<span>{labelOf(r.classification||"UNCLASSIFIED")}</span>:<select aria-label={"Phân loại giao dịch "+r.reference} className={inputStyle} value={r.classification||"UNCLASSIFIED"} disabled={busy} onChange={e=>e.target.value==="PERSONAL"?askPersonal([r.id]):void classify([r.id],e.target.value)}>{allowedLabels(dir).map(k=><option key={k} value={k}>{labelOf(k)}</option>)}</select>}{!r.movementId&&r.classifiedByRuleId&&<span className="acct-caption"> Tự phân loại theo quy tắc</span>}</td>
+      <td>{r.movementId?<span className="acct-caption">Theo hồ sơ thu/chi</span>:readOnly?<span>{labelOf(r.classification||"UNCLASSIFIED")}</span>:<select aria-label={"Phân loại giao dịch "+r.reference} className={inputStyle} value={r.classification||"UNCLASSIFIED"} disabled={busy} onChange={e=>e.target.value==="PERSONAL"?askPersonal([r.id]):void classify([r.id],e.target.value)}>{allowedLabels(dir,scrap||r.classification==="PURCHASE").map(k=><option key={k} value={k}>{labelOf(k)}</option>)}</select>}{!r.movementId&&r.classifiedByRuleId&&<span className="acct-caption"> Tự phân loại theo quy tắc</span>}</td>
       <td>{r.reversed?<span className="acct-danger-text">Cần kiểm tra: khoản đã đảo</span>:r.movementId?<span className="acct-ok">Đã khớp · {r.title}</span>:<span className="acct-warn-text">Chưa khớp</span>}</td>
       {(!readOnly||keeper)&&<td>{canWork(r)&&<button type="button" disabled={busy} className="acct-btn acct-btn--sm" aria-label={(r.movementId?"Gỡ khớp giao dịch ":"Đối soát giao dịch ")+r.reference} onClick={()=>{setSelected(r);setMovement("");setConfirm(false);setNote("");setError("");}}>{r.movementId?"Gỡ khớp":"Đối soát"}</button>}</td>}
      </tr>;})}</tbody>

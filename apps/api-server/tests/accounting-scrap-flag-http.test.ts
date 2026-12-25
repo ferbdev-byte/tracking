@@ -241,7 +241,12 @@ async function main() {
     assert.equal((await reminders.reminderCounts(db, org.id)).DEBT_DUE, 0);
     ON();
     assert.equal(await db.$transaction((tx: any) => bankRules.classifyNewLines(tx, actor, K.id, [l])), 1, 'flag on: the same rule applies again');
+    assert.equal((await acc('acct', 'GET', '/bank/feed')).json.lines.find((x: any) => x.id === l)?.state, 'MACHINE', 'flag on: Máy đã nhận as before');
     OFF();
+    // the feed offers nothing the rule decided: the line waits for a press, with no label or group chosen for it
+    const f = (await acc('acct', 'GET', '/bank/feed')).json;
+    const fl = f.lines.find((x: any) => x.id === l);
+    assert.deepEqual([fl?.state, fl?.suggestion?.classification, fl?.suggestion?.category, f.counts.machine], ['WAITING', null, null, 0]);
     // a line an old rule labelled: confirmed with the flag off, the record does not get the rule's person
     const entryId = randomUUID();
     const done = await acc('acct', 'POST', `/bank/${l}/confirm`, { id: entryId });
