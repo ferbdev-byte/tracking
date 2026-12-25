@@ -10,7 +10,7 @@ import {
   ActivityIndicator,
   View,
 } from 'react-native';
-import { theme, motionSpec, UI_KIEU } from '../../theme';
+import { theme, motionSpec, UI_KIEU, slab } from '../../theme';
 import { isReduceMotionEnabled } from '../../theme/motion';
 import { scaled } from '../../theme/textScale';
 import { hapticFeedback } from '../../utils/haptics';
@@ -47,6 +47,7 @@ const FILLED: ButtonVariant[] = ['primary', 'accent'];
 // springing back round (Material 3 Expressive shape morph). Corners cannot run on the native driver, so in A the press runs
 // on the JS driver; the other looks keep the native-driven sink.
 const MORPH = UI_KIEU === 'a';
+const OUTDOOR = UI_KIEU === 'c';
 
 export default function Button({
   onPress,
@@ -121,22 +122,25 @@ const styles = StyleSheet.create({
   disabled: { opacity: 0.45 },
   // Sizes: every size keeps the 44 px touch target; the main action (Vào ca / Ra ca) is 56 px tall.
   size_sm: { minHeight: theme.touchTarget.minHeight, paddingHorizontal: theme.spacing.md, paddingVertical: theme.spacing.xs },
-  size_md: { minHeight: theme.touchTarget.buttonHeight, paddingHorizontal: theme.spacing.xl, paddingVertical: theme.spacing.sm },
-  size_lg: { minHeight: theme.touchTarget.largeButtonHeight, paddingHorizontal: theme.spacing.xl, paddingVertical: theme.spacing.s3 },
+  // B240c kiểu C: taller for gloves and sun (52 / 60)
+  size_md: { minHeight: OUTDOOR ? 52 : theme.touchTarget.buttonHeight, paddingHorizontal: theme.spacing.xl, paddingVertical: theme.spacing.sm },
+  size_lg: { minHeight: OUTDOOR ? 60 : theme.touchTarget.largeButtonHeight, paddingHorizontal: theme.spacing.xl, paddingVertical: theme.spacing.s3 },
   // Variants: one filled navy button (the web's primary), one white secondary with a control border, text-only ghost
-  primary: { backgroundColor: b.coral, borderColor: b.coral, ...theme.shadows.elevated },
-  accent: { backgroundColor: b.coral, borderColor: b.coral, ...theme.shadows.elevated },
-  // Đề xuất B240b: kiểu A a tonal cobalt tint, kiểu B a white lens with the soft shadow (no ink outline in either)
-  secondary: UI_KIEU === 'a' ? { backgroundColor: c.navyTint, borderColor: c.navyTint }
+  primary: { backgroundColor: b.coral, borderColor: b.coral, ...(OUTDOOR ? null : theme.shadows.elevated) },
+  accent: { backgroundColor: b.coral, borderColor: b.coral, ...(OUTDOOR ? null : theme.shadows.elevated) },
+  // Đề xuất B240b: kiểu A a tonal cobalt tint, kiểu B a white lens with the soft shadow (no ink outline in either); B240c
+  // kiểu C a pale forest plate with forest words
+  secondary: UI_KIEU === 'a' || OUTDOOR ? { backgroundColor: c.navyTint, borderColor: c.navyTint }
     : UI_KIEU === 'b' ? { backgroundColor: c.surface, ...theme.shadows.card, borderColor: c.line, borderWidth: 1 }
     : { backgroundColor: c.surface, borderColor: c.ink, borderWidth: 1.5 },
-  outline: { backgroundColor: c.surface, borderColor: c.navy },
-  danger: { backgroundColor: c.surface, borderColor: c.dangerText },
+  outline: { backgroundColor: c.surface, borderColor: c.navy, ...(OUTDOOR ? { borderWidth: 2 } : null) },
+  danger: { backgroundColor: c.surface, borderColor: c.dangerText, ...(OUTDOOR ? { borderWidth: 2 } : null) },
   ghost: { backgroundColor: 'transparent' },
-  inverse: { backgroundColor: c.surface, borderColor: c.surface, ...theme.shadows.float },
-  onDark: { backgroundColor: 'transparent', borderColor: theme.hero.inkMuted },
-  // Text
-  textBase: { fontWeight: '800', textAlign: 'center', letterSpacing: -0.2 },
+  // C: on the forest slab the main action is the gold plate (forest words, 7.5:1)
+  inverse: OUTDOOR ? { backgroundColor: slab.plate, borderColor: slab.plate } : { backgroundColor: c.surface, borderColor: c.surface, ...theme.shadows.float },
+  onDark: { backgroundColor: 'transparent', borderColor: theme.hero.inkMuted, ...(OUTDOOR ? { borderWidth: 1.5 } : null) },
+  // Text (C: '800' is the signage face; button words stay Work Sans bold)
+  textBase: { fontWeight: OUTDOOR ? '700' : '800', textAlign: 'center', letterSpacing: OUTDOOR ? 0 : -0.2 },
   // B116: button words are 16 px at least (18 on the main action) and grow with A+
   textSize_sm: scaled(16, 22),
   textSize_md: scaled(16, 22),

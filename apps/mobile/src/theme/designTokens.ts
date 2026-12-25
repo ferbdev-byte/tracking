@@ -58,8 +58,27 @@ const glassy = {
   amber: '#92400E', amberTint: '#FFF0D6', rose: '#9D174D', roseTint: '#FCE7F3', red: '#B91C1C', badge: '#DC2626',
   blobMint: '#E3F49A', blobSky: '#C9D2FF', blobLilac: '#DDD6FE',
 } as const;
-export const FRESH = { 'hien-tai': paper, a: expressive, b: glassy } as const;
+// Đề xuất B240c (26/12/2026, chưa duyệt): C · Bảng hiệu ngoài trời, a system of its own (apps/mobile/DESIGN-B240c.md), not
+// built on Giấy & Mực: a light mist ground, a deep forest green (the company web's green, darkened) for words, the one action
+// colour, the bottom slab and the tab bar; dragon gold (the y2 logo's body) only ever on forest (1.5:1 on the ground).
+// `teal*` keys hold the forest, `glow` the gold. Words 6:1 and up on every ground; no cobalt, no lime, no glass.
+const outdoor = {
+  ground: '#F1F4EE', ink: '#0D2B20', inkMuted: '#44584D', line: '#CFD9D0', sunken: '#E3EAE2', card: '#FFFFFF', edge: '#6A7D71',
+  teal: '#0E3B2C', tealDeep: '#082A1F', tealTint: '#D9E9DE', tealSoft: '#E8F1EA', ring: '#1F6B45', glow: '#F2C230', glowSoft: 'rgba(242, 194, 48, 0.28)',
+  onTeal: '#FFFFFF', onTealMuted: '#B9CFC2', onTint: '#0E3B2C',
+  glassDark: 'rgba(4, 24, 16, 0.42)', glassLine: 'rgba(185, 207, 194, 0.5)', sun: '#F2C230',
+  dock: '#0E3B2C', onDock: '#FFFFFF', onDockMuted: '#B9CFC2',
+  sky: '#145C7A', skyTint: '#DDEEF4', violet: '#5B3D8F', violetTint: '#EEE8F7',
+  amber: '#6B4E00', amberTint: '#FFF1C2', rose: '#8E1F4E', roseTint: '#FBE6EE', red: '#B3261E', badge: '#D93025',
+  blobMint: '#F7E7A6', blobSky: '#CFE3D5', blobLilac: '#E3EAE2',
+} as const;
+export const FRESH = { 'hien-tai': paper, a: expressive, b: glassy, c: outdoor } as const;
 export const fresh = FRESH[UI_KIEU];
+// C: the slab at the bottom (tab bar and the screen's main action, one forest block with 28 px top corners) and the gold
+// plate the main action is drawn on. `overlap` is how far an action block slides under the tab bar to join it.
+export const slab = { bg: outdoor.teal, on: outdoor.onTeal, onMuted: outdoor.onTealMuted, plate: outdoor.glow, plateDeep: '#D9A514', onPlate: outdoor.teal, radius: 28, overlap: 28 } as const;
+// C: status words and their tints (kiểu C only; the other looks keep the Calm ones). Each also has a sign shape (ui/Chip).
+const outdoorStatus = { successText: '#146637', successTint: '#DDF3E2', warningText: '#6B4E00', warningTint: '#FFF1C2', dangerText: '#B3261E', dangerTint: '#FBE5E2' } as const;
 
 // A: the block at the top of Hôm nay and Ca làm takes the shift's colour — cobalt before, lime in shift, lilac on a break,
 // ink once it ended. `on`/`onMuted`/`accent` are its words and marks (4.5:1, tests/mobile-design.test.ts); `track`, `soft`
@@ -82,6 +101,7 @@ export const glass = { fill: 'rgba(255, 255, 255, 0.62)', sheet: 'rgba(255, 255,
 // The app's colours: the Calm names (every screen reads them) resolved onto the paper palette.
 const app = {
   ...calm,
+  ...(UI_KIEU === 'c' ? outdoorStatus : null),
   canvas: fresh.ground, surface: fresh.card, surfaceSunken: fresh.sunken, line: fresh.line, borderControl: fresh.edge, ink: fresh.ink, inkMuted: fresh.inkMuted, inkSubtle: fresh.inkMuted,
   navy: fresh.teal, navyHover: fresh.tealDeep, navyTint: fresh.tealTint, focus: fresh.tealDeep,
 } as const;
@@ -127,7 +147,11 @@ export const motionSpec = { pressScale: 0.96, pressDuration: 90, revealOffset: 1
 
 // The navy hero band (Hôm nay, Ca làm, Đăng nhập): the web's navy as a flat ground, white type, and light status hues
 // that hold 4.5:1 on it (tests/mobile-design.test.ts). Navy stays the one accent; these exist only on the navy band.
-export const hero = {
+export const hero = UI_KIEU === 'c' ? {
+  // C: the band is the forest of the slab, gold for what is live (tests/mobile-design.test.ts)
+  ground: outdoor.teal, groundDeep: outdoor.tealDeep, ink: '#FFFFFF', inkMuted: outdoor.onTealMuted, line: '#2E5C49', track: '#24503F', chip: '#1C4636',
+  live: outdoor.glow, pause: '#F7E7A6', overtime: '#9FD8B4', idle: '#8FA89A',
+} as const : {
   ground: calm.navy, groundDeep: calm.navyHover, ink: '#FFFFFF', inkMuted: '#C3CCE0', line: '#33497A', track: '#2B4070', chip: '#24396B',
   live: '#6EE7A8', pause: '#FCD34D', overtime: '#9CC3FF', idle: '#93A3C4',
 } as const;
@@ -135,7 +159,15 @@ export const hero = {
 // Figure tiles take the web's accent tints by meaning (owner 06/11/2026, option 3), copied from the web's
 // apps/web-admin/src/components/calm/calm-accent.css. Never orange or peach in the app; red only for real problems.
 // Navy stays the one accent for actions, the current tab and links.
-export const tintPairs = {
+export const tintPairs = UI_KIEU === 'c' ? {
+  // C: river blue, leaf, gold ink, plum, sage, red — one family of earth and water tones beside the forest
+  blue: { fg: outdoor.sky, bg: outdoor.skyTint },
+  green: { fg: outdoorStatus.successText, bg: outdoorStatus.successTint },
+  amber: { fg: outdoor.amber, bg: outdoor.amberTint },
+  violet: { fg: outdoor.violet, bg: outdoor.violetTint },
+  slate: { fg: outdoor.inkMuted, bg: outdoor.sunken },
+  red: { fg: outdoor.red, bg: outdoorStatus.dangerTint },
+} as const : {
   blue: { fg: '#1D4ED8', bg: '#E2EBFF' },
   green: { fg: '#0F6B45', bg: '#DDF5E8' },
   amber: { fg: '#92400E', bg: '#FFF0D6' },

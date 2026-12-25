@@ -23,6 +23,10 @@ const paper = {
 const expressive = { xs: 8, sm: 14, md: 16, lg: 28, xl: 32, xxl: 36, full: 9999, control: 16, card: 28, tile: 24, pill: 9999, sheet: 32 } as const;
 const glassy = { xs: 8, sm: 12, md: 14, lg: 22, xl: 26, xxl: 30, full: 9999, control: 14, card: 24, tile: 20, pill: 9999, sheet: 30 } as const;
 
-export const radius: { readonly [K in keyof typeof paper]: number } = UI_KIEU === 'a' ? expressive : UI_KIEU === 'b' ? glassy : paper;
+// Đề xuất B240c, C · Bảng hiệu ngoài trời: radius follows rank — the slab and sheets 28, cards 22, figure tiles 18, buttons
+// and sign plates 16 (rounded rectangles, not pills), chips truly round.
+const outdoor = { xs: 8, sm: 12, md: 14, lg: 22, xl: 28, xxl: 28, full: 9999, control: 16, card: 22, tile: 18, pill: 16, sheet: 28 } as const;
+
+export const radius: { readonly [K in keyof typeof paper]: number } = UI_KIEU === 'a' ? expressive : UI_KIEU === 'b' ? glassy : UI_KIEU === 'c' ? outdoor : paper;
 
 export type Radius = typeof radius;

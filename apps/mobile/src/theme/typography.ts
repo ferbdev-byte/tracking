@@ -6,12 +6,13 @@
 import { TextStyle, Platform } from 'react-native';
 import { FONT } from './fonts';
 import { scaled } from './textScale';
+import { UI_KIEU } from './uiKieu';
 
 const monoFamily = Platform.OS === 'ios' ? 'Menlo' : 'monospace';
 const tabular: TextStyle['fontVariant'] = ['tabular-nums'];
 const f = (family: string, fontSize: number, lineHeight: number, extra: TextStyle = {}): TextStyle => ({ fontFamily: family, ...scaled(fontSize, lineHeight), letterSpacing: 0, ...extra });
 
-export const typography = {
+const baseType = {
   // roles
   display: f(FONT.heavy, 46, 56, { fontVariant: tabular, letterSpacing: -1.5 }),
   pageTitle: f(FONT.heavy, 32, 40, { letterSpacing: -0.8 }),
@@ -42,5 +43,27 @@ export const typography = {
   captionBold: f(FONT.bold, 14, 20),
   mono: { ...scaled(13, 20), letterSpacing: 0, fontFamily: monoFamily, fontVariant: tabular } as TextStyle,
 } as const;
+
+// Đề xuất B240c, C · Bảng hiệu ngoài trời: Big Shoulders is narrow, so its roles are set bigger for the same width — titles 40,
+// section titles 27, the screen's figure 92 (144 on Hôm nay) — and sit tight; reading text stays Work Sans 16, notes become a
+// regular 15 (Work Sans has no semibold here, a bold 14 everywhere would shout).
+const outdoorType = {
+  display: f(FONT.heavy, 60, 62, { fontVariant: tabular, letterSpacing: -0.5 }),
+  pageTitle: f(FONT.heavy, 40, 44, { letterSpacing: -0.2 }),
+  routeTitle: f(FONT.heavy, 28, 32),
+  sectionTitle: f(FONT.heavy, 27, 31),
+  overline: f(FONT.semibold, 14, 20),
+  figureLg: f(FONT.heavy, 36, 40, { fontVariant: tabular }),
+  figure: f(FONT.heavy, 28, 32, { fontVariant: tabular }),
+  heroFigure: f(FONT.heavy, 92, 96, { fontVariant: tabular, letterSpacing: -1 }),
+  heroFigureSm: f(FONT.heavy, 68, 72, { fontVariant: tabular, letterSpacing: -0.6 }),
+  heroFigureXl: f(FONT.heavy, 144, 146, { fontVariant: tabular, letterSpacing: -2 }),
+  pageTitleXl: f(FONT.heavy, 46, 50, { letterSpacing: -0.3 }),
+  h1: f(FONT.heavy, 30, 34),
+  h2: f(FONT.heavy, 25, 29),
+  caption: f(FONT.regular, 15, 21),
+};
+
+export const typography: typeof baseType = UI_KIEU === 'c' ? { ...baseType, ...outdoorType } : baseType;
 
 export type Typography = typeof typography;

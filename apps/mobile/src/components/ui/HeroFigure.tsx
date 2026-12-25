@@ -1,6 +1,6 @@
 import React from 'react';
 import { StyleProp, StyleSheet, Text, TextStyle } from 'react-native';
-import { theme } from '../../theme';
+import { theme, UI_KIEU } from '../../theme';
 import { isFigureText } from '../../utils/figure';
 
 export interface HeroFigureProps {
@@ -38,5 +38,6 @@ const s = StyleSheet.create({
   lg: { ...t.heroFigure },
   sm: { ...t.heroFigureSm },
   words: { ...t.figureLg },
-  tail: { ...t.figure, letterSpacing: 0 },
+  // B240c kiểu C: the figure runs to 144 px, so its tail (seconds, ₫, km) is the 36 px figure, not the 28
+  tail: { ...(UI_KIEU === 'c' ? t.figureLg : t.figure), letterSpacing: 0 },
 });

@@ -8,8 +8,10 @@ import type { ButtonVariant } from '../ui/Button';
 
 // Đề xuất B240b (theme/uiKieu.ts): kiểu A draws the stub as one big ink block with 32 px corners (no ticket bites), joined to
 // the ink dock under it; kiểu B as a sheet of glass (blur, a dense light veil, a bright rim) with ink words and solid buttons.
-const KIEU_A = UI_KIEU === 'a', KIEU_B = UI_KIEU === 'b';
-const R = KIEU_A ? 32 : KIEU_B ? 28 : 20, BITE = 9, PAD = KIEU_A ? 14 : 12, GAP = 18;
+// Đề xuất B240c kiểu C: the top of the forest slab — 28 px top corners, square below, laid so it runs on under the tab bar
+// (the screen slides it under by `slab.overlap`), so the action and the tabs read as one block in the thumb zone.
+const KIEU_A = UI_KIEU === 'a', KIEU_B = UI_KIEU === 'b', KIEU_C = UI_KIEU === 'c';
+const R = KIEU_A ? 32 : KIEU_B || KIEU_C ? 28 : 20, BITE = 9, PAD = KIEU_A ? 14 : KIEU_C ? 16 : 12, GAP = KIEU_C ? 14 : 18;
 const FILL = KIEU_A ? fresh.dock : fresh.teal;
 /** What the stub's words, marks and buttons are drawn in: white on cobalt or ink; ink and cobalt on kiểu B's glass. */
 export const stubInk = KIEU_B ? fresh.ink : fresh.onTeal;
@@ -55,12 +57,13 @@ export default function ActionStub({ shape, live = false, head, children, style,
     const animation = Animated.spring(line, { toValue: live ? 1 : 0, ...theme.motion.spring.spatial, useNativeDriver: true, isInteraction: false });
     animation.start(); return () => animation.stop();
   }, [live, reduceMotion, line]);
-  const tear = !KIEU_A && !KIEU_B && head && !live && seam > 0 ? seam : null;
+  const tear = !KIEU_A && !KIEU_B && !KIEU_C && head && !live && seam > 0 ? seam : null;
   return (
     <View style={[s.root, style]} onLayout={e => { const { width: w, height: h } = e.nativeEvent.layout; setBox({ w, h }); onHeight?.(h); }}>
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, s.ground, { transform: [
         { scaleY: settle.interpolate({ inputRange: [0, 1], outputRange: [KIEU_A ? 0.72 : 0.8, 1] }) }, { scaleX: settle.interpolate({ inputRange: [0, 1], outputRange: [KIEU_A ? 1.06 : 1.03, 1] }) }] }]}>
         {KIEU_B ? <View style={[StyleSheet.absoluteFill, s.glass]}><BlurView intensity={50} tint="default" style={StyleSheet.absoluteFill} /><View style={[StyleSheet.absoluteFill, s.veil]} /></View>
+          : KIEU_C ? <View style={[StyleSheet.absoluteFill, s.slabTop]} />
           : box.w > 0 ? <Svg width={box.w} height={box.h}>
           <Path d={stubPath(box.w, box.h, tear)} fill={FILL} />
           {tear != null && <Path d={`M${BITE + 8} ${tear} H${box.w - BITE - 8}`} stroke={fresh.glassLine} strokeWidth={1.5} strokeDasharray="1 7" strokeLinecap="round" fill="none" />}
@@ -79,6 +82,7 @@ const s = StyleSheet.create({
   root: { alignSelf: 'stretch' },
   ground: { transformOrigin: 'bottom' },
   block: { backgroundColor: FILL, borderRadius: R },
+  slabTop: { backgroundColor: FILL, borderTopLeftRadius: R, borderTopRightRadius: R },
   glass: { borderRadius: R, overflow: 'hidden', borderWidth: 1, borderColor: glass.edge, ...theme.shadows.drawer },
   veil: { backgroundColor: glass.sheet },
   // what is live: a lime line along the top edge, between the corners (cobalt on kiểu B's light glass)

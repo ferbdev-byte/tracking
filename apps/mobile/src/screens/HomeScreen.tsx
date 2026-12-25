@@ -24,7 +24,7 @@ import {
   getMyNotifications,
   markNotificationRead,
 } from "../api/payroll";
-import { theme, dockTop, stateBlocks, blockKey, UI_KIEU } from "../theme";
+import { theme, dockTop, stateBlocks, blockKey, UI_KIEU, slab } from "../theme";
 import { isReduceMotionEnabled } from "../theme/motion";
 import { hapticFeedback } from "../utils/haptics";
 import { CUSTOM_TAB_BAR_HEIGHT } from "../navigation/AppNavigator";
@@ -422,8 +422,9 @@ export default function HomeScreen({ navigation }: any) {
       </Animated.View>
     </Animated.ScrollView>
     {/* Đề xuất B240: the one action of Hôm nay as a ticket stub in the thumb zone, standing on the dock's top edge */}
-    <View pointerEvents="box-none" style={{ position: 'absolute', left: 12, right: 12, bottom: dockTop(insets.bottom) + 8 }}>
-      <HomeAction status={shiftStatus} elapsed={elapsedTime} loading={isLoading && !profile} canStart={canStartAttendance(now, profile?.role || '')}
+    {/* B240c kiểu C: edge to edge, slid under the tab bar so the two make one forest slab */}
+    <View pointerEvents="box-none" style={UI_KIEU === 'c' ? { position: 'absolute', left: 0, right: 0, bottom: dockTop(insets.bottom) - slab.overlap } : { position: 'absolute', left: 12, right: 12, bottom: dockTop(insets.bottom) + 8 }}>
+      <HomeAction style={UI_KIEU === 'c' ? { paddingBottom: slab.overlap } : undefined} status={shiftStatus} elapsed={elapsedTime} loading={isLoading && !profile} canStart={canStartAttendance(now, profile?.role || '')}
         shiftStart={shiftStart} breakMinutes={breakMinutes} onStart={handleStartPress} onCheckin={handleCheckinPress}
         onNavigate={route => { hapticFeedback.touch(); navigation.navigate(route); }} onHeight={setStubHeight} />
     </View>

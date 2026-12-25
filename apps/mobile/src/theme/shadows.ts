@@ -14,13 +14,15 @@ const none = {
 };
 
 // cards, rows and round buttons: no shadow, a sand hairline (spread into a style like the shadow it replaces)
-const card = UI_KIEU === 'a' ? { ...none, borderWidth: 0, borderColor: 'transparent' }
+// Đề xuất B240c, C · Bảng hiệu ngoài trời: nothing casts a shadow but what floats over the page (sheets, toasts, a floating
+// button), and then only a short forest one: under a noon sun a shadow is not seen, tone and size carry the order instead.
+const card = UI_KIEU === 'a' || UI_KIEU === 'c' ? { ...none, borderWidth: 0, borderColor: 'transparent' }
   : UI_KIEU === 'b' ? { shadowColor: '#1B2A6B', shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.1, shadowRadius: 16, elevation: 3, borderWidth: 0, borderColor: 'transparent' }
   : { ...none, borderWidth: 1, borderColor: '#D3C9B4' };
 
-const shade = UI_KIEU === 'b' ? '#1B2A6B' : UI_KIEU === 'a' ? '#12131C' : '#17140F';
-// the attendance card, the main buttons and the ink dock
-const lifted = {
+const shade = UI_KIEU === 'b' ? '#1B2A6B' : UI_KIEU === 'a' ? '#12131C' : UI_KIEU === 'c' ? '#082A1F' : '#17140F';
+// the attendance card, the main buttons and the ink dock (C: a short one, only for what floats)
+const lifted = UI_KIEU === 'c' ? { shadowColor: shade, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.16, shadowRadius: 10, elevation: 4 } : {
   shadowColor: shade,
   shadowOffset: { width: 0, height: UI_KIEU === 'hien-tai' ? 8 : 12 },
   shadowOpacity: UI_KIEU === 'hien-tai' ? 0.16 : 0.18,

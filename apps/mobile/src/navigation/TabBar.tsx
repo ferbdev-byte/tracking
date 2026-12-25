@@ -3,7 +3,7 @@ import { View, Animated, Easing, Text, TouchableOpacity, StyleSheet } from 'reac
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BlurView } from 'expo-blur';
 import { Home, Clock, User, Users, ClipboardList, Receipt, Landmark } from 'lucide-react-native';
-import { theme, DOCK_HEIGHT, UI_KIEU, glass } from '../theme';
+import { theme, DOCK_HEIGHT, UI_KIEU, glass, slab } from '../theme';
 import { useReduceMotion } from '../theme/motion';
 import { hapticFeedback } from '../utils/haptics';
 
@@ -18,18 +18,20 @@ const TAB_ICONS: Record<string, typeof Home> = {
 // Đề xuất B240b (theme/uiKieu.ts): A floats a round ink pill whose lime indicator stretches open under the icon on a spring;
 // B is a glass bar (blur, a light veil, a bright rim) where the current tab sits on a solid white lens. Words on the glass
 // are ink, 4.5:1 over the darkest card that passes under it (tests/mobile-design.test.ts).
-const KIEU_A = UI_KIEU === 'a', KIEU_B = UI_KIEU === 'b';
+// Đề xuất B240c (C · Bảng hiệu ngoài trời): a full-width forest slab on the bottom edge with 28 px top corners; the current
+// tab's icon stands on a gold plate that stretches open on a spring, its label white and bold, the rest a quiet sage.
+const KIEU_A = UI_KIEU === 'a', KIEU_B = UI_KIEU === 'b', KIEU_C = UI_KIEU === 'c';
 export function TabIcon({ focused, children }: { focused: boolean; children: React.ReactNode; active?: React.ReactNode }) {
   const reduceMotion = useReduceMotion();
   const on = useRef(new Animated.Value(focused ? 1 : 0)).current;
   useEffect(() => {
     if (reduceMotion) { on.setValue(focused ? 1 : 0); return; }
-    const animation = KIEU_A || KIEU_B
+    const animation = KIEU_A || KIEU_B || KIEU_C
       ? Animated.spring(on, { toValue: focused ? 1 : 0, ...theme.motion.spring.spatial, useNativeDriver: true, isInteraction: false })
       : Animated.timing(on, { toValue: focused ? 1 : 0, duration: 240, easing: Easing.out(Easing.back(1.8)), useNativeDriver: true, isInteraction: false });
     animation.start(); return () => animation.stop();
   }, [focused, on, reduceMotion]);
-  const grow = KIEU_A ? { scaleX: on.interpolate({ inputRange: [0, 1], outputRange: [0.3, 1] }) } : { scale: on.interpolate({ inputRange: [0, 1], outputRange: [KIEU_B ? 0.85 : 0.6, 1] }) };
+  const grow = KIEU_A || KIEU_C ? { scaleX: on.interpolate({ inputRange: [0, 1], outputRange: [KIEU_C ? 0.45 : 0.3, 1] }) } : { scale: on.interpolate({ inputRange: [0, 1], outputRange: [KIEU_B ? 0.85 : 0.6, 1] }) };
   return (
     <View style={styles.tabFace}>
       <Animated.View pointerEvents="none" style={[styles.dot, { opacity: on.interpolate({ inputRange: [0, 1], outputRange: [0, 1], extrapolate: 'clamp' }), transform: [grow] }]} />
@@ -74,7 +76,7 @@ export function BottomTabBar({ state, descriptors, navigation }: any) {
             >
               <TabIcon focused={isFocused}>
                 <View style={styles.tabIcon}>
-                  <Icon color={iconColor} size={KIEU_A ? 24 : 21} strokeWidth={isFocused ? 2.4 : 1.8} />
+                  <Icon color={iconColor} size={KIEU_A || KIEU_C ? 24 : 21} strokeWidth={KIEU_C ? (isFocused ? 2.6 : 2.2) : isFocused ? 2.4 : 1.8} />
                   {badge ? <View style={styles.tabDot} /> : null}
                 </View>
                 <Text style={[styles.tabText, { color }, isFocused && styles.tabTextActive]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
@@ -91,18 +93,21 @@ export function BottomTabBar({ state, descriptors, navigation }: any) {
 
 const c = theme.colors;
 const styles = StyleSheet.create({
-  tabDock: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: KIEU_A ? 16 : 12 },
-  tabBar: {
+  tabDock: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: KIEU_A ? 16 : KIEU_C ? 6 : 12,
+    ...(KIEU_C ? { backgroundColor: slab.bg, borderTopLeftRadius: slab.radius, borderTopRightRadius: slab.radius } : null) },
+  tabBar: KIEU_C ? { flexDirection: 'row', height: DOCK_HEIGHT } : {
     flexDirection: 'row', height: DOCK_HEIGHT, borderRadius: KIEU_A ? DOCK_HEIGHT / 2 : KIEU_B ? 30 : 22, backgroundColor: KIEU_B ? glass.fill : c.dock,
     paddingHorizontal: KIEU_A ? 8 : 4, ...theme.shadows.elevated, ...(KIEU_B ? { borderWidth: 1, borderColor: glass.edge, overflow: 'hidden' as const } : null),
   },
   tabItem: { flex: 1, minHeight: 56, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2 },
   tabFace: { alignItems: 'center', justifyContent: 'center', gap: 3, alignSelf: 'stretch', flex: 1 },
-  dot: KIEU_A ? { position: 'absolute', top: 8, width: 60, height: 32, borderRadius: 16, backgroundColor: c.glow }
+  dot: KIEU_C ? { position: 'absolute', top: 7, width: 58, height: 34, borderRadius: 14, backgroundColor: slab.plate }
+    : KIEU_A ? { position: 'absolute', top: 8, width: 60, height: 32, borderRadius: 16, backgroundColor: c.glow }
     : KIEU_B ? { position: 'absolute', top: 5, bottom: 5, left: 0, right: 0, borderRadius: 24, backgroundColor: c.surface, ...theme.shadows.card }
     : { position: 'absolute', top: 8, width: 44, height: 30, borderRadius: 10, backgroundColor: c.glow },
-  tabIcon: { width: KIEU_A ? 60 : 44, height: KIEU_A ? 32 : 30, alignItems: 'center', justifyContent: 'center' },
+  tabIcon: { width: KIEU_A ? 60 : KIEU_C ? 58 : 44, height: KIEU_A ? 32 : KIEU_C ? 34 : 30, alignItems: 'center', justifyContent: 'center' },
   tabDot: { position: 'absolute', top: -1, right: 4, width: 10, height: 10, borderRadius: 5, backgroundColor: c.dangerText, borderWidth: 2, borderColor: KIEU_B ? c.surface : c.dock },
-  tabText: { fontSize: 12, lineHeight: 16, fontWeight: '500', textAlign: 'center' },
-  tabTextActive: { fontWeight: '800' },
+  tabText: { fontSize: KIEU_C ? 13 : 12, lineHeight: 16, fontWeight: '500', textAlign: 'center' },
+  // C: '800' would be the signage face; tab words stay Work Sans
+  tabTextActive: { fontWeight: KIEU_C ? '700' : '800' },
 });

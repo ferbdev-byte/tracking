@@ -57,7 +57,9 @@ const styles = StyleSheet.create({
   block: { backgroundColor: stateBlocks.pause.bg, borderBottomLeftRadius: theme.radius.xl, borderBottomRightRadius: theme.radius.xl, paddingBottom: theme.spacing.xs, marginBottom: theme.spacing.s3 },
   row: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.s3, paddingHorizontal: theme.spacing.md, paddingBottom: theme.spacing.s3, marginBottom: theme.spacing.xs },
   // B240b (theme/uiKieu.ts): a round back button in kiểu A and B; kiểu A sets tab titles at the large 38 px size
-  back: { width: 46, height: 46, borderRadius: UI_KIEU === 'hien-tai' ? theme.radius.control : 23, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center', ...theme.shadows.card },
+  // B240c kiểu C: a 48 px sign plate in pale forest
+  back: UI_KIEU === 'c' ? { width: 48, height: 48, borderRadius: theme.radius.control, backgroundColor: c.navyTint, alignItems: 'center', justifyContent: 'center' }
+    : { width: 46, height: 46, borderRadius: UI_KIEU === 'hien-tai' ? theme.radius.control : 23, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center', ...theme.shadows.card },
   text: { flex: 1, minWidth: 0, gap: 2, justifyContent: 'center', minHeight: 44 },
   overline: { ...theme.typography.caption, color: c.inkMuted },
   title: { ...(UI_KIEU === 'a' ? theme.typography.pageTitleXl : theme.typography.pageTitle), color: c.ink },
