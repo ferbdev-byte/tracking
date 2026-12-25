@@ -52,7 +52,8 @@ export default function ListRow({ title, subtitle, icon: Glyph, tint, right, onP
 const c = theme.colors;
 const s = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.s3, minHeight: 64, paddingHorizontal: theme.spacing.md, paddingVertical: theme.spacing.s3 },
-  line: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line },
+  // Đề xuất B240 (25/12/2026, grouping): the rows of one group are stubs cut from one sheet, a 3 px strip of the paper ground between them
+  line: { borderTopWidth: 3, borderTopColor: c.canvas },
   pressed: { backgroundColor: c.surfaceSunken },
   disabled: { opacity: 0.5 },
   icon: { width: 42, height: 42, borderRadius: theme.radius.sm, backgroundColor: c.navyTint, alignItems: 'center', justifyContent: 'center' },

@@ -32,6 +32,11 @@ export const motion = {
     press: { speed: 40, bounciness: 6 },
     release: { speed: 18, bounciness: 10 },
     slide: { speed: 16, bounciness: 6 },
+    // Expressive (đề xuất B240, 25/12/2026; Material 3 Expressive's motion scheme as physics for Animated.spring): what
+    // moves or changes shape overshoots a little (damping ratio 0.8, fast 0.6); what only fades never does (ratio 1).
+    spatial: { stiffness: 380, damping: 31, mass: 1 },
+    spatialFast: { stiffness: 800, damping: 34, mass: 1 },
+    effect: { stiffness: 1600, damping: 80, mass: 1 },
   },
 } as const;
 

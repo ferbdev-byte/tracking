@@ -10,6 +10,10 @@ import { brand, tints, hero } from './designTokens';
 // Single bottom-padding token for screens above the tab bar (AppNavigator re-exports it as CUSTOM_TAB_BAR_HEIGHT):
 // the flat bar (60 + its 1 px line) plus the phone's gesture inset and a little air for the last card.
 export const TAB_BAR_HEIGHT = Platform.OS === 'ios' ? 104 : 92;
+// The ink dock (navigation/TabBar): its height, and how far its top edge stands above the screen bottom for a gesture
+// inset. The action stub of Hôm nay and Ca làm sits on that edge.
+export const DOCK_HEIGHT = 66;
+export const dockTop = (insetBottom: number) => Math.max(insetBottom, 10) + DOCK_HEIGHT;
 
 export const theme = {
   colors: lightColors,

@@ -2,7 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { View, Animated, Easing, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Home, Clock, User, Users, ClipboardList, Receipt, Landmark } from 'lucide-react-native';
-import { theme } from '../theme';
+import { theme, DOCK_HEIGHT } from '../theme';
 import { useReduceMotion } from '../theme/motion';
 import { hapticFeedback } from '../utils/haptics';
 
@@ -82,7 +82,7 @@ export function BottomTabBar({ state, descriptors, navigation }: any) {
 const c = theme.colors;
 const styles = StyleSheet.create({
   tabDock: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 12 },
-  tabBar: { flexDirection: 'row', height: 66, borderRadius: 22, backgroundColor: c.dock, paddingHorizontal: 4, ...theme.shadows.elevated },
+  tabBar: { flexDirection: 'row', height: DOCK_HEIGHT, borderRadius: 22, backgroundColor: c.dock, paddingHorizontal: 4, ...theme.shadows.elevated },
   tabItem: { flex: 1, minHeight: 56, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2 },
   tabFace: { alignItems: 'center', justifyContent: 'center', gap: 3, alignSelf: 'stretch', flex: 1 },
   dot: { position: 'absolute', top: 8, width: 44, height: 30, borderRadius: 10, backgroundColor: c.glow },

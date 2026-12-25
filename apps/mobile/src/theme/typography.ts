@@ -22,6 +22,12 @@ export const typography = {
   figureLg: f(FONT.heavy, 28, 34, { fontVariant: tabular, letterSpacing: -0.6 }),
   figure: f(FONT.heavy, 22, 28, { fontVariant: tabular, letterSpacing: -0.3 }),
   amount: f(FONT.bold, 17, 24, { fontVariant: tabular }),
+  // Expressive figures (đề xuất B240, 25/12/2026): the one number a screen is about (lương, giờ ca, km), never a title or
+  // a sentence. Only ui/HeroFigure draws them: one line, shrinks to fit, never cut (tests/mobile-design.test.ts).
+  heroFigure: f(FONT.heavy, 64, 78, { fontVariant: tabular, letterSpacing: -2.4 }),
+  heroFigureSm: f(FONT.heavy, 52, 64, { fontVariant: tabular, letterSpacing: -1.8 }),
+  // The second line of a tab's greeting or title, set large so weight and size carry the emphasis.
+  pageTitleXl: f(FONT.heavy, 38, 46, { letterSpacing: -1.1 }),
   // Legacy keys on the same scale
   h1: f(FONT.heavy, 24, 30, { letterSpacing: -0.4 }),
   h2: f(FONT.heavy, 19, 26, { letterSpacing: -0.2 }),

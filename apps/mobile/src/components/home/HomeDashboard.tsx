@@ -1,15 +1,16 @@
 import WeatherCard from './WeatherCard';
 import DayRing from './DayRing';
 import SlideToStart from './SlideToStart';
+import ActionStub from './ActionStub';
 import TodayTimeline from './TodayTimeline';
 import RouteWeek from './RouteWeek';
 import { homeAction, homeNudge, ringModel, weekModel, RouteModel, TimelineItem } from '../../utils/homeToday';
 import React, { Fragment, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import { ShieldCheck, CloudOff, Banknote, FileSpreadsheet, CalendarDays, CalendarCheck, PenLine, Users, MapPinOff, FileText, ListChecks, Bell, Clock, Camera, ChevronDown, ChevronUp, Eye, EyeOff } from 'lucide-react-native';
 import LiveClock from './LiveClock';
 import AnimatedButton from '../AnimatedButton';
-import { Button, Card, Chip, ChipTone, CountUp, FigureTile, ListRow, LivePulse, Skeleton, StateView } from '../ui';
+import { Button, Card, Chip, ChipTone, CountUp, FigureTile, HeroFigure, ListRow, LivePulse, Skeleton, StateView } from '../ui';
 import ScreenReveal from '../ui/ScreenReveal';
 import { SHIFT_HOURS, SHIFT_TIMES, privacyDay, trackingWindowOpen } from '../../services/ShiftPrivacy';
 import { clockSkewMessage } from '../../services/ClockSkew';
@@ -36,6 +37,8 @@ export interface HomeDashboardProps {
   /** null = đang tải; todoError = mọi nguồn đều lỗi (không che lỗi thành trống). */
   todos: Todo[] | null; todoError?: boolean; onRetryTodos?: () => void;
   onStart: () => void; onRefresh: () => void; onNavigate: (route: string) => void;
+  /** Đề xuất B240: Hôm nay pins the action stub in the thumb zone itself (HomeAction); when off, the page draws it in place. */
+  pinnedAction?: boolean;
   // Direction A (owner, 04/11/2026): extra facts the app already holds, shown on Hôm nay.
   now?: number; unreadCount?: number;
   shiftStart?: number | null; breakMinutes?: number; overtimeStart?: number | null; shiftless?: boolean;
@@ -103,20 +106,51 @@ export function gpsState(status: string, now: number, overtimeStart: number | nu
 
 const money = (n?: number | null) => n == null ? '—' : `${Math.round(n).toLocaleString('vi-VN')} ₫`;
 
+type ShiftProps = Pick<HomeDashboardProps, 'status' | 'elapsed' | 'loading' | 'canStart' | 'shiftStart' | 'breakMinutes' | 'onStart' | 'onCheckin' | 'onNavigate'>;
+/** What the attendance card and the action stub both say about the shift. */
+function shiftFacts(p: ShiftProps) {
+  const active = ['ACTIVE', 'ON_BREAK', 'OVERTIME'].includes(p.status);
+  const [label, , hint] = SHIFT_CHIP[p.status] || ['Chưa vào ca', 'mute' as ChipTone, 'Chưa bắt đầu ca'];
+  // The one live sign on this screen: the shift clock is running (in shift or overtime). A break or no shift is a still dot.
+  const live = p.status === 'ACTIVE' || p.status === 'OVERTIME';
+  const since = active && p.shiftStart ? [`Vào ca ${hhmm(p.shiftStart)}`, p.breakMinutes ? `Tạm rời ${p.breakMinutes} phút` : 'Không tạm rời'] : p.status === 'ENDED' ? ['Ca đã kết thúc'] : [`Vào ca ${SHIFT_HOURS.admission}`];
+  return { active, label, hint, live, since, action: homeAction(p.status, p.canStart) };
+}
+
+/**
+ * The action stub of Hôm nay (đề xuất B240, 25/12/2026 · "Expressive vẽ bằng Giấy & Mực"): the one thing to do now, as a
+ * cobalt ticket stub. HomeScreen pins it in the thumb zone above the dock; the page draws it in place when `pinnedAction`
+ * is off. The same actions, labels and conditions as the buttons it replaces on the attendance card.
+ */
+export function HomeAction(p: ShiftProps & { style?: StyleProp<ViewStyle>; onHeight?: (height: number) => void }) {
+  const { active, label, live, since, action } = shiftFacts(p);
+  const head = <View style={s.stubHead}>
+    {active && <LivePulse live={live} color={fresh.glow} size={8} />}
+    <Text style={s.stubHeadText} numberOfLines={2}>{active ? `${label} · ${p.elapsed}` : since[0]}</Text>
+    {action === 'checkin' && <Button title="Mở Ca làm" variant="onDark" onPress={() => p.onNavigate('TrackingTab')} accessibilityLabel="Mở Ca làm" style={s.stubSide} />}
+  </View>;
+  return <ActionStub shape={action} live={live} head={head} style={p.style} onHeight={p.onHeight}>
+    {action === 'checkin' ? <Button title="Check-in ảnh" variant="inverse" size="lg" icon={<Camera size={20} color={c.navy} />} onPress={p.onCheckin || (() => p.onNavigate('TrackingTab'))} accessibilityLabel="Check-in ảnh tại điểm" accessibilityHint="Mở Ca làm và bật camera" />
+      : action === 'resume' ? <Button title="Mở Ca làm để tiếp tục" variant="inverse" size="lg" onPress={() => p.onNavigate('TrackingTab')} accessibilityLabel="Mở Ca làm để tiếp tục" />
+      : action === 'history' ? <Button title="Xem lịch sử check-in & ca" variant="onDark" size="lg" onPress={() => p.onNavigate('CheckinHistory')} />
+      : <SlideToStart ground="cobalt" label={p.loading ? 'Đang tải…' : 'Trượt để vào ca'} onComplete={p.onStart} disabled={p.loading || !p.canStart} accessibilityLabel="Bắt đầu ca" accessibilityHint="Kiểm tra quyền vị trí, lấy GPS, gửi máy chủ rồi mở Ca làm" />}
+  </ActionStub>;
+}
+
 // Hôm nay, direction "B · Bạc hà tươi" (owner 09/11/2026: "làm lại hoàn toàn toàn bộ giao diện app mobile, thêm animation,
 // style trẻ trung hiện đại không cần dựa theo bảng web"; chosen and drawn on the Claude Design canvas
 // designs/fieldpulse-app-tre-trung, artboards HuongB and B-TrongCa). A friendly two-line greeting, then the attendance card
 // first and largest: the working day as a ring with the clock (or the time worked) in the middle, GPS / points / sync as
 // chips, and "Trượt để vào ca" — or Check-in ảnh and Mở Ca làm during the shift. Below: shortcuts as pills, today's work, the
 // team or accounting counts, the month, the timeline and the route. Same data, same actions and words as before.
+// Đề xuất B240 (25/12/2026, "Expressive vẽ bằng Giấy & Mực", chưa duyệt): the card keeps the state of the shift — the clock or
+// the time worked as the screen's big figure, the ruler, the chips, the warnings — and the action leaves it for the stub in
+// the thumb zone (HomeAction). Shortcuts are one sheet cut into stubs instead of a sideways scroll.
 export default function HomeDashboard(p: HomeDashboardProps) {
   const [showMoney, setShowMoney] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
   const now = p.now ?? Date.now();
-  const active = ['ACTIVE', 'ON_BREAK', 'OVERTIME'].includes(p.status);
-  const [label, , hint] = SHIFT_CHIP[p.status] || ['Chưa vào ca', 'mute' as ChipTone, 'Chưa bắt đầu ca'];
-  // The one live sign on this screen: the shift clock is running (in shift or overtime). A break or no shift is a still dot.
-  const live = p.status === 'ACTIVE' || p.status === 'OVERTIME';
+  const { active, label, hint, live, since, action } = shiftFacts(p);
   const first = p.name.trim().split(' ').at(-1) || p.name;
   const today = new Date(now).toLocaleDateString('vi-VN', { weekday: 'long', day: '2-digit', month: '2-digit' });
   const greeting = p.status === 'ACTIVE' ? ['Đang trong ca,', `làm tốt lắm ${first}!`] : p.status === 'OVERTIME' ? ['Đang tăng ca,', `cố lên ${first}!`]
@@ -124,10 +158,8 @@ export default function HomeDashboard(p: HomeDashboardProps) {
   const syncText = !p.online ? `Ngoại tuyến · Dữ liệu được giữ trên thiết bị${p.pending ? ` · ${p.pending} mục đang chờ đồng bộ` : ''}` : p.pending ? `${p.pending} mục đang chờ đồng bộ` : 'Dữ liệu của bạn đã được đồng bộ';
   const overtime = p.status === 'OVERTIME' || p.overtimeStart != null;
   const ring = ringModel(p.status, now, overtime, p.shiftStart, p.exempt);
-  const action = homeAction(p.status, p.canStart);
-  const nudge = homeNudge(p.status, now, { canStart: p.canStart, exempt: p.exempt, reportDue: !!p.todos?.some(todo => todo.key === 'report') });
+  const nudge =homeNudge(p.status, now, { canStart: p.canStart, exempt: p.exempt, reportDue: !!p.todos?.some(todo => todo.key === 'report') });
   const week = weekModel(p.weekStarts || [], now, p.status);
-  const since = active && p.shiftStart ? [`Vào ca ${hhmm(p.shiftStart)}`, p.breakMinutes ? `Tạm rời ${p.breakMinutes} phút` : 'Không tạm rời'] : p.status === 'ENDED' ? ['Ca đã kết thúc'] : [`Vào ca ${SHIFT_HOURS.admission}`];
   const rule = monthRule(now);
   const unread = p.unreadCount || 0;
   const actions: { title: string; route: string; Icon: typeof Banknote; tint: TintName; unread: boolean; unreadLabel: string }[] = [
@@ -209,7 +241,7 @@ export default function HomeDashboard(p: HomeDashboardProps) {
     <View style={s.top}>
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text style={s.date}>{today}</Text>
-        <Text style={s.greeting} accessibilityRole="header">{greeting[0]}{'\n'}{greeting[1]}</Text>
+        <Text style={s.greeting} accessibilityRole="header" numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.7}>{greeting[0]}{'\n'}{greeting[1]}</Text>
       </View>
       <AnimatedButton onPress={() => p.onNavigate('Notifications')} style={s.iconButton} accessibilityRole="button" accessibilityLabel={unread ? `${unread} thông báo chưa đọc, mở hộp thông báo` : 'Không có thông báo chưa đọc, mở hộp thông báo'}>
         <Bell size={20} color={c.ink} strokeWidth={2} />
@@ -224,12 +256,12 @@ export default function HomeDashboard(p: HomeDashboardProps) {
       <DayRing model={ring} elapsed={p.elapsed} active={active}>
         {active ? <>
           <View style={s.ringStatus}><LivePulse live={live} color={fresh.glow} size={8} /><Text style={s.ringStatusText}>{label}</Text></View>
-          {p.loading ? <Skeleton width={120} height={44} borderRadius={12} /> : <Text style={s.clock} numberOfLines={1} adjustsFontSizeToFit>{p.elapsed}</Text>}
+          {p.loading ? <Skeleton width={160} height={64} borderRadius={12} /> : <HeroFigure value={p.elapsed} color={fresh.onDock} />}
           <Text style={s.ringSub}>đã làm hôm nay</Text>
         </> : <>
           <Text style={s.ringSub}>{p.status === 'ENDED' ? label : 'Bây giờ'}</Text>
           {/* the time now, ticking, until the shift starts */}
-          <LiveClock style={s.clock} secondsStyle={s.clockSeconds} start={now} />
+          <LiveClock hero={{ color: fresh.onDock, tailColor: fresh.onDockMuted }} start={now} />
           <Text style={s.ringShift}>Ca {SHIFT_HOURS.morning.split('–')[0]} – {SHIFT_HOURS.end}</Text>
         </>}
       </DayRing>
@@ -250,17 +282,9 @@ export default function HomeDashboard(p: HomeDashboardProps) {
       </View>
 
       <View style={s.actions}>
-        {action === 'checkin' ? <View style={s.pair}>
-            <Button title="Check-in ảnh" size="lg" icon={<Camera size={20} color={c.onNavy} />} onPress={p.onCheckin || (() => p.onNavigate('TrackingTab'))} accessibilityLabel="Check-in ảnh tại điểm" accessibilityHint="Mở Ca làm và bật camera" />
-            <Button title="Mở Ca làm" variant="secondary" size="lg" onPress={() => p.onNavigate('TrackingTab')} accessibilityLabel="Mở Ca làm" />
-          </View>
-          : action === 'resume' ? <Button title="Mở Ca làm để tiếp tục" size="lg" onPress={() => p.onNavigate('TrackingTab')} accessibilityLabel="Mở Ca làm để tiếp tục" />
-          : action === 'history' ? <Button title="Xem lịch sử check-in & ca" variant="secondary" size="lg" onPress={() => p.onNavigate('CheckinHistory')} />
-          : <>
-            <SlideToStart label={p.loading ? 'Đang tải…' : 'Trượt để vào ca'} onComplete={p.onStart} disabled={p.loading || !p.canStart} accessibilityLabel="Bắt đầu ca" accessibilityHint="Kiểm tra quyền vị trí, lấy GPS, gửi máy chủ rồi mở Ca làm" />
-            {!p.canStart && <Text style={s.warn} accessibilityRole="text">Chỉ được bắt đầu ca từ {SHIFT_HOURS.admission.replace('–', ' đến ')}. Trường hợp ngoại lệ cần quản lý đối soát.</Text>}
-          </>}
-        {nudge && <View style={[s.nudge, nudge.tone === 'warn' && s.nudgeWarn]} accessibilityRole="text">
+        {/* the action itself (slide to start, check-in, resume, history) is the stub in the thumb zone: HomeAction */}
+        {action === 'none' && <Text style={s.warn} accessibilityRole="text">Chỉ được bắt đầu ca từ {SHIFT_HOURS.admission.replace('–', ' đến ')}. Trường hợp ngoại lệ cần quản lý đối soát.</Text>}
+        {nudge &&<View style={[s.nudge, nudge.tone === 'warn' && s.nudgeWarn]} accessibilityRole="text">
           <Clock size={16} color={nudge.tone === 'warn' ? c.warningText : fresh.teal} />
           <Text style={[s.nudgeText, nudge.tone === 'warn' && { color: c.warningText }]}>{nudge.text}</Text>
         </View>}
@@ -274,18 +298,19 @@ export default function HomeDashboard(p: HomeDashboardProps) {
       </Pressable>
       {rulesOpen && <Text style={s.rulesNote}>Vào ca {SHIFT_HOURS.admission} · GPS ghi {SHIFT_HOURS.morning} và {SHIFT_HOURS.afternoon} · ca tự kết thúc {SHIFT_HOURS.end} · tăng ca (đăng ký {SHIFT_HOURS.overtime}) GPS tới {SHIFT_HOURS.overtimeEnd}. Giờ làm tính từ lúc vào ca, chặn ở {SHIFT_HOURS.end} (tăng ca: {SHIFT_HOURS.overtimeEnd}), trừ thời gian tạm rời ca.</Text>}
     </View></ScreenReveal>
+    {!p.pinnedAction && <HomeAction {...p} />}
 
     <View style={s.section}>
       <Text style={s.h2} accessibilityRole="header">Lối tắt của bạn</Text>
-      {/* Pills that pop in one after another; the meaning's tint on the round icon */}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.pills} style={s.pillsScroll}>{actions.map((a, i) =>
-        <ScreenReveal key={a.route} fill={false} pop delay={120 + i * 70}>
+      {/* One cream sheet cut into stubs, two across (đề xuất B240, grouping): every shortcut on screen, none hidden behind a sideways scroll */}
+      <View style={s.grid}>{actions.map((a, i) =>
+        <ScreenReveal key={a.route} fill={false} pop delay={120 + i * 70} style={s.gridCell}>
           <AnimatedButton onPress={() => p.onNavigate(a.route)} style={s.pill} accessibilityRole="button" accessibilityLabel={a.unread ? `${a.title}, ${a.unreadLabel}` : a.title}>
-            <View style={[s.pillIcon, { backgroundColor: theme.tints[a.tint].bg }]}><a.Icon size={16} color={theme.tints[a.tint].fg} strokeWidth={2.2} /></View>
+            <View style={[s.pillIcon, { backgroundColor: theme.tints[a.tint].bg }]}><a.Icon size={18} color={theme.tints[a.tint].fg} strokeWidth={2.2} /></View>
             <Text style={s.pillText}>{a.title}</Text>
             {a.unread && <View style={s.unread} />}
           </AnimatedButton>
-        </ScreenReveal>)}</ScrollView>
+        </ScreenReveal>)}</View>
       <Text style={s.note}>Chấm đỏ: có phiếu lương / bảng công mới hơn lần xem gần nhất.</Text>
     </View>
 
@@ -333,7 +358,7 @@ const s = StyleSheet.create({
   page: { paddingHorizontal: 18, paddingTop: sp.s4, gap: 20 },
   top: { flexDirection: 'row', alignItems: 'flex-start', gap: sp.s3 },
   date: { ...t.caption, color: c.inkMuted },
-  greeting: { ...t.pageTitle, fontSize: 30, lineHeight: 36, color: c.ink },
+  greeting: { ...t.pageTitleXl, color: c.ink },
   iconButton: { width: 46, height: 46, borderRadius: 12, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center', ...theme.shadows.card },
   count: { position: 'absolute', top: -5, right: -5, minWidth: 20, height: 20, paddingHorizontal: 5, borderRadius: 10, backgroundColor: fresh.badge, borderWidth: 2, borderColor: c.canvas, alignItems: 'center', justifyContent: 'center' },
   countText: { fontSize: 12, lineHeight: 14, fontWeight: '800', color: c.onNavy, fontVariant: ['tabular-nums'] },
@@ -345,8 +370,6 @@ const s = StyleSheet.create({
   ringStatusText: { ...t.captionBold, color: fresh.glow },
   ringSub: { ...t.caption, color: fresh.onDockMuted },
   ringShift: { ...t.captionBold, color: fresh.glow },
-  clock: { ...t.display, color: fresh.onDock },
-  clockSeconds: { fontSize: 22, lineHeight: 56, color: fresh.onDockMuted },
   since: { ...t.caption, color: fresh.onDockMuted },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, backgroundColor: 'rgba(255, 253, 248, 0.1)' },
@@ -357,8 +380,10 @@ const s = StyleSheet.create({
   chipTextOn: { color: fresh.glow, fontWeight: '700' },
   chipTextWarn: { color: c.warningText, fontWeight: '700' },
   actions: { gap: sp.s2 },
-  // check-in first, Ca làm under it: full width each, so neither label is cut on a 360 dp phone
-  pair: { gap: 10 },
+  // The action stub: its head line (white on cobalt, figures in step) and the narrow second action beside it
+  stubHead: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 28 },
+  stubHeadText: { flex: 1, ...t.bodyStrong, color: fresh.onTeal, fontVariant: ['tabular-nums'] },
+  stubSide: { paddingHorizontal: 14 },
   warn: { ...t.dense, color: c.warningText, backgroundColor: c.warningTint, padding: sp.s3, borderRadius: 12 },
   nudge: { flexDirection: 'row', alignItems: 'center', gap: sp.s2, paddingHorizontal: sp.s3, paddingVertical: 10, borderRadius: 12, backgroundColor: fresh.tealSoft },
   nudgeWarn: { backgroundColor: c.warningTint },
@@ -383,11 +408,11 @@ const s = StyleSheet.create({
   tileRow: { flexDirection: 'row', gap: 10 },
   tileCell: { flex: 1 },
   countChip: { alignSelf: 'center' },
-  // Shortcuts (direction C): cream tags with an ink hairline and a square tinted icon
-  pillsScroll: { marginHorizontal: -18 },
-  pills: { gap: 8, paddingHorizontal: 18, paddingVertical: 4 },
-  pill: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48, paddingLeft: 8, paddingRight: 16, borderRadius: 12, backgroundColor: c.surface, ...theme.shadows.card, borderColor: c.ink },
-  pillIcon: { width: 32, height: 32, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
-  pillText: { ...t.bodyStrong, fontSize: 14, color: c.ink },
-  unread: { width: 10, height: 10, borderRadius: 5, backgroundColor: fresh.badge, borderWidth: 2, borderColor: c.surface, position: 'absolute', top: 6, right: 8 },
+  // Shortcuts (đề xuất B240): one cream sheet cut into stubs by 3 px strips of the paper ground, a square tinted icon on each
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 3, borderRadius: theme.radius.card, overflow: 'hidden', backgroundColor: c.canvas, ...theme.shadows.card },
+  gridCell: { flexBasis: '45%', flexGrow: 1 },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 64, paddingHorizontal: 12, paddingVertical: 10, backgroundColor: c.surface },
+  pillIcon: { width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  pillText: { ...t.bodyStrong, color: c.ink, flex: 1 },
+  unread: { width: 10, height: 10, borderRadius: 5, backgroundColor: fresh.badge, borderWidth: 2, borderColor: c.surface, position: 'absolute', top: 10, right: 10 },
 });

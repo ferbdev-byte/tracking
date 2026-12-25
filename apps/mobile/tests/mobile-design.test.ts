@@ -4,6 +4,7 @@ import path from 'path';
 import { calm, palette, brand, tintPairs, tints, hero, fresh } from '../src/theme/designTokens';
 import { FONT, appFontStyle } from '../src/theme/fonts';
 import { lightColors, darkColors } from '../src/theme/colors';
+import { isFigureText } from '../src/utils/figure';
 const yaml = require('yaml');
 
 // 1. DESIGN.md, the code tokens and the shared design system (tokens.json) agree.
@@ -66,6 +67,10 @@ assert.ok(!JSON.stringify(fresh).toUpperCase().match(/#(C2410C|EA580C|F97316|FB9
 pairs.push([brand.onCoral, brand.coral], [brand.onCoral, brand.coralHover], [brand.coralHover, brand.coralTint], [brand.sky, calm.surface], [brand.sky, calm.canvas], [calm.onNavy, calm.navy],
   [brand.blue, brand.blueTint], [brand.teal, brand.tealTint], [brand.violet, brand.violetTint], [calm.onNavy, brand.badge], [calm.ink, brand.tealTint], [calm.inkMuted, brand.blueTint],
   [brand.dotActive, calm.surface], [brand.dotBreak, calm.surface], [calm.navy, calm.navyTint], [calm.inkMuted, calm.surface]);
+// Đề xuất B240: the cobalt action stub — the slide's label on its glass track (blended), the outlined button's white words;
+// the lime live line is a shape, so 3:1.
+pairs.push([fresh.onDock, blend('rgba(255, 253, 248, 0.12)', fresh.teal)], [hero.ink, fresh.teal]);
+assert.ok(ratio(fresh.glow, fresh.teal) >= 3, 'the lime live line reads on the cobalt stub');
 for (const [text, background] of pairs) assert.ok(ratio(text, background) >= 4.5, `${text} on ${background} must meet normal text contrast (${ratio(text, background).toFixed(2)})`);
 assert.ok(ratio(calm.borderControl, calm.surface) >= 3, 'control border is 3:1 on surface');
 assert.ok(ratio(calm.focus, calm.canvas) >= 3 && ratio(calm.focus, calm.surface) >= 3, 'focus ring is 3:1');
@@ -104,7 +109,22 @@ assert.ok(ratio(calm.navy, calm.surface) >= 4.5, 'navy text on the white pill bu
 const typeSource = fs.readFileSync(path.join(__dirname, '../src/theme/typography.ts'), 'utf8');
 const roles = [...typeSource.matchAll(/^\s+(\w+): f\(FONT\.(\w+), (\d+), (\d+)/gm)].map(([, key, weight, size, line]) => ({ key, weight, size: +size, line: +line }));
 assert.ok(roles.length >= 18, 'every role but mono is set through f(FONT.…)');
-assert.ok(roles.every(r => r.weight in FONT && r.size >= 13 && r.size < 48 && r.line >= r.size * 1.2), `type sizes 13..47 with room for Vietnamese marks: ${roles.map(r => `${r.key} ${r.size}/${r.line}`).join(', ')}`);
+// Đề xuất B240 (25/12/2026, điều phối 2412g đồng ý nới ngưỡng chỉ cho vai này): a screen's one big figure (lương, giờ ca, km)
+// is set at 52–64 px. Those roles are named heroFigure*, only ui/HeroFigure draws them, and only for numbers; every other
+// role keeps the 13..47 rule.
+const isHeroRole = (key: string) => /^heroFigure/.test(key);
+assert.ok(roles.every(r => r.weight in FONT && r.size >= 13 && (isHeroRole(r.key) ? r.size <= 64 : r.size < 48) && r.line >= r.size * 1.2), `type sizes 13..47 (big figures to 64) with room for Vietnamese marks: ${roles.map(r => `${r.key} ${r.size}/${r.line}`).join(', ')}`);
+const sourceFiles = (dir: string): string[] => fs.readdirSync(dir, { withFileTypes: true }).flatMap(entry => entry.isDirectory() ? sourceFiles(path.join(dir, entry.name)) : /\.tsx?$/.test(entry.name) ? [path.join(dir, entry.name)] : []);
+const srcRoot = path.join(__dirname, '../src');
+const using = (pattern: RegExp) => sourceFiles(srcRoot).filter(file => pattern.test(fs.readFileSync(file, 'utf8'))).map(file => path.relative(srcRoot, file).replace(/\\/g, '/')).sort();
+assert.deepEqual(using(/heroFigure/), ['components/ui/HeroFigure.tsx', 'theme/typography.ts'], 'the big figure roles are drawn by ui/HeroFigure only, never by a title or a sentence');
+const heroSource = fs.readFileSync(path.join(srcRoot, 'components/ui/HeroFigure.tsx'), 'utf8');
+assert.match(heroSource, /numberOfLines=\{figure \? 1 : 2\} adjustsFontSizeToFit=\{figure\}/, 'a big figure stays on one line by shrinking; it is never cut');
+assert.match(heroSource, /maxFontSizeMultiplier=\{figure \? 1\.2 : undefined\}/, 'only a big figure caps the system font scale');
+// Reading text follows the system font scale all the way (200 %): nothing else caps or switches it off.
+assert.deepEqual(using(/maxFontSizeMultiplier|allowFontScaling/), ['components/ui/HeroFigure.tsx'], 'no other text caps or disables font scaling');
+for (const text of ['8.500.000 ₫', '•••••• ₫', '02h 18m', '07:42', '18,4 km', '26', '12/26']) assert.ok(isFigureText(text), `${text} is a figure`);
+for (const text of ['Chưa có', 'Chưa tải được', '…', 'Đang tải…', 'Hôm nay', '4 CN', 'Chào Nam']) assert.ok(!isFigureText(text), `"${text}" is words: never set as a big figure`);
 assert.deepEqual([appFontStyle({ fontWeight: '700' }, false), appFontStyle({}, false), appFontStyle({}, true), appFontStyle({ fontFamily: 'monospace', fontWeight: '600' }, false)],
   [{ fontFamily: FONT.bold, fontWeight: 'normal' }, { fontFamily: FONT.regular }, null, null], 'weight picks the family; nested text inherits; monospace is left alone');
 for (const file of ['Manrope-Regular', 'Manrope-Medium', 'Manrope-SemiBold', 'BricolageGrotesque-Bold', 'BricolageGrotesque-ExtraBold']) assert.ok(fs.statSync(path.join(__dirname, `../assets/fonts/${file}.ttf`)).size > 80000, `${file} font file shipped`);

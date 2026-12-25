@@ -1,11 +1,11 @@
-import HomeDashboard, { FinanceToday, TeamToday, Todo } from '../components/home/HomeDashboard';
+import HomeDashboard, { FinanceToday, HomeAction, TeamToday, Todo } from '../components/home/HomeDashboard';
 import { sendKept } from '../accounting/receiptFlow';
 import { DIRECTORY_ROLES, homeCards, teamRoute } from '../navigation/roleGroups';
 import { FINANCE_ROLES, getAccountingTasks, getMissingDocuments, getPendingAdjustments, hubKey, openTaskCount, prefetchHub } from '../api/finance';
 import { share } from '../api/cacheFirst';
 import React, { useState, useEffect, useCallback, useRef } from "react";
-import { ScrollView, RefreshControl, Animated, DeviceEventEmitter } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { ScrollView, RefreshControl, Animated, DeviceEventEmitter, View } from "react-native";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useFocusEffect } from "@react-navigation/native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Location from "expo-location";
@@ -24,7 +24,7 @@ import {
   getMyNotifications,
   markNotificationRead,
 } from "../api/payroll";
-import { theme } from "../theme";
+import { theme, dockTop } from "../theme";
 import { isReduceMotionEnabled } from "../theme/motion";
 import { hapticFeedback } from "../utils/haptics";
 import { CUSTOM_TAB_BAR_HEIGHT } from "../navigation/AppNavigator";
@@ -91,6 +91,9 @@ export default function HomeScreen({ navigation }: any) {
   const [now, setNow] = useState(Date.now());
   const [todos, setTodos] = useState<Todo[] | null>(null);
   const [todoError, setTodoError] = useState(false);
+  // Đề xuất B240: the action stub is pinned above the dock; the page pads its end by the stub's height.
+  const insets = useSafeAreaInsets();
+  const [stubHeight, setStubHeight] = useState(0);
 
   // Payroll & Salary alerts and unread status
   const [hasUnreadPayroll, setHasUnreadPayroll] = useState(false);
@@ -394,7 +397,7 @@ export default function HomeScreen({ navigation }: any) {
   ];
   // White behind the status bar (joins the white app bar of Hôm nay, the app's dark status-bar default); the page is the canvas.
   return <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.canvas }} edges={['top', 'left', 'right']}>
-    <ScrollView style={{ flex: 1, backgroundColor: theme.colors.canvas }} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: CUSTOM_TAB_BAR_HEIGHT + 36 }} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={theme.colors.navy} />}>
+    <ScrollView style={{ flex: 1, backgroundColor: theme.colors.canvas }} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: CUSTOM_TAB_BAR_HEIGHT + 36 + stubHeight }} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={theme.colors.navy} />}>
       <Animated.View style={{ opacity: fadeAnim, transform: [{ translateY: slideAnim }] }}>
         <HomeDashboard ownerId={profile?.id} name={profile?.fullName || profile?.username || 'Bạn'} avatarUrl={profile?.avatarUrl}
           status={shiftStatus} elapsed={elapsedTime} online={isOnline} pending={queueCount} locationPermission={hasLocationPerm} locationServices={locationOn} clockSkewMs={clockSkew} loading={isLoading && !profile}
@@ -409,8 +412,14 @@ export default function HomeScreen({ navigation }: any) {
           finance={finance} financeError={financeError} onRetryFinance={loadFinance}
           cards={homeCards(profile?.role)} teamRoute={teamRoute(profile?.role)}
           onCheckin={handleCheckinPress} timeline={timeline} route={route} routeCheckins={routeCheckins} weekStarts={weekStarts}
-          onStart={handleStartPress} onRefresh={refresh} onNavigate={route => { hapticFeedback.touch(); navigation.navigate(route); }} />
+          pinnedAction onStart={handleStartPress} onRefresh={refresh} onNavigate={route => { hapticFeedback.touch(); navigation.navigate(route); }} />
       </Animated.View>
     </ScrollView>
+    {/* Đề xuất B240: the one action of Hôm nay as a ticket stub in the thumb zone, standing on the dock's top edge */}
+    <View pointerEvents="box-none" style={{ position: 'absolute', left: 12, right: 12, bottom: dockTop(insets.bottom) + 8 }}>
+      <HomeAction status={shiftStatus} elapsed={elapsedTime} loading={isLoading && !profile} canStart={canStartAttendance(now, profile?.role || '')}
+        shiftStart={shiftStart} breakMinutes={breakMinutes} onStart={handleStartPress} onCheckin={handleCheckinPress}
+        onNavigate={route => { hapticFeedback.touch(); navigation.navigate(route); }} onHeight={setStubHeight} />
+    </View>
   </SafeAreaView>;
 }

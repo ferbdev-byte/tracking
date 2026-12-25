@@ -13,9 +13,12 @@ const KNOB = 52, PAD = 6;
  * end, so a pocket tap never clocks anyone in. The knob nudges right and the words breathe while it waits; released early it
  * springs back. Screen readers get one button ("Bắt đầu ca") whose activate action starts the shift. Disabled: pale and still.
  */
-export default function SlideToStart({ label, onComplete, disabled = false, accessibilityLabel, accessibilityHint }: {
+export default function SlideToStart({ label, onComplete, disabled = false, ground = 'ink', accessibilityLabel, accessibilityHint }: {
   label: string; onComplete: () => void; disabled?: boolean; accessibilityLabel: string; accessibilityHint?: string;
+  /** What the track lies on: the ink attendance card, or the cobalt action stub (đề xuất B240), where the resting colours differ. */
+  ground?: 'ink' | 'cobalt';
 }) {
+  const cobalt = ground === 'cobalt';
   const reduceMotion = useReduceMotion();
   const focused = useIsFocused();
   const [open, setOpen] = useState(AppState.currentState === 'active');
@@ -55,9 +58,9 @@ export default function SlideToStart({ label, onComplete, disabled = false, acce
   return <View onLayout={e => setWidth(e.nativeEvent.layout.width)} {...pan.panHandlers}
     style={[s.track, disabled && s.trackOff]} accessible accessibilityRole="button" accessibilityLabel={accessibilityLabel} accessibilityHint={accessibilityHint}
     accessibilityState={{ disabled }} aria-disabled={disabled} accessibilityActions={[{ name: 'activate' }]} onAccessibilityAction={() => { if (!disabled) onComplete(); }}>
-    <Animated.Text style={[s.label, disabled && s.labelOff, { opacity: idle.interpolate({ inputRange: [0, 1], outputRange: [1, 0.55] }) }]} numberOfLines={1}>{label}</Animated.Text>
-    <Animated.View style={[s.knob, disabled && s.knobOff, { transform: [{ translateX: x }] }]}>
-      <ArrowRight size={24} color={disabled ? fresh.onDockMuted : fresh.ink} strokeWidth={2.6} />
+    <Animated.Text style={[s.label, disabled && (cobalt ? s.labelOffCobalt : s.labelOff), { opacity: idle.interpolate({ inputRange: [0, 1], outputRange: [1, 0.55] }) }]} numberOfLines={1}>{label}</Animated.Text>
+    <Animated.View style={[s.knob, disabled && (cobalt ? s.knobOffCobalt : s.knobOff), { transform: [{ translateX: x }] }]}>
+      <ArrowRight size={24} color={disabled ? (cobalt ? fresh.onTealMuted : fresh.onDockMuted) : fresh.ink} strokeWidth={2.6} />
     </Animated.View>
   </View>;
 }
@@ -69,4 +72,6 @@ const s = StyleSheet.create({
   labelOff: { color: fresh.onDockMuted },
   knob: { position: 'absolute', left: PAD, width: KNOB, height: KNOB, borderRadius: 13, backgroundColor: fresh.glow, alignItems: 'center', justifyContent: 'center' },
   knobOff: { backgroundColor: '#3A352C' },
+  labelOffCobalt: { color: fresh.onTealMuted },
+  knobOffCobalt: { backgroundColor: fresh.glassDark },
 });
