@@ -95,6 +95,8 @@ for (const b of Object.values(stateBlocks)) {
   const chip = blend(b.chip, b.bg);
   pairs.push([b.on, b.bg], [b.onMuted, b.bg], [b.accent, b.bg], [b.on, chip], [b.onMuted, chip]);
 }
+// A: every other screen's title row (ui/ScreenHeader) on the lilac block: the title, the subtitle and overline.
+pairs.push([FRESH.a.ink, stateBlocks.pause.bg], [FRESH.a.inkMuted, stateBlocks.pause.bg]);
 // B: glass only on what floats, each veil dense enough over the darkest thing that scrolls under it (navy card, cobalt
 // button, ink): ink on the tab bar's `fill`; ink and muted words on the sheets' `sheet`. The sky behind the screens: ink and
 // muted words on every stop with a blob at its densest. Đăng nhập keeps its pastel blobs over the sky.
