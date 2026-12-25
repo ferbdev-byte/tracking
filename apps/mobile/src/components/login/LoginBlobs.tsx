@@ -28,6 +28,8 @@ export default function LoginBlobs() {
     { translateY: d.interpolate({ inputRange: [0, 1], outputRange: [0, y] }) },
     { scale: d.interpolate({ inputRange: [0, 1], outputRange: [1, 1 + grow] }) },
   ] });
+  // B240c kiểu C: nothing drifts; the forest sign of LoginHeader is the picture
+  if (UI_KIEU === 'c') return null;
   // B240b kiểu A: one big lime cookie turning slowly in the top-right corner of the cobalt field, clear of every word
   if (UI_KIEU === 'a') return <View pointerEvents="none" style={StyleSheet.absoluteFill} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
     <Animated.View style={[s.cookie, { transform: [{ rotate: drift[0].interpolate({ inputRange: [0, 1], outputRange: ['0deg', '28deg'] }) }] }]}>

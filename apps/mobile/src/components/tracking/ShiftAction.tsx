@@ -3,7 +3,11 @@ import { StyleSheet, Text, View } from 'react-native';
 import ActionStub, { stubInk, stubInkMuted, stubMain, stubMark, stubSlide } from '../home/ActionStub';
 import SlideToStart from '../home/SlideToStart';
 import { Button, HeroFigure, LivePulse } from '../ui';
-import { theme, dockTop } from '../../theme';
+import { theme, dockTop, slab, UI_KIEU } from '../../theme';
+
+// B240c kiểu C: the stub is the top of the forest slab, full width and run on under the tab bar (as on Hôm nay); the time
+// worked is set at the smaller 68 px figure so the slab leaves the route in view.
+const KIEU_C = UI_KIEU === 'c';
 
 /** Words for the latest fix's speed (m/s, as the phone reports it); empty when the phone gave none. */
 export function motionLine(speed?: number | null) {
@@ -31,11 +35,11 @@ export default function ShiftAction({ status, elapsed, speed, paused, locked, en
     <LivePulse live={live} color={stubMark} size={8} />
     <Text style={s.headText} numberOfLines={2}>{moving ? `${state} · ${moving}` : state}</Text>
   </View>;
-  return <View pointerEvents="box-none" style={[s.pin, { bottom: dockTop(insetBottom) + 8 }]}>
-    <ActionStub shape={onBreak ? 'resume' : locked ? 'locked' : 'end'} live={live} head={head} onHeight={onHeight}>
+  return <View pointerEvents="box-none" style={[KIEU_C ? s.slab : s.pin, { bottom: dockTop(insetBottom) + (KIEU_C ? -slab.overlap : 8) }]}>
+    <ActionStub shape={onBreak ? 'resume' : locked ? 'locked' : 'end'} live={live} head={head} onHeight={onHeight} style={KIEU_C ? s.slabRoom : undefined}>
       <View accessible accessibilityLabel={`Thời gian làm việc ${elapsed}`}>
         <Text style={s.k}>Thời gian làm việc</Text>
-        <HeroFigure value={hms} tail={secs} color={stubInk} tailColor={stubInkMuted} />
+        <HeroFigure value={hms} tail={secs} color={stubInk} tailColor={stubInkMuted} size={KIEU_C ? 'sm' : 'lg'} />
       </View>
       {onBreak ? <Button title="Tiếp tục làm việc" variant={stubMain} size="lg" onPress={onResume} loading={resuming} disabled={!resumeOpen} accessibilityLabel="Tiếp tục làm việc" />
         : !locked && <SlideToStart ground={stubSlide} label={ending ? endingLabel || 'Đang kết thúc ca...' : 'Trượt để kết thúc ca'} onComplete={onEnd} onActivate={onConfirmEnd}
@@ -47,6 +51,8 @@ export default function ShiftAction({ status, elapsed, speed, paused, locked, en
 const t = theme.typography;
 const s = StyleSheet.create({
   pin: { position: 'absolute', left: 12, right: 12 },
+  slab: { position: 'absolute', left: 0, right: 0 },
+  slabRoom: { paddingBottom: slab.overlap },
   head: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 24 },
   headText: { ...t.bodyStrong, color: stubInk, flex: 1 },
   k: { ...t.caption, color: stubInkMuted },

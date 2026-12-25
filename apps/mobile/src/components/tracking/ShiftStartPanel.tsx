@@ -4,6 +4,7 @@ import { ShieldCheck, Clock, MapPin, Coffee, Flag, Moon } from 'lucide-react-nat
 import LiveClock from '../home/LiveClock';
 import SlideToStart from '../home/SlideToStart';
 import MorphStart from '../home/MorphStart';
+import HoldPlate from '../home/HoldPlate';
 import { Button, Card, Chip } from '../ui';
 import { SHIFT_HOURS } from '../../services/ShiftPrivacy';
 import { theme, fresh, UI_KIEU } from '../../theme';
@@ -35,8 +36,9 @@ export default function ShiftStartPanel({ loading, loadingStep, allowTrackingWit
         <LiveClock style={s.clock} secondsStyle={s.clockSeconds} />
         <Text style={s.title} accessibilityRole="header">Bắt đầu ca khi bạn sẵn sàng.</Text>
       </View>
-      {/* B240b kiểu A: the same hold-to-start cookie as Hôm nay */}
+      {/* B240b kiểu A: the same hold-to-start cookie as Hôm nay; B240c kiểu C: the same gold hold plate as Hôm nay */}
       {UI_KIEU === 'a' ? <MorphStart label={loading ? loadingStep || 'Đang xử lý…' : 'Giữ để vào ca'} sub="Giữ nút khoảng 1 giây" onComplete={onStart} disabled={loading || !canStart} accessibilityLabel="Bắt đầu ca làm" />
+        : UI_KIEU === 'c' ? <HoldPlate label={loading ? loadingStep || 'Đang xử lý…' : 'Giữ để vào ca'} sub="Giữ nút khoảng 1 giây" onComplete={onStart} disabled={loading || !canStart} accessibilityLabel="Bắt đầu ca làm" />
         : <SlideToStart label={loading ? loadingStep || 'Đang xử lý…' : 'Trượt để vào ca'} onComplete={onStart} disabled={loading || !canStart} accessibilityLabel="Bắt đầu ca làm" />}
       {canStart ? <Text style={s.startNote}>{isIT ? 'Vai trò IT không bị giới hạn khung vào ca; GPS vẫn chỉ ghi trong khung giờ.' : 'Cần quyền vị trí "Luôn cho phép" để vào ca trong giờ GPS; app hỏi quyền khi bấm. Ngoại tuyến: yêu cầu vào ca được lưu trên máy và gửi khi có mạng.'}</Text>
         : <Text style={s.warn} accessibilityRole="alert">Chỉ được bắt đầu ca từ {H.admission.replace('–', ' đến ')}. Trường hợp ngoại lệ cần quản lý đối soát.</Text>}
@@ -57,7 +59,8 @@ const s = StyleSheet.create({
   page: { paddingHorizontal: sp.s4, gap: sp.s4 }, stack: { gap: sp.s3 }, row: { flexDirection: 'row', alignItems: 'center', gap: sp.s2 },
   left: { alignSelf: 'flex-start', paddingHorizontal: 0 },
   // the start card (direction C · Giấy & Mực): the same ink ticket as on Hôm nay — the time now ticking, "Trượt để vào ca"
-  start: { backgroundColor: fresh.dock, borderRadius: UI_KIEU === 'hien-tai' ? 20 : theme.radius.card, padding: 20, gap: 14, ...theme.shadows.elevated },
+  // kiểu C: a forest board lying on the ground, no shadow
+  start: { backgroundColor: fresh.dock, borderRadius: UI_KIEU === 'hien-tai' ? 20 : theme.radius.card, padding: 20, gap: 14, ...(UI_KIEU === 'c' ? theme.shadows.card : theme.shadows.elevated) },
   startHead: { alignItems: 'flex-start', gap: 2 },
   startNote: { ...t.caption, color: fresh.onDockMuted },
   clock: { ...t.display, color: fresh.onDock },

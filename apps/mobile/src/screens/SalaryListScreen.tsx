@@ -25,11 +25,13 @@ import { salaryBreakdown } from './SalaryDetailScreen';
 export { LAST_SEEN_SALARY_SLIP_KEY };
 
 const c = theme.colors;
-const KIEU_A = UI_KIEU === 'a', KIEU_B = UI_KIEU === 'b';
+const KIEU_A = UI_KIEU === 'a', KIEU_B = UI_KIEU === 'b', KIEU_C = UI_KIEU === 'c';
 // B240b kiểu B: the newest slip is a solid white card (reads in sun) with cobalt marks; the other looks keep the cobalt card.
+// B240c kiểu C: the forest card keeps the figure; its one action and the "MỚI" tag are dragon gold (gold only on forest).
 const H = KIEU_B
   ? { bg: c.surface, on: c.ink, muted: c.inkMuted, cell: c.surfaceSunken, eye: fresh.tealTint, eyeIcon: fresh.teal, chip: fresh.tealTint, button: fresh.teal, onButton: fresh.onTeal }
-  : { bg: fresh.teal, on: fresh.onTeal, muted: fresh.onTealMuted, cell: fresh.glassDark, eye: fresh.glassDark, eyeIcon: fresh.onTeal, chip: fresh.onTealMuted, button: fresh.onTeal, onButton: fresh.teal };
+  : { bg: fresh.teal, on: fresh.onTeal, muted: fresh.onTealMuted, cell: fresh.glassDark, eye: fresh.glassDark, eyeIcon: fresh.onTeal, chip: KIEU_C ? fresh.glow : fresh.onTealMuted,
+    button: KIEU_C ? fresh.glow : fresh.onTeal, onButton: fresh.teal };
 
 const workDays = (item: SalarySlipSummary) =>
   item.actualWorkDays != null ? `${item.actualWorkDays}${item.standardWorkDays ? `/${item.standardWorkDays}` : ''} công` : null;
@@ -62,7 +64,7 @@ function SalaryHero({ item, isNew, onPress }: { item: SalarySlipSummary; isNew: 
   }, [reduceMotion, drift]);
   return (
     <View style={styles.hero} accessibilityLabel={`${title}, thực lĩnh ${shown ? net : 'đang ẩn'}, ${label}${isNew ? ', mới' : ''}`}>
-      <Animated.View pointerEvents="none" style={[styles.heroBlob, { transform: [{ translateY: drift.interpolate({ inputRange: [0, 1], outputRange: [0, -6] }) }] }]} />
+      {!KIEU_C && <Animated.View pointerEvents="none" style={[styles.heroBlob, { transform: [{ translateY: drift.interpolate({ inputRange: [0, 1], outputRange: [0, -6] }) }] }]} />}
       <View style={styles.heroHead}>
         <View style={styles.headText}>
           <Text style={styles.heroTitle} numberOfLines={1}>{`Lương tháng ${item.month}/${item.year}`}</Text>
@@ -283,8 +285,9 @@ const styles = StyleSheet.create({
   caption: { ...theme.typography.caption, color: c.inkMuted },
   // the newest slip: teal card 28, glass cells, white button, a soft mint circle drifting in the corner
   // B240b: kiểu A rounds the card to 32 with more room, kiểu B makes it a solid white card with a soft shadow
-  hero: { borderRadius: KIEU_A ? theme.radius.xl : KIEU_B ? theme.radius.card : 20, backgroundColor: H.bg, padding: KIEU_A ? 24 : 20, gap: KIEU_A ? 16 : 14, overflow: 'hidden',
-    ...(KIEU_B ? theme.shadows.card : theme.shadows.elevated) },
+  // kiểu C: no blob and no shadow (it lies on the ground), a gold plate button like the one on Hôm nay's slab
+  hero: { borderRadius: KIEU_A ? theme.radius.xl : KIEU_B || KIEU_C ? theme.radius.card : 20, backgroundColor: H.bg, padding: KIEU_A ? 24 : 20, gap: KIEU_A ? 16 : 14, overflow: 'hidden',
+    ...(KIEU_B || KIEU_C ? theme.shadows.card : theme.shadows.elevated) },
   heroBlob: { position: 'absolute', right: -30, bottom: -40, width: 150, height: 150, borderRadius: 75, backgroundColor: fresh.glowSoft },
   heroHead: { flexDirection: 'row', alignItems: 'flex-start', gap: theme.spacing.sm },
   heroTitle: { ...theme.typography.bodyStrong, fontWeight: '800', color: H.on },
@@ -296,7 +299,7 @@ const styles = StyleSheet.create({
   heroCell: { flex: 1, minWidth: 0, borderRadius: KIEU_A ? 20 : 12, backgroundColor: H.cell, paddingHorizontal: 12, paddingVertical: 10, gap: 2 },
   heroCellLabel: { ...theme.typography.caption, color: H.muted },
   heroCellValue: { ...theme.typography.bodyStrong, fontWeight: '800', color: H.on },
-  heroButton: { height: KIEU_A ? 56 : 50, borderRadius: KIEU_A ? 28 : 25, backgroundColor: H.button, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  heroButton: { height: KIEU_A ? 56 : KIEU_C ? 56 : 50, borderRadius: KIEU_A ? 28 : KIEU_C ? theme.radius.control : 25, backgroundColor: H.button, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
   heroButtonText: { ...theme.typography.bodyStrong, fontWeight: '800', color: H.onButton },
   // kiểu B's bars: label and amount over a full-width track
   bars: { gap: 12 },

@@ -388,7 +388,8 @@ const s = StyleSheet.create({
   page: { paddingHorizontal: 18, paddingTop: sp.s4, gap: 20 },
   top: { flexDirection: 'row', alignItems: 'flex-start', gap: sp.s3 },
   date: { ...t.caption, color: c.inkMuted },
-  greeting: { ...t.pageTitleXl, color: c.ink },
+  // kiểu C: the clock is the sign on Hôm nay, so the greeting steps down to a 30 px title
+  greeting: { ...(KIEU_C ? t.h1 : t.pageTitleXl), color: c.ink },
   iconButton: { width: 46, height: 46, borderRadius: 12, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center', ...theme.shadows.card },
   count: { position: 'absolute', top: -5, right: -5, minWidth: 20, height: 20, paddingHorizontal: 5, borderRadius: 10, backgroundColor: fresh.badge, borderWidth: 2, borderColor: c.canvas, alignItems: 'center', justifyContent: 'center' },
   countText: { fontSize: 12, lineHeight: 14, fontWeight: '800', color: c.onNavy, fontVariant: ['tabular-nums'] },

@@ -146,16 +146,21 @@ assert.ok(ratio(calm.navy, calm.surface) >= 4.5, 'navy text on the white pill bu
 // clock under 48 px (no landing-page figures).
 // (typography.ts imports react-native, which this runner cannot load: read its roles from the source.)
 const typeSource = fs.readFileSync(path.join(__dirname, '../src/theme/typography.ts'), 'utf8');
-const roles = [...typeSource.matchAll(/^\s+(\w+): f\(FONT\.(\w+), (\d+), (\d+)/gm)].map(([, key, weight, size, line]) => ({ key, weight, size: +size, line: +line }));
+// Đề xuất B240c kiểu C (26/12/2026, chưa duyệt; brief "tự do sáng tạo"): C's own table follows `const outdoorType`.
+const outdoorAt = typeSource.indexOf('const outdoorType = {');
+const roles = [...typeSource.matchAll(/^\s+(\w+): f\(FONT\.(\w+), (\d+), (\d+)/gm)].map(({ 1: key, 2: weight, 3: size, 4: line, index }) => ({ key, weight, size: +size, line: +line, outdoor: outdoorAt >= 0 && index! > outdoorAt }));
 assert.ok(roles.length >= 18, 'every role but mono is set through f(FONT.…)');
 // Đề xuất B240 (25/12/2026, điều phối 2412g đồng ý nới ngưỡng chỉ cho vai này): a screen's one big figure (lương, giờ ca, km)
 // is set at 52–64 px. Those roles are named heroFigure*, only ui/HeroFigure draws them, and only for numbers; every other
 // role keeps the 13..47 rule.
 // Đề xuất B240b (25/12/2026, chưa duyệt; brief: "số cực lớn"): kiểu A's block figure heroFigureXl goes to 84 px, still through
 // ui/HeroFigure only (size 'xl'), still one line that shrinks to fit.
+// Đề xuất B240c kiểu C: Big Shoulders is narrow, so C's figures go to 96 (Hôm nay's clock to 144), still only through
+// ui/HeroFigure; every other C role keeps the 13..47 rule and every line keeps 1.2 × the size.
 const isHeroRole = (key: string) => /^heroFigure/.test(key);
-const heroMax = (key: string) => (key === 'heroFigureXl' ? 84 : 64);
-assert.ok(roles.every(r => r.weight in FONT && r.size >= 13 && (isHeroRole(r.key) ? r.size <= heroMax(r.key) : r.size < 48) && r.line >= r.size * 1.2), `type sizes 13..47 (big figures to 64, kiểu A's block figure to 84) with room for Vietnamese marks: ${roles.map(r => `${r.key} ${r.size}/${r.line}`).join(', ')}`);
+const heroMax = (r: { key: string; outdoor: boolean }) => (r.outdoor ? (r.key === 'heroFigureXl' ? 144 : 96) : r.key === 'heroFigureXl' ? 84 : 64);
+assert.ok(roles.some(r => r.outdoor) && roles.some(r => !r.outdoor), 'both type tables are read: the shipped one and kiểu C');
+assert.ok(roles.every(r => r.weight in FONT && r.size >= 13 && (isHeroRole(r.key) ? r.size <= heroMax(r) : r.size < 48) && r.line >= r.size * 1.2), `type sizes 13..47 (big figures to 64, kiểu A's block figure to 84, kiểu C's to 96 and 144) with room for Vietnamese marks: ${roles.map(r => `${r.key} ${r.size}/${r.line}`).join(', ')}`);
 const sourceFiles = (dir: string): string[] => fs.readdirSync(dir, { withFileTypes: true }).flatMap(entry => entry.isDirectory() ? sourceFiles(path.join(dir, entry.name)) : /\.tsx?$/.test(entry.name) ? [path.join(dir, entry.name)] : []);
 const srcRoot = path.join(__dirname, '../src');
 const using = (pattern: RegExp) => sourceFiles(srcRoot).filter(file => pattern.test(fs.readFileSync(file, 'utf8'))).map(file => path.relative(srcRoot, file).replace(/\\/g, '/')).sort();
