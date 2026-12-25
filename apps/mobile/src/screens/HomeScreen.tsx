@@ -32,6 +32,7 @@ import { loadHomeToday } from "../services/HomeTodayData";
 import { CLOCK_SKEW_KEY } from "../services/ClockSkew";
 import { buildTimeline, routeModel, RouteModel, TimelineItem } from "../utils/homeToday";
 import { ROUTE_W, ROUTE_H } from "../components/home/RouteWeek";
+import RefreshMark from "../components/brand/RefreshMark";
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL || "https://tracking-ih70.onrender.com";
 const ATTENDANCE_STATUS_KEY = "attendance_shift_status";
@@ -412,5 +413,6 @@ export default function HomeScreen({ navigation }: any) {
           onStart={handleStartPress} onRefresh={refresh} onNavigate={route => { hapticFeedback.touch(); navigation.navigate(route); }} />
       </Animated.View>
     </ScrollView>
+    <RefreshMark refreshing={refreshing} />
   </SafeAreaView>;
 }
