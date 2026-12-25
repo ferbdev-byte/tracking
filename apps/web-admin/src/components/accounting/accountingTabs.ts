@@ -14,10 +14,11 @@ export const MODULE_SECTIONS: AccountingModuleSection[] = ["overview", "cash", "
 export const isModuleSection = (s: string): s is AccountingModuleSection => (MODULE_SECTIONS as string[]).includes(s);
 
 /**
- * The job screen's name in the address of /accounting ("Hôm nay" is the bare address). Only the screen's name is ever written
+ * The job screen's name in the address of /accounting (B242: "Hôm nay" too, `?muc=hom-nay`, because with the scrap trade off the
+ * bare /accounting opens Dòng tiền; an old bare link still opens Hôm nay when it is on). Only the screen's name is ever written
  * there: never a record, a person or an amount.
  */
-export const MODULE_SLUG: Record<AccountingModuleSection, string> = { overview: "", cash: "thu-chi", advances: "ung-tien", debts: "cong-no", payroll: "tra-luong" };
+export const MODULE_SLUG: Record<AccountingModuleSection, string> = { overview: "hom-nay", cash: "thu-chi", advances: "ung-tien", debts: "cong-no", payroll: "tra-luong" };
 export const moduleHref = (m: AccountingModuleSection) => (MODULE_SLUG[m] ? `/accounting?muc=${MODULE_SLUG[m]}` : "/accounting");
 /** The screen an address asks for; anything unknown is "Hôm nay". */
 export function moduleFromSearch(search: string): AccountingModuleSection {
@@ -54,7 +55,8 @@ export const ACCOUNTING_TABS: AccountingTab[] = [
 ];
 
 /** The tabs a role sees: the SUPER_ADMIN all eight, everyone else (the accountant) the first six. */
-export const tabsFor = (owner: boolean) => ACCOUNTING_TABS.filter((t) => owner || !t.ownerOnly);
+export const tabsFor = (owner: boolean, scrap = true) =>
+  ACCOUNTING_TABS.filter((t) => owner || !t.ownerOnly).map((t) => (t.id === "owed" && !scrap ? { ...t, label: "Ứng và lương", hint: "Ứng lương, ứng chuyến, trả lương" } : t));
 export const tabById = (id: AccountingTabId) => ACCOUNTING_TABS.find((t) => t.id === id)!;
 
 export type AreaPage = { id: AccountingSection; label: string; href: string; ownerOnly?: boolean; accountantOnly?: boolean };
@@ -96,8 +98,10 @@ export const TAB_PAGES: Record<AccountingTabId, AreaPage[]> = {
     { id: "guide", label: "Hướng dẫn", href: "/accounting/guide" },
   ],
 };
-export const pagesFor = (tab: AccountingTabId, owner: boolean) =>
-  TAB_PAGES[tab].filter((p) => (owner ? !p.accountantOnly : !p.ownerOnly));
+/** B242: with the scrap trade off (`scrap` false) the debts are the owner's to look up only, and say so. */
+export const pagesFor = (tab: AccountingTabId, owner: boolean, scrap = true) =>
+  TAB_PAGES[tab].filter((p) => (owner ? !p.accountantOnly : !p.ownerOnly) && (scrap || owner || p.id !== "debts"))
+    .map((p) => (p.id === "debts" && !scrap ? { ...p, label: "Công nợ (chỉ xem)" } : p));
 
 const TAB_OF: Record<AccountingSection, AccountingTabId> = {
   flow: "flow",

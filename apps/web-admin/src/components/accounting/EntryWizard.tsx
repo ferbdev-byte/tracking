@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useId, useRef, useState } from "react";
-import { kinds, money, dateLabel, inputStyle, buttonStyle, primaryStyle, PURPOSE_GROUPS } from "./types";
+import { kinds, money, dateLabel, inputStyle, buttonStyle, primaryStyle, purposeGroups } from "./types";
+import { useScrap } from "./AccountingShell";
 import {
   Draft,
   StepId,
@@ -114,6 +115,7 @@ export default function EntryWizard({
 }) {
   const [step, setStep] = useState<StepId>("who");
   const [showErrors, setShowErrors] = useState(false);
+  const scrap = useScrap() === true; // B242: the scrap trade's quick-pick group only while it is on
   const steps = stepsFor(draft.kind, editing);
   const idx = Math.max(0, steps.findIndex((s) => s.id === step));
   const pay = payOf(draft);
@@ -237,7 +239,7 @@ export default function EntryWizard({
             <div>
               <label htmlFor={`${uid}-cat`} className="acct-label">Nhóm (không bắt buộc)</label>
               <div className="acct-chips" role="group" aria-label="Chọn nhanh nhóm" style={{ margin: "4px 0 8px" }}>
-                {PURPOSE_GROUPS.map((g) => (
+                {purposeGroups(scrap).map((g) => (
                   <button key={g} type="button" className={`acct-btn acct-btn--sm${draft.category === g ? " acct-btn--primary" : ""}`} aria-pressed={draft.category === g} onClick={() => set({ category: draft.category === g ? "" : g })}>{g}</button>
                 ))}
               </div>
@@ -538,7 +540,8 @@ export function PartyPicker({ draft, set, request, error, uid, onQuery }: { draf
 
 function MoneyStep({ draft, set, errors, uid, payroll, editing, request, showErrors, busy }: { draft: Draft; set: (p: Partial<Draft>) => void; errors: Record<string, string>; uid: string; payroll: boolean; editing: boolean; request: Req; showErrors: boolean; busy: boolean }) {
   const due = ["RECEIVABLE", "PAYABLE"].includes(draft.kind);
-  const goods = GOODS_KINDS.includes(draft.kind) ? draft.goods ?? [] : null;
+  const scrap = useScrap() === true; // B242: goods by weight only while the scrap trade is on
+  const goods = GOODS_KINDS.includes(draft.kind) && scrap ? draft.goods ?? [] : null;
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       {goods && (

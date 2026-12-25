@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import HistoryTrail from "./HistoryTrail";
 import ReceiptScan from "./ReceiptScan";
 import MyWork, { type Start } from "./MyWork";
@@ -33,6 +34,7 @@ import {
   useWorklistCount,
   takeRequestedModule,
   takeRequestedEntry,
+  hasRequestedEntry,
   isAccountingOwner,
 } from "./AccountingShell";
 import { moduleFromSearch, moduleHref } from "./accountingTabs";
@@ -98,7 +100,9 @@ export default function AccountingWorkspace() {
   const [allowed, setAllowed] = useState<boolean | null>(null),
     [actor, setActor] = useState(""),
     [role, setRole] = useState<string | null>(null),
-    [spendLimit, setSpendLimit] = useState<string | null>(null);
+    [spendLimit, setSpendLimit] = useState<string | null>(null),
+    [scrap, setScrap] = useState<boolean | null>(null); // B242: GET /context `scrap`, the scrap trade's flag
+  const router = useRouter();
   const [module, setModule] = useState<Module>("overview"),
     [month, setMonth] = useState(today().slice(0, 7)),
     [filter, setFilter] = useState<keyof typeof filters>("ALL"),
@@ -152,6 +156,9 @@ export default function AccountingWorkspace() {
     authGeneration = useRef(0);
   const [historyOffset, setHistoryOffset] = useState(200);
   const currentModule = modules.find((m) => m.id === module)!;
+  // B242: with the scrap trade off the debts are the owner's to look up only, so no new record from here (the API refuses it too)
+  const lookupOnly = module === "debts" && scrap !== true;
+  const starts = lookupOnly ? undefined : MODULE_STARTS[module];
   // the limit that makes a new record a "Xin chi": the owner records their own spending directly (spendApproval.spendStep)
   const askLimit = isAccountingOwner(role) ? null : spendLimit;
   void formStep;
@@ -200,6 +207,12 @@ export default function AccountingWorkspace() {
         .then((r) => r.json())
         .then((data) => {
           if (active) {
+            // B242: with the scrap trade off the bare /accounting opens Dòng tiền, and so does the accountant's old Công nợ address;
+            // a screen named in the address (?muc=…) or a record another page asked for still opens here
+            const search = window.location.search;
+            if (data.scrap !== true && !hasRequestedEntry() && (!new URLSearchParams(search).has("muc") || (moduleFromSearch(search) === "debts" && !isAccountingOwner(user.role))))
+              return router.replace("/accounting/dong-tien");
+            setScrap(data.scrap === true);
             setActor(data.id);
             setSpendLimit(typeof data.spendLimit === "string" ? data.spendLimit : null);
             setAllowed(true);
@@ -221,7 +234,7 @@ export default function AccountingWorkspace() {
       window.removeEventListener("auth-logout", reset);
       window.removeEventListener("auth-account-changed", reset);
     };
-  }, [request]);
+  }, [request, router]);
   // Which job screen opens: the one another accounting page asked for (module-level memory), else the one the address names
   // (?muc=thu-chi), so F5 stays where the person was. From then on the address always names the open screen.
   useEffect(() => {
@@ -402,7 +415,7 @@ export default function AccountingWorkspace() {
       note: e.note,
       missingDocumentReason: e.missingDocumentReason,
       payrollSlipId: "",
-      ...(detail.goods?.length ? { goods: detail.goods.map((g) => ({ name: g.name, unit: g.unit, quantity: trimQuantity(g.quantity), unitPrice: g.unitPrice })) } : {}),
+      ...(scrap && detail.goods?.length ? { goods: detail.goods.map((g) => ({ name: g.name, unit: g.unit, quantity: trimQuantity(g.quantity), unitPrice: g.unitPrice })) } : {}),
     });
     setEditing(true);
     setFormStep(0);
@@ -915,10 +928,11 @@ export default function AccountingWorkspace() {
           <p className="acct-eyebrow">Kế toán › {currentModule.label}</p>
           <h1 className="acct-title">{currentModule.label}</h1>
           <p className="acct-lead">{currentModule.description}</p>
+          {lookupOnly && <p className="acct-info" role="status">Phần công nợ đã ngừng. Đây là chế độ tra cứu: chỉ xem lại, không ghi thêm.</p>}
         </div>
         {(
           <div className="acct-actions" style={{ alignItems: "flex-end" }}>
-            {!(module === "advances" && advanceTab === "salary") && MODULE_STARTS[module]?.map((s, i) => (
+            {!(module === "advances" && advanceTab === "salary") && starts?.map((s, i) => (
               <button key={s.kind} type="button" disabled={busy} className={i === 0 ? primaryStyle : buttonStyle} onClick={() => startForm(s.kind)}>
                 <Plus size={16} aria-hidden="true" />
                 {s.label}
@@ -1197,9 +1211,9 @@ export default function AccountingWorkspace() {
               <StateBlock
                 kind="empty"
                 title={filter === "ALL" ? `Chưa có hồ sơ nào trong tháng ${month.split("-").reverse().join("/")}` : "Không có khoản nào ở trạng thái này"}
-                message={module === "payroll" ? "Lập hồ sơ thanh toán từ danh sách phiếu lương ở trên." : filter === "ALL" ? "Bấm nút ở đầu trang để ghi khoản đầu tiên, hoặc chọn tháng khác." : "Chọn “Trong tháng” để xem mọi hồ sơ của tháng."}
-                actionLabel={module !== "payroll" && MODULE_STARTS[module]?.[0] ? MODULE_STARTS[module]![0].label : undefined}
-                onAction={module !== "payroll" && MODULE_STARTS[module]?.[0] ? () => startForm(MODULE_STARTS[module]![0].kind) : undefined}
+                message={module === "payroll" ? "Lập hồ sơ thanh toán từ danh sách phiếu lương ở trên." : lookupOnly ? "Chọn tháng khác để xem lại khoản cũ." : filter === "ALL" ? "Bấm nút ở đầu trang để ghi khoản đầu tiên, hoặc chọn tháng khác." : "Chọn “Trong tháng” để xem mọi hồ sơ của tháng."}
+                actionLabel={module !== "payroll" && starts?.[0] ? starts[0].label : undefined}
+                onAction={module !== "payroll" && starts?.[0] ? () => startForm(starts![0].kind) : undefined}
               />
             </div>
           )}

@@ -64,6 +64,8 @@ export function takeRequestedModule(): Module | null { const m = requestedModule
 let requestedEntry: { id: string; tab?: string } | null = null;
 export function requestAccountingEntry(id: string, tab?: string) { requestedEntry = { id, tab }; }
 export function takeRequestedEntry(): { id: string; tab?: string } | null { const asked = requestedEntry; requestedEntry = null; return asked; }
+/** B242: a record is waiting to open, so /accounting stays put instead of opening Dòng tiền. */
+export const hasRequestedEntry = () => requestedEntry !== null;
 
 /** Số việc cho chip "Hôm nay (n)": cùng GET /accounting/tasks (chỉ đọc) qua operationalFetch (cache 30 s, dedupe). Chỉ gọi khi vai trò được phép. */
 export function useWorklistCount(enabled: boolean): number | null {
@@ -86,6 +88,24 @@ export function useClientRole(): string | null {
   const [role, setRole] = useState<string | null>(null);
   useEffect(() => { setRole(getUserInfo()?.role ?? null); }, []);
   return role;
+}
+
+/**
+ * B242: whether the scrap trade (goods by weight, debts, "Mua hàng", labels by the name in a transfer) is on: the API's
+ * ACCOUNTING_SCRAP, as GET /accounting/context says (`scrap`). null until known; a hidden part shows only once it is known to be on
+ * (like the owner-only tabs), so with the flag off (production) it never appears, not even for a moment.
+ */
+export function useScrap(): boolean | null {
+  const [on, setOn] = useState<boolean | null>(null);
+  useEffect(() => {
+    let live = true;
+    operationalFetch(`${API}/api/v1/accounting/context`, undefined, 60_000)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (live && d) setOn(d.scrap === true); })
+      .catch(() => {});
+    return () => { live = false; };
+  }, []);
+  return on;
 }
 
 /** In-page switch on /accounting, or a link that asks /accounting to open that job screen (its address names the screen too). */
@@ -111,7 +131,8 @@ export interface AccountingTabsProps {
 export function AccountingTabs({ section, count, onSelect }: AccountingTabsProps) {
   const owner = isAccountingOwner(useClientRole());
   const active = tabOf(section, owner);
-  const tabs = tabsFor(owner);
+  const scrap = useScrap() === true;
+  const tabs = tabsFor(owner, scrap);
   const current = tabs.find((t) => t.id === active);
   const list = useRef<HTMLUListElement>(null);
   // a phone shows the tabs as one scrolling row: bring the open tab into view (no vertical scroll, no animation loop)
@@ -163,7 +184,8 @@ export function AccountingTabs({ section, count, onSelect }: AccountingTabsProps
 export function AreaSubNav({ section, onSelect }: { section: AccountingSection; onSelect?: (s: AccountingModuleSection) => void }) {
   const owner = isAccountingOwner(useClientRole());
   const tab = tabOf(section, owner);
-  const pages = pagesFor(tab, owner);
+  const scrap = useScrap() === true;
+  const pages = pagesFor(tab, owner, scrap);
   if (pages.length < 2) return null;
   return (
     <nav aria-label={tabById(tab).label} className="acct-area-nav" style={tabStyle(tab)}>

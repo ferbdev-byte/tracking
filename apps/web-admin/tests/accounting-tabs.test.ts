@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { ACCOUNTING_TABS, TAB_PAGES, MODULE_SLUG, moduleHref, moduleFromSearch, tabsFor, pagesFor, tabOf, tabById, type AccountingSection } from "../src/components/accounting/accountingTabs";
+import { PURPOSE_GROUPS, purposeGroups } from "../src/components/accounting/types";
 
 let passed = 0;
 const test = (name: string, fn: () => void) => { fn(); passed++; console.log(`PASS: ${name}`); };
@@ -73,10 +74,10 @@ test("parity: every accounting route still opens, inside a tab, and the owner-on
 
 test("the shell renders the role's tabs with icon, name and one line, sub-tabs of the open tab, and a small Hướng dẫn link", () => {
   const shell = src("components/accounting/AccountingShell.tsx");
-  assert.ok(shell.includes("const tabs = tabsFor(owner);") && shell.includes("const owner = isAccountingOwner(useClientRole());"), "the menu filters by role");
+  assert.ok(shell.includes("const tabs = tabsFor(owner, scrap);") && shell.includes("const owner = isAccountingOwner(useClientRole());"), "the menu filters by role");
   assert.ok(shell.includes('<span className="acct-nav-icon" aria-hidden="true">') && shell.includes('<span className="acct-nav-hint">{tab.hint}</span>'));
   assert.ok(shell.includes('<Link href="/accounting/guide" className="acct-nav-guide"'));
-  assert.ok(shell.includes("const pages = pagesFor(tab, owner);") && shell.includes("if (pages.length < 2) return null;"));
+  assert.ok(shell.includes("const pages = pagesFor(tab, owner, scrap);") && shell.includes("if (pages.length < 2) return null;"));
   assert.ok(shell.includes('<div className="acct-page" key={section}>'), "a new section plays the entrance once");
   assert.ok(shell.includes('export const isAccountingOwner = (role: string | null | undefined) => role === "SUPER_ADMIN";'));
   assert.ok(/blocked \? \(\s*role === null \? <AccountingChecking \/> : <AccountingOwnerOnly role=\{role\} \/>/.test(shell), "children never mount for the accountant on an owner page");
@@ -85,7 +86,7 @@ test("the shell renders the role's tabs with icon, name and one line, sub-tabs o
 });
 
 test("the job screen is in the address bar: F5 keeps it, the browser's Back returns to the screen before (11/11/2026)", () => {
-  assert.equal(moduleHref("overview"), "/accounting", "Hôm nay is the bare address");
+  assert.equal(moduleHref("overview"), "/accounting?muc=hom-nay", "B242: Hôm nay is named too, since with the scrap trade off the bare address opens Dòng tiền");
   assert.deepEqual((["cash", "advances", "debts", "payroll"] as const).map(moduleHref), ["/accounting?muc=thu-chi", "/accounting?muc=ung-tien", "/accounting?muc=cong-no", "/accounting?muc=tra-luong"]);
   for (const m of ["overview", "cash", "advances", "debts", "payroll"] as const) assert.equal(moduleFromSearch(moduleHref(m).split("?")[1] ?? ""), m, m);
   assert.equal(moduleFromSearch("?muc=thu-chi"), "cash", "with or without the leading question mark");
@@ -109,6 +110,28 @@ test("motion: a short entrance (opacity + 8 px, 300 ms), hover/press feedback, a
   assert.ok(reduced.includes(".acct-page > *") && reduced.includes("animation: none !important") && reduced.includes(".acct-nav-tab:active, .acct-today-card:active { transform: none; }"));
   assert.ok(!/@import|cdn|https?:\/\//.test(css.slice(css.indexOf("Giao diện mới (07/11/2026)"))), "no new dependency");
   assert.equal(tabById("feed").label, "Biến động ACB");
+});
+
+test("B242: with the scrap trade off (ACCOUNTING_SCRAP unset) the debts leave the accountant's menu, the owner's are marked chỉ xem, Hôm nay keeps its own address", () => {
+  assert.deepEqual(tabsFor(false, false).map((t) => t.label), ["Dòng tiền", "Hôm nay", "Biến động ACB", "Thu chi", "Ứng và lương", "Giấy tờ"]);
+  assert.deepEqual(pagesFor("owed", false, false).map((p) => p.label), ["Ứng tiền", "Trả lương"]);
+  assert.deepEqual(pagesFor("owed", true, false).map((p) => p.label), ["Ứng tiền", "Công nợ (chỉ xem)", "Trả lương"]);
+  assert.deepEqual(pagesFor("owed", true).map((p) => p.label), ["Ứng tiền", "Công nợ", "Trả lương"], "on: as before");
+  assert.deepEqual(purposeGroups(false), ["Thu từ khách hàng", "Vận hành / lương / tạm ứng", "Cấp tiền cho kế toán", "Nhà nước: VAT / bảo hiểm / đấu giá"]);
+  assert.deepEqual(purposeGroups(true), PURPOSE_GROUPS);
+  const shell = src("components/accounting/AccountingShell.tsx");
+  assert.ok(shell.includes(".then((d) => { if (live && d) setOn(d.scrap === true); })"), "the flag comes from GET /accounting/context");
+  assert.ok(shell.includes("const scrap = useScrap() === true;"), "a hidden part shows only once the flag is known to be on");
+  const ws = src("components/accounting/AccountingWorkspace.tsx");
+  assert.ok(ws.includes('return router.replace("/accounting/dong-tien");') && ws.includes("!hasRequestedEntry()"), "the bare address opens Dòng tiền; a record asked for by another page still opens");
+  assert.ok(ws.includes('const lookupOnly = module === "debts" && scrap !== true;') && ws.includes("Phần công nợ đã ngừng. Đây là chế độ tra cứu: chỉ xem lại, không ghi thêm."));
+  assert.ok(ws.includes("...(scrap && detail.goods?.length ?"), "an old record's goods are not sent back when it is edited");
+  const my = src("components/accounting/MyWork.tsx");
+  assert.ok(my.includes('{scrap && <button type="button" className="acct-link" onClick={() => setBuying(true)}>Mua hàng (trả ngay hay mua nợ)</button>}'));
+  assert.ok(my.includes('todayCards(tasks, extras).filter((c) => scrap || c.key !== "debts")'));
+  assert.ok(src("components/accounting/QuickEntryForm.tsx").includes('{mode !== "advance" && scrap && ('), "no goods by weight in the quick form");
+  assert.ok(src("components/accounting/EntryWizard.tsx").includes("const goods = GOODS_KINDS.includes(draft.kind) && scrap ? draft.goods ?? [] : null;"));
+  assert.ok(src("components/NotificationCenter.tsx").includes("'ACCOUNTING_REVIEW' ? '/accounting?muc=hom-nay'"), "a review notification still opens Hôm nay");
 });
 
 console.log(`\n${passed} passed (accounting tabs)`);

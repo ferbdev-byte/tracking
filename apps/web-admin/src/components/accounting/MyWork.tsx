@@ -16,7 +16,7 @@ import { tabById } from "./accountingTabs";
 import { companyMoney, bookFigures, firstSteps, recordState, moneyState, rowAction, type Figure } from "./overviewLogic";
 import QuickLineBox from "./QuickLineBox";
 import { SureMatchHint } from "./SureMatchCard";
-import { isAccountingOwner } from "./AccountingShell";
+import { isAccountingOwner, useScrap } from "./AccountingShell";
 import type { Draft } from "./entryForm";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
@@ -100,6 +100,7 @@ export default function MyWork({ request, onOpenEntry, onSeeAll, onWant, onOpenM
   const [open, setOpen] = useState<string | null>(null);
   const [intro, setIntro] = useState(false);
   const [buying, setBuying] = useState(false);
+  const scrap = useScrap() === true; // B242: debts and "Mua hàng" only while the scrap trade is on
   const [who, setWho] = useState<{ name: string; role: string } | null>(null);
   const [extras, setExtras] = useState<TodayExtras | null>(null);
 
@@ -176,7 +177,7 @@ export default function MyWork({ request, onOpenEntry, onSeeAll, onWant, onOpenM
     { key: "debts", title: "Công nợ", desc: "Ai còn nợ công ty, công ty còn nợ ai, khoản quá hạn", icon: Receipt, run: () => onOpenModule("debts") },
     { key: "import", title: "Nhập sao kê", desc: hasBank === false ? "Cần chủ thiết lập tài khoản ngân hàng trước" : "Tải file sao kê ngân hàng để đối soát", icon: FileUp, run: () => router.push("/accounting/bank#nhap-sao-ke") },
     { key: "payroll", title: "Lương", desc: "Lập hồ sơ trả lương từ bảng lương đã phát hành", icon: Banknote, run: () => onOpenModule("payroll") },
-  ].filter((s) => isOwner || s.key !== "import"); // statements are the SUPER_ADMIN's
+  ].filter((s) => (isOwner || s.key !== "import") && (scrap || s.key !== "debts")); // statements are the SUPER_ADMIN's
 
   return (
     <div className="flex flex-col gap-4 acct-today-root">
@@ -197,7 +198,7 @@ export default function MyWork({ request, onOpenEntry, onSeeAll, onWant, onOpenM
       {/* Giao diện mới (07/11/2026): the main work of the day as a few big cards, each opening the place where it is done */}
       {extras && (
         <section className="acct-today-cards" aria-label="Việc chính hôm nay">
-          {todayCards(tasks, extras).map((c) => (
+          {todayCards(tasks, extras).filter((c) => scrap || c.key !== "debts").map((c) => (
             <TodayTile key={c.key} c={c} onGo={(card) => {
               if (card.go.kind === "href") router.push(card.go.href);
               else if (card.go.kind === "filter") onSeeAll(card.go.filter);
@@ -323,9 +324,9 @@ export default function MyWork({ request, onOpenEntry, onSeeAll, onWant, onOpenM
           </div>
           <p className="acct-caption mt-3" style={{ marginBottom: 4 }}>Việc khác</p>
           <div className="flex flex-col items-start gap-1">
-            <button type="button" className="acct-link" onClick={() => setBuying(true)}>Mua hàng (trả ngay hay mua nợ)</button>
+            {scrap && <button type="button" className="acct-link" onClick={() => setBuying(true)}>Mua hàng (trả ngay hay mua nợ)</button>}
             {isOwner && <button type="button" className="acct-link" onClick={() => router.push("/accounting/cashflow#tien-cap")}>{fundingArrived(giver)}</button>}
-            <button type="button" className="acct-link" onClick={() => onWant("receivable")}>Ghi khoản khách còn nợ</button>
+            {scrap && <button type="button" className="acct-link" onClick={() => onWant("receivable")}>Ghi khoản khách còn nợ</button>}
           </div>
           {buying && (
             <div className="acct-card acct-card--tight mt-2" role="group" aria-label="Mua hàng: trả tiền ngay hay mua nợ?">
