@@ -4,6 +4,7 @@ import * as Updates from 'expo-updates';
 import Constants from 'expo-constants';
 import { theme } from '../theme';
 import { AppUpdateAction } from './AppUpdateNotice';
+import { runningUpdate } from '../services/UpdateService';
 
 // Tôi › "Phiên bản & cập nhật": version (MS-093), update check (MS-094) and release notes (MS-122) in one card.
 export default function AppReleaseInfo() {
@@ -11,7 +12,7 @@ export default function AppReleaseInfo() {
   return <View style={s.card}>
     <View style={s.grid}>
       <View style={s.kv}><Text style={s.cap}>Phiên bản ứng dụng</Text><Text selectable style={s.value}>{Constants.expoConfig?.version || 'Không xác định'}</Text></View>
-      <View style={s.kv}><Text style={s.cap}>Bản cập nhật</Text><Text selectable style={s.value}>{Updates.updateId?.slice(0, 8) || 'Bản đi kèm APK'}</Text></View>
+      <View style={s.kv}><Text style={s.cap}>Bản cập nhật</Text><Text selectable style={s.value}>{runningUpdate().update || 'Bản đi kèm APK'}</Text></View>
     </View>
     <Text style={s.cap}>Bản cài: {Updates.runtimeVersion || Constants.expoConfig?.version || 'Chưa xác định'} · Ngày bản cập nhật: {Updates.createdAt ? Updates.createdAt.toLocaleDateString('vi-VN') : 'Theo bản cài'}</Text>
     <AppUpdateAction />
