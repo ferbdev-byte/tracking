@@ -126,7 +126,10 @@ const styles = StyleSheet.create({
   // Variants: one filled navy button (the web's primary), one white secondary with a control border, text-only ghost
   primary: { backgroundColor: b.coral, borderColor: b.coral, ...theme.shadows.elevated },
   accent: { backgroundColor: b.coral, borderColor: b.coral, ...theme.shadows.elevated },
-  secondary: { backgroundColor: c.surface, borderColor: c.ink, borderWidth: 1.5 },
+  // Đề xuất B240b: kiểu A a tonal cobalt tint, kiểu B a white lens with the soft shadow (no ink outline in either)
+  secondary: UI_KIEU === 'a' ? { backgroundColor: c.navyTint, borderColor: c.navyTint }
+    : UI_KIEU === 'b' ? { backgroundColor: c.surface, ...theme.shadows.card, borderColor: c.line, borderWidth: 1 }
+    : { backgroundColor: c.surface, borderColor: c.ink, borderWidth: 1.5 },
   outline: { backgroundColor: c.surface, borderColor: c.navy },
   danger: { backgroundColor: c.surface, borderColor: c.dangerText },
   ghost: { backgroundColor: 'transparent' },

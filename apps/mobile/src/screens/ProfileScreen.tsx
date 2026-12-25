@@ -24,7 +24,7 @@ import { getMyPayrollSlips, getMySalarySlips } from '../api/payroll';
 import EditProfileModal from './EditProfileModal';
 import ExemptDaysModal from './ExemptDaysModal';
 import SupportModal from './SupportModal';
-import { theme, TAB_BAR_HEIGHT } from '../theme';
+import { theme, TAB_BAR_HEIGHT, UI_KIEU } from '../theme';
 import { Button, Chip, Sheet, ScreenHeader, StateView, errorStateKind, errorStatus } from '../components/ui';
 import { tabsForRole } from '../navigation/AppNavigator';
 import { DIRECTORY_ROLES } from '../navigation/roleGroups';
@@ -405,7 +405,9 @@ const st = StyleSheet.create({
   // The person (direction B · Bạc hà tươi, Claude Design canvas B-Toi): a white card, the avatar centred in a turning halo,
   // name, code and role chips below.
   // Đề xuất B240: paper does not float; the person is a ticket drawn in ink, the name the one large line
-  card: { backgroundColor: c.surface, borderRadius: 20, borderWidth: 1.5, borderColor: c.ink },
+  // Đề xuất B240b: kiểu A and B set the person on a plain white card (A flat on its tinted ground, B with the soft shadow)
+  card: UI_KIEU === 'hien-tai' ? { backgroundColor: c.surface, borderRadius: 20, borderWidth: 1.5, borderColor: c.ink }
+    : { backgroundColor: c.surface, borderRadius: theme.radius.card, ...theme.shadows.card },
   profile: { alignItems: 'center', gap: 12, padding: 20 },
   avatar: { width: 76, height: 76, borderRadius: 38, backgroundColor: c.navyTint, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   avatarImage: { width: '100%', height: '100%' },

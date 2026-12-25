@@ -79,7 +79,8 @@ export default function MorphStart({ label, sub, onComplete, onActivate, disable
           <Svg width={CANVAS} height={CANVAS} style={StyleSheet.absoluteFill}>
             <AnimatedPath d={d} fill={disabled ? fresh.onDockMuted : fresh.glow} fillOpacity={disabled ? 0.3 : 1} />
           </Svg>
-          <ArrowRight size={30} color={disabled ? fresh.onDockMuted : fresh.ink} strokeWidth={2.8} />
+          {/* a View so the arrow paints over the absolute shape on web too (a bare svg there is not positioned) */}
+          <View><ArrowRight size={30} color={disabled ? fresh.onDockMuted : fresh.ink} strokeWidth={2.8} /></View>
         </Animated.View>
       </View>
       <View style={s.words}>
