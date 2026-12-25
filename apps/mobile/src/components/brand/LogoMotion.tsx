@@ -1,188 +1,137 @@
-import React, { memo, useEffect, useRef } from 'react';
-import { Animated, Easing, View } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
-import { fresh, theme } from '../../theme';
+import React, { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { Pressable, View } from 'react-native';
+import type { SharedValue } from 'react-native-reanimated';
 import { useReduceMotion } from '../../theme/motion';
-import { LogoGold } from '../FieldPulseLogo';
-import { LOGO_BOX, LOGO_DRAGON, LOGO_DRAGON_BOX, LOGO_PEARL, LOGO_SHINE } from './logoShape';
-import { afterLaunchPicture } from './launchState';
+import { hapticFeedback } from '../../utils/haptics';
+import { COL, DRAGON_FIT, MANE_KEYS, ORBIT_KEYS, RING_KEYS, SIG_KEYS, SPIKE_KEYS, SW, makeRig, rigFrame, tick, type DragonState, type Frame } from './dragon';
+
+/** What the screen is doing. One-shots (checkIn, checkOut) play once and the dragon rests in Nghỉ; the others last. */
+export type LogoState = 'idle' | 'checkIn' | 'checkOut' | 'offline' | 'loading';
+
+type Parts = { A: typeof import('react-native-reanimated'); svg: any; AG: any; APath: any; ACircle: any };
+let parts: Parts | null = null;
+// Loaded on first draw (the pattern of AnimatedCheck), so importing a screen does not load Reanimated or react-native-svg.
+function load(): Parts {
+  if (!parts) {
+    const A = require('react-native-reanimated');
+    const svg = require('react-native-svg');
+    const make = A.default.createAnimatedComponent;
+    parts = { A, svg, AG: make(svg.G), APath: make(svg.Path), ACircle: make(svg.Circle) };
+  }
+  return parts;
+}
+
+/** One drawn part: its props are the frame's entry for `part`, read on the UI thread. */
+function Live({ as: C, frame, part, ...rest }: { as: React.ComponentType<any>; frame: SharedValue<Frame>; part: string; [prop: string]: unknown }) {
+  const animatedProps = load().A.useAnimatedProps(() => {
+    'worklet';
+    return frame.value[part];
+  });
+  return <C {...rest} animatedProps={animatedProps} />;
+}
+
+const ORBIT_FADE = ORBIT_KEYS.map((_, i) => Math.round(Math.pow((i + 1) / 10, 1.4) * 1000) / 1000);
+const LINE = { stroke: COL.ink, strokeWidth: SW, strokeLinejoin: 'round' };
+const GOLD = 'url(#dg)';
+
+/** The drawing, in the order of the approved demo (C:/Orca/_tam/b241/demo/rig.js render). Rendered once per size. */
+function Drawing({ size, frame }: { size: number; frame: SharedValue<Frame> }) {
+  const { svg, AG, APath, ACircle } = load();
+  const { Defs, LinearGradient, RadialGradient, Stop, ClipPath, G } = svg;
+  const Svg = svg.default;
+  const path = (part: string, props: object, key = part) => <Live key={key} as={APath} frame={frame} part={part} {...props} />;
+  const group = (part: string, children: React.ReactNode) => <Live as={AG} frame={frame} part={part}>{children}</Live>;
+  return (
+    <Svg width={size} height={size} viewBox="0 0 1024 1024">
+      <Defs>
+        <LinearGradient id="dg" x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={COL.gold1} /><Stop offset="1" stopColor={COL.gold2} /></LinearGradient>
+        <LinearGradient id="ds" x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={COL.shade1} /><Stop offset="1" stopColor={COL.shade2} /></LinearGradient>
+        <RadialGradient id="dh"><Stop offset="0" stopColor={COL.lime} stopOpacity={0.75} /><Stop offset="0.45" stopColor={COL.lime} stopOpacity={0.28} /><Stop offset="1" stopColor={COL.lime} stopOpacity={0} /></RadialGradient>
+        <ClipPath id="de">{path('eye', {})}</ClipPath>
+      </Defs>
+      <G transform={`translate(512 512) scale(${DRAGON_FIT}) translate(-512 -512)`}>
+        {group('vis', <>
+          <Live as={ACircle} frame={frame} part="glow" fill="url(#dh)" />
+          {RING_KEYS.map(k => <Live key={k} as={ACircle} frame={frame} part={k} fill="none" stroke={COL.lime} />)}
+          {group('orbitG', ORBIT_KEYS.map((k, i) => path(k, { fill: 'none', stroke: COL.lime, strokeWidth: 10 + i * 2.2, opacity: ORBIT_FADE[i] })))}
+          {SPIKE_KEYS.map(k => path(k, { fill: GOLD, ...LINE }))}
+          {path('tail', { fill: GOLD, ...LINE })}
+          {path('body', { fill: GOLD, ...LINE })}
+          {path('belly', { fill: COL.belly })}
+          {path('hornB', { fill: 'url(#ds)', ...LINE })}
+          {MANE_KEYS.map(k => path(k, { fill: GOLD, ...LINE }))}
+          {path('mouth', { fill: COL.mouth, ...LINE })}
+          {path('jaw', { fill: GOLD, ...LINE })}
+          {path('fang', { fill: COL.card, stroke: COL.ink, strokeWidth: SW * 0.5, strokeLinejoin: 'round' })}
+          {path('hornF', { fill: GOLD, ...LINE })}
+          {path('head', { fill: GOLD, ...LINE })}
+          {path('nostril', { fill: COL.ink })}
+          {path('smile', { fill: 'none', stroke: COL.ink, strokeWidth: SW * 0.8, strokeLinecap: 'round' })}
+          {group('eyeG', <>
+            {path('eye', { fill: COL.card })}
+            <G clipPath="url(#de)">{path('pupil', { fill: COL.ink })}{path('hl', { fill: COL.card })}</G>
+            {path('eyeLine', { fill: COL.ink, fillRule: 'evenodd' })}
+          </>)}
+          {path('happy', { fill: 'none', stroke: COL.ink, strokeWidth: SW * 1.15, strokeLinecap: 'round' })}
+          {path('brow', { fill: 'none', stroke: COL.ink, strokeWidth: SW * 0.95, strokeLinecap: 'round' })}
+          {group('sigG', <>{path('sigDot', { fill: COL.muted })}{SIG_KEYS.map(k => path(k, { fill: 'none', stroke: COL.muted, strokeWidth: 11, strokeLinecap: 'round' }))}</>)}
+          <Live as={ACircle} frame={frame} part="pearl" fill={COL.dim} stroke={COL.ink} strokeWidth={SW} />
+          {path('crescent', { fill: COL.dimLo, opacity: 0.6 })}
+          {group('limeG', <>
+            <Live as={ACircle} frame={frame} part="pearl" fill={COL.lime} stroke={COL.ink} strokeWidth={SW} />
+            {path('crescent', { fill: COL.limeLo, opacity: 0.6 }, 'crescentLime')}
+          </>)}
+          {path('pearlHl', { fill: COL.card })}
+          {group('sparkG', <>{path('sparkLime', { fill: COL.lime, stroke: COL.ink, strokeWidth: 3 })}{path('sparkCard', { fill: COL.card, stroke: COL.ink, strokeWidth: 3 })}</>)}
+        </>)}
+      </G>
+    </Svg>
+  );
+}
 
 /**
- * How the app's mark (the gold dragon holding a lime pearl) moves. Draw it on the ink tile.
- *  - 'enter' (Đăng nhập): the dragon sweeps in from tail to head like a brush stroke, a light runs over it, the pearl
- *    appears in its mouth and sends out a ring; after that one soft ring every 2.4 s.
- *  - 'wait' (the app is starting): the dragon is there, the pearl beats and sends rings, a glint crosses the dragon now
- *    and then. The mark is the loader.
- *  - 'done' (the app is ready): the waiting motion fades, one light runs over the dragon, the pearl flashes with a
- *    last ring, then `onSettled`.
- *
- * Each of these is ONE native-driver timing (a timeline from 0 to 1, or a loop) and every part reads its place on that
- * timeline through an interpolation. Nothing waits on a JS timer or a JS callback between steps, so the mark keeps
- * moving while JS is busy starting the app or mounting the first screen. The animated styles are built once per
- * instance and the component is memoised, so a parent re-render cannot swap animated nodes under a running loop.
- * Under Reduce Motion the mark is still. `size` and the kind of instance are fixed for its life: 'enter' stays
- * 'enter'; 'wait' may turn into 'done'.
+ * The BLS HUB dragon, alive (owner approved idea 2, 25/12/2026). It runs on the UI thread: Reanimated steps the rig of
+ * ./dragon.ts every frame and react-native-svg draws it, so a busy JS thread does not stop it. Reduce Motion: no hop, turn
+ * or flight, only colour and opacity change. `intro` plays Mở app first; `tappable` lets a touch make it hop (Chạm vào logo).
+ * Decorative: hidden from screen readers.
  */
-export type LogoPlay = 'enter' | 'wait' | 'done';
-
-export const LOGO_MOTION = {
-  // 'enter', as fractions of enterTotal: the brush stroke, the light, then the pearl and its ring
-  enterTotal: 1300, wipeFrom: 0.06, wipeTo: 0.5, shineFrom: 0.46, shineTo: 0.8, pearlFrom: 0.6, pearlPeak: 0.7, pearlTo: 0.78, ringFrom: 0.7,
-  // Đăng nhập, at rest: one ring per live-pulse period (theme.motion.durations.livePulse), travelling in its last 58 %
-  idleTravelFrom: 0.42,
-  // 'wait': two rings half a period apart, each travelling for 80 % of a 1.4 s period; a glint over the dragon once a
-  // period; the pearl swells once per 1.04 s
-  waitPeriod: 1400, waitTravelTo: 0.8, glintFrom: 0.08, glintTo: 0.44, beatPeriod: 1040,
-  // 'done', as fractions of doneTotal: the waiting motion fades, then the light, the flash and the last ring, and from
-  // leaveFrom the launch picture around the mark fades away (LaunchIntro reads the same timeline); then `onSettled`
-  doneTotal: 700, fadeTo: 0.16, doneFrom: 0.2, doneShineTo: 0.62, donePulseTo: 0.94, leaveFrom: 0.68,
-} as const;
-
-const native = { useNativeDriver: true, isInteraction: false } as const;
-const clamp = { extrapolate: 'clamp' } as const;
-const RING_SCALE = [1, 3.6] as const;
-const RING_PEAK = { at: 0.14, opacity: 0.85 } as const;
-const SHINE_TILT = '14deg';
-const ringScaleAt = (p: number) => RING_SCALE[0] + (RING_SCALE[1] - RING_SCALE[0]) * p;
-const ringOpacityAt = (p: number) => (p < RING_PEAK.at ? (RING_PEAK.opacity * p) / RING_PEAK.at : RING_PEAK.opacity * (1 - (p - RING_PEAK.at) / (1 - RING_PEAK.at)));
-
-type Node = Animated.Value | Animated.AnimatedInterpolation<number> | Animated.AnimatedMultiplication<number>;
-/** `node` goes from 0 at `from` to 1 at `to`, fast first and settling (three straight pieces: the native driver has no easing inside an interpolation). */
-const easeOutBetween = (node: Animated.Value, from: number, to: number) =>
-  node.interpolate({ inputRange: [from, from + (to - from) * 0.3, from + (to - from) * 0.65, to], outputRange: [0, 0.58, 0.9, 1], ...clamp });
-
-/** A ring that grows away from the pearl and fades while `value` runs from `from` to `to`. */
-function travel(value: Animated.Value, from = 0, to = 1, gain?: Node) {
-  const span = to - from;
-  const opacity = value.interpolate({ inputRange: [from, from + span * RING_PEAK.at, to], outputRange: [0, RING_PEAK.opacity, 0], ...clamp });
-  return {
-    opacity: gain ? Animated.multiply(opacity, gain) : opacity,
-    transform: [{ scale: value.interpolate({ inputRange: [from, to], outputRange: [RING_SCALE[0], RING_SCALE[1]], ...clamp }) }],
-  };
-}
-
-/** The same ring half a period later, read from the same looping value: it starts at 0.5 and finishes after the wrap. */
-function travelHalfPeriodLater(value: Animated.Value, to: number, gain: Node) {
-  const atWrap = 0.5 / to;          // how far the ring has travelled when the loop value wraps from 1 to 0
-  const end = to - 0.5;             // where it finishes, counted from the start of the next loop
-  return {
-    opacity: Animated.multiply(value.interpolate({ inputRange: [0, end, 0.5, 0.5 + to * RING_PEAK.at, 1], outputRange: [ringOpacityAt(atWrap), 0, 0, RING_PEAK.opacity, ringOpacityAt(atWrap)] }), gain),
-    transform: [{ scale: value.interpolate({ inputRange: [0, end, end + 0.01, 0.5, 1], outputRange: [ringScaleAt(atWrap), RING_SCALE[1], RING_SCALE[0], RING_SCALE[0], ringScaleAt(atWrap)] }) }],
-  };
-}
-
-/**
- * The light: a tilted band that crosses the mark while `value` runs from `from` to `to`. The band is a window onto a
- * lighter copy of the dragon; the copy carries the opposite move, so it stays where the dragon is.
- */
-function light(value: Animated.Value, from: number, to: number, reach: number, gain?: Node) {
-  const edge = (to - from) * 0.04;
-  const shown = value.interpolate({ inputRange: [from, from + edge, to - edge, to], outputRange: [0, 1, 1, 0], ...clamp });
-  return {
-    band: { opacity: gain ? Animated.multiply(shown, gain) : shown, transform: [{ translateX: value.interpolate({ inputRange: [from, to], outputRange: [-reach, reach], ...clamp }) }, { rotate: SHINE_TILT }] },
-    copy: { transform: [{ rotate: `-${SHINE_TILT}` }, { translateX: value.interpolate({ inputRange: [from, to], outputRange: [reach, -reach], ...clamp }) }] },
-  };
-}
-
-/** Values and animated styles of one instance; made once so re-renders never replace animated nodes. */
-function build(size: number, entering: boolean, timeline?: Animated.Value) {
-  const M = LOGO_MOTION;
-  const unit = size / LOGO_BOX;
-  const v = {
-    line: timeline ?? new Animated.Value(0), // the one-off timeline: the entrance ('enter') or the last move ('done')
-    loop: new Animated.Value(0),   // phase of the repeating rings and of the glint (starting, at rest)
-    beat: new Animated.Value(0),   // phase of the pearl's beat while starting
-    live: new Animated.Value(0),   // 1 while the repeating motion may show (0 under Reduce Motion)
-  };
-  // the waiting motion (beat, repeating rings, glint) fades at the start of 'done'
-  const live: Node = entering ? v.live : Animated.multiply(v.live, v.line.interpolate({ inputRange: [0, M.fadeTo], outputRange: [1, 0], ...clamp }));
-  // the brush stroke: a window as wide as the dragon slides in from the left while the dragon inside slides back
-  const window = { x: LOGO_DRAGON_BOX.x - 0.5, width: LOGO_DRAGON_BOX.width + 1 };
-  const windowPx = window.width * unit;
-  const stroke = entering ? easeOutBetween(v.line, M.wipeFrom, M.wipeTo) : null;
-  const reach = 0.64 * size;
-  const beat = v.beat.interpolate({ inputRange: [0, 0.25, 0.5, 0.75, 1], outputRange: [0, 0.7, 1, 0.7, 0] });
-  const styles = {
-    strokeWindow: { position: 'absolute' as const, left: window.x * unit, top: 0, width: windowPx, height: size, overflow: 'hidden' as const, transform: stroke ? [{ translateX: stroke.interpolate({ inputRange: [0, 1], outputRange: [-windowPx, 0] }) }] : [] },
-    strokeContent: { width: windowPx, height: size, transform: stroke ? [{ translateX: stroke.interpolate({ inputRange: [0, 1], outputRange: [windowPx, 0] }) }] : [] },
-    lights: entering
-      ? [light(v.line, M.shineFrom, M.shineTo, reach)]
-      : [light(v.loop, M.glintFrom, M.glintTo, reach, live), light(v.line, M.doneFrom, M.doneShineTo, reach)],
-    pearl: {
-      transform: [{
-        scale: entering
-          ? v.line.interpolate({ inputRange: [M.pearlFrom, M.pearlPeak, M.pearlTo], outputRange: [0, 1.3, 1], ...clamp })
-          : Animated.add(1, Animated.add(Animated.multiply(Animated.multiply(beat, live), 0.26), v.line.interpolate({ inputRange: [M.doneFrom, M.doneFrom + 0.12, M.doneFrom + 0.34], outputRange: [0, 0.55, 0], ...clamp }))),
-      }],
-    },
-    rings: entering
-      ? [travel(v.line, M.ringFrom, 1), travel(v.loop, M.idleTravelFrom, 1, live)]
-      : [travel(v.loop, 0, M.waitTravelTo, live), travelHalfPeriodLater(v.loop, M.waitTravelTo, live), travel(v.line, M.doneFrom, M.donePulseTo)],
-  };
-  return { unit, window, windowPx, v, styles };
-}
-
-/** `timeline`: the parent's own value for the one-off timeline, when it moves something of its own with the mark (LaunchIntro). */
-function LogoMotion({ size, play, timeline, onSettled }: { size: number; play: LogoPlay; timeline?: Animated.Value; onSettled?: () => void }) {
-  const reduceMotion = useReduceMotion();
-  const settled = useRef(onSettled);
-  settled.current = onSettled;
-  const made = useRef<ReturnType<typeof build> | null>(null);
-  if (!made.current) made.current = build(size, play === 'enter', timeline);
-  const { unit, window, windowPx, v, styles } = made.current;
-
-  useEffect(() => {
-    const run = (value: Animated.Value, duration: number) => Animated.timing(value, { toValue: 1, duration, easing: Easing.linear, ...native });
-    const cycle = (value: Animated.Value, period: number) => Animated.loop(run(value, period));
-
-    if (reduceMotion) {
-      v.live.setValue(0);
-      v.line.setValue(play === 'wait' ? 0 : 1);
-      if (play !== 'wait') settled.current?.();
-      return;
+function LogoMotion({ size, state = 'idle', intro = false, tappable = false }: { size: number; state?: LogoState; intro?: boolean; tappable?: boolean }) {
+  const reduce = useReduceMotion();
+  const { A } = load();
+  const [seed] = useState(() => {
+    const rig = makeRig(intro ? 'intro' : state, state, reduce);
+    return { rig, frame: rigFrame(rig, null) };
+  });
+  const rig = A.useSharedValue(seed.rig);
+  const frame = A.useSharedValue(seed.frame);
+  const want = A.useSharedValue<DragonState>(state);
+  const calm = A.useSharedValue(reduce);
+  const taps = A.useSharedValue(0);
+  const tapCount = useRef(0);
+  useEffect(() => { want.value = state; }, [state, want]);
+  useEffect(() => { calm.value = reduce; }, [reduce, calm]);
+  A.useFrameCallback((info) => {
+    'worklet';
+    const s = rig.value;
+    if (s.dead) return;
+    try {
+      tick(s, info.timeSincePreviousFrame ?? 1000 / 60, want.value, calm.value, taps.value);
+      frame.value = rigFrame(s, frame.value);
+    } catch (e) {
+      s.dead = true; // a fault stops the motion where it is; it never takes the screen down
     }
-
-    if (play === 'enter') {
-      v.line.setValue(0); v.loop.setValue(0); v.live.setValue(1);
-      const idle = cycle(v.loop, theme.motion.durations.livePulse);
-      const entrance = run(v.line, LOGO_MOTION.enterTotal);
-      // on a cold start the screen is still under the launch picture: the entrance waits until that clears
-      const cancel = afterLaunchPicture(() => entrance.start(({ finished }) => { if (!finished) return; settled.current?.(); idle.start(); }));
-      return () => { cancel(); entrance.stop(); idle.stop(); };
-    }
-
-    if (play === 'wait') {
-      v.line.setValue(0); v.loop.setValue(0); v.beat.setValue(0); v.live.setValue(1);
-      const loops = [cycle(v.beat, LOGO_MOTION.beatPeriod), cycle(v.loop, LOGO_MOTION.waitPeriod)];
-      loops.forEach(l => l.start());
-      return () => loops.forEach(l => l.stop());
-    }
-
-    // 'done': the loops were stopped where they stood; the timeline fades them, runs the light and sends the last ring
-    const finale = run(v.line, LOGO_MOTION.doneTotal);
-    finale.start(({ finished }) => { if (finished) settled.current?.(); });
-    return () => finale.stop();
-  }, [play, reduceMotion, v]);
-
-  const bandWidth = 0.18 * size;
-  const bandTop = -0.3 * size;
-  const pearl = { left: (LOGO_PEARL.x - LOGO_PEARL.r) * unit, top: (LOGO_PEARL.y - LOGO_PEARL.r) * unit, width: LOGO_PEARL.r * 2 * unit, height: LOGO_PEARL.r * 2 * unit, borderRadius: LOGO_PEARL.r * unit };
-  return <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ width: size, height: size }}>
-    <Animated.View style={styles.strokeWindow}>
-      <Animated.View style={styles.strokeContent}>
-        <Svg width={windowPx} height={size} viewBox={`${window.x} 0 ${window.width} ${LOGO_BOX}`}><LogoGold /><Path d={LOGO_DRAGON} fill="url(#bls-gold)" /></Svg>
-      </Animated.View>
-    </Animated.View>
-    {styles.lights.map((style, i) => (
-      <Animated.View key={i} style={[{ position: 'absolute', left: (size - bandWidth) / 2, top: bandTop, width: bandWidth, height: size - bandTop * 2, overflow: 'hidden' }, style.band]}>
-        <Animated.View style={[{ position: 'absolute', left: -(size - bandWidth) / 2, top: -bandTop, width: size, height: size }, style.copy]}>
-          <Svg width={size} height={size} viewBox={`0 0 ${LOGO_BOX} ${LOGO_BOX}`}><Path d={LOGO_DRAGON} fill={LOGO_SHINE} /></Svg>
-        </Animated.View>
-      </Animated.View>
-    ))}
-    {styles.rings.map((style, i) => <Animated.View key={i} style={[{ position: 'absolute', ...pearl, borderWidth: Math.max(1, 0.5 * unit), borderColor: fresh.glow }, style]} />)}
-    <Animated.View style={[{ position: 'absolute', ...pearl, backgroundColor: fresh.glow }, styles.pearl]} />
-  </View>;
+  });
+  const drawing = useMemo(() => <Drawing size={size} frame={frame} />, [size, frame]);
+  const box = { width: size, height: size };
+  if (!tappable) {
+    return <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={box}>{drawing}</View>;
+  }
+  return (
+    <Pressable accessible={false} importantForAccessibility="no-hide-descendants" style={box}
+      onPress={() => { tapCount.current += 1; taps.value = tapCount.current; void hapticFeedback.touch(); }}>
+      {drawing}
+    </Pressable>
+  );
 }
 
 export default memo(LogoMotion);
