@@ -126,7 +126,8 @@ async function bankBalances(db: DB, org: string, accounts: any[]) {
     return { accountId: a.id, name: label(a), amount: last ? String(last.balanceAfter) : null, date: last?.date ?? null, time: vnTime(last?.occurredAt), personalHolder: a.holderType === "PERSONAL" };
   });
 }
-const label = (a: { name: string; accountLast4?: string | null }) => `${a.name}${a.accountLast4 ? ` …${a.accountLast4}` : ""}`;
+// a name that already carries the last four digits (e.g. "TK công ty ...1234") keeps them once
+const label = (a: { name: string; accountLast4?: string | null }) => (a.accountLast4 && !a.name.includes(a.accountLast4) ? `${a.name} …${a.accountLast4}` : a.name);
 
 export async function flow(db: DB, actor: Actor, opts: { day?: unknown; today?: string } = {}) {
   const org = actor.organizationId;
