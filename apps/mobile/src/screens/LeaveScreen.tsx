@@ -1,7 +1,7 @@
 import ScreenReveal from '../components/ui/ScreenReveal';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { View, Text, StyleSheet, FlatList, TouchableOpacity, TextInput, RefreshControl, AppState, ScrollView } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Calendar, Plus, Clock, FileText, Check } from 'lucide-react-native';
 import AnimatedButton from '../components/AnimatedButton';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -148,6 +148,7 @@ export function ApprovalCard({ item, selected, onToggle, onApprove, onReject, di
 }
 
 export default function LeaveScreen({ navigation, route }: any) {
+  const insets = useSafeAreaInsets();
   const [leaves, setLeaves] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -520,7 +521,7 @@ export default function LeaveScreen({ navigation, route }: any) {
   // Đề xuất B240: "Tạo đơn" is an extended floating button in the thumb zone (bottom right), no longer a "+" in the header;
   // the form's sheet closes itself. It steps aside while the approver's bulk bar is up.
   const addButton = (
-    <AnimatedButton style={styles.fab} onPress={() => { hapticFeedback.touch(); setShowForm(true); }}
+    <AnimatedButton style={[styles.fab, { bottom: insets.bottom + theme.spacing.xl }]} onPress={() => { hapticFeedback.touch(); setShowForm(true); }}
       accessibilityRole="button" accessibilityLabel="Tạo đơn xin nghỉ mới">
       <Plus size={22} color={theme.colors.onNavy} strokeWidth={2.6} />
       <Text style={styles.fabText}>Tạo đơn</Text>
@@ -694,7 +695,7 @@ const c = theme.colors;
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: c.canvas },
   inset: { marginHorizontal: theme.spacing.md },
-  fab: { position: 'absolute', right: theme.spacing.md, bottom: theme.spacing.xl, minHeight: 56, paddingHorizontal: 20, borderRadius: 18, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: theme.brand.coral, ...theme.shadows.elevated },
+  fab: { position: 'absolute', right: theme.spacing.md, minHeight: 56, paddingHorizontal: 20, borderRadius: 18, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: theme.brand.coral, ...theme.shadows.elevated },
   fabText: { ...theme.typography.bodyStrong, fontSize: 17, color: theme.colors.onNavy },
   seg: { flexDirection: 'row', backgroundColor: c.surface, borderWidth: 1, borderColor: c.line, borderRadius: theme.radius.pill, padding: 4 },
   segItem: { flex: 1, minHeight: 44, borderRadius: theme.radius.pill, alignItems: 'center', justifyContent: 'center' },

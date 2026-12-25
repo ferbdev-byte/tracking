@@ -1,11 +1,12 @@
 import ScreenReveal from '../components/ui/ScreenReveal';
 import React, { useState, useCallback, useMemo, useEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView, RefreshControl, TouchableOpacity, Image } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { MapPin, Clock, RefreshCw, AlertTriangle, Plus, UserRound } from 'lucide-react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { theme, TAB_BAR_HEIGHT } from '../theme';
+import { theme, TAB_BAR_HEIGHT, dockTop } from '../theme';
+import AnimatedButton from '../components/AnimatedButton';
 import { Card, Chip, ChipTone, ScreenHeader, StateView, Sheet, Button, errorStateKind } from '../components/ui';
 import { formatVnDate, formatVnTime } from '../components/DatePickerModal';
 import {
@@ -204,6 +205,7 @@ export function AssignedDetail({ task, now }: { task: AssignedTask; now: number 
 }
 
 export default function TasksScreen({ navigation, route }: any) {
+  const insets = useSafeAreaInsets();
   const [tasks, setTasks] = useState<Task[]>([]);
   const [pending, setPending] = useState<PendingTaskUpdate[]>([]);
   const [rejected, setRejected] = useState<RejectedTaskUpdate[]>([]);
@@ -424,9 +426,9 @@ export default function TasksScreen({ navigation, route }: any) {
       </ScrollView>
 
       {canAssign ? (
-        <TouchableOpacity onPress={() => navigation.navigate('AssignTask')} style={styles.fab} accessibilityRole="button" accessibilityLabel="Giao việc mới">
+        <AnimatedButton onPress={() => navigation.navigate('AssignTask')} style={[styles.fab, { bottom: dockTop(insets.bottom) + theme.spacing.md }]} accessibilityRole="button" accessibilityLabel="Giao việc mới">
           <Plus size={20} color={theme.colors.onNavy} strokeWidth={2.6} /><Text style={styles.fabText}>Giao việc</Text>
-        </TouchableOpacity>
+        </AnimatedButton>
       ) : null}
 
       <Sheet visible={!!openTask} onClose={() => setOpenTask(null)} title={openTask?.name}>
@@ -495,6 +497,6 @@ const styles = StyleSheet.create({
   aNote: { ...theme.typography.caption, color: c.ink },
   photos: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm },
   photo: { width: 96, height: 96, borderRadius: theme.radius.control, backgroundColor: c.surfaceSunken },
-  fab: { position: 'absolute', right: theme.spacing.md, bottom: TAB_BAR_HEIGHT + theme.spacing.md, minHeight: 56, paddingHorizontal: theme.spacing.xl, borderRadius: theme.radius.pill, backgroundColor: theme.colors.navy, flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm, ...theme.shadows.float },
+  fab: { position: 'absolute', right: theme.spacing.md, minHeight: 56, paddingHorizontal: 20, borderRadius: 18, backgroundColor: theme.colors.navy, flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm, ...theme.shadows.float },
   fabText: { ...theme.typography.bodyStrong, fontSize: 16, color: theme.colors.onNavy },
 });
