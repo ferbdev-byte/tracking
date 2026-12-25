@@ -8,8 +8,8 @@ const { execFileSync } = require('node:child_process');
 
 const KIEU = process.env.B240B_KIEU;
 if (!KIEU) {
-  for (const k of ['hien-tai', 'a', 'b']) process.stdout.write(execFileSync(process.execPath, [__filename], { env: { ...process.env, B240B_KIEU: k }, encoding: 'utf8' }));
-  console.log('PASS ui-kieu: tokens per look, cookie shape, tab bar, Hôm nay stub (hold in A, slide otherwise), payslip bars in B hidden until shown');
+  for (const k of ['hien-tai', 'a', 'b', 'c']) process.stdout.write(execFileSync(process.execPath, [__filename], { env: { ...process.env, B240B_KIEU: k }, encoding: 'utf8' }));
+  console.log('PASS ui-kieu: tokens per look, cookie shape, tab bar, Hôm nay stub (hold in A and C, slide otherwise), payslip bars in B hidden until shown, kiểu C fonts and contrast');
   return;
 }
 
@@ -33,6 +33,7 @@ const SVG = { __esModule: true, default: svgPart('svg-root') };
 for (const name of ['G', 'Path', 'Rect', 'Circle', 'Defs', 'LinearGradient', 'RadialGradient', 'Stop']) SVG[name] = svgPart(`svg-${name.toLowerCase()}`);
 Module._load = function (id, parent, main) {
   if (/(^|\/)uiKieu$/.test(id)) return { UI_KIEU: KIEU };
+  if (/\.ttf$/.test(id)) return id;
   if (id === 'react') return React;
   if (id === 'react-native') return RN;
   if (id === 'react-native-svg') return SVG;
@@ -62,9 +63,33 @@ const r = theme.radius;
 if (KIEU === 'hien-tai') assert.deepEqual([r.pill, r.card, r.sheet, r.control], [12, 16, 22, 12], `${tag} today's ticket corners`);
 if (KIEU === 'a') assert.ok(r.card >= 28 && r.xl === 32 && r.pill === 9999, `${tag} cards rounded 28 to 32, pills round (${r.card}, ${r.xl})`);
 if (KIEU === 'b') assert.ok(r.card === 24 && r.sheet === 30 && r.pill === 9999, `${tag} soft cards and sheets (${r.card}, ${r.sheet})`);
-assert.equal(DOCK_HEIGHT, KIEU === 'a' ? 72 : 66, `${tag} dock height`);
+if (KIEU === 'c') assert.ok(r.card === 22 && r.sheet === 28 && r.control === 16 && r.pill === 16, `${tag} sign plates: cards 22, sheets 28, controls 16 (${r.card}, ${r.sheet}, ${r.control})`);
+assert.equal(DOCK_HEIGHT, KIEU === 'a' ? 72 : KIEU === 'c' ? 68 : 66, `${tag} dock height`);
 assert.equal(TAB_BAR_HEIGHT - DOCK_HEIGHT, (RN.Platform.OS === 'ios' ? 104 : 92) - 66, `${tag} the room under the content follows the dock`);
-assert.ok(theme.typography.heroFigureXl.fontSize === 84 && theme.typography.body.fontSize >= 16, `${tag} the block figure and body text sizes`);
+assert.ok(theme.typography.heroFigureXl.fontSize === (KIEU === 'c' ? 144 : 84) && theme.typography.body.fontSize >= 16, `${tag} the block figure and body text sizes`);
+
+// 1b. Đề xuất B240c kiểu C · Bảng hiệu ngoài trời: its own fonts (OFL, shipped), the forest slab and gold plate, the status
+// tints and sign colours, every word on its ground at 4.5:1 (the brief: outdoors, strong sun), edges and idle marks 3:1.
+if (KIEU === 'c') {
+  const { FONT, fontFiles, slab, hero, tints } = require('../src/theme/index.ts');
+  assert.deepEqual(Object.values(FONT), ['WorkSans-Regular', 'WorkSans-Regular', 'WorkSans-Bold', 'WorkSans-Bold', 'BigShoulders-Bold'], `${tag} Work Sans reads, Big Shoulders signs`);
+  assert.deepEqual(Object.keys(fontFiles()).sort(), ['BigShoulders-Bold', 'WorkSans-Bold', 'WorkSans-Regular'], `${tag} only C's three files load`);
+  for (const file of ['BigShoulders-Bold', 'WorkSans-Bold', 'WorkSans-Regular']) assert.ok(fs.statSync(`${__dirname}/../assets/fonts/${file}.ttf`).size > 80000, `${file} shipped`);
+  for (const file of ['BigShoulders-OFL', 'WorkSans-OFL']) assert.match(fs.readFileSync(`${__dirname}/../assets/fonts/${file}.txt`, 'utf8'), /SIL Open Font License/, `${file}: the licence ships with the font`);
+  const lum = (hex) => hex.slice(1).match(/../g).map((v) => { const s = parseInt(v, 16) / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; }).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+  const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+  const c = theme.colors;
+  const words = [[c.ink, c.canvas], [c.inkMuted, c.canvas], [c.ink, c.surface], [c.inkMuted, c.surface], [c.inkMuted, c.surfaceSunken], [c.navy, c.navyTint], [c.onNavy, c.navy],
+    [slab.on, slab.bg], [slab.onMuted, slab.bg], [slab.onPlate, slab.plate], [slab.onPlate, slab.plateDeep],
+    [c.successText, c.successTint], [c.warningText, c.warningTint], [c.dangerText, c.dangerTint], [c.onNavy, fresh.badge],
+    ...[c.successText, c.warningText, c.dangerText].flatMap((fg) => [[fg, c.canvas], [fg, c.surface]]),
+    ...Object.values(tints).flatMap((tn) => [[tn.fg, tn.bg], [tn.fg, tn.tile]]),
+    ...[hero.ground, hero.chip].flatMap((bg) => [hero.ink, hero.inkMuted, hero.live, hero.pause, hero.overtime].map((fg) => [fg, bg]))];
+  words.forEach(([fg, bg], i) => assert.ok(/^#[0-9A-F]{6}$/i.test(fg) && /^#[0-9A-F]{6}$/i.test(bg), `${tag} pair ${i} is two solid colours (${fg}, ${bg})`));
+  for (const [fg, bg] of words) assert.ok(ratio(fg, bg) >= 4.5, `${tag} ${fg} on ${bg}: ${ratio(fg, bg).toFixed(2)}:1`);
+  for (const [fg, bg] of [[c.borderControl, c.surface], [c.borderControl, c.canvas], [hero.idle, hero.ground], [slab.plate, slab.bg]]) assert.ok(ratio(fg, bg) >= 3, `${tag} shape ${fg} on ${bg}: ${ratio(fg, bg).toFixed(2)}:1`);
+  assert.ok(ratio(slab.plate, c.canvas) < 3, `${tag} gold on the light ground is too faint (${ratio(slab.plate, c.canvas).toFixed(2)}:1): gold only sits on forest`);
+}
 
 // 2. The hold-to-start cookie: wave 0 is a circle of radius size/2, a wave stays inside it, same commands either way.
 const { cookiePath } = require('../src/components/home/MorphStart.tsx');
@@ -91,10 +116,11 @@ const { HomeAction } = require('../src/components/home/HomeDashboard.tsx');
 const stubProps = { status: 'NO_SHIFT', elapsed: '00:00:00', loading: false, canStart: true, shiftStart: null, breakMinutes: 0, onStart() {}, onCheckin() {}, onNavigate() {} };
 const stubMarkup = renderToStaticMarkup(h(HomeAction, stubProps));
 assert.match(stubMarkup, /aria-label="Bắt đầu ca"/, `${tag} one start button for screen readers`);
-if (KIEU === 'a') {
+if (KIEU === 'a' || KIEU === 'c') {
   assert.match(stubMarkup, />Giữ để vào ca</, `${tag} hold to start`);
   assert.doesNotMatch(stubMarkup, /Trượt để vào ca/);
-  assert.match(stubMarkup, /<svg-path d="M[\d.]+ [\d.]+ L/, `${tag} the cookie is drawn`);
+  if (KIEU === 'a') assert.match(stubMarkup, /<svg-path d="M[\d.]+ [\d.]+ L/, `${tag} the cookie is drawn`);
+  else assert.doesNotMatch(stubMarkup, /<svg-path/, `${tag} the gold plate is a plain block, no drawn shape`);
 } else {
   assert.match(stubMarkup, /Trượt để vào ca/, `${tag} slide to start`);
   assert.doesNotMatch(stubMarkup, /Giữ để vào ca/);

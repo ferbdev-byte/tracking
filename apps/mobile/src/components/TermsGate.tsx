@@ -10,7 +10,7 @@ import { stopBackgroundTracking } from '../services/BackgroundTasks';
 import { stopHeartbeatService } from '../services/HeartbeatService';
 import { disconnectSocket } from '../services/SocketClient';
 import { acceptTerms, hasTermsReceipt, loadTerms, TermsDocument } from '../services/TermsService';
-import { theme } from '../theme';
+import { theme, UI_KIEU } from '../theme';
 
 const LOAD_ERROR = 'Chưa tải được điều khoản. Hãy kết nối mạng và thử lại.';
 const SESSION_ERROR = 'Phiên đăng nhập không còn hiệu lực. Vui lòng đăng nhập lại.';
@@ -104,6 +104,21 @@ export default function TermsGate({ children }: { children: React.ReactNode }) {
   </SafeAreaView>;
 }
 const c = theme.colors;
+// Đề xuất B240c kiểu C: the outdoor type and shapes — the 40 px sign title, reading text at 16 (the brief's floor; the other
+// looks keep 14), 2 px edges and 56 px buttons. Only read in kiểu C (tests load this file with a colours-only theme).
+const outdoor = UI_KIEU === 'c' ? (() => {
+  const t = theme.typography;
+  return {
+    card: { backgroundColor: c.surface, borderRadius: theme.radius.card, overflow: 'hidden' as const },
+    eyebrow: { ...t.captionBold, color: c.navy }, title: { ...t.pageTitle, color: c.ink }, intro: { ...t.body, color: c.inkMuted },
+    heading: { ...t.bodyStrong, color: c.ink }, body: { ...t.body, color: c.inkMuted }, note: { ...t.caption, color: c.inkMuted },
+    alert: { ...t.body, color: c.dangerText, backgroundColor: c.dangerTint, padding: 12, borderRadius: 12 },
+    check: { width: 26, height: 26, borderWidth: 2, borderColor: c.borderControl, borderRadius: 8, alignItems: 'center' as const, justifyContent: 'center' as const, backgroundColor: c.surface },
+    checkText: { ...t.bodyStrong, color: c.onNavy }, checkLabel: { ...t.body, flex: 1, color: c.ink },
+    button: { minHeight: 56, borderRadius: theme.radius.control, alignItems: 'center' as const, justifyContent: 'center' as const, paddingHorizontal: 16, borderWidth: 2 },
+    primaryText: { ...t.bodyStrong, color: c.onNavy }, dangerText: { ...t.bodyStrong, color: c.dangerText },
+  };
+})() : null;
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: c.canvas }, content: { padding: 16, paddingBottom: 32, maxWidth: 680, width: '100%', alignSelf: 'center' },
   card: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.line, borderRadius: 12, overflow: 'hidden' },
@@ -118,4 +133,5 @@ const s = StyleSheet.create({
   button: { minHeight: 52, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, borderWidth: 1 },
   primary: { backgroundColor: c.navy, borderColor: c.navy }, primaryText: { color: c.onNavy, fontWeight: '600', fontSize: 14 }, disabled: { opacity: .5 },
   danger: { backgroundColor: c.surface, borderColor: c.dangerText }, dangerText: { color: c.dangerText, fontWeight: '600', fontSize: 14 },
+  ...outdoor,
 });
