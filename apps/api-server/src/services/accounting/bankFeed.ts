@@ -18,7 +18,7 @@ import { depositFromLine } from "./cash";
 type DB = Pick<Prisma.TransactionClient, "$queryRaw" | "$executeRaw">;
 
 /** Lines that are real, proven and visible to the company (the same as what may be posted). */
-const REAL_LINE = Prisma.sql`b."visibility"='SHARED' AND b."isSandbox"=FALSE AND b."scope"='REAL' AND b."verification" IN ('VERIFIED','MANUAL')`;
+export const REAL_LINE = Prisma.sql`b."visibility"='SHARED' AND b."isSandbox"=FALSE AND b."scope"='REAL' AND b."verification" IN ('VERIFIED','MANUAL')`;
 /** Days of settled lines shown; unsettled lines are always shown, however old. */
 const DONE_DAYS = 31;
 const LIMIT = 300;
