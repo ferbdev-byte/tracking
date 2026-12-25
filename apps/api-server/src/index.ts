@@ -137,7 +137,12 @@ app.use('/api/v1', apiLimiter);
 app.use('/api/v1', routes);
 
 // Khởi chạy các Cron Job tự động hóa
-setupCronJobs();
+// CRON_ENABLED=0 turns cron off on a parallel instance (e.g. during a region move) so jobs never run twice.
+if (process.env.CRON_ENABLED !== '0') {
+  setupCronJobs();
+} else {
+  console.log('[CRON] disabled on this instance (CRON_ENABLED=0)');
+}
 
 export { app, io, httpServer, socketService };
 
