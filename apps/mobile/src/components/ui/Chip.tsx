@@ -1,5 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet, StyleProp, ViewStyle } from 'react-native';
+import { Check, Clock, Info, Minus, X } from 'lucide-react-native';
 import { theme } from '../../theme';
 
 // Status chip (direction C): a small tag with 8 px corners, pale tint with the dark ink of the same hue (13 px bold). Never the only signal: the
@@ -24,11 +25,15 @@ export const chipColors: Record<ChipTone, { bg: string; fg: string }> = {
   mute: { bg: c.surfaceSunken, fg: c.inkMuted },
 };
 
+// Đề xuất B240 (25/12/2026): a state is colour + icon + words, never colour alone. A chip given its own icon keeps it.
+const TONE_ICON: Record<ChipTone, typeof Check> = { ok: Check, warn: Clock, danger: X, info: Info, mute: Minus };
+
 export default function Chip({ label, tone = 'mute', icon, style, accessibilityLabel, testID }: ChipProps) {
   const { bg, fg } = chipColors[tone] || chipColors.mute;
+  const Glyph = TONE_ICON[tone] || Minus;
   return (
     <View style={[styles.chip, { backgroundColor: bg }, style]} accessibilityLabel={accessibilityLabel} accessible={!!accessibilityLabel} testID={testID}>
-      {icon ? <View style={styles.icon}>{icon}</View> : null}
+      <View style={styles.icon}>{icon ?? <Glyph size={14} color={fg} strokeWidth={2.6} />}</View>
       <Text style={[styles.label, { color: fg }]}>{label}</Text>
     </View>
   );
