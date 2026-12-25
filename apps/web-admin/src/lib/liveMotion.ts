@@ -217,8 +217,8 @@ export function liveStatusText(status: { lost: boolean; standingSince: number | 
   return status.standingSince !== null ? `Dừng từ ${clock(status.standingSince)}` : 'Đứng yên';
 }
 
-// Tracking statuses the app itself counts as alive (lib/trackingStatusUtils): GPS within 5 minutes, or an app that still reports in.
-const TRACKING_ALIVE = ['LIVE', 'RECENT', 'OVERTIME', 'BACKGROUND', 'GPS_STALE_HEARTBEAT_RECENT'];
+// Tracking statuses with a GPS point in the last 5 minutes (lib/trackingStatusUtils).
+const TRACKING_ALIVE = ['LIVE', 'RECENT', 'OVERTIME', 'BACKGROUND'];
 
 /**
  * State and words under a dot on the team map. `frame` is null when the dot has no engine (a position without a usable time).
@@ -233,5 +233,8 @@ export function teamDotStatus(
   if (!frame) return { state: alive ? 'standing' : 'lost', text: tracking.label || 'Mất kết nối' };
   const state = liveStateOf(frame);
   if (state === 'lost' && alive) return { state: 'standing', text: tracking.label || 'Đứng yên' };
+  // The app still reports in but has had no GPS for over 5 minutes (location switched off, no fix indoors): lost signal,
+  // under the label that says so. Counting it as standing would never show such a person as lost.
+  if (state === 'lost' && tracking.status === 'GPS_STALE_HEARTBEAT_RECENT' && tracking.label) return { state, text: tracking.label };
   return { state, text: liveStatusText(frame) };
 }

@@ -226,10 +226,13 @@ console.log('PASS 1: ten people, distance within 4 % of the road ridden, stops a
   const lost = { lost: true, standingSince: T - 300000, speedKmh: 0, lastT: T };
   const standing = { lost: false, standingSince: T - 300000, speedKmh: 0, lastT: T };
   const moving = { lost: false, standingSince: null, speedKmh: 32, lastT: T };
-  for (const [status, label] of [['LIVE', 'GPS mới cập nhật'], ['BACKGROUND', 'Điểm GPS gần nhất'], ['RECENT', 'GPS trong 5 phút gần đây'], ['GPS_STALE_HEARTBEAT_RECENT', 'App còn tín hiệu · GPS cũ']]) {
+  for (const [status, label] of [['LIVE', 'GPS mới cập nhật'], ['BACKGROUND', 'Điểm GPS gần nhất'], ['RECENT', 'GPS trong 5 phút gần đây'], ['OVERTIME', 'Tăng ca']]) {
     assert.deepStrictEqual(teamDotStatus(lost, { status, label }), { state: 'standing', text: label }, `${status}: a still phone that sends nothing is standing, under the label shown before`);
   }
   assert.deepStrictEqual(teamDotStatus(lost, { status: 'LIVE' }), { state: 'standing', text: 'Đứng yên' });
+  // Review round 2: location switched off while the app still reports in. No GPS for over 5 minutes is lost signal, not standing.
+  assert.deepStrictEqual(teamDotStatus(lost, { status: 'GPS_STALE_HEARTBEAT_RECENT', label: 'App còn tín hiệu · GPS cũ' }), { state: 'lost', text: 'App còn tín hiệu · GPS cũ' });
+  assert.strictEqual(teamDotStatus(null, { status: 'GPS_STALE_HEARTBEAT_RECENT', label: 'App còn tín hiệu · GPS cũ' }).state, 'lost');
   for (const status of ['STALE', 'OFFLINE', 'NOT_TRACKING', undefined]) {
     const got = teamDotStatus(lost, { status, label: 'Điểm GPS cũ · chờ cập nhật' });
     assert.strictEqual(got.state, 'lost', `${status}: tracking is not alive, so silence is lost signal`);
@@ -242,6 +245,6 @@ console.log('PASS 1: ten people, distance within 4 % of the road ridden, stops a
   // A position without a usable time has no engine: the label alone.
   assert.deepStrictEqual(teamDotStatus(null, { status: 'RECENT', label: 'GPS trong 5 phút gần đây' }), { state: 'standing', text: 'GPS trong 5 phút gần đây' });
   assert.deepStrictEqual(teamDotStatus(null, {}), { state: 'lost', text: 'Mất kết nối' });
-  console.log('PASS 7: silent dot + tracking alive = standing under the old label; silent dot + tracking not alive = lost signal');
+  console.log('PASS 7: silent dot + GPS within 5 minutes = standing under the old label; silent dot + older GPS = lost signal, even while the app reports in');
 }
 console.log('ALL PASSED');
