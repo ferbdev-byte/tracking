@@ -47,13 +47,14 @@ export default function RouteSheet({ points, checkins = [], live, paused }: {
         {drawn && route!.marks.length > 0 && <Path d={rings(route!.marks)} stroke={c.ink} strokeWidth={2.5} fill={c.surface} />}
         {drawn && route!.start && <Path d={rings([route!.start])} stroke={c.successText} strokeWidth={4} fill={c.successText} />}
       </Svg>}
-      {drawn && end && <Animated.View pointerEvents="none" style={[s.pin, { transform: pin.getTranslateTransform() }]}>
-        <LivePulse live={live && !paused} color={paused ? c.borderControl : fresh.teal} size={14} />
-      </Animated.View>}
       <View style={s.top} pointerEvents="none">
         <Text style={s.k}>Lộ trình hôm nay</Text>
         <HeroFigure size="sm" value={drawn ? kmText(route!.km) : '—'} tail={drawn ? ' km' : undefined} />
       </View>
+      {/* after the label: my position is never hidden under it */}
+      {drawn && end && <Animated.View pointerEvents="none" style={[s.pin, { transform: pin.getTranslateTransform() }]}>
+        <LivePulse live={live && !paused} color={paused ? c.borderControl : fresh.teal} size={14} />
+      </Animated.View>}
       {!drawn && <Text style={s.empty}>Lộ trình hiện khi GPS ghi trong ca</Text>}
     </View>
   );
@@ -63,7 +64,8 @@ const c = theme.colors, t = theme.typography, sp = theme.spacing;
 const s = StyleSheet.create({
   sheet: { height: H, borderRadius: 20, borderWidth: 1.5, borderColor: c.ink, backgroundColor: c.surface, overflow: 'hidden' },
   pin: { position: 'absolute', left: 0, top: 0, width: PIN, height: PIN, alignItems: 'center', justifyContent: 'center' },
-  top: { position: 'absolute', top: sp.s3, left: sp.s4, right: sp.s4, alignItems: 'flex-start' },
+  // the label sits on its own scrap of paper, so the ink of the route passes behind the words, never through them
+  top: { position: 'absolute', top: sp.s3, left: sp.s4 - 8, maxWidth: '80%', paddingHorizontal: 8, paddingBottom: 2, borderRadius: 12, backgroundColor: c.surface, alignItems: 'flex-start' },
   k: { ...t.caption, color: c.inkMuted },
   empty: { ...t.body, color: c.inkMuted, position: 'absolute', left: sp.s4, right: sp.s4, bottom: sp.s4 },
 });
