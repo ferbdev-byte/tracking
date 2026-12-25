@@ -17,7 +17,7 @@ export function vnClock(ms: number) {
 export default function LiveClock({ style, secondsStyle, start = Date.now(), hero }: {
   style?: StyleProp<TextStyle>; secondsStyle?: StyleProp<TextStyle>; start?: number;
   /** Đề xuất B240: the clock as the screen's big figure (ui/HeroFigure), the seconds trailing small. */
-  hero?: { color: string; tailColor: string };
+  hero?: { color: string; tailColor: string; size?: 'xl' | 'lg' };
 }) {
   const focused = useIsFocused();
   const [now, setNow] = useState(start);
@@ -33,6 +33,6 @@ export default function LiveClock({ style, secondsStyle, start = Date.now(), her
     return () => clearInterval(timer);
   }, [focused, open]);
   const { hh, mm, ss } = vnClock(now);
-  if (hero) return <HeroFigure value={`${hh}:${mm}`} tail={`:${ss}`} color={hero.color} tailColor={hero.tailColor} accessibilityLabel={`Bây giờ là ${hh} giờ ${mm}`} />;
+  if (hero) return <HeroFigure value={`${hh}:${mm}`} tail={`:${ss}`} size={hero.size} color={hero.color} tailColor={hero.tailColor} accessibilityLabel={`Bây giờ là ${hh} giờ ${mm}`} />;
   return <Text style={style} accessibilityRole="text" accessibilityLabel={`Bây giờ là ${hh} giờ ${mm}`}>{hh}:{mm}<Text style={secondsStyle}>:{ss}</Text></Text>;
 }

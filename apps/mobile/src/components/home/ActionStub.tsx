@@ -1,10 +1,23 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Animated, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import { theme, fresh } from '../../theme';
+import { BlurView } from 'expo-blur';
+import { theme, fresh, glass, UI_KIEU } from '../../theme';
 import { useReduceMotion } from '../../theme/motion';
+import type { ButtonVariant } from '../ui/Button';
 
-const R = 20, BITE = 9, PAD = 12, GAP = 18;
+// Đề xuất B240b (theme/uiKieu.ts): kiểu A draws the stub as one big ink block with 32 px corners (no ticket bites), joined to
+// the ink dock under it; kiểu B as a sheet of glass (blur, a dense light veil, a bright rim) with ink words and solid buttons.
+const KIEU_A = UI_KIEU === 'a', KIEU_B = UI_KIEU === 'b';
+const R = KIEU_A ? 32 : KIEU_B ? 28 : 20, BITE = 9, PAD = KIEU_A ? 14 : 12, GAP = 18;
+const FILL = KIEU_A ? fresh.dock : fresh.teal;
+/** What the stub's words, marks and buttons are drawn in: white on cobalt or ink; ink and cobalt on kiểu B's glass. */
+export const stubInk = KIEU_B ? fresh.ink : fresh.onTeal;
+export const stubMark = KIEU_B ? fresh.teal : fresh.glow;
+export const stubMain: ButtonVariant = KIEU_B ? 'primary' : 'inverse';
+export const stubMainIcon = KIEU_B ? fresh.onTeal : fresh.teal;
+export const stubSide: ButtonVariant = KIEU_B ? 'secondary' : 'onDark';
+export const stubSlide = KIEU_B ? 'solid' as const : 'cobalt' as const;
 
 /** The stub's outline: a block with 20 px corners; with a tear line at `seam` it is a ticket, bitten on both edges there. */
 export function stubPath(w: number, h: number, seam: number | null, r = R, n = BITE) {
@@ -41,13 +54,14 @@ export default function ActionStub({ shape, live = false, head, children, style,
     const animation = Animated.spring(line, { toValue: live ? 1 : 0, ...theme.motion.spring.spatial, useNativeDriver: true, isInteraction: false });
     animation.start(); return () => animation.stop();
   }, [live, reduceMotion, line]);
-  const tear = head && !live && seam > 0 ? seam : null;
+  const tear = !KIEU_A && !KIEU_B && head && !live && seam > 0 ? seam : null;
   return (
     <View style={[s.root, style]} onLayout={e => { const { width: w, height: h } = e.nativeEvent.layout; setBox({ w, h }); onHeight?.(h); }}>
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, s.ground, { transform: [
-        { scaleY: settle.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1] }) }, { scaleX: settle.interpolate({ inputRange: [0, 1], outputRange: [1.03, 1] }) }] }]}>
-        {box.w > 0 ? <Svg width={box.w} height={box.h}>
-          <Path d={stubPath(box.w, box.h, tear)} fill={fresh.teal} />
+        { scaleY: settle.interpolate({ inputRange: [0, 1], outputRange: [KIEU_A ? 0.72 : 0.8, 1] }) }, { scaleX: settle.interpolate({ inputRange: [0, 1], outputRange: [KIEU_A ? 1.06 : 1.03, 1] }) }] }]}>
+        {KIEU_B ? <View style={[StyleSheet.absoluteFill, s.glass]}><BlurView intensity={50} tint="default" style={StyleSheet.absoluteFill} /><View style={[StyleSheet.absoluteFill, s.veil]} /></View>
+          : box.w > 0 ? <Svg width={box.w} height={box.h}>
+          <Path d={stubPath(box.w, box.h, tear)} fill={FILL} />
           {tear != null && <Path d={`M${BITE + 8} ${tear} H${box.w - BITE - 8}`} stroke={fresh.glassLine} strokeWidth={1.5} strokeDasharray="1 7" strokeLinecap="round" fill="none" />}
         </Svg> : <View style={[StyleSheet.absoluteFill, s.block]} />}
         <Animated.View style={[s.live, { transform: [{ scaleX: line }] }]} />
@@ -63,8 +77,10 @@ export default function ActionStub({ shape, live = false, head, children, style,
 const s = StyleSheet.create({
   root: { alignSelf: 'stretch' },
   ground: { transformOrigin: 'bottom' },
-  block: { backgroundColor: fresh.teal, borderRadius: R },
-  // what is live: a lime line along the top edge, between the corners
-  live: { position: 'absolute', top: 0, left: R, right: R, height: 4, borderBottomLeftRadius: 4, borderBottomRightRadius: 4, backgroundColor: fresh.glow, transformOrigin: 'left' },
+  block: { backgroundColor: FILL, borderRadius: R },
+  glass: { borderRadius: R, overflow: 'hidden', borderWidth: 1, borderColor: glass.edge, ...theme.shadows.drawer },
+  veil: { backgroundColor: glass.sheet },
+  // what is live: a lime line along the top edge, between the corners (cobalt on kiểu B's light glass)
+  live: { position: 'absolute', top: 0, left: R, right: R, height: 4, borderBottomLeftRadius: 4, borderBottomRightRadius: 4, backgroundColor: stubMark, transformOrigin: 'left' },
   content: { padding: PAD, gap: GAP },
 });
