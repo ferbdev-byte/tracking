@@ -152,6 +152,21 @@ Neutral `canvas` behind every screen; cards, sheets and inputs sit on white `sur
 
 Text: `ink` primary, `inkMuted` secondary, `inkSubtle` captions and timestamps — all at least 4.5:1 on canvas, surface and surfaceSunken. White (`onNavy`) only on navy. Legacy mapping: `primary`→navy, `primaryDark`→navyHover, `primaryGlow`/`accentSubtle`/`infoLight`→navyTint, `textPrimary/Secondary/Tertiary/Muted`→ink/inkMuted/inkSubtle/inkSubtle, `textInverted`→onNavy, `success/warning/danger`→*Text, `*Light`→*Tint, `border`/`divider`→line, `borderStrong`→borderControl, `background`→canvas, `backgroundSubtle`/`surfaceElevated`→surfaceSunken, `work*`→surface/line/ink.
 
+## Đề xuất B240 · Expressive drawn in Giấy & Mực (25/12/2026) — a demo on branch `de-xuat/b240-de-xuat`, not approved yet
+
+The owner asked for the best-rated 2026 app UI. Material 3 Expressive's principles, drawn with Direction C's paper and ink: emphasis by size and weight, spring motion, grouped rows. Google's colours and round shapes are not used. Also left out: a ground that changes with the hour, and glass; the dock stays solid ink. Same screens, data, actions and API; only the look and motion changed.
+
+- **One big number per screen.** `ui/HeroFigure` (64 px, 52 px small): the net pay, the shift time, today's km, the month's work days. Figures only, one line, shrinks to fit, `maxFontSizeMultiplier` 1.2.
+- **The main action in the thumb zone.** `home/ActionStub` is a cobalt ticket stub pinned above the dock (`dockTop(insets.bottom) + 8`). While waiting it is a ticket with bites; when live it becomes a block with a lime line (shape morph on `motion.spring.spatial`, still under Reduce Motion). On Ca làm, `tracking/ShiftAction` holds the status, the shift time and "Trượt để kết thúc ca"; the slide is the confirmation, and a screen-reader tap still gets the dialog. On a break the stub offers "Tiếp tục làm việc".
+- **Ca làm.** `tracking/RouteSheet`: today's route in ink on a dotted paper sheet, from the GPS points already on the phone; my pin glides to each new point. No live map on this always-mounted tab (WebView memory, background GPS).
+- **Công & Lương.** `timesheet/DayBars`: one bar per day across the full width; tap or drag to pick a day (adjustable for screen readers); the bars rise left to right.
+- **Lists and states.** The rows of one group are stubs cut from one sheet (a 3 px strip of the paper ground). A state is colour, icon and word together (`ui/Chip` draws an icon per tone). An unread notice sits on the cobalt tint with a bold title and a dot.
+- **Floating actions.** "Tạo đơn" (Nghỉ phép) and "Giao việc" (Công việc): cobalt, 18 px corners, press to .96, kept above the dock and the Android navigation bar.
+- **Paper does not float.** The person card (Tôi), the sign-in card and the shift card are drawn with a 1.5 px ink edge instead of a shadow.
+- **Contrast checked.** Input edge 3.6:1 on the card (the old cobalt tint was 1.2:1); text on the unread tint 14.8:1 and 6.2:1; the cobalt dot 6.6:1.
+- **Not in this demo.** A variable font: the fonts are static files and RN 0.86 has no `fontVariationSettings`, so emphasis uses size and the two bold weights. Dark theme and the home-screen widget are phase 2 (the widget needs native code and a new APK).
+- **A second app for review.** `APP_VARIANT=demo` (eas.json profile `demo`) builds "BLS HUB Demo", `com.tracking.mobile.demo`, with a DEMO label on the icon, beside the real app. Unset, the real app is unchanged (`tests/app-variant.test.cjs`).
+
 ## Direction C · Giấy & Mực (owner 10/11/2026) — this section wins over everything below
 
 "Tạo lại toàn bộ giao diện app: thật đẹp mắt, không lặp lại bất kỳ thiết kế nào, toàn quyền sáng tạo." The fourth look of the app, and unlike the three before it (navy Calm, the navy band, the mint of direction B): a printed page. Same screens, data, actions and words; only the look changed.
