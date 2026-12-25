@@ -50,9 +50,9 @@ test("one colour-coded menu (07/11/2026); old URLs keep working inside their tab
   const shell = readFileSync(join(__dirname, "../src/components/accounting/AccountingShell.tsx"), "utf8");
   const tabs = readFileSync(join(__dirname, "../src/components/accounting/accountingTabs.ts"), "utf8");
   const labels = [...tabs.matchAll(/\{ id: "(\w+)", label: "([^"]+)"/g)].map((m) => m[2]);
-  // seven tabs, then the pages that sit inside them (nothing removed)
+  // eight tabs (Dòng tiền first since B242), then the pages that sit inside them (nothing removed)
   assert.deepEqual(labels, [
-    "Hôm nay", "Biến động ACB", "Thu chi", "Ứng và công nợ", "Giấy tờ", "Tiền công ty", "Thiết lập",
+    "Dòng tiền", "Hôm nay", "Biến động ACB", "Thu chi", "Ứng và công nợ", "Giấy tờ", "Tiền công ty", "Thiết lập",
     "Biến động", "Sao kê công ty", "Đợt nạp (chỉ xem)", "Ứng tiền", "Công nợ", "Trả lương", "Chứng từ & dữ liệu", "Hợp đồng",
     "Theo tài khoản", "Đợt nạp", "Tổng quan", "Minh bạch thu chi", "Chi tiết tiền & đợt nạp", "Sao kê cần xử lý", "Nhập sao kê & đối soát", "Sổ quỹ ACB (cũ)", "Tài khoản & người giữ", "Nối ACB tự động", "Hướng dẫn",
   ]);
