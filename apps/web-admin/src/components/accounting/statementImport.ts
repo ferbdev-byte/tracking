@@ -287,5 +287,5 @@ export const classLabels: Record<string, string> = {
   PERSONAL: "Khoản riêng của chủ tài khoản",
 };
 /** Which labels make sense for a statement direction (mirrors the server rule). */
-export const allowedLabels = (direction: "IN" | "OUT") =>
-  Object.keys(classLabels).filter((k) => !(direction === "OUT" && ["FUNDING", "REVENUE", "ADVANCE_RETURN"].includes(k)) && !(direction === "IN" && ["EXPENSE", "PURCHASE", "ADVANCE"].includes(k)));
+export const allowedLabels = (direction: "IN" | "OUT", scrap = true) =>
+  Object.keys(classLabels).filter((k) => !(direction === "OUT" && ["FUNDING", "REVENUE", "ADVANCE_RETURN"].includes(k)) && !(direction === "IN" && ["EXPENSE", "PURCHASE", "ADVANCE"].includes(k)) && (scrap || k !== "PURCHASE")); // B242: no "Mua hàng" with the scrap trade off

@@ -50,7 +50,7 @@ export interface NavItemConfig {
 export const NAV_ITEMS: NavItemConfig[] = [
   // `/` và `/gallery`: mọi vai trò trừ ACCOUNTANT (DECISIONS-2026-11-03 §2 — API trả rỗng cho kế toán)
   { name: 'Bảng điều khiển', href: '/', icon: LayoutDashboard, group: 'Hiện trường', roles: ['SUPER_ADMIN', 'ADMIN', 'IT', 'MANAGER'], palette: { id: 'nav-dashboard', title: 'Bảng điều khiển', subtitle: 'Tổng quan giám sát GPS và chấm công', order: 0 } },
-  { name: 'Kế toán', href: '/accounting', icon: Banknote, group: 'Tài chính', roles: ['ACCOUNTANT', 'SUPER_ADMIN'], palette: { id: 'nav-accounting', title: 'Không gian Kế toán', subtitle: 'Thu chi, tạm ứng, công nợ và đối soát ngân hàng', order: 2, icon: ClipboardList } },
+  { name: 'Kế toán', href: '/accounting', icon: Banknote, group: 'Tài chính', roles: ['ACCOUNTANT', 'SUPER_ADMIN'], palette: { id: 'nav-accounting', title: 'Không gian Kế toán', subtitle: 'Dòng tiền, thu chi, tạm ứng và đối soát ngân hàng', order: 2, icon: ClipboardList } },
   { name: 'Công & Lương', href: '/timesheets', icon: ClipboardList, group: 'Tài chính', palette: { id: 'nav-reconciliation', title: 'Công & Lương', subtitle: 'Bảng công tháng, cần kiểm tra và phát hành lương', order: 1 } },
   { name: 'Đơn nghỉ phép', href: '/leaves', icon: CalendarDays, group: 'Nhân sự', roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER'], badgeKey: 'leaves', palette: { id: 'nav-leaves', title: 'Đơn nghỉ phép', subtitle: 'Quản lý đơn xin nghỉ phép nhân viên', order: 3 } },
   { name: 'Báo cáo', href: '/reports', icon: BarChart2, group: 'Nhân sự', roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER'], palette: { id: 'nav-reports', title: 'Báo cáo', subtitle: 'Thống kê tổng hợp chấm công và chuyên cần', order: 4 } },

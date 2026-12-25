@@ -6,6 +6,7 @@ import { classify, CLASSIFICATIONS } from "./bankStatements";
 import * as bankRules from "./bankRules";
 import { createEntryFromLine, POSTABLE } from "./bankPosting";
 import { depositFromLine } from "./cash";
+import { scrapOn } from "./features";
 
 /**
  * Biến động tài khoản kế toán (07/11/2026). The accountant's ACB movements arrive by themselves (SePay polling); the account's
@@ -18,7 +19,7 @@ import { depositFromLine } from "./cash";
 type DB = Pick<Prisma.TransactionClient, "$queryRaw" | "$executeRaw">;
 
 /** Lines that are real, proven and visible to the company (the same as what may be posted). */
-const REAL_LINE = Prisma.sql`b."visibility"='SHARED' AND b."isSandbox"=FALSE AND b."scope"='REAL' AND b."verification" IN ('VERIFIED','MANUAL')`;
+export const REAL_LINE = Prisma.sql`b."visibility"='SHARED' AND b."isSandbox"=FALSE AND b."scope"='REAL' AND b."verification" IN ('VERIFIED','MANUAL')`;
 /** Days of settled lines shown; unsettled lines are always shown, however old. */
 const DONE_DAYS = 31;
 const LIMIT = 300;
@@ -97,16 +98,19 @@ export async function feed(db: DB, actor: Actor, opts: { accountId?: string | nu
   const parties = await db.$queryRaw<any[]>`SELECT "id","name" FROM "AccountingParty" WHERE "organizationId"=${org} AND "isActive"=TRUE ORDER BY "name" LIMIT 1000`;
   const byId = new Map(accounts.map((a) => [a.id, a]));
   const out = lines.map((l) => {
-    const state = stateOf(l);
+    // B242: with the scrap trade off a rule's label (words in the transfer text) is not offered: its line waits for a press
+    const byRule = !scrapOn() && stateOf(l) === "MACHINE";
+    const state: FeedState = byRule ? "WAITING" : stateOf(l);
     const a = byId.get(l.accountId);
-    const party = state === "DONE" ? null : l.rulePartyId ? { id: l.rulePartyId, name: l.rulePartyName } : suggestParty(l.description, parties);
+    // B242: with the scrap trade off, nobody is guessed from the name in the transfer and no rule is offered (chosen by hand)
+    const party = state === "DONE" || !scrapOn() ? null : l.rulePartyId ? { id: l.rulePartyId, name: l.rulePartyName } : suggestParty(l.description, parties);
     return {
       ...l, state,
       suggestion: state === "DONE" ? null : {
-        classification: l.classification === "UNCLASSIFIED" ? null : l.classification,
-        category: l.ruleCategory ?? (POSTABLE[l.classification]?.defaultCategory ?? null),
+        classification: l.classification === "UNCLASSIFIED" || byRule ? null : l.classification,
+        category: byRule ? null : l.ruleCategory ?? (POSTABLE[l.classification]?.defaultCategory ?? null),
         party,
-        pattern: suggestPattern(l.description, [a?.name, a?.bankName, a?.accountLast4, a?.statementKey, a?.holderNote], party?.name),
+        pattern: scrapOn() ? suggestPattern(l.description, [a?.name, a?.bankName, a?.accountLast4, a?.statementKey, a?.holderNote], party?.name) : null,
       },
     };
   });
@@ -173,7 +177,8 @@ export async function confirm(tx: DB, actor: Actor, lineId: string, input: any) 
   const rule = line.classifiedByRuleId
     ? (await tx.$queryRaw<any[]>`SELECT "category","partyId" FROM "AccountingBankRule" WHERE "id"=${line.classifiedByRuleId} AND "organizationId"=${actor.organizationId}`)[0] ?? null
     : null;
-  const sameAsRule = !!rule && line.classification === label;
+  // B242: with the scrap trade off, an old rule's person and purpose group are not put on the record (picked by hand)
+  const sameAsRule = scrapOn() && !!rule && line.classification === label;
   const category = text(input?.category || "", 100, false) || (sameAsRule ? rule.category : null) || undefined;
   const partyId = input?.partyId ? uuid(input.partyId) : input?.noParty === true ? null : sameAsRule ? rule.partyId ?? null : null;
   if (plan?.kind === "ADVANCE" && !partyId) throw new AccountingError("Chọn người nhận tiền ứng.", 400, { code: "PARTY_REQUIRED" });

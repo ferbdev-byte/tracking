@@ -194,4 +194,14 @@ test("components are declared outside the screen component (inputs keep focus ac
   for (const name of ["PaperButton", "PurposePicker", "LineHead", "FeedGroup"]) { const at = ui.indexOf(`function ${name}(`); assert.ok(at > -1 && at < top, name); }
 });
 
+test("B242: with the scrap trade off there is no Mua hàng to pick or pre-pick, and Máy đã nhận shows only while it is on", () => {
+  assert.deepEqual(purposesFor("OUT", false), ["EXPENSE", "CASH_WITHDRAWAL", "ADVANCE", "INTERNAL_TRANSFER"]);
+  assert.deepEqual(purposesFor("IN", false), purposesFor("IN"));
+  const bought = line({ suggestion: { classification: "PURCHASE", category: null, party: null, pattern: null } });
+  assert.equal(defaultPick(bought, false).classification, null, "an old Mua hàng label is not pre-picked");
+  assert.equal(defaultPick(bought).classification, "PURCHASE", "on: as before");
+  assert.ok(ui.includes("purposesFor(line.direction, scrap).map") && ui.includes("defaultPick(line, scrap)"));
+  assert.ok(ui.includes("{scrap && <FeedGroup") && ui.includes("{scrap && <Chip tone={feed.counts.machine"), "no Máy đã nhận group or count while off");
+});
+
 console.log(`\n${passed} passed (bank feed)`);

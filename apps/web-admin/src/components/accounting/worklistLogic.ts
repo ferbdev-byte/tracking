@@ -19,8 +19,8 @@ export const labelMeaning: Record<string, string> = {
 };
 
 /** Labels allowed for a direction (same rule as the server). */
-export const labelsFor = (direction: "IN" | "OUT") =>
-  Object.keys(classLabels).filter((k) => (direction === "IN" ? !["EXPENSE", "PURCHASE", "ADVANCE"].includes(k) : !["FUNDING", "REVENUE", "ADVANCE_RETURN"].includes(k)));
+export const labelsFor = (direction: "IN" | "OUT", scrap = true) =>
+  Object.keys(classLabels).filter((k) => (direction === "IN" ? !["EXPENSE", "PURCHASE", "ADVANCE"].includes(k) : !["FUNDING", "REVENUE", "ADVANCE_RETURN"].includes(k)) && (scrap || k !== "PURCHASE")); // B242
 
 /** A refund line is only matched to the recorded refund; a personal line is matched to nothing (Đợt 1). */
 export const matchOnly = (label: string) => label === "ADVANCE_RETURN";

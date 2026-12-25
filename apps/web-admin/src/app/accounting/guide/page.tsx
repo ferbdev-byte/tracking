@@ -39,7 +39,7 @@ export default function AccountingGuide() {
             <p className="acct-lead">Phần đầu: video thao tác thật từng bước. Tiếp theo: các việc hằng ngày viết bằng chữ, theo đúng nút trên màn hình.{owner ? " Cuối trang: hướng dẫn bằng hình ảnh cho các tab sao kê, tiền và báo cáo." : ""}</p>
           </div>
           <div className="acct-actions">
-            <Link href="/accounting" className="acct-btn">← Về Hôm nay</Link>
+            <Link href="/accounting?muc=hom-nay" className="acct-btn">← Về Hôm nay</Link>
             {owner && <a href={set.downloadHref} download className="acct-btn">Tải hướng dẫn hình ảnh (.html)</a>}
           </div>
         </header>

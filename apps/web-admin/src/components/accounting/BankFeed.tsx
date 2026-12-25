@@ -10,7 +10,7 @@ import { ACCEPT, prepareForUpload } from "./phonePhoto";
 import { errorWithFix } from "../guide/errorCatalog";
 import { Chip } from "../calm/Chip";
 import { StateBlock } from "../calm/StateBlock";
-import { AccountingChecking, AccountingForbidden, isAccountingOwner, isAccountingRole, useClientRole } from "./AccountingShell";
+import { AccountingChecking, AccountingForbidden, isAccountingOwner, isAccountingRole, useClientRole, useScrap } from "./AccountingShell";
 import { PartySelect } from "./DocumentInbox";
 import { attachFiles } from "./attachFiles";
 import { useFunder, type Funder } from "./funderName";
@@ -78,6 +78,7 @@ function PurposePicker({ line, pick, funder, busy, sending, error, errorCode, on
   onPick: (p: LinePick) => void; onConfirm: () => void; onOverride: (flags: Record<string, unknown>) => void; onCancel?: () => void;
 }) {
   const [reason, setReason] = useState("");
+  const scrap = useScrap() === true; // B242: "Mua hàng" only while the scrap trade is on
   const override = error ? overrideFor(errorCode) : null;
   // a cash deposit is matched to its deposit, never remembered as a rule (a rule cannot tell which deposit it is)
   const pattern = offersRemember(line) && pick.classification !== "CASH_DEPOSIT" && pick.classification !== "CASH_WITHDRAWAL" ? line.suggestion?.pattern : null;
@@ -85,7 +86,7 @@ function PurposePicker({ line, pick, funder, busy, sending, error, errorCode, on
     <div className="acct-feed-pick">
       <p className="acct-feed-ask">Đây là khoản gì?</p>
       <div className="acct-feed-purposes" role="group" aria-label={`Đây là khoản gì: ${signedAmount(line.direction, line.amount)}`}>
-        {purposesFor(line.direction).map((code) => {
+        {purposesFor(line.direction, scrap).map((code) => {
           const Icon = PURPOSE_ICON[code];
           return (
             <button key={code} type="button" className="acct-feed-purpose" data-purpose={code} aria-pressed={pick.classification === code} disabled={busy} onClick={() => onPick({ ...pick, classification: code })}>
@@ -198,7 +199,9 @@ export default function BankFeed() {
     return () => { clearInterval(timer); window.removeEventListener("auth-logout", reset); window.removeEventListener("auth-account-changed", reset); };
   }, [role, load]);
 
-  const pickOf = (line: FeedLine) => picks[line.id] ?? defaultPick(line);
+  // B242: with the scrap trade off the server shows no "Máy đã nhận" line (rules by the words in a transfer are off) and no "Mua hàng"
+  const scrap = useScrap() === true;
+  const pickOf = (line: FeedLine) => picks[line.id] ?? defaultPick(line, scrap);
   const setPick = (line: FeedLine, p: LinePick) => { setPicks((all) => ({ ...all, [line.id]: p })); setLineError((all) => ({ ...all, [line.id]: "" })); };
 
   async function confirmLine(line: FeedLine, how: "machine" | "pick", extra: Record<string, unknown> = {}) {
@@ -265,7 +268,7 @@ export default function BankFeed() {
           {feed && feed.accounts.length > 0 && (
             <span className="acct-chips" aria-label="Tóm tắt">
               <Chip tone={feed.counts.waiting ? "warn" : "mute"}>Chờ xác nhận {feed.counts.waiting}</Chip>
-              <Chip tone={feed.counts.machine ? "info" : "mute"}>Máy đã nhận {feed.counts.machine}</Chip>
+              {scrap && <Chip tone={feed.counts.machine ? "info" : "mute"}>Máy đã nhận {feed.counts.machine}</Chip>}
               {feed.counts.missingPaper > 0 && <Chip tone="warn">Thiếu hóa đơn {feed.counts.missingPaper}</Chip>}
             </span>
           )}
@@ -320,7 +323,7 @@ export default function BankFeed() {
             </header>
             {!conn.automatic && !owner && <p className="acct-warn" style={{ margin: 0 }}>Tài khoản này chưa nhận giao dịch tự động. Báo chủ công ty nối tự động ở Thiết lập; khoản nào đã có ở đây vẫn xác nhận được.</p>}
 
-            <FeedGroup title="Chờ xác nhận" count={waiting.length} tone="wait" hint="Máy chưa biết đây là khoản gì. Chọn một lần; để dấu “Lần sau tự nhận” thì lần sau máy tự nhận.">
+            <FeedGroup title="Chờ xác nhận" count={waiting.length} tone="wait" hint={scrap ? "Máy chưa biết đây là khoản gì. Chọn một lần; để dấu “Lần sau tự nhận” thì lần sau máy tự nhận." : "Chọn đây là khoản gì rồi bấm Xác nhận."}>
               {waiting.length === 0 ? <p className="acct-caption acct-feed-empty">Không có giao dịch nào chờ.</p> : (
                 <ul className="acct-feed-lines">
                   {waiting.map((line) => (
@@ -333,7 +336,7 @@ export default function BankFeed() {
               )}
             </FeedGroup>
 
-            <FeedGroup
+            {scrap && <FeedGroup
               title="Máy đã nhận"
               count={machine.length}
               tone="machine"
@@ -366,7 +369,7 @@ export default function BankFeed() {
                   ))}
                 </ul>
               )}
-            </FeedGroup>
+            </FeedGroup>}
 
             <FeedGroup title="Đã ghi" count={done.length} tone="done" hint="Đã có hồ sơ hoặc đã ghi nhận (31 ngày gần nhất). Hóa đơn gắn lúc nào cũng được.">
               {done.length === 0 ? <p className="acct-caption acct-feed-empty">Chưa có giao dịch nào đã ghi trong 31 ngày qua.</p> : (

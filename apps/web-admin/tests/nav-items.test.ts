@@ -135,7 +135,7 @@ assert.deepEqual(palette, [
 const subtitles: Record<string, string> = {
   '/': 'Tổng quan giám sát GPS và chấm công',
   '/timesheets': 'Bảng công tháng, cần kiểm tra và phát hành lương',
-  '/accounting': 'Thu chi, tạm ứng, công nợ và đối soát ngân hàng',
+  '/accounting': 'Dòng tiền, thu chi, tạm ứng và đối soát ngân hàng',
   '/leaves': 'Quản lý đơn xin nghỉ phép nhân viên',
   '/reports': 'Thống kê tổng hợp chấm công và chuyên cần',
   '/organization': 'Cơ cấu phòng ban và đội nhóm',

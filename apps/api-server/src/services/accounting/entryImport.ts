@@ -21,6 +21,7 @@ import * as workflow from "./workflow";
 import type { Actor } from "./workflow";
 import { exactKey, normalizeName, NO_PARTY_LABEL } from "./parties";
 import { stableId } from "./salaryAdvanceHook";
+import { DEBT_KINDS, scrapOn } from "./features";
 
 type DB = Prisma.TransactionClient;
 type Reader = Pick<DB, "$queryRaw">;
@@ -69,6 +70,7 @@ export function parseRow(raw: any): ImportRow {
   const line = Number(raw.line);
   if (!IMPORT_KINDS.includes(raw.kind)) throw new RowProblem("Loại phải là Thu, Chi, Phải thu hoặc Phải trả.");
   const kind = raw.kind as string;
+  if (DEBT_KINDS.includes(kind) && !scrapOn()) throw new RowProblem("Phần công nợ đã ngừng nên không nhập dòng Phải thu, Phải trả."); // B242
   let date: string;
   try {
     date = day(raw.date);

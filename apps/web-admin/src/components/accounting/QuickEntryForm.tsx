@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useId, useState } from "react";
-import { money, dateLabel, today, inputStyle, buttonStyle, primaryStyle, PURPOSE_GROUPS } from "./types";
+import { money, dateLabel, today, inputStyle, buttonStyle, primaryStyle, purposeGroups } from "./types";
+import { useScrap } from "./AccountingShell";
 import { Draft, payOf, digitsOnly, groupDigits, validAmount, KINDS_WITHOUT_PARTY } from "./entryForm";
 import { CatalogAccount, accountChoice, accountLabel, NO_BANK_ACCOUNT } from "./paymentAccount";
 import { needsDocumentToPost, payVerb, recordSteps, MAX_FILES } from "./recordPlan";
@@ -46,6 +47,7 @@ export default function QuickEntryForm({
   const [dups, setDups] = useState<Duplicate[]>([]);
   // what is typed in the party search box but not chosen yet
   const [partyText, setPartyText] = useState("");
+  const scrap = useScrap() === true; // B242: goods and the "Kinh doanh / mua hàng" group only while the scrap trade is on
   const pay = payOf(draft);
   const bank = accountChoice(bankAccounts);
   const set = (patch: Partial<Draft>) => setDraft({ ...draft, ...patch });
@@ -104,7 +106,7 @@ export default function QuickEntryForm({
         <PartyPicker draft={draft} set={set} request={request} error={err("party")} uid={uid} onQuery={setPartyText} />
       )}
 
-      {mode !== "advance" && (
+      {mode !== "advance" && scrap && (
         <div>
           <GoodsEditor kind={draft.kind} rows={goods} disabled={busy || locked} uid={uid} showErrors={showErrors} request={request}
             onChange={(rows) => set({ goods: rows, amount: rows.length ? goodsTotal(rows) ?? "" : draft.amount })} />
@@ -192,7 +194,7 @@ export default function QuickEntryForm({
             <div className="sm:col-span-2">
               <label htmlFor={`${uid}-cat`} className="acct-label">Nhóm</label>
               <div className="acct-chips" role="group" aria-label="Chọn nhanh nhóm" style={{ margin: "4px 0 8px" }}>
-                {PURPOSE_GROUPS.map((g) => (
+                {purposeGroups(scrap).map((g) => (
                   <button key={g} type="button" className={`acct-btn acct-btn--sm${draft.category === g ? " acct-btn--primary" : ""}`} aria-pressed={draft.category === g} disabled={busy || locked} onClick={() => set({ category: draft.category === g ? "" : g })}>{g}</button>
                 ))}
               </div>

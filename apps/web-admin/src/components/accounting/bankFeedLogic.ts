@@ -51,8 +51,8 @@ export const purposeLabel = (code: string, funder?: Funder | null) =>
  * The purposes offered for a line, by the direction of the money (the server refuses a label that does not fit it).
  * Personal money is not offered: only the SUPER_ADMIN labels a line as personal, on the statement screen.
  */
-export const purposesFor = (direction: "IN" | "OUT") =>
-  direction === "OUT" ? ["PURCHASE", "EXPENSE", CASH_WITHDRAWAL, "ADVANCE", "INTERNAL_TRANSFER"] : ["REVENUE", CASH_DEPOSIT, "FUNDING", "ADVANCE_RETURN", "INTERNAL_TRANSFER"];
+export const purposesFor = (direction: "IN" | "OUT", scrap = true) =>
+  direction === "OUT" ? [...(scrap ? ["PURCHASE"] : []), "EXPENSE", CASH_WITHDRAWAL, "ADVANCE", "INTERNAL_TRANSFER"] : ["REVENUE", CASH_DEPOSIT, "FUNDING", "ADVANCE_RETURN", "INTERNAL_TRANSFER"]; // B242: no "Mua hàng" with the scrap trade off
 /** Purposes that become a record (thu, chi, mua hàng, ứng tiền) and so may name a party; the others are only labelled. */
 export const makesRecord = (code: string | null | undefined) => !!code && ["REVENUE", "EXPENSE", "PURCHASE", "ADVANCE"].includes(code);
 /** Records that can carry an invoice (an expense or a purchase). Always optional. */
@@ -101,9 +101,9 @@ export type LinePick = { classification: string | null; party: FeedParty | null;
  * words with another purpose are refused by the server until the old rule is switched off.
  */
 export const offersRemember = (line: FeedLine) => line.state === "WAITING" && !!line.suggestion?.pattern;
-export function defaultPick(line: FeedLine): LinePick {
+export function defaultPick(line: FeedLine, scrap = true): LinePick {
   const s = line.suggestion;
-  const fits = !!s?.classification && purposesFor(line.direction).includes(s.classification);
+  const fits = !!s?.classification && purposesFor(line.direction, scrap).includes(s.classification);
   return { classification: fits ? s!.classification : null, party: s?.party ?? null, remember: offersRemember(line) };
 }
 

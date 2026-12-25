@@ -56,7 +56,7 @@ test("the money screen reads ONLY the shared metrics source and writes nothing",
 test("'Dòng tiền' is renamed, not hidden: same URL, and the old funding / sync / per-account blocks are still on the page", () => {
   // the colour-coded menu (07/11/2026): the area is "Tiền công ty"; this page is its "Chi tiết tiền & đợt nạp" sub-tab and hub card
   assert.ok(tabs.includes('{ id: "money", label: "Tiền công ty", href: "/accounting/money"') && tabs.includes('{ id: "cashflow", label: "Chi tiết tiền & đợt nạp", href: "/accounting/cashflow", ownerOnly: true }'));
-  assert.ok(shell.includes("pagesFor(tab, owner)"));
+  assert.ok(shell.includes("pagesFor(tab, owner, scrap)"));
   for (const s of ["<MoneyOverview />", "Đề xuất ghép tiền nạp", "Các lần nạp tiền", "Trạng thái đồng bộ ngân hàng", "Tiền vào, tiền ra theo tài khoản"]) assert.ok(page.includes(s), s);
   assert.ok(!page.includes("Còn chưa quyết toán"), "the old conflicting 'unsettled' tile is gone");
 });

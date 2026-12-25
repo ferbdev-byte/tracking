@@ -9,7 +9,7 @@ import { useFunder, classLabelFor, receivedFrom } from "./funderName";
 import { errorWithFix } from "../guide/errorCatalog";
 import { PostForm, blankPost, validatePost, postBody, labelsFor, labelMeaning, actionFor, reasonLabels, explainPostError, lineStages, matchOnly, classifyHelp } from "./worklistLogic";
 import { canRule, suggestPattern, ruleProblem, ruleCaption, directionText } from "./bankRuleLogic";
-import { AccountingChecking, AccountingForbidden } from "./AccountingShell";
+import { AccountingChecking, AccountingForbidden, useScrap } from "./AccountingShell";
 import { Chip } from "../calm/Chip";
 import { StateBlock } from "../calm/StateBlock";
 import { Drawer } from "../calm/Drawer";
@@ -75,6 +75,7 @@ export default function BankWorklist() {
   const [busy, setBusy] = useState(false);
   const [pick, setPick] = useState<Record<string, string>>({});
   const giver = useFunder();
+  const scrap = useScrap() === true; // B242: no "Mua hàng" and no new rule by the words in a transfer with the scrap trade off
   // Đợt 1: a personal label needs an explicit tick, and a reason when it looks like a recorded company payment
   const [personal, setPersonal] = useState<Record<string, { sure: boolean; note: string; needReason: boolean }>>({});
   const [post, setPost] = useState<{ line: Line; id: string; f: PostForm; err: Record<string, string> } | null>(null);
@@ -135,7 +136,7 @@ export default function BankWorklist() {
                   <div className="mt-2 flex flex-wrap items-center gap-2">
                     <select aria-label="Loại giao dịch" className={`${inputStyle} !w-auto`} value={pick[l.id] ?? ""} onChange={(e) => { setPick({ ...pick, [l.id]: e.target.value }); setAsRule((cur) => (cur[l.id] ? { ...cur, [l.id]: { ...cur[l.id], id: crypto.randomUUID() } } : cur)); }}>
                       <option value="">Chọn loại…</option>
-                      {labelsFor(l.direction).filter((k) => k !== "UNCLASSIFIED").map((k) => <option key={k} value={k}>{classLabelFor(k, giver)}</option>)}
+                      {labelsFor(l.direction, scrap).filter((k) => k !== "UNCLASSIFIED").map((k) => <option key={k} value={k}>{classLabelFor(k, giver)}</option>)}
                     </select>
                     <button type="button" className={primaryStyle} disabled={busy || !pick[l.id] || (pick[l.id] === "PERSONAL" && (!personal[l.id]?.sure || (personal[l.id]?.needReason && !personal[l.id]?.note.trim()))) || (ruleOn(l) && !!ruleProblem(asRule[l.id].pattern, l.description, l.accountName))} onClick={() => void run(async () => {
                       if (ruleOn(l)) {
@@ -155,7 +156,7 @@ export default function BankWorklist() {
                       setNotice(`Đã phân loại “${classLabelFor(pick[l.id], giver)}”.`);
                     })}>Phân loại</button>
                     {pick[l.id] && <span className="acct-caption">{labelMeaning[pick[l.id]]}</span>}
-                    {pick[l.id] && canRule(pick[l.id]) && l.accountId && (
+                    {scrap && pick[l.id] && canRule(pick[l.id]) && l.accountId && (
                       <div className="flex w-full flex-col gap-1">
                         <label className="acct-check"><input type="checkbox" checked={!!asRule[l.id]?.on} onChange={(e) => { const on = e.target.checked; setAsRule((cur) => ({ ...cur, [l.id]: { on, pattern: cur[l.id]?.pattern ?? suggestPattern(l.description, l.accountName), id: cur[l.id]?.id ?? crypto.randomUUID() } })); }} /> Lưu thành quy tắc: lần sau tự phân loại như vậy các giao dịch {directionText(l.direction).toLowerCase()} của tài khoản này có cụm chữ</label>
                         {asRule[l.id]?.on && (
@@ -265,8 +266,8 @@ export default function BankWorklist() {
             {work.recordsMissingOnBank.items.length > 0 && <ul className="acct-rows text-sm">{work.recordsMissingOnBank.items.map((m) => <li key={m.id}><strong className="acct-strong">{m.title}</strong> · {m.party} · <span className={`acct-num ${m.direction === "IN" ? "acct-ok" : "acct-danger-text"}`}>{m.direction === "IN" ? "+" : "−"}{money(m.amount)}</span> · {day(m.date)}</li>)}</ul>}
             {work.recordsMissingOnBank.count === 0 && <EmptyRow text="Không có." />}
           </Group>
-          <Group id={`${uid}-g7`} title={`Quy tắc tự phân loại (${rules.length})`} hint="Giao dịch mới khớp quy tắc được tự phân loại khi nhập sao kê. Quy tắc chỉ phân loại: không tạo hồ sơ, không ghép, không bao giờ là khoản riêng.">
-            {rules.length === 0 && <EmptyRow text="Chưa có quy tắc. Khi phân loại một giao dịch, tích “Lưu thành quy tắc” để lần sau hệ thống tự làm." />}
+          <Group id={`${uid}-g7`} title={`Quy tắc tự phân loại (${rules.length})`} hint={scrap ? "Giao dịch mới khớp quy tắc được tự phân loại khi nhập sao kê. Quy tắc chỉ phân loại: không tạo hồ sơ, không ghép, không bao giờ là khoản riêng." : "Đã ngừng. Quy tắc cũ chỉ còn để xem, không tự phân loại giao dịch mới."}>
+            {rules.length === 0 && <EmptyRow text={scrap ? "Chưa có quy tắc. Khi phân loại một giao dịch, tích “Lưu thành quy tắc” để lần sau hệ thống tự làm." : "Chưa có quy tắc."} />}
             {rules.length > 0 && (
               <ul className="acct-rows text-sm">
                 {rules.map((r) => (
@@ -275,7 +276,7 @@ export default function BankWorklist() {
                       <strong className="acct-strong">“{r.pattern}”</strong> → {classLabelFor(r.classification, giver)}
                       <p className="acct-caption">{r.accountName} · {directionText(r.direction)} · đã phân loại {r.lines} giao dịch · {r.createdByName}</p>
                     </div>
-                    <button type="button" className={buttonStyle} disabled={busy} onClick={() => void run(async () => { await call(`/bank/rules/${r.id}/disable`, {}); setNotice(`Đã tắt quy tắc “${r.pattern}”. Giao dịch đã phân loại giữ nguyên.`); })}>Tắt</button>
+                    {scrap && <button type="button" className={buttonStyle} disabled={busy} onClick={() => void run(async () => { await call(`/bank/rules/${r.id}/disable`, {}); setNotice(`Đã tắt quy tắc “${r.pattern}”. Giao dịch đã phân loại giữ nguyên.`); })}>Tắt</button>}
                   </li>
                 ))}
               </ul>

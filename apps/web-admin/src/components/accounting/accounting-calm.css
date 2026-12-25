@@ -1099,3 +1099,27 @@ select.acct-input { padding-right: 28px; }
   /* Chưa có thẻ việc (đang tải hoặc lỗi): dải chào không cần chừa chỗ */
   .acct-today-root:not(:has(> .acct-today-cards)) > .acct-card-head { padding-bottom: 30px; }
 }
+
+/* ── Dòng tiền (B242, 25/12/2026): ô tổng, tiền đang có, biểu đồ 30 ngày, nhãn khoản ra. Chỉ token var(--calm-*). ── */
+.acct-dt-pair { margin: 10px 0 0; display: grid; gap: 6px; }
+.acct-dt-pair > div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.acct-dt-pair dt { color: var(--calm-ink-muted); }
+.acct-dt-pair dd { margin: 0; font-weight: 600; white-space: nowrap; }
+.acct-metric .acct-dt-pair > div:last-child { border-top: 1px solid var(--calm-line); padding-top: 6px; }
+.acct-dt-have { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.acct-dt-have > div { min-width: 0; padding: 12px; border: 1px solid var(--calm-line); border-radius: var(--calm-radius-md); background: var(--calm-canvas); }
+.acct-dt-have dd { margin: 2px 0 0; }
+.acct-dt-have-value { font-size: 22px; line-height: 30px; font-weight: 600; overflow-wrap: anywhere; }
+.acct-dt-keys { display: flex; flex-wrap: wrap; gap: 12px; }
+.acct-dt-key { display: inline-flex; align-items: center; gap: 6px; }
+.acct-dt-key i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; }
+.acct-dt-chart { display: flex; align-items: flex-end; gap: 2px; height: 140px; padding-top: 8px; border-bottom: 1px solid var(--calm-line); }
+.acct-dt-day { flex: 1 1 0; min-width: 0; height: 100%; display: flex; align-items: flex-end; justify-content: center; gap: 1px; border-radius: 4px 4px 0 0; cursor: pointer; }
+.acct-dt-day:hover, .acct-dt-day[data-picked] { background: var(--calm-navy-tint); }
+.acct-dt-bar { flex: 1 1 0; max-width: 10px; border-radius: 2px 2px 0 0; }
+.acct-dt-bar--in { background: var(--calm-success-text); }
+.acct-dt-bar--out { background: var(--calm-warning-text); }
+.acct-dt-axis { display: flex; justify-content: space-between; font-size: 12px; line-height: 16px; color: var(--calm-ink-subtle); }
+.acct-dt-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.acct-dt-tag { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.acct-dt-tag .acct-seg > button[aria-disabled="true"] { opacity: 0.6; cursor: wait; }

@@ -65,7 +65,7 @@ test("an account in a person's name: the suggestion skips the account's own name
 
 test("Ngân hàng › Cần xử lý: save-as-rule only for company labels, the line says which rule labelled it, undo is one press", () => {
   const w = src("BankWorklist.tsx");
-  assert.ok(w.includes("{pick[l.id] && canRule(pick[l.id]) && l.accountId && ("), "the tick only shows for a label a rule may give");
+  assert.ok(w.includes("{scrap && pick[l.id] && canRule(pick[l.id]) && l.accountId && ("), "the tick only shows for a label a rule may give (B242: and only while the scrap trade is on)");
   assert.ok(/call\("\/bank\/rules", \{ id: asRule\[l\.id\]\.id, accountId: l\.accountId, direction: l\.direction, pattern: asRule\[l\.id\]\.pattern, classification: pick\[l\.id\], fromLineId: l\.id \}\)/.test(w), "one request with the id made once");
   assert.ok(w.includes(`const undoRule = (l: Line) => void run(async () => { await call("/bank/classify", { ids: [l.id], classification: "UNCLASSIFIED" });`), "undo = back to unclassified");
   assert.ok(w.includes("{l.ruleId && <p className=\"acct-caption mt-1\">{ruleCaption(l.rulePattern)}</p>}"));
