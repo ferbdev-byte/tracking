@@ -10,7 +10,7 @@ import { theme } from '../theme';
 import { Button, Card, Chip, ScreenHeader, StateView, Sheet, errorStatus } from '../components/ui';
 import { formatVnDate, formatVnTime } from '../components/DatePickerModal';
 import { completeTask, dueLabel, isOverdue, TASK_PHOTO_MAX } from '../api/tasks';
-import { shrinkCheckinPhoto } from '../utils/checkinPhoto';
+import { DOCUMENT_PHOTO, shrinkCheckinPhoto } from '../utils/checkinPhoto';
 import {
   Task, TaskPoint, PendingTaskUpdate, RejectedTaskUpdate, queueTaskUpdate, syncTaskUpdates,
   listPendingTaskUpdates, getRejectedTaskUpdates, retryRejectedTaskUpdate, dismissRejectedTaskUpdate,
@@ -46,7 +46,7 @@ export default function TaskDetailScreen({ route, navigation }: any) {
       const shot = await ImagePicker.launchCameraAsync({ quality: 0.7 });
       if (shot.canceled || !shot.assets?.[0]) return;
       const a = shot.assets[0];
-      const uri = await shrinkCheckinPhoto({ uri: a.uri, width: a.width, height: a.height });
+      const uri = await shrinkCheckinPhoto({ uri: a.uri, width: a.width, height: a.height }, DOCUMENT_PHOTO);
       setPhotos(prev => [...prev, { uri }].slice(0, TASK_PHOTO_MAX));
     } catch { setDoneError('Không mở được camera.'); }
   };
