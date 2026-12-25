@@ -241,7 +241,8 @@ export default function HomeDashboard(p: HomeDashboardProps) {
     <View style={s.top}>
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text style={s.date}>{today}</Text>
-        <Text style={s.greeting} accessibilityRole="header" numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.7}>{greeting[0]}{'\n'}{greeting[1]}</Text>
+        {/* 3 lines: a long name wraps instead of being cut where text cannot shrink (web, very large font scale) */}
+        <Text style={s.greeting} accessibilityRole="header" numberOfLines={3} adjustsFontSizeToFit minimumFontScale={0.7}>{greeting[0]}{'\n'}{greeting[1]}</Text>
       </View>
       <AnimatedButton onPress={() => p.onNavigate('Notifications')} style={s.iconButton} accessibilityRole="button" accessibilityLabel={unread ? `${unread} thông báo chưa đọc, mở hộp thông báo` : 'Không có thông báo chưa đọc, mở hộp thông báo'}>
         <Bell size={20} color={c.ink} strokeWidth={2} />
