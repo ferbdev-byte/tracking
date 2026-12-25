@@ -24,9 +24,9 @@ export function TabIcon({ focused, children }: { focused: boolean; children: Rea
   const on = useRef(new Animated.Value(focused ? 1 : 0)).current;
   useEffect(() => {
     if (reduceMotion) { on.setValue(focused ? 1 : 0); return; }
-    const animation = UI_KIEU === 'hien-tai'
-      ? Animated.timing(on, { toValue: focused ? 1 : 0, duration: 240, easing: Easing.out(Easing.back(1.8)), useNativeDriver: true, isInteraction: false })
-      : Animated.spring(on, { toValue: focused ? 1 : 0, ...theme.motion.spring.spatial, useNativeDriver: true, isInteraction: false });
+    const animation = KIEU_A || KIEU_B
+      ? Animated.spring(on, { toValue: focused ? 1 : 0, ...theme.motion.spring.spatial, useNativeDriver: true, isInteraction: false })
+      : Animated.timing(on, { toValue: focused ? 1 : 0, duration: 240, easing: Easing.out(Easing.back(1.8)), useNativeDriver: true, isInteraction: false });
     animation.start(); return () => animation.stop();
   }, [focused, on, reduceMotion]);
   const grow = KIEU_A ? { scaleX: on.interpolate({ inputRange: [0, 1], outputRange: [0.3, 1] }) } : { scale: on.interpolate({ inputRange: [0, 1], outputRange: [KIEU_B ? 0.85 : 0.6, 1] }) };

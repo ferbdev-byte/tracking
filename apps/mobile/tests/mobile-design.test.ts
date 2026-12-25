@@ -1,7 +1,8 @@
 import assert from 'assert';
 import fs from 'fs';
 import path from 'path';
-import { calm, palette, brand, tintPairs, tints, hero, fresh } from '../src/theme/designTokens';
+import { calm, palette, brand, tintPairs, tints, hero, fresh, FRESH, stateBlocks, sky, glass as glassLayer } from '../src/theme/designTokens';
+import { UI_KIEU } from '../src/theme/uiKieu';
 import { FONT, appFontStyle } from '../src/theme/fonts';
 import { lightColors, darkColors } from '../src/theme/colors';
 import { isFigureText } from '../src/utils/figure';
@@ -56,13 +57,16 @@ const blend = (rgba: string, under: string) => {
   const u = under.slice(1).match(/../g)!.map(v => parseInt(v, 16));
   return '#' + [r, g, b].map((v, i) => Math.round(v * a + u[i] * (1 - a)).toString(16).padStart(2, '0')).join('').toUpperCase();
 };
-const glass = blend(fresh.glassDark, fresh.teal);
-pairs.push([fresh.onTeal, fresh.teal], [fresh.onTealMuted, fresh.teal], [fresh.onTeal, glass], [fresh.onTealMuted, glass], [fresh.sun, glass],
-  [fresh.teal, fresh.tealTint], [fresh.teal, fresh.tealSoft], [fresh.teal, calm.surface], [fresh.onTint, fresh.tealSoft],
-  [fresh.ink, fresh.ground], [fresh.inkMuted, fresh.ground], [fresh.inkMuted, fresh.sunken], [fresh.inkMuted, calm.surface], [fresh.inkMuted, fresh.tealSoft],
-  [fresh.onDock, fresh.dock], [fresh.onDockMuted, fresh.dock], [fresh.glow, fresh.dock], [fresh.ink, fresh.glow], [fresh.ink, fresh.card], [fresh.inkMuted, fresh.card], [fresh.teal, fresh.card], [fresh.teal, fresh.ground],
-  [fresh.sky, fresh.skyTint], [fresh.violet, fresh.violetTint], [fresh.amber, fresh.amberTint], [fresh.rose, fresh.roseTint], [fresh.red, calm.surface],
-  [calm.onNavy, fresh.badge], [calm.warningText, calm.warningTint], [calm.warningText, fresh.ground]);
+const freshPairs = (f: typeof fresh): [string, string][] => {
+  const glass = blend(f.glassDark, f.teal);
+  return [[f.onTeal, f.teal], [f.onTealMuted, f.teal], [f.onTeal, glass], [f.onTealMuted, glass], [f.sun, glass],
+    [f.teal, f.tealTint], [f.teal, f.tealSoft], [f.teal, calm.surface], [f.onTint, f.tealSoft],
+    [f.ink, f.ground], [f.inkMuted, f.ground], [f.inkMuted, f.sunken], [f.inkMuted, calm.surface], [f.inkMuted, f.tealSoft],
+    [f.onDock, f.dock], [f.onDockMuted, f.dock], [f.glow, f.dock], [f.ink, f.glow], [f.ink, f.card], [f.inkMuted, f.card], [f.teal, f.card], [f.teal, f.ground],
+    [f.sky, f.skyTint], [f.violet, f.violetTint], [f.amber, f.amberTint], [f.rose, f.roseTint], [f.red, calm.surface],
+    [calm.onNavy, f.badge], [calm.warningText, calm.warningTint], [calm.warningText, f.ground]];
+};
+pairs.push(...freshPairs(fresh));
 assert.ok(!JSON.stringify(fresh).toUpperCase().match(/#(C2410C|EA580C|F97316|FB923C)/), 'no orange in the fresh palette');
 pairs.push([brand.onCoral, brand.coral], [brand.onCoral, brand.coralHover], [brand.coralHover, brand.coralTint], [brand.sky, calm.surface], [brand.sky, calm.canvas], [calm.onNavy, calm.navy],
   [brand.blue, brand.blueTint], [brand.teal, brand.tealTint], [brand.violet, brand.violetTint], [calm.onNavy, brand.badge], [calm.ink, brand.tealTint], [calm.inkMuted, brand.blueTint],
@@ -78,6 +82,32 @@ for (const [floor, ground] of [[floorCobalt, fresh.teal], [floorInk, fresh.dock]
   pairs.push([blend(`rgba(255, 253, 248, ${floor})`, track), track]);
 }
 assert.ok(ratio(fresh.glow, fresh.teal) >= 3, 'the lime live line reads on the cobalt stub');
+// 2c. Đề xuất B240b (25/12/2026, chưa duyệt): the app as shipped keeps today's look; only the web demo swaps theme/uiKieu.ts.
+assert.equal(UI_KIEU, 'hien-tai', 'a build never ships kiểu A or B by accident');
+// Kiểu A and B reuse every key name, so every pair above must also read on their values; status words on their grounds.
+for (const k of ['a', 'b'] as const) {
+  const f = FRESH[k];
+  pairs.push(...freshPairs(f), [f.ink, f.sunken], [f.tealDeep, f.tealTint], [calm.successText, f.ground], [calm.dangerText, f.ground], [calm.successText, f.sunken], [calm.dangerText, f.sunken]);
+}
+// A: Hôm nay and Ca làm take the shift's colour block (Đăng nhập the cobalt one): its words, its accent words and the words on
+// its translucent chips.
+for (const b of Object.values(stateBlocks)) {
+  const chip = blend(b.chip, b.bg);
+  pairs.push([b.on, b.bg], [b.onMuted, b.bg], [b.accent, b.bg], [b.on, chip], [b.onMuted, chip]);
+}
+// B: glass only on what floats, each veil dense enough over the darkest thing that scrolls under it (navy card, cobalt
+// button, ink): ink on the tab bar's `fill`; ink and muted words on the sheets' `sheet`. The sky behind the screens: ink and
+// muted words on every stop with a blob at its densest. Đăng nhập keeps its pastel blobs over the sky.
+const rgbaOf = (hex: string, a: number) => `rgba(${hex.slice(1).match(/../g)!.map(v => parseInt(v, 16)).join(', ')}, ${a})`;
+for (const under of [FRESH.b.dock, FRESH.b.teal, FRESH.b.ink]) {
+  pairs.push([FRESH.b.ink, blend(glassLayer.fill, under)], [FRESH.b.ink, blend(glassLayer.sheet, under)], [FRESH.b.inkMuted, blend(glassLayer.sheet, under)]);
+}
+for (const stop of [sky.top, blend(rgbaOf(sky.mid, 0.55), FRESH.b.ground), sky.bottom]) {
+  for (const blob of ['#FFFFFF', ...sky.blobs]) pairs.push([FRESH.b.ink, blend(rgbaOf(blob, sky.blobAlpha), stop)], [FRESH.b.inkMuted, blend(rgbaOf(blob, sky.blobAlpha), stop)]);
+}
+for (const blob of [FRESH.b.blobMint, FRESH.b.blobSky, FRESH.b.blobLilac]) pairs.push([FRESH.b.ink, blob], [FRESH.b.inkMuted, blob]);
+// Lương's bars in B are shapes on the sunken track: 3:1.
+for (const bar of [FRESH.b.teal, calm.successText, calm.dangerText, FRESH.b.ink]) assert.ok(ratio(bar, FRESH.b.sunken) >= 3, `pay bar ${bar} on its track`);
 for (const [text, background] of pairs) assert.ok(ratio(text, background) >= 4.5, `${text} on ${background} must meet normal text contrast (${ratio(text, background).toFixed(2)})`);
 assert.ok(ratio(calm.borderControl, calm.surface) >= 3, 'control border is 3:1 on surface');
 assert.ok(ratio(calm.focus, calm.canvas) >= 3 && ratio(calm.focus, calm.surface) >= 3, 'focus ring is 3:1');
@@ -119,8 +149,11 @@ assert.ok(roles.length >= 18, 'every role but mono is set through f(FONT.…)');
 // Đề xuất B240 (25/12/2026, điều phối 2412g đồng ý nới ngưỡng chỉ cho vai này): a screen's one big figure (lương, giờ ca, km)
 // is set at 52–64 px. Those roles are named heroFigure*, only ui/HeroFigure draws them, and only for numbers; every other
 // role keeps the 13..47 rule.
+// Đề xuất B240b (25/12/2026, chưa duyệt; brief: "số cực lớn"): kiểu A's block figure heroFigureXl goes to 84 px, still through
+// ui/HeroFigure only (size 'xl'), still one line that shrinks to fit.
 const isHeroRole = (key: string) => /^heroFigure/.test(key);
-assert.ok(roles.every(r => r.weight in FONT && r.size >= 13 && (isHeroRole(r.key) ? r.size <= 64 : r.size < 48) && r.line >= r.size * 1.2), `type sizes 13..47 (big figures to 64) with room for Vietnamese marks: ${roles.map(r => `${r.key} ${r.size}/${r.line}`).join(', ')}`);
+const heroMax = (key: string) => (key === 'heroFigureXl' ? 84 : 64);
+assert.ok(roles.every(r => r.weight in FONT && r.size >= 13 && (isHeroRole(r.key) ? r.size <= heroMax(r.key) : r.size < 48) && r.line >= r.size * 1.2), `type sizes 13..47 (big figures to 64, kiểu A's block figure to 84) with room for Vietnamese marks: ${roles.map(r => `${r.key} ${r.size}/${r.line}`).join(', ')}`);
 const sourceFiles = (dir: string): string[] => fs.readdirSync(dir, { withFileTypes: true }).flatMap(entry => entry.isDirectory() ? sourceFiles(path.join(dir, entry.name)) : /\.tsx?$/.test(entry.name) ? [path.join(dir, entry.name)] : []);
 const srcRoot = path.join(__dirname, '../src');
 const using = (pattern: RegExp) => sourceFiles(srcRoot).filter(file => pattern.test(fs.readFileSync(file, 'utf8'))).map(file => path.relative(srcRoot, file).replace(/\\/g, '/')).sort();

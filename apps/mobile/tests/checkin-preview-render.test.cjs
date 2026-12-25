@@ -44,7 +44,9 @@ function render(seed) {
     'react-native': RN,
     'react-native-safe-area-context': { SafeAreaView: 'SafeAreaView', useSafeAreaInsets: () => ({ top: 24, bottom: 16, left: 0, right: 0 }) },
     'expo-camera': { CameraView: 'CameraView', useCameraPermissions: () => [{ granted: true }, async () => ({ granted: true })] },
-    '../theme': { theme: { colors: new Proxy({}, { get: () => '#123456' }), typography: new Proxy({}, { get: () => ({}) }), spacing: new Proxy({}, { get: () => 8 }), radius: new Proxy({}, { get: () => 8 }) } },
+    '../theme': { theme: { colors: new Proxy({}, { get: () => '#123456' }), typography: new Proxy({}, { get: () => ({}) }), spacing: new Proxy({}, { get: () => 8 }), radius: new Proxy({}, { get: () => 8 }) },
+      // B240b look tokens (theme/uiKieu.ts): the app as shipped, kiểu 'hien-tai'
+      UI_KIEU: 'hien-tai', blockKey: () => 'before', stateBlocks: new Proxy({}, { get: () => new Proxy({}, { get: () => '#123456' }) }), glass: new Proxy({}, { get: () => '#123456' }) },
     '../navigation/AppNavigator': { CUSTOM_TAB_BAR_HEIGHT: 72 },
     '../services/SyncService': new Proxy({ isCheckinSending: id => id === 'k-sending' }, { get: (target, key) => key in target ? target[key] : () => undefined }),
   };

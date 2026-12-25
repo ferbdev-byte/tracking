@@ -65,7 +65,7 @@ export const fresh = FRESH[UI_KIEU];
 // ink once it ended. `on`/`onMuted`/`accent` are its words and marks (4.5:1, tests/mobile-design.test.ts); `track`, `soft`
 // and `chip` are translucent fills drawn on the block.
 export const stateBlocks = {
-  before: { bg: '#2337D6', on: '#FFFFFF', onMuted: '#D7DDFF', accent: '#D4F03C', track: 'rgba(255, 255, 255, 0.26)', soft: 'rgba(255, 255, 255, 0.12)', chip: 'rgba(255, 255, 255, 0.16)' },
+  before: { bg: '#2337D6', on: '#FFFFFF', onMuted: '#D7DDFF', accent: '#D4F03C', track: 'rgba(255, 255, 255, 0.26)', soft: 'rgba(255, 255, 255, 0.12)', chip: 'rgba(255, 255, 255, 0.1)' },
   live: { bg: '#D4F03C', on: '#12131C', onMuted: '#4A5218', accent: '#2337D6', track: 'rgba(18, 19, 28, 0.2)', soft: 'rgba(18, 19, 28, 0.1)', chip: 'rgba(18, 19, 28, 0.09)' },
   pause: { bg: '#C9D2FF', on: '#12131C', onMuted: '#3B3F5C', accent: '#2337D6', track: 'rgba(18, 19, 28, 0.2)', soft: 'rgba(18, 19, 28, 0.1)', chip: 'rgba(18, 19, 28, 0.08)' },
   ended: { bg: '#12131C', on: '#FFFFFF', onMuted: '#B4B7CC', accent: '#D4F03C', track: 'rgba(255, 255, 255, 0.24)', soft: 'rgba(255, 255, 255, 0.1)', chip: 'rgba(255, 255, 255, 0.12)' },

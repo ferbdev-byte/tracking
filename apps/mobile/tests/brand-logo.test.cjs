@@ -263,7 +263,7 @@ const tracking = read(mobile, 'src/screens/TrackingScreen.tsx');
 assert.match(tracking, /<View style=\{\[styles\.successCircle, \{ backgroundColor: successSending \? c\.successTint : c\.warningTint \}\]\}>\s*<LogoMotion size=\{112\} state=\{successSending \? 'checkIn' : 'offline'\} \/>/, 'Đã check-in: Vào ca thành công, or Mất mạng when the photo waits for the network');
 assert.doesNotMatch(tracking, /CheckCircle2/);
 const home = read(mobile, 'src/screens/HomeScreen.tsx');
-assert.match(home, /<\/ScrollView>\s*(?:\{\/\* Đề xuất B240[\s\S]*?<\/View>\s*)?<RefreshMark refreshing=\{refreshing\} \/>\s*<\/SafeAreaView>;/, 'Hôm nay: the dragon over the pull-to-refresh spinner, last on screen (the ticket stub of the B240 proposal may sit before it)');
+assert.match(home, /<\/(?:Animated\.)?ScrollView>\s*(?:\{\/\* Đề xuất B240[\s\S]*?<\/View>\s*)?<RefreshMark refreshing=\{refreshing\} \/>\s*<\/SafeAreaView>;/, 'Hôm nay: the dragon over the pull-to-refresh spinner, last on screen (the ticket stub of the B240 proposal may sit before it; B240b scrolls an Animated.ScrollView)');
 assert.match(home, /refreshControl=\{<RefreshControl refreshing=\{refreshing\} onRefresh=\{refresh\}/, 'pull to refresh itself is unchanged');
 const RefreshMark = require('../src/components/brand/RefreshMark.tsx');
 assert.equal(renderToStaticMarkup(React.createElement(RefreshMark.default, { refreshing: false })), '', 'nothing on screen until a refresh starts');

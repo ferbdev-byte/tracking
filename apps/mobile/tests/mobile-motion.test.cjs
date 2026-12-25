@@ -24,6 +24,7 @@ Module._load = function(id, parent, main) {
   // Navigator dependencies that the tab icon does not use.
   if (/^@react-navigation\/(native-stack|bottom-tabs)$/.test(id)) return { createNativeStackNavigator: () => ({}), createBottomTabNavigator: () => ({}) };
   if (id === 'react-native-safe-area-context') return { useSafeAreaInsets: () => ({ bottom: 0 }) };
+  if (id === 'expo-blur') return { BlurView: 'BlurView' }; // the glass tab bar of kiểu B (B240b); unused in the shipped look
   if (id === '@react-native-async-storage/async-storage' || /^\.\.\/(screens|services|api|components|utils)\//.test(id)) return { __esModule: true, default: () => null };
   return original.call(this, id, parent, main);
 };
