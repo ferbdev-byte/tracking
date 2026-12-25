@@ -22,6 +22,7 @@ cd apps/web-admin && NEXT_PUBLIC_DEMO_PAGES=1 npm run dev
 
 - Chỉ giá trị `1` mới bật. Không đặt biến này trên Vercel hay trong tệp `.env` nào.
 - Biến được đọc lúc build. Bản build không có biến thì hai trang luôn trả 404.
+- Tệp trang tên là `page.demo.tsx`. `next.config.ts` chỉ nhận đuôi này khi có biến, nên bản build thường không có hai đường dẫn và không chứa mã của chúng.
 - Cổng chặn nằm ở `src/lib/demoPages.ts` và `layout.tsx` của hai thư mục. Bài kiểm: `npx tsx tests/demo-pages-gate.test.ts`.
 
 ## Đo tải (chỉ trên máy này, không dùng Render hay CSDL production)

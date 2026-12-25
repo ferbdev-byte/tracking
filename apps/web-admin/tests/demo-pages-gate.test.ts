@@ -27,7 +27,18 @@ console.log('PASS 2: flag off -> 404, flag on -> page');
 
 // 3. Both demo routes sit behind the gate.
 for (const folder of demoFolders) assert.match(readFileSync(join(src, folder, 'layout.tsx'), 'utf8'), /export \{ default \} from '@\/lib\/demoPages'/, `${folder} has the gate`);
-console.log('PASS 3: both demo routes use the gate');
+// The pages themselves are page.demo.tsx: without the flag the build has no such route at all (the layout alone
+// answered 200 with a not-found body on a production build), and next.config turns the extension on only with the flag.
+for (const folder of demoFolders) {
+  const names = readdirSync(join(src, folder));
+  assert.ok(names.includes('page.demo.tsx') && !names.some(name => ['page.tsx', 'page.ts', 'page.jsx', 'page.js'].includes(name)), `${folder}: only page.demo.tsx`);
+}
+const nextConfig = readFileSync(join(src, '..', 'next.config.ts'), 'utf8');
+assert.ok(nextConfig.includes("process.env.NEXT_PUBLIC_DEMO_PAGES === '1'") && nextConfig.includes("? { pageExtensions: ['demo.tsx', 'tsx', 'ts', 'jsx', 'js'] }"), 'next.config adds the demo extension only with the flag');
+// Without the flag the two addresses would be read as /employees/[id] (answer 200): next.config sends them to the 404 page.
+assert.ok(nextConfig.includes(': { rewrites: async () => [') && nextConfig.includes("destination: '/404'"), 'next.config sends the demo addresses to the 404 page when the flag is off');
+for (const folder of demoFolders) assert.ok(nextConfig.includes(`'${folder.split('/').pop()}'`), `${folder}: listed in the 404 rule of next.config`);
+console.log('PASS 3: both demo routes use the gate, and are routes only in a build made with the flag');
 
 // 4. Only the demo pages import the simulated data, and nothing imports the demo pages, so no real page bundle can contain it.
 const files: string[] = [];
