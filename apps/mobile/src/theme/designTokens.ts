@@ -1,4 +1,5 @@
 // Canonical values for apps/mobile/DESIGN.md. RN dimensions use logical pixels.
+import { UI_KIEU } from './uiKieu';
 // `calm` mirrors designs/fieldpulse-accounting/project/tokens.json (Calm Enterprise, light) one-to-one: the web's palette,
 // kept as the reference the app's colours are measured against (the app no longer follows it: owner 09/11/2026).
 export const calm = {
@@ -18,7 +19,7 @@ export const calm = {
 // quyền sáng tạo") replaces B's values under the same key names, because every screen reads these keys: a warm paper
 // ground, near-black ink, ONE cobalt for actions (the `teal*` keys now hold it), a lime marker for what is live or current
 // (`glow`), cream cards drawn with an ink hairline instead of a shadow, squarer "ticket" shapes. Never orange.
-export const fresh = {
+const paper = {
   ground: '#F4EFE4', ink: '#17140F', inkMuted: '#5A5346', line: '#E0D7C4', sunken: '#ECE5D6', card: '#FFFDF8', edge: '#8E8573',
   teal: '#2337D6', tealDeep: '#1A2AA8', tealTint: '#E1E6FF', tealSoft: '#ECEFFF', ring: '#4A63FF', glow: '#D4F03C', glowSoft: 'rgba(212, 240, 60, 0.3)',
   onTeal: '#FFFFFF', onTealMuted: '#D7DDFF', onTint: '#16238C',
@@ -31,6 +32,52 @@ export const fresh = {
   // decorative shapes drifting behind Đăng nhập (no text on them)
   blobMint: '#E3F49A', blobSky: '#C9D2FF', blobLilac: '#DDD6FE',
 } as const;
+
+// Đề xuất B240b (25/12/2026, chưa duyệt; theme/uiKieu.ts picks one), same key names so every screen follows:
+// A · Expressive đậm (Material 3 Expressive): a cool tinted ground, pure white cards with no line, the brand's cobalt and
+// lime as large fields of colour, a near-black dock.
+const expressive = {
+  ground: '#EEEFFA', ink: '#12131C', inkMuted: '#474A5E', line: '#D8DAEA', sunken: '#E2E4F4', card: '#FFFFFF', edge: '#767A93',
+  teal: '#2337D6', tealDeep: '#1A2AA8', tealTint: '#DCE1FF', tealSoft: '#E9ECFF', ring: '#4A63FF', glow: '#D4F03C', glowSoft: 'rgba(212, 240, 60, 0.3)',
+  onTeal: '#FFFFFF', onTealMuted: '#D7DDFF', onTint: '#16238C',
+  glassDark: 'rgba(10, 16, 84, 0.42)', glassLine: 'rgba(215, 221, 255, 0.5)', sun: '#FCD34D',
+  dock: '#12131C', onDock: '#FFFFFF', onDockMuted: '#B4B7CC',
+  sky: '#0369A1', skyTint: '#E0F2FE', violet: '#6D28D9', violetTint: '#F1EAFF',
+  amber: '#92400E', amberTint: '#FFF0D6', rose: '#9D174D', roseTint: '#FCE7F3', red: '#B91C1C', badge: '#DC2626',
+  blobMint: '#E3F49A', blobSky: '#C9D2FF', blobLilac: '#DDD6FE',
+} as const;
+// B · Kính nổi tiết chế (Liquid Glass, kept quiet): a soft sky behind the content (AppBackground), solid white cards that
+// read in sun, a deep navy card for the shift; glass only on what floats (tab bar, sheets: `glass` below).
+const glassy = {
+  ground: '#EEF1F8', ink: '#0E1525', inkMuted: '#465068', line: '#DCE1EC', sunken: '#E9EDF5', card: '#FFFFFF', edge: '#7B8399',
+  teal: '#2337D6', tealDeep: '#1A2AA8', tealTint: '#DFE4FF', tealSoft: '#ECEFFF', ring: '#4A63FF', glow: '#D4F03C', glowSoft: 'rgba(212, 240, 60, 0.3)',
+  onTeal: '#FFFFFF', onTealMuted: '#D7DDFF', onTint: '#16238C',
+  glassDark: 'rgba(10, 16, 84, 0.42)', glassLine: 'rgba(215, 221, 255, 0.5)', sun: '#FCD34D',
+  dock: '#111C3F', onDock: '#FFFFFF', onDockMuted: '#AEB8D6',
+  sky: '#0369A1', skyTint: '#E0F2FE', violet: '#6D28D9', violetTint: '#F1EAFF',
+  amber: '#92400E', amberTint: '#FFF0D6', rose: '#9D174D', roseTint: '#FCE7F3', red: '#B91C1C', badge: '#DC2626',
+  blobMint: '#E3F49A', blobSky: '#C9D2FF', blobLilac: '#DDD6FE',
+} as const;
+export const FRESH = { 'hien-tai': paper, a: expressive, b: glassy } as const;
+export const fresh = FRESH[UI_KIEU];
+
+// A: the block at the top of Hôm nay and Ca làm takes the shift's colour — cobalt before, lime in shift, lilac on a break,
+// ink once it ended. `on`/`onMuted`/`accent` are its words and marks (4.5:1, tests/mobile-design.test.ts); `track`, `soft`
+// and `chip` are translucent fills drawn on the block.
+export const stateBlocks = {
+  before: { bg: '#2337D6', on: '#FFFFFF', onMuted: '#D7DDFF', accent: '#D4F03C', track: 'rgba(255, 255, 255, 0.26)', soft: 'rgba(255, 255, 255, 0.12)', chip: 'rgba(255, 255, 255, 0.16)' },
+  live: { bg: '#D4F03C', on: '#12131C', onMuted: '#4A5218', accent: '#2337D6', track: 'rgba(18, 19, 28, 0.2)', soft: 'rgba(18, 19, 28, 0.1)', chip: 'rgba(18, 19, 28, 0.09)' },
+  pause: { bg: '#C9D2FF', on: '#12131C', onMuted: '#3B3F5C', accent: '#2337D6', track: 'rgba(18, 19, 28, 0.2)', soft: 'rgba(18, 19, 28, 0.1)', chip: 'rgba(18, 19, 28, 0.08)' },
+  ended: { bg: '#12131C', on: '#FFFFFF', onMuted: '#B4B7CC', accent: '#D4F03C', track: 'rgba(255, 255, 255, 0.24)', soft: 'rgba(255, 255, 255, 0.1)', chip: 'rgba(255, 255, 255, 0.12)' },
+} as const;
+export type StateBlockKey = keyof typeof stateBlocks;
+export const blockKey = (status: string): StateBlockKey =>
+  status === 'ACTIVE' || status === 'OVERTIME' ? 'live' : status === 'ON_BREAK' ? 'pause' : status === 'ENDED' ? 'ended' : 'before';
+// B: the sky (three light stops and three soft blobs, light enough that ink and muted words read on any point of it) and the
+// glass of the floating layers, each veil dense enough that its words hold 4.5:1 over the darkest card passing under it:
+// `fill` (tab bar, ink words only) and `sheet` (sheets and the action stub, ink and muted words).
+export const sky = { top: '#DCE3FF', mid: '#F0F2FA', bottom: '#E5F3CF', blobs: ['#B4C2FF', '#D9F27E', '#B8E3FF'], blobAlpha: 0.55 } as const;
+export const glass = { fill: 'rgba(255, 255, 255, 0.62)', sheet: 'rgba(255, 255, 255, 0.84)', edge: 'rgba(255, 255, 255, 0.95)', hairline: 'rgba(14, 21, 37, 0.1)' } as const;
 
 // The app's colours: the Calm names (every screen reads them) resolved onto the paper palette.
 const app = {
@@ -57,6 +104,8 @@ export const palette = {
   skeletonBase: app.surfaceSunken, skeletonHighlight: app.canvas,
   // The ink dock (tab bar) and the lime marker of direction C.
   dock: fresh.dock, onDock: fresh.onDock, onDockMuted: fresh.onDockMuted, glow: fresh.glow,
+  // B240b: the ground of the main screens; clear in kiểu B, so the sky drawn behind the app (ui/AppBackground) shows.
+  screenGround: UI_KIEU === 'b' ? 'transparent' : app.canvas,
   // Calm names, for new code.
   ...app,
 } as const;

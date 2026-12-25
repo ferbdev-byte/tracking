@@ -26,6 +26,8 @@ export const typography = {
   // a sentence. Only ui/HeroFigure draws them: one line, shrinks to fit, never cut (tests/mobile-design.test.ts).
   heroFigure: f(FONT.heavy, 64, 78, { fontVariant: tabular, letterSpacing: -2.4 }),
   heroFigureSm: f(FONT.heavy, 52, 64, { fontVariant: tabular, letterSpacing: -1.8 }),
+  // Đề xuất B240b kiểu A (Expressive đậm): the one figure set really big (84) on the colour block of Hôm nay and Ca làm.
+  heroFigureXl: f(FONT.heavy, 84, 101, { fontVariant: tabular, letterSpacing: -3.2 }),
   // The second line of a tab's greeting or title, set large so weight and size carry the emphasis.
   pageTitleXl: f(FONT.heavy, 38, 46, { letterSpacing: -1.1 }),
   // Legacy keys on the same scale

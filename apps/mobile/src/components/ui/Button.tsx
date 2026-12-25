@@ -10,7 +10,7 @@ import {
   ActivityIndicator,
   View,
 } from 'react-native';
-import { theme, motionSpec } from '../../theme';
+import { theme, motionSpec, UI_KIEU } from '../../theme';
 import { isReduceMotionEnabled } from '../../theme/motion';
 import { scaled } from '../../theme/textScale';
 import { hapticFeedback } from '../../utils/haptics';
@@ -43,6 +43,10 @@ export interface ButtonProps {
 
 const c = theme.colors, b = theme.brand;
 const FILLED: ButtonVariant[] = ['primary', 'accent'];
+// Đề xuất B240b kiểu A (Expressive đậm): a pressed button also changes shape, its round ends squaring to 12 px corners and
+// springing back round (Material 3 Expressive shape morph). Corners cannot run on the native driver, so in A the press runs
+// on the JS driver; the other looks keep the native-driven sink.
+const MORPH = UI_KIEU === 'a';
 
 export default function Button({
   onPress,
@@ -67,8 +71,9 @@ export default function Button({
   // App v2 press: sinks to .96 and springs back with a small overshoot; nothing moves under reduced motion
   const springTo = (toValue: number) => {
     if (isDisabled || isReduceMotionEnabled()) return;
-    Animated.spring(scale, { toValue, ...(toValue < 1 ? theme.motion.spring.press : theme.motion.spring.release), useNativeDriver: true }).start();
+    Animated.spring(scale, { toValue, ...(toValue < 1 ? theme.motion.spring.press : theme.motion.spring.release), useNativeDriver: !MORPH }).start();
   };
+  const morph = MORPH ? { borderRadius: scale.interpolate({ inputRange: [motionSpec.pressScale, 1], outputRange: [12, 28], extrapolate: 'clamp' }) } : null;
 
   const handlePressIn = () => {
     if (isDisabled) return;
@@ -93,7 +98,7 @@ export default function Button({
       accessibilityState={{ disabled: isDisabled, busy: loading }}
       testID={testID}
     >
-      <Animated.View style={[styles.base, sizeStyle, variantStyle, isDisabled && styles.disabled, style, { transform: [{ scale }] }]}>
+      <Animated.View style={[styles.base, sizeStyle, variantStyle, isDisabled && styles.disabled, style, morph, { transform: [{ scale }] }]}>
         {loading ? (
           <ActivityIndicator size="small" color={FILLED.includes(variant) || variant === 'onDark' ? b.onCoral : c.navy} />
         ) : (

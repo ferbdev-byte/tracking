@@ -8,7 +8,8 @@ export interface HeroFigureProps {
   value: string;
   /** What trails the number at a third of its size: the unit (" ₫", " km") or the seconds (":31"). */
   tail?: string;
-  size?: 'lg' | 'sm';
+  /** 'xl' is kiểu A's (đề xuất B240b) block figure, 84 px. */
+  size?: 'xl' | 'lg' | 'sm';
   color?: string;
   tailColor?: string;
   style?: StyleProp<TextStyle>;
@@ -24,7 +25,7 @@ export interface HeroFigureProps {
 export default function HeroFigure({ value, tail, size = 'lg', color = c.ink, tailColor, style, accessibilityLabel, testID }: HeroFigureProps) {
   const figure = isFigureText(value);
   return (
-    <Text style={[figure ? (size === 'sm' ? s.sm : s.lg) : s.words, { color }, style]} numberOfLines={figure ? 1 : 2} adjustsFontSizeToFit={figure}
+    <Text style={[figure ? (size === 'sm' ? s.sm : size === 'xl' ? s.xl : s.lg) : s.words, { color }, style]} numberOfLines={figure ? 1 : 2} adjustsFontSizeToFit={figure}
       minimumFontScale={0.4} maxFontSizeMultiplier={figure ? 1.2 : undefined} accessibilityLabel={accessibilityLabel} testID={testID}>
       {value}{tail ? <Text style={[s.tail, tailColor ? { color: tailColor } : null]}>{tail}</Text> : null}
     </Text>
@@ -33,6 +34,7 @@ export default function HeroFigure({ value, tail, size = 'lg', color = c.ink, ta
 
 const c = theme.colors, t = theme.typography;
 const s = StyleSheet.create({
+  xl: { ...t.heroFigureXl },
   lg: { ...t.heroFigure },
   sm: { ...t.heroFigureSm },
   words: { ...t.figureLg },

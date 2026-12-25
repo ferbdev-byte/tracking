@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, StyleProp, ViewStyle } from 'react-native';
 import { Check, Clock, Info, Minus, X } from 'lucide-react-native';
-import { theme } from '../../theme';
+import { theme, UI_KIEU } from '../../theme';
 
 // Status chip (direction C): a small tag with 8 px corners, pale tint with the dark ink of the same hue (13 px bold). Never the only signal: the
 // label always says the state in words.
@@ -40,7 +40,8 @@ export default function Chip({ label, tone = 'mute', icon, style, accessibilityL
 }
 
 const styles = StyleSheet.create({
-  chip: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 },
+  // B240b: round tags in kiểu A and B (theme/uiKieu.ts), a little roomier in A
+  chip: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', paddingHorizontal: UI_KIEU === 'a' ? 12 : 10, paddingVertical: UI_KIEU === 'a' ? 6 : 4, borderRadius: UI_KIEU === 'hien-tai' ? 8 : theme.radius.full },
   icon: { marginRight: theme.spacing.xs },
   label: { ...theme.typography.captionBold },
 });
