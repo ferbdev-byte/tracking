@@ -1754,7 +1754,7 @@ export default function TrackingScreen({ navigation, route }: any) {
             </SafeAreaView>
 
             <View style={[styles.cameraPanel, styles.previewPanel, { bottom: bottomInset + 16 }]}>
-              {!!uploadError && <Text style={styles.errorText} accessibilityRole="alert">{uploadError}</Text>}
+              {uploadError && <Text style={styles.errorText} accessibilityRole="alert">{uploadError}</Text>}
               <Button
                 title={isUploading ? uploadingStep || "Đang tải lên..." : "Tải lên"}
                 size="lg"

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { Component } from 'react';
 import { Clipboard, ScrollView, Share, StyleSheet, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Button from './ui/Button';
@@ -29,7 +29,7 @@ export function errorDetails(name: string, error: Error, componentStack: string)
 }
 
 /** A render error below shows this card instead of a blank app; "Thử lại" mounts the screen again with fresh state. */
-export default class ScreenErrorBoundary extends React.Component<Props, State> {
+export default class ScreenErrorBoundary extends Component<Props, State> {
   state: State = { error: null, componentStack: '', report: 'sending', copied: false };
 
   static getDerivedStateFromError(error: unknown): Partial<State> {
