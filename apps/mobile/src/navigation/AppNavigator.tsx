@@ -25,6 +25,7 @@ import { BOSS_ROLES, roleGroups } from './roleGroups';
 // Screens
 import TermsGate from '../components/TermsGate';
 import FirstRunGuide from '../components/FirstRunGuide';
+import ScreenErrorBoundary from '../components/ScreenErrorBoundary';
 import LoginScreen from '../screens/LoginScreen';
 import HomeScreen from '../screens/HomeScreen';
 import TrackingScreen from '../screens/TrackingScreen';
@@ -63,6 +64,9 @@ const Tab = createBottomTabNavigator();
 // Chiều cao thanh điều hướng dưới để các màn hình tính toán paddingBottom
 export const CUSTOM_TAB_BAR_HEIGHT = TAB_BAR_HEIGHT;
 
+// B244b: a render error in Ca làm (camera, photo preview) shows the error card in that tab and leaves the other tabs working.
+const SafeTrackingScreen = (props: any) => <ScreenErrorBoundary name="Ca làm"><TrackingScreen {...props} /></ScreenErrorBoundary>;
+
 // MOBILE-TARGET-IA §1 / §5.1. Route names are stable: deep links and navigate('...') depend on them.
 export type TabKey = 'team' | 'home' | 'finance' | 'shift' | 'tasks' | 'pay' | 'me';
 export interface TabSpec { key: TabKey; name: string; title: string; payBadge: boolean }
@@ -76,7 +80,7 @@ const TAB_META: Record<TabKey, { name: string; title: string }> = {
   me: { name: 'ProfileTab', title: 'Tôi' },
 };
 const TAB_SCREENS: Record<TabKey, React.ComponentType<any>> = {
-  team: ManagerDashboardScreen, home: HomeScreen, finance: FinanceScreen, shift: TrackingScreen, tasks: TasksScreen, pay: SalaryListScreen, me: ProfileScreen,
+  team: ManagerDashboardScreen, home: HomeScreen, finance: FinanceScreen, shift: SafeTrackingScreen, tasks: TasksScreen, pay: SalaryListScreen, me: ProfileScreen,
 };
 export const TEAM_ROLES = BOSS_ROLES;
 export { BottomTabBar, TabIcon, PAY_BADGE_SUFFIX } from './TabBar';
