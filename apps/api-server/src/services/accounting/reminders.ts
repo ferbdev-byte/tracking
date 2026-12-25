@@ -13,6 +13,7 @@
 import { Prisma } from "@prisma/client";
 import { hasSalaryAdvances, stableId } from "./salaryAdvanceHook";
 import { POSTABLE } from "./bankPosting";
+import { scrapOn } from "./features";
 
 type DB = Pick<Prisma.TransactionClient, "$queryRaw" | "$executeRaw">;
 type Push = (userId: string, title: string, body: string, data: Record<string, unknown>) => Promise<void>;
@@ -53,7 +54,7 @@ export async function reminderCounts(db: DB, org: string): Promise<Record<Remind
           FROM "AccountingMovement" m LEFT JOIN "AccountingMovement" o ON o."id"=m."originalMovementId" AND o."organizationId"=m."organizationId"
           WHERE m."entryId"=e."id" AND m."organizationId"=e."organizationId"),0)`,
     db.$queryRaw<{ n: number }[]>(Prisma.sql`SELECT COUNT(*)::int AS n FROM "AccountingEntry" e
-      WHERE e."organizationId"=${org} AND e."status"='APPROVED' AND e."kind" IN ('EXPENSE','PAYABLE','TRANSFER_OUT') AND e."missingDocumentReason"<>''
+      WHERE e."organizationId"=${org} AND e."status"='APPROVED' AND e."kind" IN (${Prisma.join(scrapOn() ? ["EXPENSE", "PAYABLE", "TRANSFER_OUT"] : ["EXPENSE", "TRANSFER_OUT"])}) AND e."missingDocumentReason"<>''
         AND e."createdAt"<NOW()-INTERVAL '7 days'
         AND NOT EXISTS (SELECT 1 FROM "AccountingDocument" d WHERE d."entryId"=e."id" AND d."organizationId"=e."organizationId")${noAdvance}`),
   ]);
@@ -64,7 +65,8 @@ export async function reminderCounts(db: DB, org: string): Promise<Record<Remind
       to_regclass('public."AccountingContract"') IS NOT NULL AS "contracts"`;
   const papers = has?.papers ? (await db.$queryRaw<{ n: number }[]>`SELECT COUNT(*)::int AS n FROM "AccountingFile" WHERE "organizationId"=${org} AND "expiresAt" IS NOT NULL AND "expiresAt"<=(${TODAY}+30)`)[0].n : 0;
   const contracts = has?.contracts ? (await db.$queryRaw<{ n: number }[]>`SELECT COUNT(*)::int AS n FROM "AccountingContract" WHERE "organizationId"=${org} AND "endDate" BETWEEN ${TODAY} AND (${TODAY}+30)`)[0].n : 0;
-  return { DEBT_DUE: debts[0].n, MISSING_DOCUMENT: documents[0].n, PAPER_EXPIRING: papers + contracts };
+  // B242: with the scrap trade off, debts are no longer reminded (same rule as the task list, which hides them)
+  return { DEBT_DUE: scrapOn() ? debts[0].n : 0, MISSING_DOCUMENT: documents[0].n, PAPER_EXPIRING: papers + contracts };
 }
 
 /** Active ACCOUNTANT users per organisation (role column or role record, as everywhere else). */

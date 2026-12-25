@@ -7,6 +7,7 @@ import { resolveParty } from "./parties";
 import { requirePrivateAccess } from "./privacy";
 import { likelyCashTransfer, transferFromLine } from "./cash";
 import { attachPaired } from "./receiptMatch";
+import { requireScrap } from "./features";
 
 /**
  * M2: the accountant turns ONE verified bank line into ONE income/expense record, in ONE database transaction, with no separate approver
@@ -50,6 +51,7 @@ export async function createEntryFromLine(tx: DB, actor: Actor, lineId: string, 
     if (same.length) return { entryId, movementId: line.movementId, replay: true };
     throw new AccountingError("Giao dịch này đã được đối soát với một hồ sơ thu/chi (có thể do người khác vừa làm). Tải lại để xem, không ghi thêm.", 409, { code: "ALREADY_RECONCILED" });
   }
+  if (line.classification === "PURCHASE") requireScrap(actor.role); // B242: an old "Mua hàng" line is relabelled "Chi" first
   const plan = POSTABLE[line.classification];
   if (!plan) {
     const why = line.classification === "UNCLASSIFIED" ? "Phân loại giao dịch trước (doanh thu, chi phí, mua hàng hoặc tạm ứng)."

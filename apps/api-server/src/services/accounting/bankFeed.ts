@@ -6,6 +6,7 @@ import { classify, CLASSIFICATIONS } from "./bankStatements";
 import * as bankRules from "./bankRules";
 import { createEntryFromLine, POSTABLE } from "./bankPosting";
 import { depositFromLine } from "./cash";
+import { scrapOn } from "./features";
 
 /**
  * Biến động tài khoản kế toán (07/11/2026). The accountant's ACB movements arrive by themselves (SePay polling); the account's
@@ -99,14 +100,15 @@ export async function feed(db: DB, actor: Actor, opts: { accountId?: string | nu
   const out = lines.map((l) => {
     const state = stateOf(l);
     const a = byId.get(l.accountId);
-    const party = state === "DONE" ? null : l.rulePartyId ? { id: l.rulePartyId, name: l.rulePartyName } : suggestParty(l.description, parties);
+    // B242: with the scrap trade off, nobody is guessed from the name in the transfer and no rule is offered (chosen by hand)
+    const party = state === "DONE" || !scrapOn() ? null : l.rulePartyId ? { id: l.rulePartyId, name: l.rulePartyName } : suggestParty(l.description, parties);
     return {
       ...l, state,
       suggestion: state === "DONE" ? null : {
         classification: l.classification === "UNCLASSIFIED" ? null : l.classification,
         category: l.ruleCategory ?? (POSTABLE[l.classification]?.defaultCategory ?? null),
         party,
-        pattern: suggestPattern(l.description, [a?.name, a?.bankName, a?.accountLast4, a?.statementKey, a?.holderNote], party?.name),
+        pattern: scrapOn() ? suggestPattern(l.description, [a?.name, a?.bankName, a?.accountLast4, a?.statementKey, a?.holderNote], party?.name) : null,
       },
     };
   });

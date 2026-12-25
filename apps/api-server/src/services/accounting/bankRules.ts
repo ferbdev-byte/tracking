@@ -17,6 +17,7 @@ import { AccountingError, text, uuid } from "./rules";
 import type { Actor } from "./workflow";
 import { seesPrivateDetail } from "./privacy";
 import { isKeptBy, keeperError } from "./keeper";
+import { requireScrap, scrapOn } from "./features";
 
 type DB = Pick<Prisma.TransactionClient, "$queryRaw" | "$executeRaw">;
 type Rule = { id: string; accountId: string; direction: string; pattern: string; classification: string; createdAt: Date | string };
@@ -73,7 +74,8 @@ async function apply(tx: DB, actor: Actor, ids: string[], rules: Rule[], only: R
 
 /** Statement import: the lines it has just stored are labelled by the account's rules (inside the import's transaction). */
 export async function classifyNewLines(tx: DB, actor: Actor, accountId: string, ids: string[], source: "import" | "provider" = "import") {
-  if (!ids.length) return 0;
+  // B242: with the scrap trade off, saved rules (labels by the words of a transfer) are no longer applied to new lines
+  if (!ids.length || !scrapOn()) return 0;
   const rules = await activeRules(tx, actor.organizationId, accountId);
   const classified = await apply(tx, actor, ids, rules, null);
   if (classified)
@@ -100,6 +102,7 @@ const one = async (db: DB, org: string, where: Prisma.Sql) =>
  * it is; the same words with another label are refused (turn the old one off first).
  */
 export async function create(tx: DB, actor: Actor, input: any) {
+  requireScrap(actor.role); // B242: also refuses "lần sau tự nhận như vậy" sent with a one-press confirm
   const id = uuid(input?.id);
   const label = String(input?.classification ?? "");
   if (label === "PERSONAL")
