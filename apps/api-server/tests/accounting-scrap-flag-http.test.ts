@@ -120,7 +120,7 @@ async function main() {
     assert.equal(g.status, 201, JSON.stringify(g.json));
     goodsEntry = g.id;
     assert.equal((await acc('acct', 'GET', '/goods/recent')).status, 200);
-    const rule = await acc('sa', 'POST', '/bank/rules', { id: randomUUID(), accountId: K.id, direction: 'OUT', classification: 'EXPENSE', pattern: 'phi sms demo' });
+    const rule = await acc('sa', 'POST', '/bank/rules', { id: randomUUID(), accountId: K.id, direction: 'OUT', classification: 'EXPENSE', pattern: 'phi sms demo', partyId });
     assert.equal(rule.status, 201, JSON.stringify(rule.json));
     ruleId = rule.json.rule?.id ?? rule.json.data?.id ?? rule.json.id;
     assert.ok(ruleId, JSON.stringify(rule.json));
@@ -242,6 +242,11 @@ async function main() {
     ON();
     assert.equal(await db.$transaction((tx: any) => bankRules.classifyNewLines(tx, actor, K.id, [l])), 1, 'flag on: the same rule applies again');
     OFF();
+    // a line an old rule labelled: confirmed with the flag off, the record does not get the rule's person
+    const entryId = randomUUID();
+    const done = await acc('acct', 'POST', `/bank/${l}/confirm`, { id: entryId });
+    assert.equal(done.status, 200, JSON.stringify(done.json));
+    assert.equal(await count(`SELECT COUNT(*)::int AS n FROM "AccountingEntry" WHERE "id"=$1 AND "partyId" IS NULL`, entryId), 1);
   });
 
   // ── Back on: the old part works again, nothing was lost ──

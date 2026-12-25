@@ -175,7 +175,8 @@ export async function confirm(tx: DB, actor: Actor, lineId: string, input: any) 
   const rule = line.classifiedByRuleId
     ? (await tx.$queryRaw<any[]>`SELECT "category","partyId" FROM "AccountingBankRule" WHERE "id"=${line.classifiedByRuleId} AND "organizationId"=${actor.organizationId}`)[0] ?? null
     : null;
-  const sameAsRule = !!rule && line.classification === label;
+  // B242: with the scrap trade off, an old rule's person and purpose group are not put on the record (picked by hand)
+  const sameAsRule = scrapOn() && !!rule && line.classification === label;
   const category = text(input?.category || "", 100, false) || (sameAsRule ? rule.category : null) || undefined;
   const partyId = input?.partyId ? uuid(input.partyId) : input?.noParty === true ? null : sameAsRule ? rule.partyId ?? null : null;
   if (plan?.kind === "ADVANCE" && !partyId) throw new AccountingError("Chọn người nhận tiền ứng.", 400, { code: "PARTY_REQUIRED" });
