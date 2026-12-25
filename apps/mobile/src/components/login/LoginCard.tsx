@@ -173,12 +173,13 @@ const noticeTone = {
 
 /** Shared Calm form styles for the login and registration panels. */
 export const form = StyleSheet.create({
-  // Direction B: a white card floating on the mint ground (the one resting shadow on this screen).
-  card: { backgroundColor: c.surface, borderRadius: 20, padding: 20, gap: 14, ...theme.shadows.float },
+  // Đề xuất B240: paper does not float; the card is drawn in ink on the paper ground.
+  card: { backgroundColor: c.surface, borderRadius: 20, padding: 20, gap: 14, borderWidth: 1.5, borderColor: c.ink },
   h2: { ...theme.typography.sectionTitle, fontSize: 22, lineHeight: 30, color: c.ink },
   field: { gap: 6 },
   label: { ...theme.typography.bodyStrong, color: c.ink },
-  input: { minHeight: 52, borderWidth: 2, borderColor: c.navyTint, borderRadius: theme.radius.control, backgroundColor: c.canvas, paddingHorizontal: theme.spacing.s3, ...theme.typography.body, fontSize: 16, color: c.ink },
+  // the field's edge holds 3.6:1 on the card (the old cobalt tint was 1.2:1, too faint in sun)
+  input: { minHeight: 52, borderWidth: 2, borderColor: c.borderControl, borderRadius: theme.radius.control, backgroundColor: c.canvas, paddingHorizontal: theme.spacing.s3, ...theme.typography.body, fontSize: 16, color: c.ink },
   inputFocused: { borderColor: c.navy, borderWidth: 2 },
   inline: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.xs },
   grow: { flex: 1 },
