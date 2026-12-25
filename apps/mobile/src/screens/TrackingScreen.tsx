@@ -1,6 +1,10 @@
 import { appendDiagnosticLog } from '../services/DiagnosticHelper';
 import ShiftStartPanel from '../components/tracking/ShiftStartPanel';
 import TrackingInstrument from '../components/tracking/TrackingInstrument';
+import RouteSheet from '../components/tracking/RouteSheet';
+import ShiftAction from '../components/tracking/ShiftAction';
+import { loadHomeToday } from '../services/HomeTodayData';
+import type { RoutePoint } from '../utils/homeToday';
 import ShiftStatusChips from '../components/tracking/ShiftStatusChips';
 import PlaceHint from '../components/tracking/PlaceHint';
 import { Button, Card, Chip, ChipTone } from '../components/ui';
@@ -131,6 +135,7 @@ export default function TrackingScreen({ navigation, route }: any) {
     latitude: number;
     longitude: number;
     accuracy: number;
+    speed?: number | null;
   } | null>(null);
   const isDeveloper = useDeveloperAccess();
   const [user, setUser] = useState<any>(null);
@@ -154,6 +159,16 @@ export default function TrackingScreen({ navigation, route }: any) {
   const [gpsAllowed, setGpsAllowed] = useState(false);
   const [devPaused, setDevPaused] = useState(false);
   const [pendingCount, setPendingCount] = useState(0);
+  // Đề xuất B240 (Theo dõi): today's points for the route sheet, from Hôm nay's local loader (read-only SQLite, no network),
+  // at most every 30 s; and the pinned action stub's height, so the last card scrolls clear of it.
+  const [routePoints, setRoutePoints] = useState<RoutePoint[]>([]);
+  const [stubHeight, setStubHeight] = useState(0);
+  const routeReadAt = useRef(0);
+  useEffect(() => {
+    if (!user?.id || Date.now() - routeReadAt.current < 30000) return;
+    routeReadAt.current = Date.now();
+    loadHomeToday(user.id).then(today => setRoutePoints(today.points)).catch(() => {});
+  }, [user?.id, currentLocation, shiftStatus]);
   const [syncNote, setSyncNote] = useState<{ text: string; tone: ChipTone } | null>(null);
   const [now, setNow] = useState(Date.now());
   const startRequestRef = useRef<number | null>(null);
@@ -636,6 +651,7 @@ export default function TrackingScreen({ navigation, route }: any) {
           latitude: smoothed.latitude,
           longitude: smoothed.longitude,
           accuracy: acc,
+          speed: initialLoc.coords.speed,
         });
         const currentUser = userRef.current;
         if (currentUser) {
@@ -691,6 +707,7 @@ export default function TrackingScreen({ navigation, route }: any) {
             latitude: smoothed.latitude,
             longitude: smoothed.longitude,
             accuracy: acc,
+            speed,
           });
 
           // Persist to SQLite queue (ensures offline data is never lost)
@@ -1003,15 +1020,11 @@ export default function TrackingScreen({ navigation, route }: any) {
     }
   };
 
-  const handleEndShift = async () => {
+  // Đề xuất B240: sliding "Trượt để kết thúc ca" is the confirmation itself (confirmed === true); a tap still asks first.
+  const handleEndShift = async (confirmed?: unknown) => {
     if (!user) return;
     hapticFeedback.action();
-    Alert.alert("Xác nhận", "Kết thúc ca làm việc hôm nay?", [
-      { text: "Hủy", style: "cancel" },
-      {
-        text: "Kết thúc",
-        style: "destructive",
-        onPress: async () => {
+    const finish = async () => {
           hapticFeedback.action();
           setShiftLoadingStep("Đang kết thúc ca...");
           setIsShiftLoading(true);
@@ -1160,8 +1173,11 @@ export default function TrackingScreen({ navigation, route }: any) {
             setIsShiftLoading(false);
             setShiftLoadingStep("");
           }
-        },
-      },
+    };
+    if (confirmed === true) return finish();
+    Alert.alert("Xác nhận", "Kết thúc ca làm việc hôm nay?", [
+      { text: "Hủy", style: "cancel" },
+      { text: "Kết thúc", style: "destructive", onPress: finish },
     ]);
   };
 
@@ -1764,7 +1780,7 @@ export default function TrackingScreen({ navigation, route }: any) {
         </View>
         <ScreenPurpose guide="Tracking" style={{ paddingHorizontal: sp.s4 }} />
         <ScrollView
-          contentContainerStyle={[styles.scrollContent, { paddingBottom: bottomOffsetWithTabBar + 24 }]}
+          contentContainerStyle={[styles.scrollContent, { paddingBottom: bottomOffsetWithTabBar + 24 + (inShift ? stubHeight : 0) }]}
           showsVerticalScrollIndicator={false}
         >
           <View style={styles.pad}>
@@ -1803,6 +1819,7 @@ export default function TrackingScreen({ navigation, route }: any) {
                 </Text>
               </View>
 
+              <RouteSheet points={routePoints} checkins={todayCheckins} live={shiftStatus !== "ON_BREAK"} paused={shiftStatus === "ON_BREAK" || !gpsAllowed || devPaused} />
               <TrackingInstrument elapsed={elapsedTime} status={shiftStatus} location={currentLocation} collecting={gpsAllowed} online={isOnline} motion={visualMotion} onSync={handleManualSync} syncNote={syncNote} />
               <Text style={styles.note} accessibilityRole="text">{policyLine}</Text>
 
@@ -1816,7 +1833,6 @@ export default function TrackingScreen({ navigation, route }: any) {
                 </>}
 
                 {shiftStatus === "ON_BREAK" && <>
-                  <Button title="Tiếp tục làm việc" size="lg" onPress={handleEndBreak} loading={isBreakLoading} disabled={!resumeOpen} accessibilityLabel="Tiếp tục làm việc" />
                   {!resumeOpen ? <Text style={styles.noteBox}>GPS đang tắt để bảo vệ riêng tư · Có thể tiếp tục từ {SHIFT_HOURS.afternoonStart}; không bật GPS trong giờ nghỉ hoặc sau {overtimeMs != null ? SHIFT_HOURS.overtimeEnd : SHIFT_HOURS.end}.</Text>
                     : !isOnline ? <Text style={styles.note}>Ngoại tuyến: bấm sẽ lưu xác nhận trên máy và gửi khi có mạng.</Text> : null}
                 </>}
@@ -1831,7 +1847,8 @@ export default function TrackingScreen({ navigation, route }: any) {
                   <Text style={styles.note}>Máy chủ tự đóng ca lúc {SHIFT_HOURS.end}; trên máy ca chuyển sang "Đã kết thúc" trong vòng 10 giây.</Text>
                 </> : <View style={styles.row}>
                   {(shiftStatus === "ACTIVE" || shiftStatus === "OVERTIME") && <Button title="Tạm rời ca" variant="secondary" style={{ flex: 1 }} onPress={handleStartBreak} loading={isBreakLoading} disabled={!isOnline} accessibilityLabel="Tạm rời ca" />}
-                  <Button title={isShiftLoading ? shiftLoadingStep || "Đang kết thúc ca..." : "Kết thúc ca"} variant="danger" style={{ flex: 1 }} onPress={handleEndShift} disabled={isShiftLoading} accessibilityLabel="Kết thúc ca" />
+                  {/* Đề xuất B240: in shift, Kết thúc ca is the slide on the action stub (ShiftAction); on a break the stub resumes, so it stays here */}
+                  {shiftStatus === "ON_BREAK" && <Button title={isShiftLoading ? shiftLoadingStep || "Đang kết thúc ca..." : "Kết thúc ca"} variant="danger" style={{ flex: 1 }} onPress={() => handleEndShift()} disabled={isShiftLoading} accessibilityLabel="Kết thúc ca" />}
                 </View>}
                 {!isOnline && (shiftStatus === "ACTIVE" || shiftStatus === "OVERTIME") && !lockedAfterCutoff && <Text style={styles.note}>Cần có kết nối mạng để tạm rời ca.</Text>}
               </View></Card>
@@ -1871,6 +1888,9 @@ export default function TrackingScreen({ navigation, route }: any) {
             </View>
           )}
         </ScrollView>
+        {inShift && <ShiftAction status={shiftStatus} elapsed={elapsedTime} speed={currentLocation?.speed} paused={!gpsAllowed || devPaused}
+          locked={lockedAfterCutoff} ending={isShiftLoading} endingLabel={shiftLoadingStep} resumeOpen={resumeOpen} resuming={isBreakLoading}
+          insetBottom={insets.bottom} onEnd={() => handleEndShift(true)} onConfirmEnd={() => handleEndShift()} onResume={handleEndBreak} onHeight={setStubHeight} />}
       </SafeAreaView>
       <BatteryOptimizationGuard shiftActive={shiftStatus === "ACTIVE"} />
       {isDeveloper && <DiagnosticModal

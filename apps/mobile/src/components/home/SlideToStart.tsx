@@ -13,8 +13,10 @@ const KNOB = 52, PAD = 6;
  * end, so a pocket tap never clocks anyone in. The knob nudges right and the words breathe while it waits; released early it
  * springs back. Screen readers get one button ("Bắt đầu ca") whose activate action starts the shift. Disabled: pale and still.
  */
-export default function SlideToStart({ label, onComplete, disabled = false, ground = 'ink', accessibilityLabel, accessibilityHint }: {
+export default function SlideToStart({ label, onComplete, onActivate, disabled = false, ground = 'ink', accessibilityLabel, accessibilityHint }: {
   label: string; onComplete: () => void; disabled?: boolean; accessibilityLabel: string; accessibilityHint?: string;
+  /** What a screen reader's activate does when it must differ from the slide (Kết thúc ca asks first); defaults to onComplete. */
+  onActivate?: () => void;
   /** What the track lies on: the ink attendance card, or the cobalt action stub (đề xuất B240), where the resting colours differ. */
   ground?: 'ink' | 'cobalt';
 }) {
@@ -57,7 +59,7 @@ export default function SlideToStart({ label, onComplete, disabled = false, grou
   const x = Animated.add(drag, idle.interpolate({ inputRange: [0, 1], outputRange: [0, 10] }));
   return <View onLayout={e => setWidth(e.nativeEvent.layout.width)} {...pan.panHandlers}
     style={[s.track, disabled && s.trackOff]} accessible accessibilityRole="button" accessibilityLabel={accessibilityLabel} accessibilityHint={accessibilityHint}
-    accessibilityState={{ disabled }} aria-disabled={disabled} accessibilityActions={[{ name: 'activate' }]} onAccessibilityAction={() => { if (!disabled) onComplete(); }}>
+    accessibilityState={{ disabled }} aria-disabled={disabled} accessibilityActions={[{ name: 'activate' }]} onAccessibilityAction={() => { if (!disabled) (onActivate ?? onComplete)(); }}>
     <Animated.Text style={[s.label, disabled && (cobalt ? s.labelOffCobalt : s.labelOff), { opacity: idle.interpolate({ inputRange: [0, 1], outputRange: [1, 0.55] }) }]} numberOfLines={1}>{label}</Animated.Text>
     <Animated.View style={[s.knob, disabled && (cobalt ? s.knobOffCobalt : s.knobOff), { transform: [{ translateX: x }] }]}>
       <ArrowRight size={24} color={disabled ? (cobalt ? fresh.onTealMuted : fresh.onDockMuted) : fresh.ink} strokeWidth={2.6} />
