@@ -304,6 +304,8 @@ export default function AppNavigator({
         {/* Đề xuất B240f Chụp giấy tờ (văn phòng và kế toán): quét, máy đọc, người xác nhận; and the accountant's list of papers to confirm. */}
         <Stack.Screen name="ScanPaper" component={ScanPaperScreen} />
         <Stack.Screen name="ConfirmPapers" component={ConfirmPapersScreen} />
+        {/* Đề xuất B240f vòng 2: "Cài đặt & tài khoản" of the slimmed Tôi (the same screen, its second page). */}
+        <Stack.Screen name="ProfileSettings" component={ProfileScreen} />
       </Stack.Navigator>
     </View>
   );

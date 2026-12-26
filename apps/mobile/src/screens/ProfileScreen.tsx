@@ -13,7 +13,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, TextInput, Image, Linking, AppState } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CommonActions, useFocusEffect } from '@react-navigation/native';
-import { CalendarClock, Landmark, CalendarDays, FileText, History, Contact, Banknote, FileSpreadsheet, UserCog, Lock, Smartphone, Bell, ShieldCheck, LifeBuoy, Wrench, Calendar, ChevronRight, ALargeSmall, BookOpen, ClipboardList } from 'lucide-react-native';
+import { CalendarClock, Landmark, CalendarDays, FileText, History, Contact, Banknote, FileSpreadsheet, UserCog, Lock, Smartphone, Bell, ShieldCheck, LifeBuoy, Wrench, Calendar, ChevronRight, ALargeSmall, BookOpen, ClipboardList, Settings } from 'lucide-react-native';
 import { TEXT_SIZE, TEXT_SIZES, TextSizeKey } from '../theme/textScale';
 import { applyTextSize } from '../services/TextSizeService';
 import { openFirstRunGuide } from '../components/FirstRunGuide';
@@ -28,7 +28,7 @@ import { theme, TAB_BAR_HEIGHT, UI_KIEU } from '../theme';
 import { Button, Chip, Sheet, ScreenHeader, StateView, errorStateKind, errorStatus } from '../components/ui';
 import { tabsForRole } from '../navigation/AppNavigator';
 import { DIRECTORY_ROLES } from '../navigation/roleGroups';
-import { gonTabs, roleGroups } from '../navigation/roleGroups';
+import { gonTabs } from '../navigation/roleGroups';
 import { UI_GON } from '../navigation/uiGon';
 import { vnd } from '../api/finance';
 import { hapticFeedback } from '../utils/haptics';
@@ -76,15 +76,15 @@ function Info({ label, value, note }: { label: string; value: string; note?: str
     <View style={st.rt}><Text style={st.cap}>{label}</Text><Text style={st.value}>{value}</Text>{note ? <Text style={st.cap}>{note}</Text> : null}</View>
   </View>;
 }
-function Group({ title, children }: { title: string; children: React.ReactNode }) {
+function Group({ title, children }: { title?: string; children: React.ReactNode }) {
   const items = React.Children.toArray(children).filter(Boolean);
   return <View style={st.section}>
-    <Text accessibilityRole="header" style={st.sec}>{title}</Text>
+    {title ? <Text accessibilityRole="header" style={st.sec}>{title}</Text> : null}
     <View style={st.grp}>{items.map((child, i) => <View key={i} style={i ? st.sep : undefined}>{child}</View>)}</View>
   </View>;
 }
 
-export default function ProfileScreen({ navigation }: any) {
+export default function ProfileScreen({ navigation, route }: any) {
   const isDeveloper = useDeveloperAccess();
   const [developerToolsVisible, setDeveloperToolsVisible] = useState(false);
   const [sheet, setSheet] = useState<null | 'password' | 'privacy' | 'logout' | 'sessions' | 'edit' | 'exempt' | 'support' | 'text'>(null);
@@ -220,6 +220,9 @@ export default function ProfileScreen({ navigation }: any) {
   const role = String(profile?.role || '').toUpperCase();
   // Đề xuất B240f (navigation/uiGon.ts): the month's pay first, hidden until one tap; quản lý and the owner keep the groups.
   const gon = UI_GON && !!gonTabs(role);
+  // Vòng 2 (G4): the slimmed Tôi is one screen; the person, account, settings and Đăng xuất open as "Cài đặt & tài khoản"
+  const settings = gon && route?.params?.settings === true;
+  const slim = gon && !settings;
   const [pay, setPay] = useState<string | null>(null);
   const togglePay = async () => {
     if (pay) { setPay(null); return; }
@@ -239,14 +242,15 @@ export default function ProfileScreen({ navigation }: any) {
     <SafeAreaView style={st.container} edges={['top', 'left', 'right']}>
       <ScreenReveal>
         <ScrollView style={st.scroll} contentContainerStyle={st.scrollContent} showsVerticalScrollIndicator={false}>
-          <ScreenHeader guide="Profile" title="Tôi" subtitle="Hồ sơ cá nhân, lương, cài đặt" style={st.header} inset={false} />
+          {settings ? <ScreenHeader guide="Profile" title="Cài đặt & tài khoản" onBack={() => navigation.goBack()} style={st.header} inset={false} />
+            : <ScreenHeader guide="Profile" title="Tôi" subtitle="Hồ sơ cá nhân, lương, cài đặt" style={st.header} inset={false} />}
 
-          {loadError ? <StateView kind="error" error={loadError} style={st.block}
+          {loadError ?<StateView kind="error" error={loadError} style={st.block}
             title={loadKind === 'error' ? 'Chưa tải được hồ sơ mới nhất' : undefined}
             message={loadKind === 'error' ? 'Đang hiện thông tin lưu trên máy từ lần trước. Kiểm tra mạng rồi thử lại.' : undefined}
             onRetry={() => void reloadProfile()} /> : null}
 
-          {!profile && loading ? <StateView kind="loading" title="Đang tải hồ sơ..." style={st.block} /> : (
+          {slim ? null : !profile && loading ? <StateView kind="loading" title="Đang tải hồ sơ..." style={st.block} /> : (
             <View style={[st.card, st.profile]}>
               <AvatarHalo><View style={st.avatar}>
                 {profile?.avatarUrl ? (
@@ -264,25 +268,30 @@ export default function ProfileScreen({ navigation }: any) {
             </View>
           )}
 
-          {gon ? <>
+          {slim ? <>
             <TouchableOpacity accessibilityRole="button" onPress={() => void togglePay()} style={[st.grp, gs.pay]}
               accessibilityLabel={pay ? `Lương tháng này: ${pay}. Chạm để ẩn` : 'Lương tháng này, số tiền đang ẩn. Chạm để xem'}>
               <Text style={gs.payLabel}>Lương tháng này</Text>
               <Text style={gs.payValue} numberOfLines={2} adjustsFontSizeToFit>{pay ?? '•••••• ₫'}</Text>
               <Text style={gs.payHint}>{pay ? 'Chạm để ẩn' : 'Chạm để xem'}</Text>
             </TouchableOpacity>
-            <Group title="Việc của tôi">
-              <Row icon={CalendarDays} title="Xin nghỉ" onPress={() => go('LeaveScreen')} />
-              <Row icon={Banknote} title="Ứng lương" label={'Ứng lương' + (hasUnreadSalarySlip ? ', có phiếu mới' : '')} onPress={() => go('SalaryList', { tab: 'advance' })} />
+            <View style={gs.big}>
+              <Button size="lg" variant="secondary" title="Xin nghỉ" icon={<CalendarDays size={22} color={c.ink} />} onPress={() => go('LeaveScreen')} />
+              <Button size="lg" variant="secondary" title="Ứng lương" icon={<Banknote size={22} color={c.ink} />} onPress={() => go('SalaryList', { tab: 'advance' })} />
+              <Button size="lg" variant="secondary" title={hasUnreadSalarySlip || hasUnreadSlip ? 'Phiếu lương & bảng công · Mới' : 'Phiếu lương & bảng công'}
+                icon={<FileSpreadsheet size={22} color={c.ink} />} onPress={() => go('SalaryList')} />
+            </View>
+            <Group>
               <Row icon={Bell} title="Thông báo" onPress={() => go('Notifications')} />
-              <Row icon={FileSpreadsheet} title="Phiếu lương và bảng công" right={hasUnreadSalarySlip || hasUnreadSlip ? <Chip tone="danger" label="MỚI" /> : null} onPress={() => go('SalaryList')} />
-              <Row icon={CalendarClock} title="Ngày công của tôi" onPress={() => go('MyTimesheet')} />
-              <Row icon={History} title="Lịch sử check-in" onPress={() => go('CheckinHistory')} />
               {!gonTabs(role)?.includes('tasks') ? <Row icon={ClipboardList} title="Công việc" onPress={() => go('TasksTab')} /> : null}
-              {roleGroups(role).some(r => r !== 'field') ? <Row icon={FileText} title="Báo cáo ngày" onPress={() => go('ReportScreen')} /> : null}
-              {DIRECTORY_ROLES.includes(role) ? <Row icon={Contact} title="Danh bạ nhân sự" onPress={() => go('StaffScreen')} /> : null}
+              <Row icon={Settings} title="Cài đặt & tài khoản" onPress={() => go('ProfileSettings', { settings: true })} />
             </Group>
-          </> : <>
+          </> : settings ? <Group title="Ngày công và báo cáo">
+            <Row icon={CalendarClock} title="Ngày công của tôi" onPress={() => go('MyTimesheet')} />
+            <Row icon={History} title="Lịch sử check-in" onPress={() => go('CheckinHistory')} />
+            <Row icon={FileText} title="Báo cáo ngày" onPress={() => go('ReportScreen')} />
+            {DIRECTORY_ROLES.includes(role) ? <Row icon={Contact} title="Danh bạ nhân sự" onPress={() => go('StaffScreen')} /> : null}
+          </Group> : <>
           <Group title="Việc của tôi">
             <Row icon={CalendarDays} title="Nghỉ phép" subtitle={role === 'MANAGER' ? 'Tạo đơn của bạn; duyệt đơn trong phạm vi đội' : 'Tạo, hủy đơn và xem trạng thái'} onPress={() => go('LeaveScreen')} />
             <Row icon={FileText} title="Báo cáo ngày" subtitle="Soạn và gửi báo cáo hôm nay" onPress={() => go('ReportScreen')} />
@@ -308,6 +317,7 @@ export default function ProfileScreen({ navigation }: any) {
           </View>
           </>}
 
+          {slim ? null : <>
           <Group title="Thông tin công việc">
             <Info label="Phòng ban" value={profile?.department || profile?.departmentName || 'Chưa thiết lập'} />
             <Info label="Chức vụ" value={profile?.position || 'Chưa thiết lập'} />
@@ -359,6 +369,7 @@ export default function ProfileScreen({ navigation }: any) {
             <Text style={st.logoutTitle}>Đăng xuất khỏi thiết bị</Text>
             <Text style={st.logoutSub}>Dữ liệu chưa đồng bộ sẽ được giữ lại</Text>
           </TouchableOpacity>
+          </>}
         </ScrollView>
       </ScreenReveal>
 
@@ -434,6 +445,7 @@ const gs = StyleSheet.create({
   payLabel: { ...theme.typography.bodyLg, color: c.inkMuted },
   payValue: { ...theme.typography.figureLg, color: c.ink },
   payHint: { ...theme.typography.bodyLg, color: c.navy },
+  big: { gap: theme.spacing.sm, marginTop: theme.spacing.sm },
 });
 const st = StyleSheet.create({
   // App v2: the page ground behind the status bar too (the large title sits on it); room at the bottom for the floating tab bar.

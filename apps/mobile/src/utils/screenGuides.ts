@@ -185,7 +185,9 @@ export interface GuidePage { title: string; lines: string[] }
 export function guidePages(role?: string | null): GuidePage[] {
   const g = roleGroups(role);
   // Đề xuất B240f: the slimmed app draws no "Xem cách làm" (every role), so this tour is the only help left
-  const help = { title: 'Cần giúp thì xem ở đâu', lines: [UI_GON ? 'Vào Tôi, bấm “Xem lại hướng dẫn” để xem lại trang này.' : 'Mỗi màn có nút “Xem cách làm”.', 'Chữ nhỏ quá thì vào Tôi, bấm “Cỡ chữ”.'] };
+  const help = { title: 'Cần giúp thì xem ở đâu', lines: UI_GON
+    ? ['Vào Tôi, chọn “Cài đặt & tài khoản”, bấm “Xem lại hướng dẫn”.', 'Chữ nhỏ quá thì bấm “Cỡ chữ” ở cùng chỗ đó.']
+    : ['Mỗi màn có nút “Xem cách làm”.', 'Chữ nhỏ quá thì vào Tôi, bấm “Cỡ chữ”.'] };
   // and staff and the accountant get other tabs, with the shift button on Hôm nay
   if (UI_GON && gonTabs(role)) return [
     { title: 'Mở app là vào Hôm nay', lines: ['Ca làm và việc cần làm ngay nằm ở đây.', 'Mỗi việc có một nút chính.'] },
@@ -194,7 +196,7 @@ export function guidePages(role?: string | null): GuidePage[] {
       ...(g.includes('accounting') ? ['Tab Dòng tiền: tiền vào ra, phân loại từng dòng.', 'Tab Ghi: chụp giấy tờ hoặc ghi nhanh 1 dòng.']
         : ['Tab Việc: việc được giao cho bạn.']),
       ...(g.includes('office') ? ['Giấy tờ: bấm “Chụp giấy tờ” trên Hôm nay. Máy đọc và xếp vào hồ sơ.'] : []),
-      'Tab Tôi: lương, ngày công, xin nghỉ, ứng lương.',
+      'Tab Tôi: lương, xin nghỉ, ứng lương, thông báo.',
     ] },
     help,
   ];
