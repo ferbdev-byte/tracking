@@ -51,7 +51,11 @@ assert.match(render({ route: { km: 18.4, count: 40, path: 'M0 0 L10 10', start: 
 assert.match(render(), /Tuần này đã vào ca \d trên \d ngày/);
 assert.match(render(), /Lối tắt của bạn/);
 assert.doesNotMatch(render(), /PHIÊN LÀM VIỆC \/ 01|Bắt nhịp\./);
-assert.doesNotMatch(render(), /DIAGNOSTIC|DiagnosticModal|Nhân sự/);
+assert.doesNotMatch(render(), /DIAGNOSTIC|Chẩn đoán đang bật|DiagnosticModal|Nhân sự/);
+// B251: the diagnostic badge on Ca làm is in Vietnamese and only for the developer account (useDeveloperAccess).
+const trackingSource = fs.readFileSync(path.join(__dirname, '../src/screens/TrackingScreen.tsx'), 'utf8');
+assert.match(trackingSource, /\{isDeveloper && <Button title="Chẩn đoán đang bật"/);
+assert.doesNotMatch(trackingSource, /DIAGNOSTIC ACTIVE/);
 assert.match(render({ status: 'ACTIVE', elapsed: '02h 18m' }), /02h 18m/);
 assert.match(render({ status: 'ON_BREAK' }), /Tạm nghỉ/);
 assert.match(render({ online: false, pending: 4 }), /Ngoại tuyến/);
