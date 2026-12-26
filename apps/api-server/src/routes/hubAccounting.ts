@@ -11,6 +11,7 @@ import { taskQueue } from "./accounting";
  * carries a group's id, its title and a number; never an amount, a name, a record code or a line. Nothing is written.
  * Off (404 for every call) until HUB_READ_TOKEN is set to at least 32 characters. While HUB_READ_TOKEN is unset, the hub's write key
  * (HUB_WRITE_TOKEN, held by the same hub) opens this read gate too, so the hub needs no second key; a set read key always wins.
+ * B249: GET /app-errors behind the same gate counts the app's error reports (SUPPORT_REPORT audit rows) in groups, see groupAppErrors.
  */
 const router = Router();
 const sha = (value: string) => createHash("sha256").update(value).digest();
@@ -49,6 +50,45 @@ export async function hubOrg(): Promise<string | null> {
   return sites.length === 1 ? sites[0].id : null;
 }
 
+/** First line of the report a screen sends by itself when it crashes (apps/mobile/src/components/ScreenErrorBoundary.tsx). */
+const AUTO = "App tự gửi khi màn gặp lỗi.";
+const CATEGORIES = new Set(["BUG", "FEEDBACK", "ACCOUNT", "OTHER"]);
+const DAY = 86400000;
+
+/** An error line the app wrote, values masked: a link, an e-mail, quoted text or a number can carry someone's data. */
+export function maskError(line: string) {
+  return line.replace(/https?:\/\/\S+/g, "<link>").replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, "<email>").replace(/(["'`])(?:(?!\1).){0,200}\1|“[^”]{0,200}”/g, "'…'")
+    .replace(/\d+/g, "#").replace(/\s+/g, " ").trim().slice(0, 120);
+}
+
+/**
+ * Reports grouped for the hub: a crash report by screen and masked error line, a report a person wrote by its category only (its
+ * text is theirs and never leaves). Counts and the distinct people per group; never a name, a user id or the text of a report.
+ */
+export function groupAppErrors(rows: { actorUserId: string; metadata: string | null; timestamp: Date }[]) {
+  const groups = new Map<string, { id: string; kind: string; screen?: string; error?: string; category?: string; reports: number; users: Set<string>; first: Date; last: Date; versions: Set<string> }>();
+  for (const row of rows) {
+    let meta: any = {};
+    try { meta = JSON.parse(row.metadata || "{}") ?? {}; } catch { /* unreadable metadata counts as a report of category OTHER */ }
+    const lines = String(meta.message ?? "").split("\n");
+    const auto = lines[0] === AUTO;
+    const screen = auto ? (/^Nơi lỗi: (.+?) ·/.exec(lines[1] ?? "")?.[1] ?? "").replace(/[^\p{L}\p{M}\p{N} ._-]/gu, "").slice(0, 40) || "?" : undefined;
+    const error = auto ? maskError(lines[2] ?? "") || "?" : undefined;
+    const category = auto ? undefined : CATEGORIES.has(meta.category) ? meta.category : "OTHER";
+    const id = auto ? "auto-" + createHash("sha256").update(`${screen}\n${error}`).digest("hex").slice(0, 12) : "user-" + category;
+    const g = groups.get(id) ?? { id, kind: auto ? "auto" : "user", screen, error, category, reports: 0, users: new Set<string>(), first: row.timestamp, last: row.timestamp, versions: new Set<string>() };
+    g.reports += 1;
+    g.users.add(row.actorUserId);
+    if (row.timestamp < g.first) g.first = row.timestamp;
+    if (row.timestamp > g.last) g.last = row.timestamp;
+    const version = String(meta.appVersion ?? "").split("·")[0].replace(/[^\w.-]/g, "").slice(0, 20);     // "1.0.8 · OTA … · channel": the install
+    if (version && g.versions.size < 3) g.versions.add(version);
+    groups.set(id, g);
+  }
+  return [...groups.values()].sort((a, b) => b.last.getTime() - a.last.getTime()).slice(0, 50)
+    .map(({ users, versions, first, last, ...g }) => ({ ...g, users: users.size, first: first.toISOString(), last: last.toISOString(), versions: [...versions] }));
+}
+
 router.use((req, res, next) => {
   const start = Date.now();
   res.setHeader("Cache-Control", "no-store");
@@ -85,6 +125,26 @@ router.get("/", async (req, res) => {
     // nobody's own records are left out ("" is no user's id) and every group is asked for, as the SUPER_ADMIN's list does
     const groups = await countGroups(await taskQueue("", org, "SUPER_ADMIN"));
     return res.json({ v: 1, at: new Date().toISOString(), groups });
+  } catch (error) {
+    logUnexpected("hub", req, error);
+    return res.status(503).json({ error: "Chưa xác nhận xử lý. Vui lòng thử lại." });
+  }
+});
+
+// B249: the app's error reports since ?since= (default the last day, never more than 7 days back), grouped by groupAppErrors
+router.get("/app-errors", async (req, res) => {
+  try {
+    const org = await hubOrg();
+    if (!org) return notFound(res);
+    const asked = Date.parse(String(req.query.since ?? ""));
+    const since = new Date(Math.max(Number.isFinite(asked) ? asked : Date.now() - DAY, Date.now() - 7 * DAY));
+    const rows = await prisma.auditLog.findMany({
+      where: { organizationId: org, action: "SUPPORT_REPORT", timestamp: { gte: since } },
+      select: { actorUserId: true, metadata: true, timestamp: true },
+      orderBy: { timestamp: "desc" },
+      take: 2000,
+    });
+    return res.json({ v: 1, at: new Date().toISOString(), since: since.toISOString(), groups: groupAppErrors(rows) });
   } catch (error) {
     logUnexpected("hub", req, error);
     return res.status(503).json({ error: "Chưa xác nhận xử lý. Vui lòng thử lại." });
