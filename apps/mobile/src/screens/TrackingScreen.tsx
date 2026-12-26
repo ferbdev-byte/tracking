@@ -98,6 +98,7 @@ import LogoMotion from "../components/brand/LogoMotion";
 import { canCollectLocation, confirmAfternoonResume, overtimeRegistrationOpen, overtimeStartOf, readOvertimeStart, saveShiftPlan, SHIFT_HOURS, trackingWindowOpen } from '../services/ShiftPrivacy';
 import { gpsLocallyPaused } from '../services/DeveloperGpsPrivacyState';
 import { CUSTOM_TAB_BAR_HEIGHT } from "../navigation/AppNavigator";
+import { UI_GON } from "../navigation/uiGon";
 import { hapticFeedback } from "../utils/haptics";
 import { shrinkCheckinPhoto } from "../utils/checkinPhoto";
 import ScreenPurpose from '../components/ui/ScreenPurpose';
@@ -1752,7 +1753,7 @@ export default function TrackingScreen({ navigation, route }: any) {
                 <Button title="Chụp lại" variant="secondary" style={{ flex: 1 }} onPress={retakeCheckin} disabled={isUploading} icon={<RefreshCw size={16} color={c.ink} />} />
                 <Button title="Hủy" variant="danger" style={{ flex: 1 }} onPress={cancelCheckin} disabled={isUploading} icon={<X size={16} color={c.dangerText} />} />
               </View>
-              <Text style={styles.note}>Lưu ảnh → xác định GPS → tải lên; mất mạng thì lưu hàng đợi và tự gửi lại.</Text>
+              <Text style={styles.note}>{UI_GON ? 'Mất mạng thì máy giữ ảnh và tự gửi sau.' : 'Lưu ảnh → xác định GPS → tải lên; mất mạng thì lưu hàng đợi và tự gửi lại.'}</Text>
             </View>
           </View>
         )}

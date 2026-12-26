@@ -432,7 +432,7 @@ export default function HomeScreen({ navigation }: any) {
   // B240b: kiểu A paints it the shift's colour block, kiểu B leaves it clear over the sky (palette.screenGround).
   const statusGround = UI_KIEU === 'a' ? stateBlocks[blockKey(shiftStatus)].bg : theme.colors.screenGround;
   return <SafeAreaView style={{ flex: 1, backgroundColor: statusGround }} edges={['top', 'left', 'right']}>
-    <Animated.ScrollView style={{ flex: 1, backgroundColor: theme.colors.screenGround }} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: CUSTOM_TAB_BAR_HEIGHT + 36 + stubHeight }} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={theme.colors.navy} />}
+    <Animated.ScrollView style={{ flex: 1, backgroundColor: theme.colors.screenGround }} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: CUSTOM_TAB_BAR_HEIGHT + 36 + (showStub ? stubHeight : 0) }} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={theme.colors.navy} />}
       scrollEventThrottle={16} onScroll={UI_KIEU === 'b' ? Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: true }) : undefined}>
       <Animated.View style={{ opacity: fadeAnim, transform: [{ translateY: slideAnim }] }}>
         {gon ? <HomeGon role={profile?.role} name={profile?.fullName || profile?.username || 'Bạn'} status={shiftStatus} elapsed={elapsedTime}
@@ -456,11 +456,11 @@ export default function HomeScreen({ navigation }: any) {
     </Animated.ScrollView>
     {/* Đề xuất B240: the one action of Hôm nay as a ticket stub in the thumb zone, standing on the dock's top edge */}
     {/* B240c kiểu C: edge to edge, slid under the tab bar so the two make one forest slab */}
-    {showStub ? <View pointerEvents="box-none" style={UI_KIEU === 'c' ? { position: 'absolute', left: 0, right: 0, bottom: dockTop(insets.bottom) - slab.overlap } : { position: 'absolute', left: 12, right: 12, bottom: dockTop(insets.bottom) + 8 }}>
-      <HomeAction style={UI_KIEU === 'c' ? { paddingBottom: slab.overlap } : undefined} status={shiftStatus} elapsed={elapsedTime} loading={isLoading && !profile} canStart={canStartAttendance(now, profile?.role || '')}
+    <View pointerEvents="box-none" style={UI_KIEU === 'c' ? { position: 'absolute', left: 0, right: 0, bottom: dockTop(insets.bottom) - slab.overlap } : { position: 'absolute', left: 12, right: 12, bottom: dockTop(insets.bottom) + 8 }}>
+      {showStub ? <HomeAction style={UI_KIEU === 'c' ? { paddingBottom: slab.overlap } : undefined} status={shiftStatus} elapsed={elapsedTime} loading={isLoading && !profile} canStart={canStartAttendance(now, profile?.role || '')}
         shiftStart={shiftStart} breakMinutes={breakMinutes} onStart={handleStartPress} onCheckin={handleCheckinPress} onEnd={gon ? handleEndPress : undefined} endOpen={endOpen}
-        onNavigate={route => { hapticFeedback.touch(); navigation.navigate(route); }} onHeight={setStubHeight} />
-    </View> : null}
+        onNavigate={route => { hapticFeedback.touch(); navigation.navigate(route); }} onHeight={setStubHeight} /> : null}
+    </View>
     <RefreshMark refreshing={refreshing} />
   </SafeAreaView>;
 }
