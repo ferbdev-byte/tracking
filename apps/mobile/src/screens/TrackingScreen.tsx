@@ -1316,6 +1316,20 @@ export default function TrackingScreen({ navigation, route }: any) {
     if (Date.now() - requested < 60000 && (shiftStatus === "NO_SHIFT" || shiftStatus === "ENDED") && !isShiftLoading) void handleStartShift();
   }, [route?.params?.startShift, user?.id]);
 
+  // Đề xuất B240f vòng 2: a start, check-in or end asked from the slimmed Hôm nay goes back there once it is done (Ca làm stays
+  // one tap away, on the shift hours). Each request goes back once; one older than two minutes is forgotten.
+  const homeBackRef = useRef(new Set<number>());
+  const backHome = (asked: number | null) => {
+    if (!UI_GON || !asked || homeBackRef.current.has(asked) || Date.now() - asked > 120000) return;
+    homeBackRef.current.add(asked);
+    navigation.navigate("HomeTab");
+  };
+  useEffect(() => {
+    if (isShiftLoading) return;
+    if (shiftStatus === "ACTIVE") backHome(startRequestRef.current);
+    if (shiftStatus === "ENDED") backHome(endRequestRef.current);
+  }, [shiftStatus, isShiftLoading]);
+
   // Đề xuất B240f: "Giữ để kết thúc ca" ở Hôm nay — giữ nút là xác nhận, cùng handleEndShift(true) như trượt ở đây.
   useEffect(() => {
     const requested = Number(route?.params?.endShift);
@@ -1612,6 +1626,7 @@ export default function TrackingScreen({ navigation, route }: any) {
         LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
         setShowSuccess(false);
         setCapturedImageUri(null);
+        backHome(checkinRequestRef.current);
         syncAll(user.id)
           .then(() => loadCheckins())
           .catch(() => {});
@@ -1663,6 +1678,14 @@ export default function TrackingScreen({ navigation, route }: any) {
     navigation.setParams?.({ openCheckin: undefined });
     if (Date.now() - requested < 60000 && !checkinBlocked && !capturedImageUri && !isCheckingIn) void handleCapturePhoto("REGULAR");
   }, [route?.params?.openCheckin, user?.id, shiftStatus, checkinBlocked]);
+
+  // Đề xuất B240f vòng 2 (C2): the check-in photo goes by itself 5 seconds after the shot; "Chụp lại" or "Hủy" stops it
+  // (the check-in is saved on the phone first, as before, so a lost network does not lose it)
+  useEffect(() => {
+    if (!UI_GON || !capturedImageUri || checkinType !== "REGULAR" || showSuccess || uploadError || isUploading) return;
+    const t = setTimeout(() => { void confirmAndUploadCheckin(false); }, 5000);
+    return () => clearTimeout(t);
+  }, [capturedImageUri, showSuccess, uploadError, isUploading]);
 
   if (isCheckingIn) {
     return (
@@ -1740,7 +1763,7 @@ export default function TrackingScreen({ navigation, route }: any) {
 
             <View style={[styles.cameraPanel, styles.previewPanel, { bottom: bottomInset + 16 }]}>
               {uploadError && <Text style={styles.errorText} accessibilityRole="alert">{uploadError}</Text>}
-              <Button
+              {UI_GON && checkinType === "REGULAR" && !uploadError && !isUploading ? <Text style={styles.autoSend} accessibilityRole="alert">Tự gửi sau 5 giây.</Text> : <Button
                 title={isUploading ? uploadingStep || "Đang tải lên..." : "Tải lên"}
                 size="lg"
                 onPress={() => confirmAndUploadCheckin(false)}
@@ -1748,7 +1771,7 @@ export default function TrackingScreen({ navigation, route }: any) {
                 icon={isUploading ? <ActivityIndicator color={c.onNavy} size="small" /> : <UploadCloud color={c.onNavy} size={20} />}
                 iconPosition="right"
                 accessibilityLabel="Tải lên check-in"
-              />
+              />}
               <View style={styles.row}>
                 <Button title="Chụp lại" variant="secondary" style={{ flex: 1 }} onPress={retakeCheckin} disabled={isUploading} icon={<RefreshCw size={16} color={c.ink} />} />
                 <Button title="Hủy" variant="danger" style={{ flex: 1 }} onPress={cancelCheckin} disabled={isUploading} icon={<X size={16} color={c.dangerText} />} />
@@ -1979,6 +2002,7 @@ const styles = StyleSheet.create({
   previewBadgeText: { ...t.overline, color: c.onNavy },
   previewPanel: { position: "absolute", left: 0, right: 0 },
   errorText: { ...t.body, color: c.dangerText, backgroundColor: c.dangerTint, padding: sp.s3, borderRadius: theme.radius.control },
+  autoSend: { ...t.bodyStrong, fontSize: 19, lineHeight: 26, color: c.ink, textAlign: "center", paddingVertical: sp.sm },
   successContainer: { flex: 1, backgroundColor: c.canvas, justifyContent: "center", alignItems: "center", gap: sp.s3, padding: sp.s6 },
   successCircle: { width: 112, height: 112, borderRadius: 56, justifyContent: "center", alignItems: "center" },
   successText: { ...t.pageTitle, color: c.ink, textAlign: "center" },

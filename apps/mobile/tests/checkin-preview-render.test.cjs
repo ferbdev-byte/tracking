@@ -48,6 +48,8 @@ function render(seed) {
       // look tokens (theme/uiKieu.ts): the app as shipped, kiểu C (B240d)
       UI_KIEU: 'c', blockKey: () => 'before', stateBlocks: new Proxy({}, { get: () => new Proxy({}, { get: () => '#123456' }) }), glass: new Proxy({}, { get: () => '#123456' }) },
     '../navigation/AppNavigator': { CUSTOM_TAB_BAR_HEIGHT: 72 },
+    // the app as shipped: the slimmed demo UI (B240f) is off
+    '../navigation/uiGon': { UI_GON: false },
     '../services/SyncService': new Proxy({ isCheckinSending: id => id === 'k-sending' }, { get: (target, key) => key in target ? target[key] : () => undefined }),
   };
   const out = { exports: {} };

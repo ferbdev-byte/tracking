@@ -67,6 +67,17 @@ for (const r of ['USER', 'OFFICE', 'ACCOUNTANT']) assert.ok(!guidePages(r).some(
 assert.ok(guidePages('ACCOUNTANT')[2].lines.some((l) => l.startsWith('Tab Dòng tiền')) && !guidePages('ACCOUNTANT')[2].lines.some((l) => l.startsWith('Tab Việc')));
 assert.ok(guidePages('OFFICE')[2].lines.some((l) => l.includes('Chụp giấy tờ')) && !guidePages('USER')[2].lines.some((l) => l.includes('Chụp giấy tờ')));
 
+// Ca làm (vòng 2): a start, check-in or end asked from Hôm nay goes back there once, and only within two minutes
+const trk = fs.readFileSync(path.join(__dirname, '../src/screens/TrackingScreen.tsx'), 'utf8');
+const backSrc = trk.match(/const homeBackRef[\s\S]*?navigation\.navigate\("HomeTab"\);\s*\};/);
+assert.ok(backSrc, 'TrackingScreen keeps backHome');
+let wentHome = 0;
+const backHome = require('node:vm').runInNewContext(`${ts.transpile(backSrc[0])}\nbackHome`, { useRef: (v) => ({ current: v }), UI_GON: true, Set, Date, navigation: { navigate: () => wentHome++ } });
+const asked = Date.now();
+backHome(asked); backHome(asked + 1); backHome(asked); backHome(null); backHome(asked - 121000);
+assert.equal(wentHome, 2, 'each ask goes back once, even after another ask; no ask or a stale one stays on Ca làm');
+assert.match(trk, /if \(!UI_GON \|\| !capturedImageUri \|\| checkinType !== "REGULAR"/, 'the check-in photo goes by itself only in the slimmed UI');
+
 (async () => {
   await papers.keepPaper({ id: 'k1', pages: ['file://a.jpg'] });
   await papers.keepPaper({ id: 'k1', pages: ['file://a.jpg'] });
