@@ -4,8 +4,11 @@ const inserted=[];
 const now=Date.parse('2026-10-26T19:00:00+07:00');class Clock extends Date{constructor(...a){super(...(a.length?a:[now]));}static now(){return now;}}
 const appState={currentState:'active'};
 const store={getItem:async key=>key==='attendance_shift_status'?status:key==='user'?JSON.stringify({id:'synthetic-user'}):null,setItem:async()=>{}};
-let bgPermission='granted',servicesOn=true,failStart=false;const emitted=[],links=[];
-const location={Accuracy:{High:4},hasStartedLocationUpdatesAsync:async()=>running,startLocationUpdatesAsync:async(_,options)=>{if(failStart)throw new Error('ForegroundServiceStartNotAllowedException');starts++;running=true;lastOptions=options;},stopLocationUpdatesAsync:async()=>{stops++;running=false;},
+let bgPermission='granted',servicesOn=true,failStart=false,stillOptions,stillRunning=false,stillStops=0;const emitted=[],links=[];
+const STILL='fieldpulse-gps-still';
+const location={Accuracy:{High:4},hasStartedLocationUpdatesAsync:async name=>name===STILL?stillRunning:running,
+ startLocationUpdatesAsync:async(name,options)=>{if(failStart)throw new Error('ForegroundServiceStartNotAllowedException');if(name===STILL){stillOptions=options;stillRunning=true;return;}starts++;running=true;lastOptions=options;},
+ stopLocationUpdatesAsync:async name=>{if(name===STILL){stillStops++;stillRunning=false;return;}stops++;running=false;},
  getForegroundPermissionsAsync:async()=>({status:'granted'}),getBackgroundPermissionsAsync:async()=>({status:bgPermission}),hasServicesEnabledAsync:async()=>servicesOn};
 const mocks={
  './LiveViewer':{keepLiveFix:()=>true,liveViewerActive:()=>false,LIVE_UPLOAD_GAP_MS:2500},
@@ -38,12 +41,15 @@ vm.runInNewContext(ts.transpileModule(fs.readFileSync(require('node:path').join(
  status='ON_BREAK';await task({data:{locations:[{timestamp,coords:{latitude:10,longitude:106,accuracy:10}}]}});assert.equal(inserted.length,1);assert.equal(syncs,1);
  assert.equal(lastOptions.fieldPulseOvertimeDeadline,undefined,'regular shift never extends the native deadline');
  assert.equal(lastOptions.fieldPulseShiftDeadline,Date.parse('2026-10-26T17:30:00+07:00'),'B251: every start sends the assigned shift window end to native');
+ // B251 L5: a second request with no distance filter wakes the task every 2.5 min while the phone is still, under the same deadline.
+ assert.equal(stillOptions.distanceInterval,0);assert.equal(stillOptions.timeInterval,150000);assert.equal(stillOptions.accuracy,4);
+ assert.equal(stillOptions.fieldPulseShiftDeadline,lastOptions.fieldPulseShiftDeadline,'same privacy deadline as the main request');assert.equal(stillOptions.foregroundService,undefined,'no second notification');
  // Tăng ca đã đăng ký (§5.3): sau 17:30 vẫn khởi động, gửi hạn chót native 22:00 và nhận điểm tới 22:00.
  status='OVERTIME';policy='AFTER_WORK';overtime=Date.parse('2026-10-26T17:05:00+07:00');
  assert.equal(await start(),true);assert.equal(lastOptions.fieldPulseOvertimeDeadline,Date.parse('2026-10-26T22:00:00+07:00'));assert.equal(lastOptions.fieldPulseShiftDeadline,Date.parse('2026-10-26T22:00:00+07:00'));
  const evening=Date.parse('2026-10-26T19:40:00+07:00');const stopsBefore=stops;
  await task({data:{locations:[{timestamp:evening,coords:{latitude:10,longitude:106,accuracy:10}}]}});assert.equal(inserted.length,2,'overtime point kept');assert.equal(stops,stopsBefore,'overtime GPS is not stopped at 17:30');
- await task({data:{locations:[{timestamp:Date.parse('2026-10-26T22:00:00+07:00'),coords:{latitude:10,longitude:106,accuracy:10}}]}});assert.equal(inserted.length,2,'22:00 point dropped');assert.equal(stops,stopsBefore+1,'GPS stops at the overtime cutoff');
+ await task({data:{locations:[{timestamp:Date.parse('2026-10-26T22:00:00+07:00'),coords:{latitude:10,longitude:106,accuracy:10}}]}});assert.equal(inserted.length,2,'22:00 point dropped');assert.equal(stops,stopsBefore+1,'GPS stops at the overtime cutoff');assert.ok(stillStops>=1,'the still-phone request stops with it');
  overtime=null;running=true;assert.equal(await start(),false,'after 17:30 without overtime registration GPS cannot start');
  // B251 L1: during an open shift every open or return brings GPS back; what blocks it goes to the Hôm nay card.
  const ensure=output.exports.ensureShiftGps,problem=output.exports.getShiftGpsProblem;

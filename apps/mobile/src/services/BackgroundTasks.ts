@@ -43,12 +43,17 @@ const isExpoGo = Constants.executionEnvironment === ExecutionEnvironment.StoreCl
 export const LOCATION_TRACKING_TASK = 'background-location-task';
 export const LOCATION_TRACKING_INTERVAL_MS = 3000;  // 3 seconds (Maps uses ~1s foreground, ~5s background)
 export const LOCATION_TRACKING_DISTANCE_M = 2;      // 2 meters minimum movement
+// B251 L5: the 2 m filter sends nothing while the phone is still, so the admin saw "Mất tín hiệu". A second request with no
+// distance filter gets one fix every 2.5 min (expo sets the fastest interval to the interval, so never more often): a
+// standing person keeps sending a real point, read as standing, not lost. Same handler, same privacy deadline.
+export const GPS_STILL_TASK = 'fieldpulse-gps-still';
+export const GPS_STILL_INTERVAL_MS = 150000;
 
 let dbInitialized = false;
 
 // Task definition MUST be at module scope (top-level), not inside any component.
 try {
-  TaskManager.defineTask(LOCATION_TRACKING_TASK, async ({ data, error }: any) => {
+  const onLocations = async ({ data, error }: any) => {
   if (error) {
     console.error('[BACKGROUND GPS] Task error:', error.message);
     return;
@@ -62,6 +67,7 @@ try {
     await recordDiagnosticTaskRun({ received: points.length, valid: 0, inserted: 0, dropped: points.map(() => ({ reason, timestamp: new Date().toISOString() })) }).catch(() => {});
     await enforceLocalPrivacy();
     await Location.stopLocationUpdatesAsync(LOCATION_TRACKING_TASK).catch(() => {});
+    await Location.stopLocationUpdatesAsync(GPS_STILL_TASK).catch(() => {});
     return;
   }
 
@@ -122,6 +128,7 @@ try {
   if (latestPolicy === 'AFTER_WORK' && !trackingWindowOpen(latestLoc.timestamp, overtimeStart)) {
     console.log('[BACKGROUND GPS] Outside working hours / past cutoff, forcibly stopping GPS tracking.');
     Location.stopLocationUpdatesAsync(LOCATION_TRACKING_TASK).catch(console.error);
+    Location.stopLocationUpdatesAsync(GPS_STILL_TASK).catch(() => {});
   }
 
   // Check policy for each location and log dropped points
@@ -260,7 +267,9 @@ try {
   } else {
     logBgDiag(`[BG_RUN] received=${received}, appState=${currentAppState}, syncCalled=false (no userId)`);
   }
-});
+  };
+  TaskManager.defineTask(LOCATION_TRACKING_TASK, onLocations);
+  TaskManager.defineTask(GPS_STILL_TASK, onLocations);
 } catch (defineError) {
   console.warn('[BACKGROUND GPS] Failed to define task (expected in Expo Go):', defineError);
 }
@@ -326,6 +335,15 @@ export const startBackgroundTracking = async (): Promise<boolean> => {
       fieldPulseShiftDeadline: trackingWindowEnd(Date.now(), overtimeStart),
       ...(overtimeStart != null ? { fieldPulseOvertimeDeadline: privacyDay(overtimeStart) + SHIFT_TIMES.overtimeEnd } : {}),
     } as Location.LocationTaskOptions);
+    // B251 L5: one fix every 2.5 min while still (see GPS_STILL_TASK); no notification of its own, the one above covers the app.
+    await Location.startLocationUpdatesAsync(GPS_STILL_TASK, {
+      accuracy: Location.Accuracy.High,
+      timeInterval: GPS_STILL_INTERVAL_MS,
+      distanceInterval: 0,
+      pausesUpdatesAutomatically: false,
+      fieldPulseShiftDeadline: trackingWindowEnd(Date.now(), overtimeStart),
+      ...(overtimeStart != null ? { fieldPulseOvertimeDeadline: privacyDay(overtimeStart) + SHIFT_TIMES.overtimeEnd } : {}),
+    } as Location.LocationTaskOptions).catch(err => console.warn('[BackgroundTask] Still-phone GPS not started:', err?.message || err));
 
     console.log('[BackgroundTask] Background tracking started.');
     return true;
@@ -355,6 +373,8 @@ export const stopBackgroundTracking = async (): Promise<void> => {
       return;
     }
 
+    // B251 L5: the still-phone request never stays on alone.
+    if (await Location.hasStartedLocationUpdatesAsync(GPS_STILL_TASK).catch(() => false)) await Location.stopLocationUpdatesAsync(GPS_STILL_TASK).catch(() => {});
     const isRunning = await Location.hasStartedLocationUpdatesAsync(LOCATION_TRACKING_TASK)
       .catch(() => false);
 

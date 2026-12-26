@@ -11,7 +11,7 @@ export type LiveFrame = {
   lat: number; lng: number; heading: number; accuracy: number;
   speedKmh: number;             // rounded; 0 while standing or lost
   standingSince: number | null; // device time the person stopped
-  lost: boolean;                // nothing received for more than a minute
+  lost: boolean;                // nothing received for more than a minute (5 minutes while standing, B251)
   lastT: number;                // device time of the newest accepted point
   shownT: number;               // device time of the point the dot has reached
 };
@@ -19,6 +19,9 @@ export type LiveFrame = {
 const MAX_SPEED = 160 / 3.6;   // m/s: faster than this between two points is a GPS jump
 const POOR_ACCURACY = 50;      // m
 export const LOST_MS = 60000;
+// B251: a still phone sends one point every 2.5 min (app GPS_STILL_TASK), so a standing person is lost only after two of them
+// are missed, as the server's 5 minutes. Silence while moving stays lost after LOST_MS.
+export const STILL_LOST_MS = 300000;
 const STILL_SPEED = 1;         // m/s
 const RESUME_SPEED = 1.5;      // m/s: above STILL_SPEED so the state does not flicker
 const STILL_RADIUS_MIN = 10;   // m: a phone reporting ±3 m still wanders a few metres
@@ -175,9 +178,11 @@ export function createLiveMotion(lostMs = LOST_MS, timeScale = 1) {
     }
     const turn = ((headingTarget - heading + 540) % 360) - 180; // shortest way round
     heading = (heading + turn * Math.min(1, elapsed / 250) + 360) % 360;
-    const lost = wall - lastWall > lostMs / timeScale;
     const still = standingSince !== null && !segment && queue.length === 0;
     if (still) speed = 0;
+    // Standing as liveStateOf reads it (pinned, or no speed): the same rule as the card (liveMetrics.stateNow).
+    const standing = still || Math.round(speed * 3.6) <= 0;
+    const lost = wall - lastWall > (standing ? Math.max(lostMs, STILL_LOST_MS) : lostMs) / timeScale;
     return {
       lat: pos.lat, lng: pos.lng, heading, accuracy,
       speedKmh: still || lost ? 0 : Math.round(speed * 3.6),
