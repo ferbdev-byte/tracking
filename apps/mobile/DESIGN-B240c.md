@@ -64,4 +64,4 @@ Hệ thiết kế mới cho app nhân viên, làm theo lệnh `lenh-b240c-thiet-
 - Chưa thử trên điện thoại thật: lệnh cấm máy ảo, và đây là bản demo web.
 - Gói app đang chứa phông của mọi kiểu (thêm khoảng 380 KB cho C). Chọn xong một kiểu thì bỏ phần phông thừa.
 - Tên việc dài trên thẻ Công việc in bằng Big Shoulders 26 nên có thể xuống ba dòng. Chữ vẫn to, dễ đọc, nhưng thẻ dài hơn.
-- Muốn phát hành kiểu C thì đổi `UI_KIEU` trong `uiKieu.ts`, cập nhật bài kiểm đang ghim kiểu hiện tại, rồi build APK mới vì có phông mới.
+- Muốn phát hành kiểu C thì đổi `UI_KIEU` trong `uiKieu.ts` và cập nhật bài kiểm đang ghim kiểu hiện tại. Phông nạp lúc mở app (`services/AppFonts.ts`, `Font.loadAsync`), không phải mã native, nên có lẽ OTA là đủ, không cần APK mới. Điều này chưa thử trên điện thoại.
