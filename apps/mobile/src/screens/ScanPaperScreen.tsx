@@ -58,7 +58,7 @@ export default function ScanPaperScreen({ navigation }: any) {
   const again = <Button title="Chụp tờ khác" size="lg" icon={<Camera size={22} color={c.onNavy} />} onPress={scan} />;
   return (
     <ScreenReveal><SafeAreaView style={s.container} edges={['left', 'right']}>
-      <ScreenHeader title="Chụp giấy tờ" onBack={() => navigation.goBack()} />
+      <ScreenHeader guide="ScanPaper" title="Chụp giấy tờ" onBack={() => navigation.goBack()} />
       <ScrollView contentContainerStyle={s.content} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
         {step.at === 'scan' || step.at === 'read' ? (
           <View style={s.center} accessibilityLiveRegion="polite">

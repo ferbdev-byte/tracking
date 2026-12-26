@@ -65,6 +65,8 @@ async function profileScenario({ stored, server, serverError, push, developer = 
     '../services/TokenStorage': { getAuthToken: async () => 'token-a' }, '../api/payroll': { getMyPayrollSlips: async () => [{ id: 'p2' }], getMySalarySlips: async () => [{ id: 's1' }] },
     './EditProfileModal': 'EditProfileModal', './ExemptDaysModal': 'ExemptDaysModal', './SupportModal': 'SupportModal', '../theme': { theme: deep() }, '../components/ui': ui,
     '../navigation/roleGroups': realModule('src/navigation/roleGroups.ts'),
+    // đề xuất B240f: off in the real app, so Tôi keeps its groups here
+    '../navigation/uiGon': realModule('src/navigation/uiGon.ts'), '../api/finance': { vnd: v => `${v} ₫` },
     '../navigation/AppNavigator': { tabsForRole: role => ['MANAGER', 'ADMIN', 'SUPER_ADMIN', 'IT'].includes(String(role || '').toUpperCase()) ? [{ key: 'team' }, { key: 'me' }] : String(role || '').toUpperCase() === 'ACCOUNTANT' ? [{ key: 'finance' }, { key: 'me' }] : [{ key: 'pay' }, { key: 'me' }] },
     '../utils/haptics': { hapticFeedback: new Proxy({}, { get: () => () => {} }) },
     // B116 app cho người mới: Cỡ chữ (A+) and Xem lại hướng dẫn

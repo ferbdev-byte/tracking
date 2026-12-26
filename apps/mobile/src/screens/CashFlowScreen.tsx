@@ -53,7 +53,7 @@ export default function CashFlowScreen({ navigation, route }: any) {
   const sum = (dir: 'IN' | 'OUT') => (flow?.lines || []).filter(l => l.direction === dir).reduce((a, l) => a + Number(l.amount || 0), 0);
   return (
     <SafeAreaView style={s.container} edges={['top', 'left', 'right']}>
-      <ScreenHeader title="Dòng tiền" inset={false} />
+      <ScreenHeader guide="CashFlow" title="Dòng tiền" inset={false} />
       <ScrollView contentContainerStyle={[s.content, { paddingBottom: CUSTOM_TAB_BAR_HEIGHT + 40 }]} showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(day); }} tintColor={c.navy} />}>
         <View style={s.days}>

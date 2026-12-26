@@ -30,7 +30,7 @@ export default function ConfirmPapersScreen({ navigation }: any) {
   const sureOnes = (papers || []).filter(sure);
   return (
     <ScreenReveal><SafeAreaView style={s.container} edges={['left', 'right']}>
-      <ScreenHeader title="Xác nhận giấy tờ" subtitle={papers?.length ? `Còn ${papers.length} tờ máy đã đọc` : undefined} onBack={() => navigation.goBack()} />
+      <ScreenHeader guide="ConfirmPapers" title="Xác nhận giấy tờ" subtitle={papers?.length ? `Còn ${papers.length} tờ máy đã đọc` : undefined} onBack={() => navigation.goBack()} />
       <ScrollView contentContainerStyle={s.content} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
         {notice ? <Text style={s.notice} accessibilityRole="alert">{notice}</Text> : null}
         {error ? <Text style={s.error} accessibilityRole="alert">{error}</Text> : null}

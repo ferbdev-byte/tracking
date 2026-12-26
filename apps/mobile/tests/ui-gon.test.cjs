@@ -1,0 +1,63 @@
+// Đề xuất B240f (navigation/uiGon.ts): the app slimmed by role. Pure parts only, no React: the tabs of each role, the
+// cash-flow filters, the paper helpers and the papers kept on the phone without a network.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const ts = require('typescript');
+const Module = require('node:module');
+for (const ext of ['.ts', '.tsx']) require.extensions[ext] = (mod, file) => mod._compile(ts.transpileModule(fs.readFileSync(file, 'utf8'), {
+  compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022 },
+}).outputText, file);
+const original = Module._load;
+const store = {};
+let online = false;
+const sent = [];
+Module._load = function (id, parent, main) {
+  if (id === 'axios') return { __esModule: true, default: { post: async (url, body) => { if (!online) throw new Error('Network Error'); sent.push(body.get ? body.get('id') : url); return { data: {} }; } } };
+  if (id === '@react-native-async-storage/async-storage') return { __esModule: true, default: { getItem: async (k) => store[k] ?? null, setItem: async (k, v) => { store[k] = v; } } };
+  if (id === '../services/TokenStorage') return { getAuthToken: async () => 'token' };
+  return original.call(this, id, parent, main);
+};
+global.FormData = class { constructor() { this.m = []; } append(k, v) { this.m.push([k, v]); } get(k) { return (this.m.find(([x]) => x === k) || [])[1]; } };
+
+const { gonTabs } = require('../src/navigation/roleGroups.ts');
+const { UI_GON } = require('../src/navigation/uiGon.ts');
+const flow = require('../src/api/cashFlow.ts');
+const papers = require('../src/api/papers.ts');
+
+assert.equal(UI_GON, false, 'the real app keeps the full UI until the owner approves');
+for (const r of ['EMPLOYEE', 'USER', 'OFFICE', undefined]) assert.deepEqual(gonTabs(r), ['home', 'tasks', 'me'], `three tabs for ${r}`);
+assert.deepEqual(gonTabs('ACCOUNTANT'), ['home', 'flow', 'write', 'me'], 'four tabs for the accountant');
+for (const r of ['MANAGER', 'ADMIN', 'SUPER_ADMIN', 'IT']) assert.equal(gonTabs(r), null, `${r} keeps its tabs`);
+
+const L = [
+  { id: '1', source: 'BANK', direction: 'IN', amount: 5, canTag: false },
+  { id: '2', source: 'BANK', direction: 'OUT', amount: 3, canTag: true, tag: null },
+  { id: '3', source: 'CASH', direction: 'OUT', amount: 2, canTag: true, tag: 'OTHER' },
+  { id: '4', source: 'BANK', direction: 'OUT', amount: 1, canTag: false, tag: null },
+];
+assert.deepEqual(flow.filterFlow(L, 'in').map((l) => l.id), ['1']);
+assert.deepEqual(flow.filterFlow(L, 'out').map((l) => l.id), ['2', '3', '4']);
+assert.deepEqual(flow.filterFlow(L, 'untagged').map((l) => l.id), ['2'], 'only money out that may be sorted and is not yet');
+assert.equal(flow.filterFlow(L, 'all').length, 4);
+assert.deepEqual(flow.FLOW_TAGS.map((x) => x.tag), ['SALARY', 'OPERATIONS', 'PAYMENT', 'OTHER'], 'the four B242 tags');
+
+const p = { id: 'p1', status: 'READ', kind: 'INVOICE', pages: ['x'], fields: { amount: '1.250.000 đ' }, unsure: [], match: { lineId: 'l', text: '09:12 · 1.250.000 đ' } };
+assert.ok(papers.sure(p));
+assert.ok(!papers.sure({ ...p, unsure: ['amount'] }), 'a yellow field never goes in a batch');
+assert.equal(papers.savedText(p, false), 'Đã lưu hồ sơ · Đã xếp vào: Hóa đơn', 'văn phòng never sees the bank line');
+assert.equal(papers.savedText(p, true), 'Đã lưu hồ sơ · Đã xếp vào: Hóa đơn · Đã ghép với dòng ACB 09:12 · 1.250.000 đ');
+assert.equal(Object.keys(papers.KIND_LABEL).length, 7, 'hóa đơn, phiếu thu, phiếu chi, ủy nhiệm chi, hợp đồng, biên bản, khác');
+
+(async () => {
+  await papers.keepPaper({ id: 'k1', pages: ['file://a.jpg'] });
+  await papers.keepPaper({ id: 'k1', pages: ['file://a.jpg'] });
+  await papers.keepPaper({ id: 'k2', pages: ['file://b.jpg'] });
+  assert.equal(await papers.keptCount(), 2, 'the same paper kept twice is kept once');
+  assert.equal(await papers.sendKeptPapers(), 0, 'still no network: nothing sent');
+  assert.equal(await papers.keptCount(), 2, 'and nothing lost');
+  online = true;
+  assert.equal(await papers.sendKeptPapers(), 2);
+  assert.deepEqual(sent, ['k1', 'k2'], 'each kept paper goes out once, with the id made when it was scanned');
+  assert.equal(await papers.keptCount(), 0);
+  console.log('ui-gon: ok');
+})().catch((e) => { console.error(e); process.exit(1); });

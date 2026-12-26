@@ -68,6 +68,7 @@ export default function TaskDetailScreen({ route, navigation }: any) {
       const updated = await completeTask(task.id, photos, note);
       setTask({ ...task, ...(updated || {}), status: 'COMPLETED', points: task.points });
       setDoneOpen(false); setPhotos([]); setNote('');
+      if (UI_GON) navigation.goBack(); // B240f: done is done; back to where the task was opened from
     } catch (e: any) {
       const st = errorStatus(e);
       setDoneError(e?.response?.data?.error || (st ? `Không báo xong được (máy chủ trả ${st}).` : 'Không có mạng. Báo xong kèm ảnh cần mạng; thử lại khi có sóng.'));

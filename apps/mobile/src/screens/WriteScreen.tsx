@@ -20,7 +20,7 @@ export default function WriteScreen({ navigation }: any) {
   const go = (route: string) => { hapticFeedback.touch(); navigation.navigate(route); };
   return (
     <SafeAreaView style={s.container} edges={['top', 'left', 'right']}>
-      <ScreenHeader title="Ghi" inset={false} />
+      <ScreenHeader guide="Write" title="Ghi" inset={false} />
       <ScrollView contentContainerStyle={[s.content, { paddingBottom: CUSTOM_TAB_BAR_HEIGHT + 40 }]} showsVerticalScrollIndicator={false}>
         <Button title="Chụp giấy tờ" size="lg" variant="accent" icon={<Camera size={26} color={slab.onPlate} />} onPress={() => go('ScanPaper')}
           style={s.big} accessibilityHint="Máy đọc hóa đơn, phiếu, ủy nhiệm chi và điền sẵn" />

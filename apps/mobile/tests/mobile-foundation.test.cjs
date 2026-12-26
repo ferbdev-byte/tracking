@@ -60,6 +60,20 @@ for (const role of ['USER', 'STAFF', 'EMPLOYEE', 'user', undefined, null, '']) {
   assert.deepEqual(tabs.map(t => t.title), ['Hôm nay', 'Ca làm', 'Công việc', 'Lương', 'Tôi']);
   assert.deepEqual(tabs.filter(t => t.payBadge).map(t => t.name), ['PayTab'], 'new-payslip dot on Lương');
 }
+// Đề xuất B240f (navigation/uiGon.ts, off in the real app): the slimmed tabs; every old tab stays registered (hidden), so
+// every navigate() to it still opens, and quản lý / the owner keep theirs.
+for (const [role, names, titles] of [
+  ['USER', ['HomeTab', 'TasksTab', 'ProfileTab'], ['Hôm nay', 'Việc', 'Tôi']],
+  ['OFFICE', ['HomeTab', 'TasksTab', 'ProfileTab'], ['Hôm nay', 'Việc', 'Tôi']],
+  ['ACCOUNTANT', ['HomeTab', 'FlowTab', 'WriteTab', 'ProfileTab'], ['Hôm nay', 'Dòng tiền', 'Ghi', 'Tôi']],
+]) {
+  const gon = nav.gonTabsForRole(role);
+  assert.deepEqual(gon.filter(t => !t.hidden).map(t => t.name), names, `slimmed tabs for ${role}`);
+  assert.deepEqual(gon.filter(t => !t.hidden).map(t => t.title), titles);
+  for (const t of nav.tabsForRole(role)) assert.ok(gon.some(g => g.name === t.name), `${role}: ${t.name} still registered`);
+  assert.deepEqual(gon.filter(t => t.payBadge).map(t => t.name), ['ProfileTab'], 'the new-payslip dot moves to Tôi');
+}
+for (const role of ['MANAGER', 'ADMIN', 'SUPER_ADMIN', 'IT']) assert.deepEqual(nav.gonTabsForRole(role), nav.tabsForRole(role), `${role} keeps its tabs`);
 // B116: Hôm nay first for everyone; the owner (SUPER_ADMIN) is quản lý and kế toán, so it has the accountant's tabs above
 for (const role of ['MANAGER', 'ADMIN', 'IT', 'manager']) {
   const tabs = nav.tabsForRole(role);

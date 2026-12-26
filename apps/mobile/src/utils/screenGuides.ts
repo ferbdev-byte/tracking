@@ -157,6 +157,25 @@ export const SCREEN_GUIDES = {
     'Chạm một bước bên dưới để tua video tới đó.',
     'Xem tiếp video khác ở cuối màn.',
   ] },
+  CashFlow: { title: 'Dòng tiền', purpose: 'xem tiền vào ra trong ngày và phân loại từng dòng', steps: [
+    'Bấm “Chưa phân loại” để xem các dòng chưa gắn loại.',
+    'Chạm một dòng rồi chọn loại khoản.',
+    'Bấm “Thu” hoặc “Chi” để chỉ xem tiền vào hoặc tiền ra.',
+  ] },
+  Write: { title: 'Ghi', purpose: 'ghi một khoản tiền hoặc chụp giấy tờ cho máy đọc', steps: [
+    'Có giấy tờ thì bấm “Chụp giấy tờ”. Máy đọc và điền sẵn.',
+    'Khoản không có giấy thì bấm “Ghi nhanh 1 dòng”.',
+  ] },
+  ScanPaper: { title: 'Chụp giấy tờ', purpose: 'chụp giấy tờ để máy đọc và xếp vào hồ sơ', steps: [
+    'Chụp rõ cả tờ giấy.',
+    'Xem các ô máy đã điền. Ô vàng là máy chưa chắc, chạm để sửa.',
+    'Đúng thì bấm “Đúng, lưu”. Mất mạng thì máy giữ giấy và tự gửi sau.',
+  ] },
+  ConfirmPapers: { title: 'Xác nhận giấy tờ', purpose: 'xem lại giấy tờ máy đã đọc rồi lưu', steps: [
+    'Xem ảnh và các ô bên cạnh. Ô vàng là máy chưa chắc.',
+    'Đúng thì bấm “Đúng, lưu”. Sai ô nào thì chạm ô đó để sửa.',
+    'Nhiều tờ máy đọc chắc chắn thì bấm “Lưu luôn” một lần.',
+  ] },
 } satisfies Record<string, ScreenGuide>;
 export type GuideKey = keyof typeof SCREEN_GUIDES;
 
