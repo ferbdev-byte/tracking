@@ -11,6 +11,7 @@ import { getDepartments, getDepartment, createDepartment, updateDepartment, dele
 import { getTeams, getTeam, createTeam, updateTeam, deleteTeam } from '../controllers/teams';
 import { getManagerAssignments, createManagerAssignment, deleteManagerAssignment } from '../controllers/managers';
 import { getGeofences, createGeofence, updateGeofence, deleteGeofence } from '../controllers/geofences';
+import { listCompanyWifi, saveCompanyWifi, removeCompanyWifi } from '../controllers/companyWifi';
 
 import multer from 'multer';
 import path from 'path';
@@ -63,6 +64,11 @@ router.get('/dashboard', requirePermission('reports.view'), getDashboard);
 router.get('/employees', requirePermission('users.view'), getEmployees);
 router.get('/employees/:id/history', requirePermission('tracking.history'), getEmployeeHistory);
 router.get('/timesheet-range', requirePermission('reports.view'), getTimesheetRange);
+
+// B254: company Wi-Fi. The phone saves it from Tôi > Cài đặt & tài khoản, so it sits above the web-only line; the service allows SUPER_ADMIN, IT and ADMIN only.
+router.get('/company-wifi', listCompanyWifi);
+router.post('/company-wifi', saveCompanyWifi);
+router.delete('/company-wifi/:id', removeCompanyWifi);
 
 // Every route below is used by the web admin only: the server, not only the browser, keeps other roles out (B116).
 // A new route the app needs goes above this line.

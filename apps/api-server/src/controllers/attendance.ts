@@ -8,6 +8,7 @@ import { isLateStart, canStartAttendance } from '../utils/trackingPolicy';
 import { pauseForLunch, privacyDay, LUNCH_PRIVACY_REASON, canTrackShiftAt, planOf, hoursPolicy, ShiftWindow, PLAN_START_EARLY_MIN, PLAN_START_LATE_MIN } from '../utils/shiftPrivacy';
 import { closeExpiredShift, closeShiftInTransaction, isWithinOvertimeWindow } from '../utils/shiftExpiry';
 import { recordStartSite } from '../services/siteCheck';
+import { matchWifi, recordWifiStart, WIFI_SOURCE } from '../services/companyWifi';
 import { resolveForUsers, toClock } from '../services/shiftPlans';
 import { DEFAULT_SHIFT } from '../utils/workMetrics';
 
@@ -90,7 +91,7 @@ export const startShift = async (req: AuthorizedRequest, res: Response) => {
       });
     }
 
-    const { eventId, userId, latitude, longitude, accuracy, deviceTime } = validationResult.data;
+    const { eventId, userId, latitude, longitude, accuracy, deviceTime, wifi: wifiInput } = validationResult.data;
 
 
     if (userId !== authUser.id) {
@@ -194,13 +195,20 @@ export const startShift = async (req: AuthorizedRequest, res: Response) => {
     );
 
     // B116 GĐ2: inside/outside the person's work site. Runs after the shift exists and never blocks it; a failure only skips the flag.
-    const site = await recordStartSite(prisma, {
+    // B254: a start on the company Wi-Fi counts as inside the site and is logged for the admin. Never blocks the shift.
+    const wifi = await matchWifi(prisma, { organizationId: authUser.organizationId, role: authUser.role, bssid: wifiInput?.bssid })
+      .catch((error: any) => { console.error('[company-wifi] skipped:', error?.message || error); return null; });
+    if (wifi) await recordWifiStart(prisma, { organizationId: authUser.organizationId, userId, attendanceId: attendance.id, wifi })
+      .catch((error: any) => console.error('[company-wifi] log skipped:', error?.message || error));
+    const siteRow = await recordStartSite(prisma, {
       organizationId: authUser.organizationId,
       userId,
       attendanceId: attendance.id,
       latitude: attendance.startLatitude,
       longitude: attendance.startLongitude,
+      viaWifi: !!wifi,
     }).catch((error: any) => { console.error('[site-check] skipped:', error?.message || error); return null; });
+    const site = wifi ? { ...(siteRow ?? {}), source: WIFI_SOURCE, wifiName: wifi.name } : siteRow;
 
     const isLate = attendance.user?.attendanceMode === 'EXEMPT' ? false : isLateStart(attendance.startTime, undefined, plan);
     res.status(201).json({ success: true, data: { ...attendance, isLate, ...(site ? { site } : {}) } });
