@@ -10,6 +10,7 @@ import { hoursPolicy } from '../utils/shiftPrivacy';
 import { canTrackLiveAt } from '../utils/liveTrackingPrivacy';
 import { closeExpiredShift } from '../utils/shiftExpiry';
 import { readGpsPrivacyEvents, isPausedAt, withGpsWrite } from '../services/DeveloperGpsPrivacy';
+import { parseUploadNetwork, saveUploadNetwork } from '../utils/uploadNetwork';
 
 export const processLocationBatch = async (req: AuthorizedRequest, res: Response) => {
   const authUser = req.authUser;
@@ -238,6 +239,10 @@ export const processLocationBatch = async (req: AuthorizedRequest, res: Response
       acceptedEventIds: [...data.map((d) => d.eventId).filter(Boolean), ...intentionallySkippedEventIds],
       rejectedEventIds,
     });
+
+    // B250: remember which network this batch came on. After the answer, never throws, never fails the batch.
+    const uploadNetwork = parseUploadNetwork(req.body?.network);
+    if (uploadNetwork) void saveUploadNetwork(authUser.organizationId, authUser.id, uploadNetwork, data.map(d => d.deviceTime));
   } catch (error) {
     console.error('Error processing location batch:', error);
     res.status(500).json({ error: 'Failed to process locations' });
