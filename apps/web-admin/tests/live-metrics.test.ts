@@ -123,8 +123,13 @@ console.log('PASS 1: ten people, distance within 4 % of the road ridden, stops a
   assert.strictEqual(stateNow(day, wall + 8000 + 2 * SKEW), 'lost', 'and would read lost at once with the clocks off the other way: hence gpsNow');
   assert.strictEqual(word(wall + 59000), 'standing');
   assert.strictEqual(stateNow(day, gpsNow(arrival, wall + 59000)), 'standing');
-  assert.strictEqual(word(wall + 61000), 'lost');
-  assert.strictEqual(stateNow(day, gpsNow(arrival, wall + 61000)), 'lost', 'card and dot turn to lost signal together, 60 s after the last arrival');
+  // B251: a still phone sends a point every 2.5 min, so a standing person is not lost after a minute of silence, only after 5.
+  assert.strictEqual(word(wall + 61000), 'standing');
+  assert.strictEqual(stateNow(day, gpsNow(arrival, wall + 61000)), 'standing', 'standing: a minute of silence is the still phone between two points');
+  assert.strictEqual(word(wall + 299000), 'standing');
+  assert.strictEqual(stateNow(day, gpsNow(arrival, wall + 299000)), 'standing');
+  assert.strictEqual(word(wall + 301000), 'lost');
+  assert.strictEqual(stateNow(day, gpsNow(arrival, wall + 301000)), 'lost', 'card and dot turn to lost signal together, 5 min after the last arrival while standing');
 
   // While moving: the same, checked at the 15th trip point.
   const moving = dayMetrics(points.slice(0, 12 + 15));
@@ -134,6 +139,11 @@ console.log('PASS 1: ten people, distance within 4 % of the road ridden, stops a
   for (let at = end; at < end + 2000; at += 16) dot2.frame(at);
   assert.strictEqual(liveStateOf(dot2.frame(end + 2000)!), 'moving');
   assert.strictEqual(stateNow(moving, gpsNow({ t: end, wall: end }, end + 2000)), 'moving', 'card = dot while the person moves');
+  // A moving phone sends a point every few seconds, so its silence is lost signal after a minute, as before B251.
+  assert.strictEqual(liveStateOf(dot2.frame(end + 59000)!), 'moving');
+  assert.strictEqual(stateNow(moving, gpsNow({ t: end, wall: end }, end + 59000)), 'moving');
+  assert.strictEqual(liveStateOf(dot2.frame(end + 61000)!), 'lost');
+  assert.strictEqual(stateNow(moving, gpsNow({ t: end, wall: end }, end + 61000)), 'lost', 'card and dot turn to lost signal together, 60 s after the last arrival while moving');
 
   // The rule itself: one wild point is dropped; two accurate ones in a row that agree move the anchor, at the cost of one point.
   const accept = createLiveFilter();
@@ -163,7 +173,8 @@ console.log('PASS 1: ten people, distance within 4 % of the road ridden, stops a
   const live = all.slice(10);                        // the page opened half-way through the trip
   const dot = createLiveMotion();
   let arrival: { t: number; wall: number } | null = null, next = 0;
-  const checks = [55000, 75000, 100000, 125000, 175000], seen: string[] = [];
+  // B251: a still phone sends a point every 2.5 min, so the standing dot says lost only 5 min after the last answer (+110 s).
+  const checks = [55000, 75000, 100000, 125000, 175000, 405000, 415000], seen: string[] = [];
   for (let wall = live[0].t + 300; checks.length; wall += 16) {
     for (; next < live.length && live[next].t + 300 <= wall; next++) { dot.push(live[next], live[next].t + 300); arrival = { t: live[next].t, wall: live[next].t + 300 }; }
     const frame = dot.frame(wall)!;
@@ -172,7 +183,8 @@ console.log('PASS 1: ten people, distance within 4 % of the road ridden, stops a
     const day = dayMetrics(all.filter(point => point.t + 300 <= wall)); // the card: recorded points and live ones
     const alone = stateNow(day, gpsNow(arrival, wall));                  // what the card would say without the dot
     seen.push(`+${after / 1000}s dot ${dotState}, card alone ${alone}`);
-    assert.strictEqual(dotState, after < 175000 ? 'standing' : 'lost', `+${after / 1000} s: the phone ${after < 175000 ? 'still answers, so the dot is not lost' : 'has been silent for 65 s'}`);
+    const silent = (after - 110000) / 1000;
+    assert.strictEqual(dotState, silent > 300 ? 'lost' : 'standing', `+${after / 1000} s: the phone ${silent < 0 ? 'still answers, so the dot is not lost' : `has been silent for ${silent} s`}`);
     assert.strictEqual(shownState({ day, now: gpsNow(arrival, wall), state: dotState }, wall), dotState, `+${after / 1000} s: the card says what the dot says`);
   }
   console.log(`PASS 5: trip ends, vague indoor answers every 30 s, then silence: ${seen.join('; ')}; with the dot's state the card always agrees`);
@@ -191,7 +203,9 @@ console.log('PASS 1: ten people, distance within 4 % of the road ridden, stops a
   for (const track of [fast, slow]) track.points.unshift(point(track.lastT - 300000), point(track.lastT - 150000)); // recorded points, loaded later
   assert.strictEqual(shownState({ day: dayMetrics(fast.points), now: gpsNow(fast.arrival, NOW + 20000) }, NOW + 20000), 'standing', 'a phone clock 3 h ahead is not lost signal');
   assert.strictEqual(gpsNow(fast.arrival, NOW + 20000) - fast.lastT, 20000, 'and its point is 20 s old');
-  assert.strictEqual(shownState({ day: dayMetrics(fast.points), now: gpsNow(fast.arrival, NOW + 61000) }, NOW + 61000), 'lost', 'silent for 61 s: lost');
+  // B251: these phones stand still, and a still phone sends a point every 2.5 min: a minute of silence is not lost signal, 5 minutes is.
+  assert.strictEqual(shownState({ day: dayMetrics(fast.points), now: gpsNow(fast.arrival, NOW + 61000) }, NOW + 61000), 'standing', 'standing, silent for 61 s: still standing');
+  assert.strictEqual(shownState({ day: dayMetrics(fast.points), now: gpsNow(fast.arrival, NOW + 301000) }, NOW + 301000), 'lost', 'standing, silent for 301 s: lost');
   // The same point again (the server sends it as a single and in a batch), then an older catch-up point.
   const before = { ...fast.arrival! };
   assert.strictEqual(addLivePoint(fast, point(fast.lastT), NOW + 5000), false, 'the same point twice counts once');

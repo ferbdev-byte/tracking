@@ -22,6 +22,7 @@ import { getUnsyncedAttendances } from "../services/AttendanceQueue";
 import { getAuthToken } from "../services/TokenStorage";
 import { fetchTasks } from "../services/TaskQueue";
 import { overtimeStartOf, parseShiftPlan, privacyDay, SHIFT_HOURS, SHIFT_PLAN_KEY, SHIFT_TIMES } from "../services/ShiftPrivacy";
+import { fixShiftGps, getShiftGpsProblem, type ShiftGpsProblem } from "../services/BackgroundTasks";
 import { canStartAttendance } from "../utils/trackingPolicy";
 import {
   getMyPayrollSlips,
@@ -93,6 +94,9 @@ export default function HomeScreen({ navigation }: any) {
   const [queueCount, setQueueCount] = useState<number>(0);
   const [hasLocationPerm, setHasLocationPerm] = useState(true);
   const [locationOn, setLocationOn] = useState(true);
+  // B251 L1: ShiftPrivacyBridge reports what keeps background GPS off during the shift; Hôm nay shows one red card for it.
+  const [gpsProblem, setGpsProblem] = useState<ShiftGpsProblem>(getShiftGpsProblem());
+  useEffect(() => { const sub = DeviceEventEmitter.addListener('shift_gps_problem', setGpsProblem); return () => sub.remove(); }, []);
   const [clockSkew, setClockSkew] = useState<number | null>(null);
   const [elapsedTime, setElapsedTime] = useState("00h 00m");
   const [now, setNow] = useState(Date.now());
@@ -471,10 +475,11 @@ export default function HomeScreen({ navigation }: any) {
       <Animated.View style={{ opacity: fadeAnim, transform: [{ translateY: slideAnim }] }}>
         {gon ? <HomeGon role={profile?.role} name={profile?.fullName || profile?.username || 'Bạn'} status={shiftStatus} elapsed={elapsedTime}
           hours={gonHours} stub={showStub} online={isOnline} pending={queueCount} gpsOff={!hasLocationPerm || !locationOn}
+          gpsProblem={gpsProblem} onFixGps={() => { void fixShiftGps(); }}
           tasks={openTasks} todos={todos} money={gonMoney} needs={gonNeeds} onNavigate={(r, params) => { hapticFeedback.touch(); navigation.navigate(r, params); }}
           report={shiftStatus === 'ENDED' && doneToday ? { text: composeDayReport(timeline || [], doneToday), state: reportSend } : null} onSendReport={text => void sendReport(text)} />
         : <HomeDashboard ownerId={profile?.id} name={profile?.fullName || profile?.username || 'Bạn'} avatarUrl={profile?.avatarUrl}
-          status={shiftStatus} elapsed={elapsedTime} online={isOnline} pending={queueCount} locationPermission={hasLocationPerm} locationServices={locationOn} clockSkewMs={clockSkew} loading={isLoading && !profile}
+          status={shiftStatus} elapsed={elapsedTime} online={isOnline} pending={queueCount} locationPermission={hasLocationPerm} locationServices={locationOn} clockSkewMs={clockSkew} gpsProblem={gpsProblem} onFixGps={() => { void fixShiftGps(); }} loading={isLoading && !profile}
           canStart={canStartAttendance(now, profile?.role || '')} exempt={profile?.attendanceMode === 'EXEMPT'}
           salaryUnread={hasUnreadSalary} payrollUnread={hasUnreadPayroll} showStaff={DIRECTORY_ROLES.includes(String(profile?.role || '').toUpperCase())}
           notices={notices} noticeError={noticeError} onRetryNotices={checkPayrollAlerts}

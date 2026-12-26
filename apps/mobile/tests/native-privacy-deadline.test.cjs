@@ -11,15 +11,20 @@ assert.match(patched, /offset >= 46800000L && offset < 63000000L -> if \(overtim
 assert.match(patched, /offset >= 63000000L && offset < 79200000L && overtimeOk -> overtime/, 'after 17:30 only a registered overtime keeps GPS');
 assert.match(patched, /overtime > now && overtime > day \+ 63000000L && overtime <= day \+ 79200000L/, 'overtime deadline is today and never past 22:00');
 assert.match(patched, /else -> now \+ 1L/);
+// B251: the assigned shift's window end from JS wins (a shift with no lunch break runs through 11:30–13:00), only when later than now and not past 22:00 today.
+assert.match(patched, /@Volatile var fieldPulseShiftDeadline: Long = 0L/);
+assert.match(patched, /val shift = fieldPulseShiftDeadline\n\s+if \(shift > now && shift <= day \+ 79200000L\) return shift\n\s+val overtime = fieldPulseOvertimeDeadline/, 'shift deadline checked before the fixed day');
 assert.equal(patchLocationHelpers(patched), patched, 'repeated prebuild is idempotent');
 assert.throws(() => patchLocationHelpers('changed upstream implementation'), /source changed/);
 assert.throws(() => patchLocationHelpers('companion object { fieldPulsePrivacyDurationMillis }'), /older privacy plugin/, 'a 17:30-only patch from the previous plugin is not silently kept');
+assert.throws(() => patchLocationHelpers('companion object { fieldPulseOvertimeDeadline fieldPulsePrivacyDurationMillis }'), /older privacy plugin/, 'a fixed-day patch (before B251) is not silently kept');
 const args = patchLocationArguments(fs.readFileSync(path.join(base, 'records/LocationArguments.kt'), 'utf8'));
-assert.match(args, /@Field var fieldPulseOvertimeDeadline: Double\? = null\n\) : LocationOptions\(\)/);
+assert.match(args, /@Field var fieldPulseOvertimeDeadline: Double\? = null,\n  @Field var fieldPulseShiftDeadline: Double\? = null\n\) : LocationOptions\(\)/);
 assert.equal(patchLocationArguments(args), args);
 assert.throws(() => patchLocationArguments('changed'), /task options changed/);
+assert.throws(() => patchLocationArguments('@Field var fieldPulseOvertimeDeadline: Double? = null'), /older privacy plugin/);
 const moduleCode = patchLocationModule(fs.readFileSync(path.join(base, 'LocationModule.kt'), 'utf8'));
-assert.match(moduleCode, /LocationHelpers\.fieldPulseOvertimeDeadline = options\.fieldPulseOvertimeDeadline\?\.toLong\(\) \?: 0L\n\s+val privacyOptions/, 'every registration resets the overtime deadline before computing expiry');
+assert.match(moduleCode, /LocationHelpers\.fieldPulseOvertimeDeadline = options\.fieldPulseOvertimeDeadline\?\.toLong\(\) \?: 0L\n\s+LocationHelpers\.fieldPulseShiftDeadline = options\.fieldPulseShiftDeadline\?\.toLong\(\) \?: 0L\n\s+val privacyOptions/, 'every registration resets both deadlines before computing expiry');
 assert.equal(patchLocationModule(moduleCode), moduleCode);
 const consumer = patchLocationConsumer(fs.readFileSync(path.join(base, 'taskConsumers/LocationTaskConsumer.kt'), 'utf8'));
 assert.match(consumer, /fieldPulsePrivacyDeadline/);
@@ -27,4 +32,5 @@ assert.equal(patchLocationConsumer(consumer), consumer);
 // JS side sends the deadline only for an overtime shift.
 const tasks = fs.readFileSync(path.join(__dirname, '../src/services/BackgroundTasks.ts'), 'utf8');
 assert.match(tasks, /overtimeStart != null \? \{ fieldPulseOvertimeDeadline: privacyDay\(overtimeStart\) \+ SHIFT_TIMES\.overtimeEnd \} : \{\}/);
+assert.match(tasks, /fieldPulseShiftDeadline: trackingWindowEnd\(Date\.now\(\), overtimeStart\),/, 'every start sends the assigned shift window end');
 console.log('PASS: native request expiry for morning/afternoon/overtime (≤22:00), one-shot cap, idempotency and upstream-change guard');

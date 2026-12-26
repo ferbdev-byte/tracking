@@ -32,6 +32,8 @@ export interface HomeDashboardProps {
   online: boolean; pending: number; locationPermission: boolean; loading: boolean;
   /** B192d: the phone's location switch (undefined = not read yet, treated as on); clock gap with the server (ClockSkew). */
   locationServices?: boolean; clockSkewMs?: number | null;
+  /** B251 L1: what keeps background GPS off during an open shift (BackgroundTasks.ensureShiftGps); one red card, one fix button. */
+  gpsProblem?: 'permission' | 'services' | 'stopped' | null; onFixGps?: () => void;
   /** Khung vào ca đang mở (07:30–08:15) hoặc vai trò IT. */
   canStart: boolean;
   /** B179: người miễn chấm công (attendanceMode EXEMPT): không nhắc vào ca. */
@@ -175,6 +177,7 @@ export default function HomeDashboard(p: HomeDashboardProps) {
   const [rulesOpen, setRulesOpen] = useState(false);
   const now = p.now ?? Date.now();
   const { active, label, hint, live, since, action } = shiftFacts(p);
+  const gpsCard = gpsCardOf(p.status, p.gpsProblem);
   const first = p.name.trim().split(' ').at(-1) || p.name;
   const today = new Date(now).toLocaleDateString('vi-VN', { weekday: 'long', day: '2-digit', month: '2-digit' });
   const greeting = p.status === 'ACTIVE' ? ['Đang trong ca,', `làm tốt lắm ${first}!`] : p.status === 'OVERTIME' ? ['Đang tăng ca,', `cố lên ${first}!`]
@@ -325,8 +328,9 @@ export default function HomeDashboard(p: HomeDashboardProps) {
           <Clock size={16} color={nudge.tone === 'warn' ? c.warningText : fresh.teal} />
           <Text style={[s.nudgeText, nudge.tone === 'warn' && { color: c.warningText }]}>{nudge.text}</Text>
         </View>}
-        {!p.locationPermission && <View style={[s.nudge, s.nudgeWarn]}><MapPinOff size={16} color={c.warningText} /><Text style={[s.nudgeText, { color: c.warningText }]}>Chưa có quyền vị trí nên GPS không ghi được. Vào Cài đặt, cho phép app dùng Vị trí.</Text></View>}
-        {p.locationPermission && p.locationServices === false && <View style={[s.nudge, s.nudgeWarn]}><MapPinOff size={16} color={c.warningText} /><Text style={[s.nudgeText, { color: c.warningText }]}>Vị trí trên máy đang tắt nên GPS không ghi được. Kéo thanh trên cùng xuống, bật Vị trí.</Text></View>}
+        {gpsCard && <GpsProblemCard card={gpsCard} onFix={p.onFixGps} />}
+        {!gpsCard && !p.locationPermission && <View style={[s.nudge, s.nudgeWarn]}><MapPinOff size={16} color={c.warningText} /><Text style={[s.nudgeText, { color: c.warningText }]}>Chưa có quyền vị trí nên GPS không ghi được. Vào Cài đặt, cho phép app dùng Vị trí.</Text></View>}
+        {!gpsCard && p.locationPermission && p.locationServices === false && <View style={[s.nudge, s.nudgeWarn]}><MapPinOff size={16} color={c.warningText} /><Text style={[s.nudgeText, { color: c.warningText }]}>Vị trí trên máy đang tắt nên GPS không ghi được. Kéo thanh trên cùng xuống, bật Vị trí.</Text></View>}
         {p.clockSkewMs != null && <View style={[s.nudge, s.nudgeWarn]}><Clock size={16} color={c.warningText} /><Text style={[s.nudgeText, { color: c.warningText }]}>{clockSkewMessage(p.clockSkewMs)}</Text></View>}
       </View>
 
@@ -433,6 +437,10 @@ const s = StyleSheet.create({
   warn: { ...t.dense, color: c.warningText, backgroundColor: c.warningTint, padding: sp.s3, borderRadius: 12 },
   nudge: { flexDirection: 'row', alignItems: 'center', gap: sp.s2, paddingHorizontal: sp.s3, paddingVertical: 10, borderRadius: 12, backgroundColor: fresh.tealSoft },
   nudgeWarn: { backgroundColor: c.warningTint },
+  gpsCard: { gap: sp.s2, padding: sp.s4, borderRadius: 12, backgroundColor: c.dangerTint, borderWidth: 1, borderColor: c.dangerText },
+  gpsCardHead: { flexDirection: 'row', alignItems: 'center', gap: sp.s2 },
+  gpsCardTitle: { ...t.dense, fontWeight: '700', color: c.dangerText, flex: 1 },
+  gpsCardText: { ...t.dense, color: c.dangerText },
   nudgeText: { flex: 1, ...t.dense, fontWeight: '600', color: fresh.onTint },
   rulesToggle: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', minHeight: 44 },
   link: { ...t.captionBold, color: fresh.glow },
@@ -476,3 +484,18 @@ const BLOCK = Object.fromEntries((Object.keys(stateBlocks) as StateBlockKey[]).m
 const GROUND = { bg: c.canvas, on: c.ink, onMuted: c.inkMuted, accent: fresh.teal, track: c.line, soft: c.surfaceSunken, chip: c.surface } as const;
 const GROUND_STYLE = blockStyle(GROUND);
 const SIGN_COLOR: Record<ChipTone, string> = { ok: c.successText, warn: c.warningText, danger: c.dangerText, info: fresh.teal, mute: c.inkMuted };
+const GPS_CARD = {
+  permission: { text: 'App chưa được dùng vị trí nên không ghi được đường đi. Bấm Mở cài đặt, cho app dùng vị trí mọi lúc.', button: 'Mở cài đặt' },
+  services: { text: 'Vị trí trên máy đang tắt nên không ghi được đường đi. Bấm Bật vị trí rồi bật công tắc Vị trí.', button: 'Bật vị trí' },
+  stopped: { text: 'GPS chạy nền đã dừng dù ca còn mở. Bấm Bật lại GPS. Nếu vẫn dừng, tắt tiết kiệm pin cho app.', button: 'Bật lại GPS' },
+};
+/** B251 L1: the red card's words while a shift is open and background GPS is not running (also used by HomeGon). */
+export const gpsCardOf = (status: string, problem?: 'permission' | 'services' | 'stopped' | null) =>
+  (status === 'ACTIVE' || status === 'OVERTIME') && problem ? GPS_CARD[problem] : null;
+export function GpsProblemCard({ card, onFix }: { card: { text: string; button: string }; onFix?: () => void }) {
+  return <View style={s.gpsCard} accessibilityRole="alert">
+    <View style={s.gpsCardHead}><MapPinOff size={18} color={c.dangerText} /><Text style={s.gpsCardTitle}>GPS chưa chạy trong ca</Text></View>
+    <Text style={s.gpsCardText}>{card.text}</Text>
+    <Button title={card.button} onPress={() => onFix?.()} />
+  </View>;
+}

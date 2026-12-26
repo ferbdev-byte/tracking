@@ -90,6 +90,13 @@ export function trackingWindowOpen(at: number, overtimeStart: number | null = nu
   if (off >= T.start && off < T.end && !(off >= T.lunch && off < T.afternoon)) return true;
   return off >= T.end && overtimeStart != null && privacyDay(at) === privacyDay(overtimeStart) && at >= overtimeStart && off < T.overtimeEnd;
 }
+/** Giờ khung ghi đang mở đóng lại (epoch ms), theo ca được gán; 0 khi khung đang đóng. Hạn chót GPS chạy nền ở native (B251). */
+export function trackingWindowEnd(at: number, overtimeStart: number | null = null): number {
+  if (!trackingWindowOpen(at, overtimeStart)) return 0;
+  const day = privacyDay(at);
+  if (at - day < T.lunch) return day + T.lunch;
+  return day + (overtimeStart != null && privacyDay(overtimeStart) === day ? T.overtimeEnd : T.end);
+}
 
 export async function canCollectLocation(at = Date.now(), expectedUserId?: string | null): Promise<boolean> {
   try {

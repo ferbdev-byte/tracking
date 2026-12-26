@@ -15,6 +15,7 @@ import {
   dropEntries,
   gpsLatencyText,
   locationBatchRows,
+  userLagRows,
   snapshotLine,
   type DevOverview as Overview,
   type DevSnapshot as Snapshot,
@@ -133,6 +134,7 @@ export default function DevPage() {
           <section className="sys-card sys-card--pad sys-stack" aria-labelledby="dev-sum-title">
             <h2 id="dev-sum-title" className="sys-card-title">Độ trễ GPS &amp; cron đóng ca</h2>
             <p className="sys-muted" style={{ margin: 0 }}>{gpsLatencyText(overview)} Cron đóng ca: {cronText(overview)}.</p>
+            {userLagRows(overview).map((row) => <p key={row.key} className="sys-muted" style={{ margin: 0 }}>{row.text}</p>)}
           </section>
         )}
 

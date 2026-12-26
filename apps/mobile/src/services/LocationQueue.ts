@@ -15,10 +15,12 @@ export const insertLocation = async (
 ) => {
   if (!await canCollectLocation(Date.parse(deviceTime), userId)) return false;
   const db = await initDatabase();
-  await db.runAsync(
-    'INSERT INTO locations (eventId, userId, latitude, longitude, accuracy, speed, heading, deviceTime, synced) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)',
-    eventId, userId, latitude, longitude, accuracy, speed, heading, deviceTime
+  // B251: the same fix delivered twice (a restarted task, the screen watcher) is queued once: one row per user + time + coordinates.
+  const result = await db.runAsync(
+    'INSERT INTO locations (eventId, userId, latitude, longitude, accuracy, speed, heading, deviceTime, synced) SELECT ?, ?, ?, ?, ?, ?, ?, ?, 0 WHERE NOT EXISTS (SELECT 1 FROM locations WHERE userId IS ? AND deviceTime = ? AND latitude = ? AND longitude = ?)',
+    eventId, userId, latitude, longitude, accuracy, speed, heading, deviceTime, userId, deviceTime, latitude, longitude
   );
+  if (result && result.changes === 0) return false;
 };
 
 export const getUnsyncedLocations = async (userId: string) => {
