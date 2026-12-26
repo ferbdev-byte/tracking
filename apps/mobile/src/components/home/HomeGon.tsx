@@ -89,9 +89,10 @@ export default function HomeGon(p: HomeGonProps) {
               {p.report.state === 'error' ? <Text style={s.problem} accessibilityRole="alert">Chưa gửi được. Kiểm tra mạng rồi bấm lại.</Text> : null}
             </View>
           ) : null}
+          {/* B252a: the old paper inbox (Gửi giấy tờ) until the machine reads papers (/papers, B252b) */}
           {g.includes('office') ? (
-            <Button title="Chụp giấy tờ" variant="accent" size="lg" icon={<Camera size={24} color={slab.onPlate} />} onPress={() => p.onNavigate('ScanPaper')}
-              accessibilityHint="Máy đọc giấy và tự xếp đúng loại" style={s.scan} />
+            <Button title="Chụp giấy tờ" variant="accent" size="lg" icon={<Camera size={24} color={slab.onPlate} />} onPress={() => p.onNavigate('SendDocument')}
+              accessibilityHint="Chụp ảnh giấy tờ, gửi cho kế toán" style={s.scan} />
           ) : null}
           <Text style={s.section}>Việc của tôi</Text>
           {p.tasks === null ? <Text style={s.muted}>Đang tải…</Text>

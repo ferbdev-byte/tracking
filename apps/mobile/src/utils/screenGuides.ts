@@ -163,8 +163,8 @@ export const SCREEN_GUIDES = {
     'Chạm một dòng rồi chọn loại khoản.',
     'Bấm “Thu” hoặc “Chi” để chỉ xem tiền vào hoặc tiền ra.',
   ] },
-  Write: { title: 'Ghi', purpose: 'ghi một khoản tiền hoặc chụp giấy tờ cho máy đọc', steps: [
-    'Có giấy tờ thì bấm “Chụp giấy tờ”. Máy đọc và điền sẵn.',
+  Write: { title: 'Ghi', purpose: 'ghi một khoản tiền hoặc gửi ảnh vào hộp giấy tờ', steps: [
+    'Có giấy tờ thì bấm “Chụp giấy tờ”, chụp rồi gửi vào hộp giấy tờ.',
     'Khoản không có giấy thì bấm “Ghi nhanh 1 dòng”.',
   ] },
   ScanPaper: { title: 'Chụp giấy tờ', purpose: 'chụp giấy tờ để máy đọc và xếp vào hồ sơ', steps: [
@@ -195,7 +195,7 @@ export function guidePages(role?: string | null): GuidePage[] {
     { title: 'Việc của bạn', lines: [
       ...(g.includes('accounting') ? ['Tab Dòng tiền: tiền vào ra, phân loại từng dòng.', 'Tab Ghi: chụp giấy tờ hoặc ghi nhanh 1 dòng.']
         : ['Tab Việc: việc được giao cho bạn.']),
-      ...(g.includes('office') ? ['Giấy tờ: bấm “Chụp giấy tờ” trên Hôm nay. Máy đọc và xếp vào hồ sơ.'] : []),
+      ...(g.includes('office') ? ['Giấy tờ: bấm “Chụp giấy tờ” trên Hôm nay, chụp rồi gửi cho kế toán.'] : []),
       'Tab Tôi: lương, xin nghỉ, ứng lương, thông báo.',
     ] },
     help,
