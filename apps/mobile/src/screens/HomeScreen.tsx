@@ -1,7 +1,7 @@
 import HomeDashboard, { FinanceToday, HomeAction, TeamToday, Todo } from '../components/home/HomeDashboard';
 import { sendKept } from '../accounting/receiptFlow';
 import { DIRECTORY_ROLES, gonTabs, homeCards, teamRoute } from '../navigation/roleGroups';
-import { UI_GON } from '../navigation/uiGon';
+import { gonOn, UI_GON } from '../navigation/uiGon';
 import HomeGon, { GonMoney, GonNeeds } from '../components/home/HomeGon';
 import { getCashFlow } from '../api/cashFlow';
 import { getAdvances } from '../api/salaryAdvance';
@@ -148,7 +148,7 @@ export default function HomeScreen({ navigation }: any) {
   const sawActive = useRef(false);
   useEffect(() => {
     if (shiftStatus === 'ACTIVE') sawActive.current = true;
-    if (!UI_GON || gonTabs(profile?.role)?.includes('flow') || shiftStatus !== 'ENDED' || !sawActive.current || !doneToday
+    if (!gonOn() || gonTabs(profile?.role)?.includes('flow') || shiftStatus !== 'ENDED' || !sawActive.current || !doneToday
       || !timeline?.some(i => i.kind === 'end') || reportSend !== 'idle') return;
     sawActive.current = false;
     void sendReport(composeDayReport(timeline, doneToday));
@@ -331,7 +331,7 @@ export default function HomeScreen({ navigation }: any) {
         fetchTasks(user.id).catch(() => null),
       ]);
       if (!isMounted.current) return;
-      if (UI_GON) {
+      if (gonOn()) {
         setOpenTasks((tasks || []).filter((task: any) => task?.status !== 'COMPLETED')); void sendKeptPapers().catch(() => {});
         const day = new Date(privacyDay() + 25200000).toISOString().slice(0, 10);
         const sent = !reports || reports.some((r: any) => (r.userId ?? r.user?.id) === user.id && String(r.date).startsWith(day));
@@ -381,8 +381,8 @@ export default function HomeScreen({ navigation }: any) {
       if (!isMounted.current) return;
       setFinance({ tasks: openTaskCount(groups), missing: missing.length, adjustments, route: 'FinanceTab' }); // every accounting role has the Kế toán tab (B116)
       setFinanceError(false);
-      if (UI_GON) {
-        // Đề xuất B240f: the accountant's Hôm nay — today's money and the "Cần làm" counts, each a read the server already allows.
+      if (gonOn()) {
+        // B240f: the accountant's Hôm nay — today's money and the "Cần làm" counts, each a read the server already allows.
         const month = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 7);
         const [flow, advances, papers] = await Promise.all([getCashFlow().catch(() => null), getAdvances(month).catch(() => []), listPapers().catch(() => [])]);
         if (!isMounted.current) return;

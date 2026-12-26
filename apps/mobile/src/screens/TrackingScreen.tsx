@@ -98,7 +98,7 @@ import LogoMotion from "../components/brand/LogoMotion";
 import { canCollectLocation, confirmAfternoonResume, overtimeRegistrationOpen, overtimeStartOf, readOvertimeStart, saveShiftPlan, SHIFT_HOURS, trackingWindowOpen } from '../services/ShiftPrivacy';
 import { gpsLocallyPaused } from '../services/DeveloperGpsPrivacyState';
 import { CUSTOM_TAB_BAR_HEIGHT } from "../navigation/AppNavigator";
-import { UI_GON } from "../navigation/uiGon";
+import { gonOn, UI_GON } from "../navigation/uiGon";
 import { hapticFeedback } from "../utils/haptics";
 import { shrinkCheckinPhoto } from "../utils/checkinPhoto";
 import ScreenPurpose from '../components/ui/ScreenPurpose';
@@ -1320,7 +1320,7 @@ export default function TrackingScreen({ navigation, route }: any) {
   // one tap away, on the shift hours). Each request goes back once; one older than two minutes is forgotten.
   const homeBackRef = useRef(new Set<number>());
   const backHome = (asked: number | null) => {
-    if (!UI_GON || !asked || homeBackRef.current.has(asked) || Date.now() - asked > 120000) return;
+    if (!gonOn() || !asked || homeBackRef.current.has(asked) || Date.now() - asked > 120000) return;
     homeBackRef.current.add(asked);
     navigation.navigate("HomeTab");
   };
@@ -1682,7 +1682,7 @@ export default function TrackingScreen({ navigation, route }: any) {
   // Đề xuất B240f vòng 2 (C2): the check-in photo goes by itself 5 seconds after the shot; "Chụp lại" or "Hủy" stops it
   // (the check-in is saved on the phone first, as before, so a lost network does not lose it)
   useEffect(() => {
-    if (!UI_GON || !capturedImageUri || checkinType !== "REGULAR" || showSuccess || uploadError || isUploading) return;
+    if (!gonOn() || !capturedImageUri || checkinType !== "REGULAR" || showSuccess || uploadError || isUploading) return;
     const t = setTimeout(() => { void confirmAndUploadCheckin(false); }, 5000);
     return () => clearTimeout(t);
   }, [capturedImageUri, showSuccess, uploadError, isUploading]);
@@ -1763,7 +1763,7 @@ export default function TrackingScreen({ navigation, route }: any) {
 
             <View style={[styles.cameraPanel, styles.previewPanel, { bottom: bottomInset + 16 }]}>
               {uploadError && <Text style={styles.errorText} accessibilityRole="alert">{uploadError}</Text>}
-              {UI_GON && checkinType === "REGULAR" && !uploadError && !isUploading ? <Text style={styles.autoSend} accessibilityRole="alert">Tự gửi sau 5 giây.</Text> : <Button
+              {gonOn() && checkinType === "REGULAR" && !uploadError && !isUploading ? <Text style={styles.autoSend} accessibilityRole="alert">Tự gửi sau 5 giây.</Text> : <Button
                 title={isUploading ? uploadingStep || "Đang tải lên..." : "Tải lên"}
                 size="lg"
                 onPress={() => confirmAndUploadCheckin(false)}

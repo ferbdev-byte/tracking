@@ -7,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Check, MapPin, Play, Camera, X, Navigation } from 'lucide-react-native';
 import { directionsUrl } from '../utils/leafletHtml';
 import { theme } from '../theme';
-import { UI_GON } from '../navigation/uiGon';
+import { gonOn, UI_GON } from '../navigation/uiGon';
 import { AnimatedCheck, Button, Card, Chip, ScreenHeader, StateView, Sheet, errorStatus } from '../components/ui';
 import { formatVnDate, formatVnTime } from '../components/DatePickerModal';
 import { completeTask, dueLabel, isOverdue, TASK_PHOTO_MAX } from '../api/tasks';
@@ -62,20 +62,21 @@ export default function TaskDetailScreen({ route, navigation }: any) {
   const finishNow = () => { setDoneError(null); setDoneOpen(true); if (task.requirePhoto) void shoot(); else setAutoAt(Date.now()); };
   const closeDone = () => { setAutoAt(null); setDoneOpen(false); };
   const shownDone = () => { setDoneOk(true); setTimeout(() => navigation.goBack(), 1200); };
+  const gon = gonOn(); // the one-tap done (C1) is for staff and office; quản lý keeps the full sheet
   const finishAsked = Number(route.params?.finish);
   useEffect(() => {
-    if (UI_GON && finishAsked && Date.now() - finishAsked < 60000 && task.status !== 'COMPLETED') { navigation.setParams?.({ finish: undefined }); finishNow(); }
+    if (gon && finishAsked && Date.now() - finishAsked < 60000 && task.status !== 'COMPLETED') { navigation.setParams?.({ finish: undefined }); finishNow(); }
   }, [finishAsked]);
 
   const submitDone = async () => {
     const mode = completionMode(task.requirePhoto, photos.length, note);
     if (mode === 'needPhoto') { setDoneError('Việc này cần ít nhất 1 ảnh.'); return; }
-    if (mode === 'queue') { if (!UI_GON) setDoneOpen(false); const ok = await handleUpdateTaskStatus('COMPLETED'); if (UI_GON) { if (ok) shownDone(); else setDoneOpen(false); } return; }
+    if (mode === 'queue') { if (!gon) setDoneOpen(false); const ok = await handleUpdateTaskStatus('COMPLETED'); if (gon) { if (ok) shownDone(); else setDoneOpen(false); } return; }
     setSending(true); setDoneError(null);
     try {
       const updated = await completeTask(task.id, photos, note);
       setTask({ ...task, ...(updated || {}), status: 'COMPLETED', points: task.points });
-      if (UI_GON) shownDone(); // B240f: "Đã xong" for a moment, then back to where the task was opened from
+      if (gon) shownDone(); // B240f: "Đã xong" for a moment, then back to where the task was opened from
       else { setDoneOpen(false); setPhotos([]); setNote(''); }
     } catch (e: any) {
       const st = errorStatus(e);
@@ -222,11 +223,11 @@ export default function TaskDetailScreen({ route, navigation }: any) {
             </View>
           ) : null}
 
-          {UI_GON && task.status !== 'COMPLETED' && (
+          {gon && task.status !== 'COMPLETED' && (
             <Button title={task.requirePhoto ? 'Chụp ảnh xong việc' : 'Xong việc'} size="lg" icon={task.requirePhoto ? <Camera size={20} color={theme.colors.onNavy} /> : <Check size={18} color={theme.colors.onNavy} />}
               onPress={finishNow} accessibilityLabel="Báo xong việc" style={styles.mainBtn} />
           )}
-          {!UI_GON && task.status === 'PENDING' && (
+          {!gon && task.status === 'PENDING' && (
             <Button
               title="Bắt đầu làm"
               size="lg"
@@ -236,7 +237,7 @@ export default function TaskDetailScreen({ route, navigation }: any) {
               style={styles.mainBtn}
             />
           )}
-          {!UI_GON && task.status === 'IN_PROGRESS' && (
+          {!gon && task.status === 'IN_PROGRESS' && (
             <Button
               title="Hoàn thành việc"
               size="lg"
@@ -262,26 +263,26 @@ export default function TaskDetailScreen({ route, navigation }: any) {
       <Sheet visible={doneOpen} onClose={closeDone} title="Báo xong việc">
         <ScrollView style={{ maxHeight: 560 }} contentContainerStyle={{ gap: theme.spacing.s3, paddingBottom: theme.spacing.md }} keyboardShouldPersistTaps="handled">
           {doneOk ? <View style={styles.doneOk}><AnimatedCheck size={64} /><Text style={styles.doneOkText} accessibilityRole="alert">Đã xong</Text></View> : <>
-          {!UI_GON && <Text style={styles.taskDesc}>{task.requirePhoto ? 'Người giao cần ít nhất 1 ảnh.' : 'Ảnh và ghi chú không bắt buộc.'} Tối đa {TASK_PHOTO_MAX} ảnh.</Text>}
+          {!gon && <Text style={styles.taskDesc}>{task.requirePhoto ? 'Người giao cần ít nhất 1 ảnh.' : 'Ảnh và ghi chú không bắt buộc.'} Tối đa {TASK_PHOTO_MAX} ảnh.</Text>}
           <View style={styles.photos}>
             {photos.map((p, i) => (
               <View key={p.uri}>
                 <Image source={{ uri: p.uri }} style={styles.photo} accessibilityLabel={`Ảnh ${i + 1}`} />
                 {/* vòng 2: no removing during the 5 s wait (the send already holds this photo); "Chụp lại" replaces it */}
-                {!(UI_GON && autoAt) ? <TouchableOpacity onPress={() => setPhotos(prev => prev.filter(x => x.uri !== p.uri))} style={styles.photoX} accessibilityRole="button" accessibilityLabel={`Bỏ ảnh ${i + 1}`}>
+                {!(gon && autoAt) ? <TouchableOpacity onPress={() => setPhotos(prev => prev.filter(x => x.uri !== p.uri))} style={styles.photoX} accessibilityRole="button" accessibilityLabel={`Bỏ ảnh ${i + 1}`}>
                   <X size={16} color={theme.colors.onNavy} />
                 </TouchableOpacity> : null}
               </View>
             ))}
-            {photos.length < TASK_PHOTO_MAX && !(UI_GON && autoAt) ? (
-              <TouchableOpacity onPress={UI_GON ? () => void shoot() : takePhoto} style={[styles.photo, styles.photoAdd]} accessibilityRole="button" accessibilityLabel="Chụp ảnh báo xong">
+            {photos.length < TASK_PHOTO_MAX && !(gon && autoAt) ? (
+              <TouchableOpacity onPress={gon ? () => void shoot() : takePhoto} style={[styles.photo, styles.photoAdd]} accessibilityRole="button" accessibilityLabel="Chụp ảnh báo xong">
                 <Camera size={24} color={theme.colors.navy} /><Text style={styles.meta}>Chụp ảnh</Text>
               </TouchableOpacity>
             ) : null}
           </View>
-          {!UI_GON && <TextInput style={styles.noteInput} value={note} onChangeText={setNote} multiline maxLength={1000} placeholder="Ghi chú cho người giao (không bắt buộc)" placeholderTextColor={theme.colors.inkSubtle} accessibilityLabel="Ghi chú khi báo xong" />}
+          {!gon && <TextInput style={styles.noteInput} value={note} onChangeText={setNote} multiline maxLength={1000} placeholder="Ghi chú cho người giao (không bắt buộc)" placeholderTextColor={theme.colors.inkSubtle} accessibilityLabel="Ghi chú khi báo xong" />}
           {doneError ? <Text style={styles.error} accessibilityRole="alert">{doneError}</Text> : null}
-          {UI_GON && autoAt ? <>
+          {gon && autoAt ? <>
             <Text style={styles.taskDesc} accessibilityRole="alert">Tự gửi sau 5 giây.</Text>
             <Button title={task.requirePhoto ? 'Chụp lại' : 'Hủy'} variant="secondary" size="lg" onPress={task.requirePhoto ? () => void shoot() : closeDone} />
           </> : <Button title="Báo xong" size="lg" icon={<Check size={18} color={theme.colors.onNavy} />} onPress={submitDone} loading={sending} accessibilityLabel="Gửi báo xong" />}

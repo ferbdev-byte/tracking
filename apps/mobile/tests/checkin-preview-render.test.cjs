@@ -49,7 +49,7 @@ function render(seed) {
       UI_KIEU: 'c', blockKey: () => 'before', stateBlocks: new Proxy({}, { get: () => new Proxy({}, { get: () => '#123456' }) }), glass: new Proxy({}, { get: () => '#123456' }) },
     '../navigation/AppNavigator': { CUSTOM_TAB_BAR_HEIGHT: 72 },
     // the app as shipped: the slimmed demo UI (B240f) is off
-    '../navigation/uiGon': { UI_GON: false },
+    '../navigation/uiGon': { UI_GON: false, gonOn: () => false },
     '../services/SyncService': new Proxy({ isCheckinSending: id => id === 'k-sending' }, { get: (target, key) => key in target ? target[key] : () => undefined }),
   };
   const out = { exports: {} };

@@ -9,10 +9,10 @@ const API_URL =
 const auth = async () => ({ Authorization: `Bearer ${await getAuthToken()}` });
 
 /**
- * Chụp giấy tờ (đề xuất B240f, chưa duyệt): the phone sends the scanned pages, the server reads them (Gemini, like the
+ * Chụp giấy tờ (B240f): the phone sends the scanned pages, the server reads them (Gemini, like the
  * receipt scan) and answers the paper's type and fields. Nobody types: the person only says "Đúng, lưu" or taps a wrong
  * field. Văn phòng files papers by type and never sees the cash book or the bank; kế toán confirms the money and the ACB
- * match. The /papers endpoints are a proposal: the server part comes only after the owner approves (the web demo answers).
+ * match. The /papers endpoints are not on the server yet: only the web demo answers them, and Chụp giấy tờ says so on a 404.
  */
 export type PaperKind = 'INVOICE' | 'RECEIPT' | 'PAYMENT' | 'BANK_SLIP' | 'CONTRACT' | 'MINUTES' | 'OTHER';
 export const KIND_LABEL: Record<PaperKind, string> = {

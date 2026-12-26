@@ -60,7 +60,7 @@ for (const role of ['USER', 'STAFF', 'EMPLOYEE', 'user', undefined, null, '']) {
   assert.deepEqual(tabs.map(t => t.title), ['Hôm nay', 'Ca làm', 'Công việc', 'Lương', 'Tôi']);
   assert.deepEqual(tabs.filter(t => t.payBadge).map(t => t.name), ['PayTab'], 'new-payslip dot on Lương');
 }
-// Đề xuất B240f (navigation/uiGon.ts, off in the real app): the slimmed tabs; every old tab stays registered (hidden), so
+// B240f (navigation/uiGon.ts, on in the real app): the slimmed tabs; every old tab stays registered (hidden), so
 // every navigate() to it still opens, and quản lý / the owner keep theirs.
 for (const [role, names, titles] of [
   ['USER', ['HomeTab', 'TasksTab', 'ProfileTab'], ['Hôm nay', 'Việc', 'Tôi']],

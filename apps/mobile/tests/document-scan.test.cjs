@@ -52,14 +52,14 @@ const { scanDocuments } = require('../src/utils/documentScan.ts');
   assert.deepEqual(await scanDocuments(), { error: 'Không mở được trình quét giấy tờ. Máy cần Google Play và có mạng ở lần quét đầu.' }, 'no Google Play services, or no network for the first download');
   console.log('✓ 2. scanDocuments: pages in order, null when closed, a reason when the build or the phone cannot scan');
 
-  // 3. Nothing in the app calls it yet, and the APK config needs no change for it (no plugin, no permission).
+  // 3. Only Chụp giấy tờ (B240f, services/paperScanner.ts) calls it, and the APK config needs no change for it (no plugin, no permission).
   const files = [];
   const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else if (/\.tsx?$/.test(e.name)) files.push(p); } };
   walk(path.join(mobile, 'src'));
   const users = [...files, path.join(mobile, 'App.tsx')].filter((f) => !f.endsWith(path.join('utils', 'documentScan.ts')))
     .filter((f) => /documentScan|react-native-document-scanner-plugin/.test(fs.readFileSync(f, 'utf8')));
-  assert.deepEqual(users, [], 'no screen uses the scanner yet');
+  assert.deepEqual(users.map((f) => path.relative(mobile, f).split(path.sep).join('/')), ['src/services/paperScanner.ts'], 'only Chụp giấy tờ uses the scanner');
   assert.doesNotMatch(fs.readFileSync(path.join(mobile, 'app.config.js'), 'utf8'), /document-scanner/, 'no config plugin: it only sets the iOS camera text');
-  console.log(`✓ 3. No screen calls it yet (${files.length} app files read); app.config.js unchanged for it`);
-  console.log('\nPASS document-scan: the native scanner for APK 1.0.8, one function, no screen yet');
+  console.log(`✓ 3. Only Chụp giấy tờ calls it (${files.length} app files read); app.config.js unchanged for it`);
+  console.log('\nPASS document-scan: the native scanner for APK 1.0.8, one function, called by Chụp giấy tờ');
 })().catch((e) => { console.error(e); process.exit(1); });

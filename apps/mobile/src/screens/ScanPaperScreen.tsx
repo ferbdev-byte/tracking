@@ -36,7 +36,8 @@ export default function ScanPaperScreen({ navigation }: any) {
     setStep({ at: 'read' });
     try { setStep({ at: 'check', paper: await sendPaper(idRef.current, r.pages) }); }
     catch (e: any) {
-      if (e?.response) { setStep({ at: 'idle', error: sendError(e, 'Máy chưa đọc được giấy này') }); return; }
+      // a 404: this server has no /papers yet (the server part comes after the app), not a paper the machine cannot read
+      if (e?.response) { setStep({ at: 'idle', error: e.response.status === 404 ? 'Chưa lưu giấy tờ trên app được. Tạm thời làm như cũ.' : sendError(e, 'Máy chưa đọc được giấy này') }); return; }
       await keepPaper({ id: idRef.current, pages: r.pages }).catch(() => {});
       setStep({ at: 'kept' });
     }

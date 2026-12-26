@@ -21,7 +21,7 @@ import PushNotificationsBridge from '../components/PushNotificationsBridge';
 import { AppLockGate } from '../components/AppLock';
 import ShiftPrivacyBridge from '../components/ShiftPrivacyBridge';
 import { BOSS_ROLES, GonTab, gonTabs, roleGroups } from './roleGroups';
-import { UI_GON } from './uiGon';
+import { setGonRole, UI_GON } from './uiGon';
 
 // Screens
 import TermsGate from '../components/TermsGate';
@@ -203,6 +203,7 @@ function TabNavigator() {
   }, [checkPayUnread]);
 
   if (!role) return null;
+  setGonRole(!!gonTabs(role)); // before any screen draws: the slimmed steps follow the slimmed tabs
   const tabs = UI_GON ? gonTabsForRole(role) : tabsForRole(role);
   const hidden = Object.fromEntries(tabs.filter(t => t.hidden).map(t => [t.name, HIDDEN_PARENT[t.key] ?? '']));
 

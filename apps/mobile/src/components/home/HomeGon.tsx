@@ -24,7 +24,7 @@ export type HomeGonProps = {
 };
 
 /**
- * Hôm nay, rút gọn (đề xuất B240f, chưa duyệt). Staff and office: at most three of today's tasks, each with one button;
+ * Hôm nay, rút gọn (B240f). Staff and office: at most three of today's tasks, each with one button;
  * office also gets Chụp giấy tờ. Their shift lives only in the stub HomeScreen pins in the thumb zone (hours, state, the one
  * button). The accountant: today's money in full, then "Cần làm" with the most urgent first and one button a row; the
  * shift is one line here while the stub is away (it comes back to start or to end the shift).

@@ -16,17 +16,25 @@ Module._load = function (id, parent, main) {
   if (id === 'axios') return { __esModule: true, default: { post: async (url, body) => { if (!online) throw new Error('Network Error'); sent.push(body.get ? body.get('id') : url); return { data: {} }; } } };
   if (id === '@react-native-async-storage/async-storage') return { __esModule: true, default: { getItem: async (k) => store[k] ?? null, setItem: async (k, v) => { store[k] = v; } } };
   if (id === '../services/TokenStorage') return { getAuthToken: async () => 'token' };
-  if (id === '../navigation/uiGon' && gonOn) return { UI_GON: true };
+  if (id === '../navigation/uiGon' && gonOn) return { UI_GON: true, gonOn: () => true, setGonRole: () => {} };
   return original.call(this, id, parent, main);
 };
 global.FormData = class { constructor() { this.m = []; } append(k, v) { this.m.push([k, v]); } get(k) { return (this.m.find(([x]) => x === k) || [])[1]; } };
 
 const { gonTabs } = require('../src/navigation/roleGroups.ts');
-const { UI_GON } = require('../src/navigation/uiGon.ts');
+const { UI_GON, gonOn: slimOn, setGonRole } = require('../src/navigation/uiGon.ts');
 const flow = require('../src/api/cashFlow.ts');
 const papers = require('../src/api/papers.ts');
 
-assert.equal(UI_GON, false, 'the real app keeps the full UI until the owner approves');
+assert.equal(UI_GON, true, 'the slimmed UI is the real one (owner approved the demo 26/12 12:48)');
+assert.equal(slimOn(), false, 'before a role is known no slimmed step runs');
+setGonRole(true); assert.equal(slimOn(), true, 'staff, office, accountant: the slimmed steps');
+setGonRole(false); assert.equal(slimOn(), false, 'quản lý, admin, IT, the owner: the full screens');
+const srcOf = (f) => fs.readFileSync(require('node:path').join(__dirname, '../src', f), 'utf8');
+assert.match(srcOf('navigation/AppNavigator.tsx'), /if \(!role\) return null;\s+setGonRole\(!!gonTabs\(role\)\);/, 'the tab navigator sets the role before any screen draws');
+for (const [f, re] of [['screens/TaskDetailScreen.tsx', /const gon = gonOn\(\);/], ['screens/TasksScreen.tsx', /useState<TaskFilter>\(\(\) => gonOn\(\) \? 'OPEN' : 'ALL'\)/],
+  ['screens/LeaveScreen.tsx', /const pickTypes = \(\): Record<string, string> => gonOn\(\)/], ['screens/HomeScreen.tsx', /if \(!gonOn\(\) \|\| gonTabs\(profile\?\.role\)\?\.includes\('flow'\)/]])
+  assert.match(srcOf(f), re, `${f}: the slimmed steps ask gonOn(), so quản lý keeps the full ones`);
 for (const r of ['EMPLOYEE', 'USER', 'OFFICE', undefined]) assert.deepEqual(gonTabs(r), ['home', 'tasks', 'me'], `three tabs for ${r}`);
 assert.deepEqual(gonTabs('ACCOUNTANT'), ['home', 'flow', 'write', 'me'], 'four tabs for the accountant');
 for (const r of ['MANAGER', 'ADMIN', 'SUPER_ADMIN', 'IT']) assert.equal(gonTabs(r), null, `${r} keeps its tabs`);
@@ -72,11 +80,11 @@ const trk = fs.readFileSync(path.join(__dirname, '../src/screens/TrackingScreen.
 const backSrc = trk.match(/const homeBackRef[\s\S]*?navigation\.navigate\("HomeTab"\);\s*\};/);
 assert.ok(backSrc, 'TrackingScreen keeps backHome');
 let wentHome = 0;
-const backHome = require('node:vm').runInNewContext(`${ts.transpile(backSrc[0])}\nbackHome`, { useRef: (v) => ({ current: v }), UI_GON: true, Set, Date, navigation: { navigate: () => wentHome++ } });
+const backHome = require('node:vm').runInNewContext(`${ts.transpile(backSrc[0])}\nbackHome`, { useRef: (v) => ({ current: v }), gonOn: () => true, Set, Date, navigation: { navigate: () => wentHome++ } });
 const asked = Date.now();
 backHome(asked); backHome(asked + 1); backHome(asked); backHome(null); backHome(asked - 121000);
 assert.equal(wentHome, 2, 'each ask goes back once, even after another ask; no ask or a stale one stays on Ca làm');
-assert.match(trk, /if \(!UI_GON \|\| !capturedImageUri \|\| checkinType !== "REGULAR"/, 'the check-in photo goes by itself only in the slimmed UI');
+assert.match(trk, /if \(!gonOn\(\) \|\| !capturedImageUri \|\| checkinType !== "REGULAR"/, 'the check-in photo goes by itself only in the slimmed UI');
 
 // Phân loại ACB (vòng 2, C7): a suggested tag for each line still to sort; the same payee as last time beats the word rules
 const yesterday = [{ id: 'y1', source: 'BANK', direction: 'OUT', amount: 1, text: 'UNC 2512 Công ty TNHH Mẫu Một vận chuyển', tag: 'PAYMENT', canTag: true }];
@@ -115,7 +123,7 @@ assert.deepEqual(adv.advancePicks(0), []);
 const qls = fs.readFileSync(path.join(__dirname, '../src/components/QuickLeaveSheet.tsx'), 'utf8');
 // the company has no annual leave (owner 26/12 10:38): no screen, guide or form names it, in either look (as B247b on main)
 assert.ok(![...appSrc, fs.readFileSync(path.join(__dirname, '../src/utils/screenGuides.ts'), 'utf8')].some(s => /phép năm/i.test(s)), 'no "phép năm" anywhere');
-assert.match(fs.readFileSync(path.join(__dirname, '../src/screens/LeaveScreen.tsx'), 'utf8'), /useState\('OTHER'\)[\s\S]*Object\.entries\(PICK_TYPES\)\.filter\(\(\[key\]\) => key !== 'ANNUAL'\)/, 'the full form neither defaults to nor offers ANNUAL');
+assert.match(fs.readFileSync(path.join(__dirname, '../src/screens/LeaveScreen.tsx'), 'utf8'), /useState\('OTHER'\)[\s\S]*Object\.entries\(pickTypes\(\)\)\.filter\(\(\[key\]\) => key !== 'ANNUAL'\)/, 'the full form neither defaults to nor offers ANNUAL');
 const leaveSrc = qls.match(/const WEEKDAY[\s\S]*?export function leaveAnswer[\s\S]*?\r?\n}\r?\n/);
 assert.ok(leaveSrc, 'QuickLeaveSheet keeps dayText and leaveAnswer');
 const lv = require('node:vm').runInNewContext(`${ts.transpile(leaveSrc[0].replace(/export /g, ''))}\n({ dayText, leaveAnswer })`, {});
