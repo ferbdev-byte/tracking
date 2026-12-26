@@ -1,5 +1,6 @@
 // B240f in the real app: the server has no /papers and no advance request routes yet (order line 39: the server part comes
-// after the demo). What the phone says then, and the scanner wrapper behind Chụp giấy tờ. B240e's ML Kit scanner runs only on
+// after the demo). What the phone says then, and the scanner wrapper of the /papers Chụp giấy tờ screen (B252a sends to the old
+// inbox until B252b, so the screen is kept for then). B240e's ML Kit scanner runs only on
 // a phone, so its wrapper is checked here; the scanner itself is tried on a phone after the deploy.
 // The screens' own callbacks run in a vm with fake calls (like ui-gon's backHome), so the real code is what is checked.
 const assert = require('node:assert/strict');
