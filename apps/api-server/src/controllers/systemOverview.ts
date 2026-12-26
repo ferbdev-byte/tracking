@@ -9,6 +9,18 @@ import { getReportSummaryCacheStats } from './admin/timesheet-reports.controller
 import { socketService } from '../services/SocketService';
 import { getRequestMetrics } from '../middleware/metrics';
 import { getLastAutoCheckoutRun } from '../jobs/cron';
+import { lagByUser } from '../utils/uploadNetwork';
+
+// B250: per-person GPS lag for the Dev page. A failed name lookup leaves the name empty; it never fails the overview.
+async function lagByUserNamed(organizationId: string, rows: Array<{ userId: string; deviceTime: Date; serverTime: Date }>) {
+  const lags = lagByUser(rows);
+  let names = new Map<string, string>();
+  try {
+    const users = await prisma.user.findMany({ where: { organizationId, id: { in: lags.map(l => l.userId) } }, select: { id: true, fullName: true } });
+    names = new Map(users.map(u => [u.id, u.fullName]));
+  } catch { /* names stay empty */ }
+  return lags.map(l => ({ ...l, name: names.get(l.userId) ?? null }));
+}
 
 interface TableCountsCacheEntry {
   data: {
@@ -171,12 +183,13 @@ export const getSystemOverview = async (req: AuthorizedRequest, res: Response) =
 
     const latencyRows = await prisma.location.findMany({
       where: { organizationId: authUser.organizationId, deviceTime: { gte: new Date(Date.now() - 86400000) } },
-      orderBy: { deviceTime: 'desc' }, take: 1000, select: { deviceTime: true, serverTime: true }
+      orderBy: { deviceTime: 'desc' }, take: 1000, select: { userId: true, deviceTime: true, serverTime: true }
     });
     const delays = latencyRows.map(row => row.serverTime.getTime() - row.deviceTime.getTime()).filter(ms => ms >= 0).sort((a, b) => a - b);
     const locationLatency = { sampleCount: delays.length, clockSkewCount: latencyRows.length - delays.length,
       p50Ms: delays.length ? delays[Math.ceil(delays.length * 0.5) - 1] : null,
-      p95Ms: delays.length ? delays[Math.ceil(delays.length * 0.95) - 1] : null, windowHours: 24, sampleLimit: 1000 };
+      p95Ms: delays.length ? delays[Math.ceil(delays.length * 0.95) - 1] : null, windowHours: 24, sampleLimit: 1000,
+      byUser: await lagByUserNamed(authUser.organizationId, latencyRows) };
 
     // 7. Assemble Complete Overview Payload (Strictly whitelist fields, never leak secrets)
     const overviewData = {

@@ -22,7 +22,10 @@ export interface DevOverview {
   socket: { connectedSockets: number };
   memory: { rssMB: number };
   cron: { lastAutoCheckout: { timestamp: string; status: string; updatedCount: number } | null };
-  locationLatency: { p50Ms: number | null; p95Ms: number | null; sampleCount: number; clockSkewCount: number };
+  locationLatency: {
+    p50Ms: number | null; p95Ms: number | null; sampleCount: number; clockSkewCount: number;
+    byUser?: { userId: string; name: string | null; sampleCount: number; p50Ms: number; p95Ms: number }[];
+  };
   metrics: { routes: { routePattern: string; totalRequests: number; errors4xx: number; errors5xx: number; p95: number }[] };
 }
 
@@ -44,6 +47,15 @@ export function cronText(overview: DevOverview): string {
 
 export function gpsLatencyText(overview: DevOverview): string {
   return `Độ trễ GPS: tối đa 1.000 điểm trong 24 giờ; ${overview.locationLatency.sampleCount} mẫu, ${overview.locationLatency.clockSkewCount} mẫu lệch đồng hồ.`;
+}
+
+/** B250: một dòng mỗi người, trễ GPS p50/p95 (giây) từ mẫu 24 giờ; máy chủ đã xếp người trễ nhất lên đầu. */
+export function userLagRows(overview: DevOverview | null): Array<{ key: string; text: string }> {
+  const seconds = (ms: number) => `${Math.round(ms / 1000)} giây`;
+  return (overview?.locationLatency.byUser || []).map((u) => ({
+    key: u.userId,
+    text: `${u.name || 'Chưa rõ tên'}: p50 ${seconds(u.p50Ms)} · p95 ${seconds(u.p95Ms)} (${u.sampleCount} điểm)`,
+  }));
 }
 
 /** Các route khớp `/location/batch` (SY-136); rỗng → không in gì (giữ nguyên). */

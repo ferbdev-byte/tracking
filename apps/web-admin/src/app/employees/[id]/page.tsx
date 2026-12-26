@@ -41,6 +41,7 @@ const MapLibreRoute = dynamic(() => import('../../../components/map/MapLibreRout
 });
 
 import { calculateGpsDistance } from '../../../lib/distance';
+import { uploadNetworkLine } from '../../../lib/uploadNetworkLine';
 import { accountDisplayName } from '../../../lib/accountName';
 import { getDepartments, getTeams, Department, Team } from '../../../lib/organizationApi';
 import { ASSIGNABLE_ROLE_OPTIONS, assignableRoleValue, roleHint } from '../../../components/calm/org/accountsLogic';
@@ -363,6 +364,7 @@ export default function EmployeeDetailPage() {
   // Derived state for Summary Cards
   const attendances = data?.attendances || [];
   const checkins = data?.checkins || [];
+  const networkLine = uploadNetworkLine(data?.network);
   const locations = data?.locations || [];
 
   const shiftStart = attendances.length > 0 ? new Date(attendances[0].startTime).toLocaleTimeString('vi-VN', {hour: '2-digit', minute:'2-digit'}) : '—';
@@ -640,6 +642,9 @@ export default function EmployeeDetailPage() {
                   <div className="calm-amt" style={{ fontSize: 16, lineHeight: '24px' }}>{checkins.length}</div>
                 </div>
               </div>
+
+              {/* B250 · network of the last GPS upload */}
+              {networkLine && <div className="calm-small" style={{ padding: '0 4px' }}>{networkLine}</div>}
 
               {/* B239 · day figures from the GPS points; a past day has no "right now" */}
               {dayFigures.lastT !== null && (
