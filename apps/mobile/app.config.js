@@ -6,7 +6,7 @@ module.exports = ({ config }) => ({
   ...config,
   name: demo() ? "BLS HUB Demo" : "BLS HUB",
   slug: "mobile",
-  version: "1.0.7",
+  version: "1.0.8",
   orientation: "portrait",
   icon: demo() ? "./assets/demo/icon.png" : "./assets/icon.png",
   userInterfaceStyle: "light",
@@ -22,7 +22,7 @@ module.exports = ({ config }) => ({
   },
   android: {
     package: demo() ? "com.tracking.mobile.demo" : "com.tracking.mobile",
-    versionCode: 13,
+    versionCode: 14,
     // demo: only its own Firebase file (EAS file env GOOGLE_SERVICES_JSON_DEMO); the production file names another package and
     // fails the build, so without it the demo builds with no push (registerPushNotifications catches and returns false)
     googleServicesFile: demo() ? process.env.GOOGLE_SERVICES_JSON_DEMO : (process.env.GOOGLE_SERVICES_JSON ?? "./google-services.json"), // EAS file env (production); repo public nen khong giu tep
