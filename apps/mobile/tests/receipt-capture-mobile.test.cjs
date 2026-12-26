@@ -152,14 +152,14 @@ const refused = () => { const e = new Error('400'); e.response = { status: 400, 
   // ---------- the screen ----------
   const nav = { navigate() {}, goBack() {} };
   const plainScreen = render(h(Screen.default, { navigation: nav, route: { params: {} } }));
-  assert.match(plainScreen, new RegExp(Screen.PURPOSE));
+  assert.doesNotMatch(plainScreen, /Màn này để|Xem cách làm/, 'B240f: UI_GON is on, no screen draws its purpose line');
   assert.match(plainScreen, /Chụp tờ 1/);
   assert.match(plainScreen, /Chọn ảnh có sẵn/);
   assert.doesNotMatch(plainScreen, /Khoản vừa chi/);
   const fromPush = render(h(Screen.default, { navigation: nav, route: { params: { lineId: LINE, amount: '2300000' } } }));
   assert.match(fromPush, /Khoản vừa chi 2\.300\.000 đ\. Ảnh sẽ lưu vào khoản này\./);
   assert.doesNotMatch(render(h(Screen.default, { navigation: nav, route: { params: { lineId: 'x', amount: '2300000' } } })), /Khoản vừa chi/, 'a bad id is ignored');
-  ok('screen: says what it is for, one button to start; from the push it names the amount');
+  ok('screen: one button to start, no purpose line (UI_GON on); from the push it names the amount');
 
   // ---------- Hôm nay ----------
   const base = { name: 'Lê Kế Toán', status: 'NO_SHIFT', elapsed: '00h 00m', online: true, pending: 0, locationPermission: true, loading: false, canStart: false,
