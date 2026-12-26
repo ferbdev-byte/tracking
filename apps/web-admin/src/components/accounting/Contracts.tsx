@@ -47,7 +47,7 @@ function ContractForm({ draft, setDraft, busy }: { draft: ContractDraft; setDraf
         <summary className="acct-caption cursor-pointer">Thêm chi tiết (tên, ngày hết hạn, khối lượng, giá trị, VAT, ghi chú)</summary>
         <div className="grid gap-2 pt-2 sm:grid-cols-2 lg:grid-cols-4">
           <label className="acct-label">Tên hợp đồng
-            <input className={inputStyle} value={draft.title} maxLength={200} disabled={busy} onChange={(e) => set({ title: e.target.value })} placeholder="Thu gom phế liệu 2026" />
+            <input className={inputStyle} value={draft.title} maxLength={200} disabled={busy} onChange={(e) => set({ title: e.target.value })} placeholder="Thu gom bao gói thuốc BVTV 2026" />
           </label>
           <label className="acct-label">Ngày hết hạn
             <input type="date" className={inputStyle} value={draft.endDate} disabled={busy} onChange={(e) => set({ endDate: e.target.value })} />
