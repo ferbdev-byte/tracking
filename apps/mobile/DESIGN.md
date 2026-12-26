@@ -152,9 +152,9 @@ Neutral `canvas` behind every screen; cards, sheets and inputs sit on white `sur
 
 Text: `ink` primary, `inkMuted` secondary, `inkSubtle` captions and timestamps — all at least 4.5:1 on canvas, surface and surfaceSunken. White (`onNavy`) only on navy. Legacy mapping: `primary`→navy, `primaryDark`→navyHover, `primaryGlow`/`accentSubtle`/`infoLight`→navyTint, `textPrimary/Secondary/Tertiary/Muted`→ink/inkMuted/inkSubtle/inkSubtle, `textInverted`→onNavy, `success/warning/danger`→*Text, `*Light`→*Tint, `border`/`divider`→line, `borderStrong`→borderControl, `background`→canvas, `backgroundSubtle`/`surfaceElevated`→surfaceSunken, `work*`→surface/line/ink.
 
-## Đề xuất B240c · kiểu C, Bảng hiệu ngoài trời (26/12/2026) — a demo on branch `de-xuat/b240c`, not approved yet
+## B240c · kiểu C, Bảng hiệu ngoài trời (26/12/2026) — approved by the owner 07:35, the app's only look since B240d
 
-A new system, not built on Giấy & Mực or on A/B (`UI_KIEU` `'c'`; the shipped value stays `'hien-tai'`): a mist ground, a full-width forest slab at the bottom that joins the main action and the tab bar, the dragon's gold as the main action and only on forest, states drawn as sign shapes with words, Big Shoulders for titles and figures, Work Sans for reading. Same screens, data, words, actions and API. Tokens, type, shapes and motion: `DESIGN-B240c.md`. The web demo now opens in C.
+A new system, not built on Giấy & Mực or on A/B (`UI_KIEU` `'c'`, the value every build ships since B240d; the other looks stay in the code for the web demo only): a mist ground, a full-width forest slab at the bottom that joins the main action and the tab bar, the dragon's gold as the main action and only on forest, states drawn as sign shapes with words, Big Shoulders for titles and figures, Work Sans for reading. Same screens, data, words, actions and API. Tokens, type, shapes and motion: `DESIGN-B240c.md`. The web demo now opens in C.
 
 ## Đề xuất B240b · two new looks beside today's: A Expressive đậm, B Kính nổi tiết chế (25/12/2026) — a demo on branch `de-xuat/b240b`, not approved yet
 

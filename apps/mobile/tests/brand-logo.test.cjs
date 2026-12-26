@@ -243,7 +243,8 @@ const intro = renderToStaticMarkup(React.createElement(Intro.default, { ready: f
 assert.match(intro, /aria-label="Đang khởi động BLS HUB…"/);
 assert.ok(intro.includes(`width="${Intro.LAUNCH_MARK_SIZE}"`), 'the dragon sits in its ink disc');
 assert.equal(sharedValues.find((sv) => sv.value && sv.value.v).value.name, 'intro', 'the launch picture opens with Mở app');
-assert.match(introSrc, /disc: \{ width: LAUNCH_DISC_SIZE, height: LAUNCH_DISC_SIZE, borderRadius: LAUNCH_DISC_SIZE \/ 2, backgroundColor: fresh\.dock,/);
+// B240d: the picture keeps the logo's ink disc on paper (Giấy & Mực's colours, as the system splash) whatever look ships.
+assert.match(introSrc, /const LOGO = FRESH\['hien-tai'\];[\s\S]*screen: \{[^}]*backgroundColor: LOGO\.ground \},\s*disc: \{ width: LAUNCH_DISC_SIZE, height: LAUNCH_DISC_SIZE, borderRadius: LAUNCH_DISC_SIZE \/ 2, backgroundColor: LOGO\.dock,/);
 const app = read(mobile, 'App.tsx');
 assert.match(app, /\{!introDone && <LaunchIntro ready=\{bootStatus === 'ready'\} onShown=\{hideSystemSplash\} onDone=\{\(\) => setIntroDone\(true\)\} \/>\}/);
 assert.match(app, /const hideSystemSplash = React\.useCallback\(\(\) => \{ SplashScreen\.hideAsync\(\)\.catch\(\(\) => \{\}\); \}, \[\]\);/, 'the system splash goes as soon as the launch picture is laid out');
@@ -284,10 +285,10 @@ for (const [name, sha] of Object.entries(ICONS)) {
   assert.deepEqual([b.readUInt32BE(16), b.readUInt32BE(20)], [1024, 1024], name);
   assert.equal(crypto.createHash('sha256').update(b).digest('hex').slice(0, 16), sha, `${name} is the approved file`);
 }
-const { fresh } = require('../src/theme');
+const logo = require('../src/theme').FRESH['hien-tai']; // the logo's own colours (B240d ships kiểu C, the icon keeps them)
 const cfg = read(mobile, 'app.config.js');
-assert.match(cfg, new RegExp(`adaptiveIcon: \\{\\s*backgroundColor: "${fresh.dock}"`), 'adaptive icon ground: the app ink');
-assert.match(cfg, new RegExp(`\\["expo-splash-screen", \\{ backgroundColor: "${fresh.ground}", image: "\\./assets/splash-icon\\.png", imageWidth: ${Intro.LAUNCH_DISC_SIZE} \\}\\]`), 'system splash: the ink disc on the app paper, as wide as the launch picture\'s disc');
+assert.match(cfg, new RegExp(`adaptiveIcon: \\{\\s*backgroundColor: "${logo.dock}"`), 'adaptive icon ground: the logo ink');
+assert.match(cfg, new RegExp(`\\["expo-splash-screen", \\{ backgroundColor: "${logo.ground}", image: "\\./assets/splash-icon\\.png", imageWidth: ${Intro.LAUNCH_DISC_SIZE} \\}\\]`), 'system splash: the ink disc on the app paper, as wide as the launch picture\'s disc');
 assert.match(cfg, /version: "1\.0\.7"/, 'same runtime: the motion goes out as an update, the icons with the next APK');
 console.log('✓ 8. Icon files are the approved set; app.config.js has the ink icon ground and the paper splash');
 

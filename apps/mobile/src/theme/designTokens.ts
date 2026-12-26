@@ -78,7 +78,7 @@ export const fresh = FRESH[UI_KIEU];
 // plate the main action is drawn on. `overlap` is how far an action block slides under the tab bar to join it.
 export const slab = { bg: outdoor.teal, on: outdoor.onTeal, onMuted: outdoor.onTealMuted, plate: outdoor.glow, plateDeep: '#D9A514', onPlate: outdoor.teal, radius: 28, overlap: 28 } as const;
 // C: status words and their tints (kiểu C only; the other looks keep the Calm ones). Each also has a sign shape (ui/Chip).
-const outdoorStatus = { successText: '#146637', successTint: '#DDF3E2', warningText: '#6B4E00', warningTint: '#FFF1C2', dangerText: '#B3261E', dangerTint: '#FBE5E2' } as const;
+export const outdoorStatus = { successText: '#146637', successTint: '#DDF3E2', warningText: '#6B4E00', warningTint: '#FFF1C2', dangerText: '#B3261E', dangerTint: '#FBE5E2' } as const;
 
 // A: the block at the top of Hôm nay and Ca làm takes the shift's colour — cobalt before, lime in shift, lilac on a break,
 // ink once it ended. `on`/`onMuted`/`accent` are its words and marks (4.5:1, tests/mobile-design.test.ts); `track`, `soft`

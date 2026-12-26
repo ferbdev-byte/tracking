@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
-import { fresh } from '../../theme';
+import { FRESH } from '../../theme';
 import { useReduceMotion } from '../../theme/motion';
 import { DRAGON_FIT, INTRO_CAUGHT_MS, INTRO_MS, LOADED_MS } from './dragon';
 import LogoMotion from './LogoMotion';
@@ -86,7 +86,10 @@ export default function LaunchIntro({ ready, onShown, onDone }: { ready: boolean
   );
 }
 
+// B240d: the system splash before this picture is built into the APK (app.config.js) as the y2 logo's ink disc on paper, so
+// the picture keeps those colours whatever look the app ships (kiểu C's forest would jump at the handover).
+const LOGO = FRESH['hien-tai'];
 const s = StyleSheet.create({
-  screen: { zIndex: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: fresh.ground },
-  disc: { width: LAUNCH_DISC_SIZE, height: LAUNCH_DISC_SIZE, borderRadius: LAUNCH_DISC_SIZE / 2, backgroundColor: fresh.dock, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  screen: { zIndex: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: LOGO.ground },
+  disc: { width: LAUNCH_DISC_SIZE, height: LAUNCH_DISC_SIZE, borderRadius: LAUNCH_DISC_SIZE / 2, backgroundColor: LOGO.dock, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
 });

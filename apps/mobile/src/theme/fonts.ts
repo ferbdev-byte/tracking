@@ -75,7 +75,8 @@ export function installAppFont() {
 
 /** The files for expo-font's loadAsync, keyed by family (a function, so Node tests that import the theme never load a .ttf). */
 export function fontFiles() {
-  // shortcut: every look's files sit in the bundle (static requires, ~380 KB for C); drop the unused set once a look is chosen
+  // shortcut: every look's files sit in the bundle (static requires: C's 475 KB, the other looks' 476 KB, kept while the web
+  // demo switches looks); drop the Manrope and Bricolage files when Giấy & Mực, A and B leave the code
   if (UI_KIEU === 'c') return {
     'WorkSans-Regular': require('../../assets/fonts/WorkSans-Regular.ttf'),
     'WorkSans-Bold': require('../../assets/fonts/WorkSans-Bold.ttf'),

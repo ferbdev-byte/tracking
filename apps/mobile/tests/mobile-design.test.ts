@@ -1,7 +1,7 @@
 import assert from 'assert';
 import fs from 'fs';
 import path from 'path';
-import { calm, palette, brand, tintPairs, tints, hero, fresh, FRESH, stateBlocks, sky, glass as glassLayer } from '../src/theme/designTokens';
+import { calm, palette, brand, tintPairs, tints, hero, fresh, FRESH, stateBlocks, sky, glass as glassLayer, outdoorStatus } from '../src/theme/designTokens';
 import { UI_KIEU } from '../src/theme/uiKieu';
 import { FONT, appFontStyle } from '../src/theme/fonts';
 import { lightColors, darkColors } from '../src/theme/colors';
@@ -20,8 +20,9 @@ assert.deepEqual(calm, fromSystem, 'mobile Calm tokens must equal designs/fieldp
 
 // 2. Legacy keys only resolve to Calm values or direction B's fresh palette (owner 09/11/2026, chosen on the Claude Design
 // canvas designs/fieldpulse-app-tre-trung): no stray colours.
-const allowed = new Set<string>([...(Object.values(calm) as string[]), ...(Object.values(fresh) as string[]), 'transparent', palette.overlay, palette.overlayLight]);
-for (const [key, value] of Object.entries(palette)) assert.ok(allowed.has(value), `palette.${key}=${value} is not a Calm or fresh token`);
+// B240d: the shipped kiểu C also brings its own status words and tints.
+const allowed = new Set<string>([...(Object.values(calm) as string[]), ...(Object.values(fresh) as string[]), ...(Object.values(outdoorStatus) as string[]), 'transparent', palette.overlay, palette.overlayLight]);
+for (const [key, value] of Object.entries(palette)) assert.ok(allowed.has(value), `palette.${key}=${value} is not a Calm, fresh or kiểu C status token`);
 assert.equal(palette.navy, fresh.teal, 'the one action colour is the deep teal');
 assert.equal(palette.canvas, fresh.ground, 'the ground is the warm paper');
 assert.equal(palette.surface, fresh.card, 'cards are cream sheets');
@@ -77,13 +78,15 @@ pairs.push([fresh.onDock, blend('rgba(255, 253, 248, 0.12)', fresh.teal)], [hero
 // ...and at its faintest breath (SlideToStart's idle opacity floor on cobalt and on ink) the label still meets 4.5:1.
 const slideSource = fs.readFileSync(path.join(__dirname, '../src/components/home/SlideToStart.tsx'), 'utf8');
 const [floorCobalt, floorInk] = slideSource.match(/outputRange: \[1, cobalt \? ([\d.]+) : ([\d.]+)\]/)!.slice(1).map(Number);
-for (const [floor, ground] of [[floorCobalt, fresh.teal], [floorInk, fresh.dock]] as const) {
+// B240d: kiểu C starts a shift with HoldPlate, and its one slide (Kết thúc ca) lies on the forest slab, so the ink card's slide
+// is Giấy & Mực's and B's (ShiftStartPanel; web demo only).
+for (const [floor, ground] of [[floorCobalt, fresh.teal], [floorCobalt, FRESH['hien-tai'].teal], [floorInk, FRESH['hien-tai'].dock]] as const) {
   const track = blend('rgba(255, 253, 248, 0.12)', ground);
   pairs.push([blend(`rgba(255, 253, 248, ${floor})`, track), track]);
 }
 assert.ok(ratio(fresh.glow, fresh.teal) >= 3, 'the lime live line reads on the cobalt stub');
-// 2c. Đề xuất B240b (25/12/2026, chưa duyệt): the app as shipped keeps today's look; only the web demo swaps theme/uiKieu.ts.
-assert.equal(UI_KIEU, 'hien-tai', 'a build never ships kiểu A or B by accident');
+// 2c. B240d: the owner chose kiểu C (26/12/2026 07:35), so every build ships C; only the web demo swaps theme/uiKieu.ts.
+assert.equal(UI_KIEU, 'c', 'every build ships kiểu C, never Hiện tại, A or B');
 // Kiểu A and B reuse every key name, so every pair above must also read on their values; status words on their grounds.
 for (const k of ['a', 'b'] as const) {
   const f = FRESH[k];
@@ -117,11 +120,9 @@ assert.ok(ratio(calm.focus, calm.canvas) >= 3 && ratio(calm.focus, calm.surface)
 // 3b. Figure tiles take the web's tints by meaning (owner 06/11/2026, option 3): the same pairs as the web's calm-accent.css,
 // mixed by the web's tile recipe, never orange or peach in the app, every text on a tile still 4.5:1.
 const accentCss = fs.readFileSync(path.join(__dirname, '../../web-admin/src/components/calm/calm-accent.css'), 'utf8');
-for (const [name, pair] of Object.entries(tintPairs)) {
-  const web = accentCss.match(new RegExp(`data-accent="${name}"\\]\\s*\\{\\s*--acc:\\s*(#[0-9A-Fa-f]{6});\\s*--acc-bg:\\s*(#[0-9A-Fa-f]{6})`));
-  assert.ok(web, `the web defines the ${name} tint`);
-  assert.deepEqual([pair.fg, pair.bg], [web![1].toUpperCase(), web![2].toUpperCase()], `${name} tint equals the web's`);
-}
+// B240d: the shipped kiểu C has its own tints (DESIGN-B240c.md), so they no longer copy the web's colours; each keeps the web's
+// name, so a tile still means what it means on the web.
+for (const name of Object.keys(tintPairs)) assert.match(accentCss, new RegExp(`data-accent="${name}"\\]\\s*\\{\\s*--acc:\\s*#[0-9A-Fa-f]{6};\\s*--acc-bg:`), `the web defines the ${name} tint`);
 assert.ok(/calm-acc-tile \{[^}]*--acc-bg\) 40%, var\(--calm-surface\)[^}]*--acc\) 22%, var\(--calm-line\)/.test(accentCss), 'web tile recipe is still bg 40 % / border 22 %');
 const allTints = JSON.stringify(tints).toUpperCase();
 assert.ok(!('orange' in tintPairs) && !allTints.includes('C2410C') && !allTints.includes('FFE7DA'), 'no orange or peach anywhere in the app');
@@ -135,7 +136,7 @@ for (const [name, tint] of Object.entries(tints)) {
 
 // 3c. App v2 navy band (owner 06/11/2026: "làm lại hoàn toàn giao diện app … khá đi"): every word and status hue on the
 // band reads 4.5:1, on the navy ground and on the band's inner chips; the band ground is the web's navy.
-assert.equal(hero.ground, calm.navy, 'the band is the web navy');
+assert.equal(hero.ground, fresh.teal, 'the band is kiểu C\'s forest, the colour of the slab (B240d; Giấy & Mực used the web navy)');
 for (const bg of [hero.ground, hero.chip]) for (const fg of [hero.ink, hero.inkMuted, hero.live, hero.pause, hero.overtime]) {
   assert.ok(ratio(fg, bg) >= 4.5, `${fg} on the navy band ${bg} (${ratio(fg, bg).toFixed(2)})`);
 }
@@ -146,7 +147,7 @@ assert.ok(ratio(calm.navy, calm.surface) >= 4.5, 'navy text on the white pill bu
 // clock under 48 px (no landing-page figures).
 // (typography.ts imports react-native, which this runner cannot load: read its roles from the source.)
 const typeSource = fs.readFileSync(path.join(__dirname, '../src/theme/typography.ts'), 'utf8');
-// Đề xuất B240c kiểu C (26/12/2026, chưa duyệt; brief "tự do sáng tạo"): C's own table follows `const outdoorType`.
+// B240c kiểu C (owner approved 26/12/2026 07:35, shipped since B240d): C's own table follows `const outdoorType`.
 const outdoorAt = typeSource.indexOf('const outdoorType = {');
 const roles = [...typeSource.matchAll(/^\s+(\w+): f\(FONT\.(\w+), (\d+), (\d+)/gm)].map(({ 1: key, 2: weight, 3: size, 4: line, index }) => ({ key, weight, size: +size, line: +line, outdoor: outdoorAt >= 0 && index! > outdoorAt }));
 assert.ok(roles.length >= 18, 'every role but mono is set through f(FONT.…)');
@@ -159,7 +160,7 @@ assert.ok(roles.length >= 18, 'every role but mono is set through f(FONT.…)');
 // ui/HeroFigure; every other C role keeps the 13..47 rule and every line keeps 1.2 × the size.
 const isHeroRole = (key: string) => /^heroFigure/.test(key);
 const heroMax = (r: { key: string; outdoor: boolean }) => (r.outdoor ? (r.key === 'heroFigureXl' ? 144 : 96) : r.key === 'heroFigureXl' ? 84 : 64);
-assert.ok(roles.some(r => r.outdoor) && roles.some(r => !r.outdoor), 'both type tables are read: the shipped one and kiểu C');
+assert.ok(roles.some(r => r.outdoor) && roles.some(r => !r.outdoor), 'both type tables are read: Giấy & Mực\'s and kiểu C\'s (shipped)');
 assert.ok(roles.every(r => r.weight in FONT && r.size >= 13 && (isHeroRole(r.key) ? r.size <= heroMax(r) : r.size < 48) && r.line >= r.size * 1.2), `type sizes 13..47 (big figures to 64, kiểu A's block figure to 84, kiểu C's to 96 and 144) with room for Vietnamese marks: ${roles.map(r => `${r.key} ${r.size}/${r.line}`).join(', ')}`);
 const sourceFiles = (dir: string): string[] => fs.readdirSync(dir, { withFileTypes: true }).flatMap(entry => entry.isDirectory() ? sourceFiles(path.join(dir, entry.name)) : /\.tsx?$/.test(entry.name) ? [path.join(dir, entry.name)] : []);
 const srcRoot = path.join(__dirname, '../src');
@@ -175,12 +176,13 @@ for (const text of ['Chưa có', 'Chưa tải được', '…', 'Đang tải…'
 assert.deepEqual([appFontStyle({ fontWeight: '700' }, false), appFontStyle({}, false), appFontStyle({}, true), appFontStyle({ fontFamily: 'monospace', fontWeight: '600' }, false)],
   [{ fontFamily: FONT.bold, fontWeight: 'normal' }, { fontFamily: FONT.regular }, null, null], 'weight picks the family; nested text inherits; monospace is left alone');
 for (const file of ['Manrope-Regular', 'Manrope-Medium', 'Manrope-SemiBold', 'BricolageGrotesque-Bold', 'BricolageGrotesque-ExtraBold']) assert.ok(fs.statSync(path.join(__dirname, `../assets/fonts/${file}.ttf`)).size > 80000, `${file} font file shipped`);
-assert.deepEqual(Object.values(FONT), ['Manrope-Regular', 'Manrope-Medium', 'Manrope-SemiBold', 'BricolageGrotesque-Bold', 'BricolageGrotesque-ExtraBold'], 'the app fonts: Manrope for text, Bricolage Grotesque for titles and bold');
+// B240d: the app ships kiểu C's fonts; Manrope and Bricolage stay in the bundle for the web demo's other looks.
+assert.deepEqual(Object.values(FONT), ['WorkSans-Regular', 'WorkSans-Regular', 'WorkSans-Bold', 'WorkSans-Bold', 'BigShoulders-Bold'], 'the app fonts (kiểu C): Work Sans for text, Big Shoulders for titles and figures');
 assert.match(fs.readFileSync(path.join(__dirname, '../assets/fonts/OFL.txt'), 'utf8'), /Bricolage Grotesque Project Authors[\s\S]*SIL Open Font License[\s\S]*Manrope Project Authors[\s\S]*SIL Open Font License/, 'the licences shipped are the two fonts\' licences');
 assert.equal(appFontStyle({ fontWeight: '800' }, false)!.fontFamily, FONT.heavy, '800 is the ExtraBold file, never a faked bold');
 // Direction B shapes: pill buttons and chips, cards 24, sheets 28 (radius.ts imports nothing, so it loads here).
 const { radius } = require('../src/theme/radius');
-assert.deepEqual([radius.pill, radius.card, radius.sheet, radius.control], [12, 16, 22, 12], 'direction C radii: ticket corners, no pills');
+assert.deepEqual([radius.pill, radius.card, radius.sheet, radius.control], [16, 22, 28, 16], 'kiểu C radii (B240d): buttons and sign plates 16, cards 22, the slab and sheets 28, no pills');
 
 // 4. Foundation files use tokens only: no raw hex colours.
 const foundation = ['src/navigation/AppNavigator.tsx', 'src/navigation/TabBar.tsx', 'src/components/FieldButton.tsx',

@@ -1,6 +1,6 @@
-# Đề xuất B240c · Kiểu C "Bảng hiệu ngoài trời" (26/12/2026, chưa duyệt)
+# Kiểu C "Bảng hiệu ngoài trời" (đề xuất B240c 26/12/2026, chủ duyệt 07:35, app thật dùng từ B240d)
 
-Hệ thiết kế mới cho app nhân viên, làm theo lệnh `lenh-b240c-thiet-ke-moi.txt`: bỏ Giấy & Mực và hai kiểu A, B. Chỉ giữ rồng y2 và mọi chức năng, logic, lệnh gọi API. Bản app thật vẫn là `'hien-tai'` (`src/theme/uiKieu.ts`). Chỉ bản demo web mở kiểu C (ô **Kiểu** trên thanh DEMO, mặc định C).
+Hệ thiết kế mới cho app nhân viên, làm theo lệnh `lenh-b240c-thiet-ke-moi.txt`: bỏ Giấy & Mực và hai kiểu A, B. Chỉ giữ rồng y2 và mọi chức năng, logic, lệnh gọi API. Từ B240d, app thật và mọi bản build (APK, OTA) chỉ vẽ kiểu C (`UI_KIEU = 'c'` trong `src/theme/uiKieu.ts`), không có ô chọn kiểu. Ô **Kiểu** chỉ có trên thanh DEMO của bản demo web.
 
 ## Ý chính
 
@@ -62,6 +62,7 @@ Hệ thiết kế mới cho app nhân viên, làm theo lệnh `lenh-b240c-thiet-
 ## Chưa làm và giới hạn
 
 - Chưa thử trên điện thoại thật: lệnh cấm máy ảo, và đây là bản demo web.
-- Gói app đang chứa phông của mọi kiểu (thêm khoảng 380 KB cho C). Chọn xong một kiểu thì bỏ phần phông thừa.
+- Gói app vẫn chứa phông của mọi kiểu: 475 KB phông C và 476 KB phông các kiểu cũ, giữ lại cho bản demo web. Gỡ code Giấy & Mực, A, B thì bỏ luôn phông cũ.
 - Tên việc dài trên thẻ Công việc in bằng Big Shoulders 26 nên có thể xuống ba dòng. Chữ vẫn to, dễ đọc, nhưng thẻ dài hơn.
-- Muốn phát hành kiểu C thì đổi `UI_KIEU` trong `uiKieu.ts` và cập nhật bài kiểm đang ghim kiểu hiện tại. Phông nạp lúc mở app (`services/AppFonts.ts`, `Font.loadAsync`), không phải mã native, nên có lẽ OTA là đủ, không cần APK mới. Điều này chưa thử trên điện thoại.
+- B240d đổi `UI_KIEU` thành `'c'` và sửa các bài kiểm từng ghim kiểu cũ. Phông nạp lúc mở app (`services/AppFonts.ts`, `Font.loadAsync`), không phải mã native, nên có lẽ OTA là đủ, không cần APK mới. Điều này chưa thử trên điện thoại.
+- Hình mở app (`LaunchIntro`) giữ màu của logo: đĩa mực trên nền giấy, cho khớp màn khởi động hệ thống đã đóng trong APK (`app.config.js`). Muốn đổi sang đĩa rừng trên nền sương thì cần ảnh splash mới và một bản APK mới.

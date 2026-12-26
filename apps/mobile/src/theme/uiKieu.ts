@@ -1,7 +1,7 @@
-// Đề xuất B240b (25/12/2026, chưa duyệt): which look the app draws. The real app ships 'hien-tai' (B240's Giấy & Mực);
-// 'a' = Expressive đậm (Material 3 Expressive), 'b' = Kính nổi tiết chế (Liquid Glass, glass only on floating layers),
-// 'c' = Bảng hiệu ngoài trời (đề xuất B240c, 26/12/2026: a new system of its own, apps/mobile/DESIGN-B240c.md).
-// The web demo (scratch/web, APP_VARIANT=demo-web) swaps this whole file to let the viewer switch. Imports nothing:
-// theme/radius.ts loads it in tests that cannot load react-native.
+// Which look the app draws. The owner chose kiểu C, Bảng hiệu ngoài trời (26/12/2026 07:35; apps/mobile/DESIGN-B240c.md):
+// the real app and every build (production, APK, OTA) draw 'c' and nothing else, with no picker and no switch at run time.
+// 'hien-tai' (B240's Giấy & Mực, the base the C tokens sit on), 'a' (Expressive đậm) and 'b' (Kính nổi tiết chế) stay in
+// the code only for the web demo (scratch/web, outside git, APP_VARIANT=demo-web), which swaps this whole file to let the
+// viewer switch. Imports nothing: theme/radius.ts loads it in tests that cannot load react-native.
 export type UiKieu = 'hien-tai' | 'a' | 'b' | 'c';
-export const UI_KIEU = 'hien-tai' as UiKieu;
+export const UI_KIEU = 'c' as UiKieu;
