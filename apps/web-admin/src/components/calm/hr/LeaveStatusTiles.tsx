@@ -17,7 +17,7 @@ export interface LeaveStatusTilesProps {
 export function LeaveStatusTiles({ pending, approved, total, loading, filterStatus, onPick }: LeaveStatusTilesProps) {
   const tiles = [
     ['Chờ xử lý', pending, 'PENDING', 'amber', Clock3],
-    ['Đã duyệt', approved, 'APPROVED', 'green', CheckCircle2],
+    ['Đã ghi', approved, 'APPROVED', 'green', CheckCircle2],
     ['Tất cả đơn', total, 'ALL', 'blue', Layers],
   ] as const;
   return (

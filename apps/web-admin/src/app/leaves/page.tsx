@@ -386,7 +386,7 @@ export default function LeavesPage() {
               >
                 <option value="ALL">Tất cả trạng thái</option>
                 <option value="PENDING">Chờ duyệt</option>
-                <option value="APPROVED">Đã duyệt</option>
+                <option value="APPROVED">Đã ghi</option>
                 <option value="REJECTED">Từ chối</option>
                 <option value="CANCELLED">Đã hủy</option>
               </select>
