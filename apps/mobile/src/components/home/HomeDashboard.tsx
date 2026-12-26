@@ -136,16 +136,25 @@ function shiftFacts(p: ShiftProps) {
  * cobalt ticket stub. HomeScreen pins it in the thumb zone above the dock; the page draws it in place when `pinnedAction`
  * is off. The same actions, labels and conditions as the buttons it replaces on the attendance card.
  */
-export function HomeAction(p: ShiftProps & { style?: StyleProp<ViewStyle>; onHeight?: (height: number) => void }) {
-  const { active, label, live, since, action } = shiftFacts(p);
-  const head = <View style={s.stubHead}>
+export function HomeAction(p: ShiftProps & { style?: StyleProp<ViewStyle>; onHeight?: (height: number) => void; onEnd?: () => void; endOpen?: boolean; hours?: string }) {
+  const { active, label, live, since, action: shown } = shiftFacts(p);
+  // Đề xuất B240f: from the end of the shift the stub holds "Giữ để kết thúc ca" (the hold is the confirmation).
+  const ending = !!(p.onEnd && p.endOpen && p.status === 'ACTIVE');
+  const action = ending ? 'start' : shown;
+  // B240f vòng 2: the slimmed Hôm nay has no shift card, so the stub is the card: the hours (a tap opens Ca làm), the state
+  const state = active ? `${label} · ${p.elapsed}` : p.status === 'ENDED' ? 'Đã hết ca' : 'Chưa vào ca';
+  const head = p.hours ? <Pressable onPress={() => p.onNavigate('TrackingTab')} accessibilityRole="button" accessibilityLabel={`Ca ${p.hours}, ${state}. Mở Ca làm`} style={s.stubHead}>
+    {active && <LivePulse live={live} color={stubMark} size={8} />}
+    <View style={s.stubWho}><Text style={s.stubHours} numberOfLines={1} adjustsFontSizeToFit>{p.hours}</Text><Text style={s.stubHeadText}>{state}</Text></View>
+  </Pressable> : <View style={s.stubHead}>
     {active && <LivePulse live={live} color={stubMark} size={8} />}
     <Text style={s.stubHeadText} numberOfLines={2}>{active ? `${label} · ${p.elapsed}` : since[0]}</Text>
     {action === 'checkin' && <Button title="Mở Ca làm" variant={stubSide} onPress={() => p.onNavigate('TrackingTab')} accessibilityLabel="Mở Ca làm" style={s.stubSide} />}
   </View>;
   const startHint = 'Kiểm tra quyền vị trí, lấy GPS, gửi máy chủ rồi mở Ca làm';
   return <ActionStub shape={action} live={live} head={head} style={p.style} onHeight={p.onHeight}>
-    {action === 'checkin' ? <Button title="Check-in ảnh" variant={stubMain} size="lg" icon={<Camera size={20} color={stubMainIcon} />} onPress={p.onCheckin || (() => p.onNavigate('TrackingTab'))} accessibilityLabel="Check-in ảnh tại điểm" accessibilityHint="Mở Ca làm và bật camera" />
+    {ending ? <HoldPlate label="Giữ để kết thúc ca" sub="Giữ nút khoảng 1 giây" onComplete={p.onEnd!} accessibilityLabel="Kết thúc ca" accessibilityHint="Lấy vị trí, gửi máy chủ rồi kết thúc ca" />
+      : action === 'checkin' ? <Button title={p.hours ? 'Chụp ảnh check-in' : 'Check-in ảnh'} variant={stubMain} size="lg" icon={<Camera size={20} color={stubMainIcon} />} onPress={p.onCheckin || (() => p.onNavigate('TrackingTab'))} accessibilityLabel="Check-in ảnh tại điểm" accessibilityHint="Mở Ca làm và bật camera" />
       : action === 'resume' ? <Button title="Mở Ca làm để tiếp tục" variant={stubMain} size="lg" onPress={() => p.onNavigate('TrackingTab')} accessibilityLabel="Mở Ca làm để tiếp tục" />
       : action === 'history' ? <Button title="Xem lịch sử check-in & ca" variant={stubSide} size="lg" onPress={() => p.onNavigate('CheckinHistory')} />
       : KIEU_A ? <MorphStart label={p.loading ? 'Đang tải…' : 'Giữ để vào ca'} sub="Giữ nút khoảng 1 giây" onComplete={p.onStart} disabled={p.loading || !p.canStart} accessibilityLabel="Bắt đầu ca" accessibilityHint={startHint} />
@@ -168,7 +177,7 @@ export default function HomeDashboard(p: HomeDashboardProps) {
   const [rulesOpen, setRulesOpen] = useState(false);
   const now = p.now ?? Date.now();
   const { active, label, hint, live, since, action } = shiftFacts(p);
-  const gpsCard = (p.status === 'ACTIVE' || p.status === 'OVERTIME') && p.gpsProblem ? GPS_CARD[p.gpsProblem] : null;
+  const gpsCard = gpsCardOf(p.status, p.gpsProblem);
   const first = p.name.trim().split(' ').at(-1) || p.name;
   const today = new Date(now).toLocaleDateString('vi-VN', { weekday: 'long', day: '2-digit', month: '2-digit' });
   const greeting = p.status === 'ACTIVE' ? ['Đang trong ca,', `làm tốt lắm ${first}!`] : p.status === 'OVERTIME' ? ['Đang tăng ca,', `cố lên ${first}!`]
@@ -319,11 +328,7 @@ export default function HomeDashboard(p: HomeDashboardProps) {
           <Clock size={16} color={nudge.tone === 'warn' ? c.warningText : fresh.teal} />
           <Text style={[s.nudgeText, nudge.tone === 'warn' && { color: c.warningText }]}>{nudge.text}</Text>
         </View>}
-        {gpsCard && <View style={s.gpsCard} accessibilityRole="alert">
-          <View style={s.gpsCardHead}><MapPinOff size={18} color={c.dangerText} /><Text style={s.gpsCardTitle}>GPS chưa chạy trong ca</Text></View>
-          <Text style={s.gpsCardText}>{gpsCard.text}</Text>
-          <Button title={gpsCard.button} onPress={() => p.onFixGps?.()} />
-        </View>}
+        {gpsCard && <GpsProblemCard card={gpsCard} onFix={p.onFixGps} />}
         {!gpsCard && !p.locationPermission && <View style={[s.nudge, s.nudgeWarn]}><MapPinOff size={16} color={c.warningText} /><Text style={[s.nudgeText, { color: c.warningText }]}>Chưa có quyền vị trí nên GPS không ghi được. Vào Cài đặt, cho phép app dùng Vị trí.</Text></View>}
         {!gpsCard && p.locationPermission && p.locationServices === false && <View style={[s.nudge, s.nudgeWarn]}><MapPinOff size={16} color={c.warningText} /><Text style={[s.nudgeText, { color: c.warningText }]}>Vị trí trên máy đang tắt nên GPS không ghi được. Kéo thanh trên cùng xuống, bật Vị trí.</Text></View>}
         {p.clockSkewMs != null && <View style={[s.nudge, s.nudgeWarn]}><Clock size={16} color={c.warningText} /><Text style={[s.nudgeText, { color: c.warningText }]}>{clockSkewMessage(p.clockSkewMs)}</Text></View>}
@@ -426,6 +431,8 @@ const s = StyleSheet.create({
   // The action stub: its head line (white on cobalt, figures in step) and the narrow second action beside it
   stubHead: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 28 },
   stubHeadText: { flex: 1, ...t.bodyStrong, color: stubInk, fontVariant: ['tabular-nums'] },
+  stubWho: { flex: 1 },
+  stubHours: { ...t.display, fontSize: 34, lineHeight: 40, color: stubInk },
   stubSide: { paddingHorizontal: 14 },
   warn: { ...t.dense, color: c.warningText, backgroundColor: c.warningTint, padding: sp.s3, borderRadius: 12 },
   nudge: { flexDirection: 'row', alignItems: 'center', gap: sp.s2, paddingHorizontal: sp.s3, paddingVertical: 10, borderRadius: 12, backgroundColor: fresh.tealSoft },
@@ -482,3 +489,13 @@ const GPS_CARD = {
   services: { text: 'Vị trí trên máy đang tắt nên không ghi được đường đi. Bấm Bật vị trí rồi bật công tắc Vị trí.', button: 'Bật vị trí' },
   stopped: { text: 'GPS chạy nền đã dừng dù ca còn mở. Bấm Bật lại GPS. Nếu vẫn dừng, tắt tiết kiệm pin cho app.', button: 'Bật lại GPS' },
 };
+/** B251 L1: the red card's words while a shift is open and background GPS is not running (also used by HomeGon). */
+export const gpsCardOf = (status: string, problem?: 'permission' | 'services' | 'stopped' | null) =>
+  (status === 'ACTIVE' || status === 'OVERTIME') && problem ? GPS_CARD[problem] : null;
+export function GpsProblemCard({ card, onFix }: { card: { text: string; button: string }; onFix?: () => void }) {
+  return <View style={s.gpsCard} accessibilityRole="alert">
+    <View style={s.gpsCardHead}><MapPinOff size={18} color={c.dangerText} /><Text style={s.gpsCardTitle}>GPS chưa chạy trong ca</Text></View>
+    <Text style={s.gpsCardText}>{card.text}</Text>
+    <Button title={card.button} onPress={() => onFix?.()} />
+  </View>;
+}

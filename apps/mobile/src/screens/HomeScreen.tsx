@@ -1,6 +1,11 @@
 import HomeDashboard, { FinanceToday, HomeAction, TeamToday, Todo } from '../components/home/HomeDashboard';
 import { sendKept } from '../accounting/receiptFlow';
-import { DIRECTORY_ROLES, homeCards, teamRoute } from '../navigation/roleGroups';
+import { DIRECTORY_ROLES, gonTabs, homeCards, teamRoute } from '../navigation/roleGroups';
+import { gonOn, UI_GON } from '../navigation/uiGon';
+import HomeGon, { GonMoney, GonNeeds } from '../components/home/HomeGon';
+import { getCashFlow } from '../api/cashFlow';
+import { getAdvances } from '../api/salaryAdvance';
+import { listPapers, sendKeptPapers } from '../api/papers';
 import { FINANCE_ROLES, getAccountingTasks, getMissingDocuments, getPendingAdjustments, hubKey, openTaskCount, prefetchHub } from '../api/finance';
 import { share } from '../api/cacheFirst';
 import React, { useState, useEffect, useCallback, useRef } from "react";
@@ -16,7 +21,7 @@ import { getUnsyncedCheckins } from "../services/CheckinQueue";
 import { getUnsyncedAttendances } from "../services/AttendanceQueue";
 import { getAuthToken } from "../services/TokenStorage";
 import { fetchTasks } from "../services/TaskQueue";
-import { overtimeStartOf, privacyDay, SHIFT_TIMES } from "../services/ShiftPrivacy";
+import { overtimeStartOf, parseShiftPlan, privacyDay, SHIFT_HOURS, SHIFT_PLAN_KEY, SHIFT_TIMES } from "../services/ShiftPrivacy";
 import { fixShiftGps, getShiftGpsProblem, type ShiftGpsProblem } from "../services/BackgroundTasks";
 import { canStartAttendance } from "../utils/trackingPolicy";
 import {
@@ -31,12 +36,13 @@ import { hapticFeedback } from "../utils/haptics";
 import { CUSTOM_TAB_BAR_HEIGHT } from "../navigation/AppNavigator";
 import { loadHomeToday } from "../services/HomeTodayData";
 import { CLOCK_SKEW_KEY } from "../services/ClockSkew";
-import { buildTimeline, routeModel, RouteModel, TimelineItem } from "../utils/homeToday";
+import { buildTimeline, composeDayReport, routeModel, RouteModel, TimelineItem } from "../utils/homeToday";
 import { ROUTE_W, ROUTE_H } from "../components/home/RouteWeek";
 import RefreshMark from "../components/brand/RefreshMark";
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL || "https://tracking-ih70.onrender.com";
 const ATTENDANCE_STATUS_KEY = "attendance_shift_status";
+const hm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 const ATTENDANCE_START_TIME_KEY = "attendance_shift_start_time";
 const APPROVER_ROLES = ['MANAGER', 'ADMIN', 'SUPER_ADMIN'];
 
@@ -124,6 +130,36 @@ export default function HomeScreen({ navigation }: any) {
   const [route, setRoute] = useState<RouteModel | null>(null);
   const [routeCheckins, setRouteCheckins] = useState(0);
   const [weekStarts, setWeekStarts] = useState<number[]>([]);
+  // Đề xuất B240f (navigation/uiGon.ts): what the slimmed Hôm nay shows besides the shift.
+  const [openTasks, setOpenTasks] = useState<any[] | null>(null);
+  // vòng 2 (C4): the tasks finished today while today's report is not sent yet (null: sent, or the role has no reports)
+  const [doneToday, setDoneToday] = useState<any[] | null>(null);
+  const [reportSend, setReportSend] = useState<'idle' | 'busy' | 'sent' | 'error'>('idle');
+  const sentOn = useRef<string | null>(null); // the VN day this screen sent the report
+  const sendReport = async (content: string) => {
+    if (reportSend === 'busy') return;
+    setReportSend('busy');
+    try {
+      const token = await getAuthToken();
+      // one report a day: the server keeps today's and replaces it, so a second send changes nothing
+      await axios.post(`${API_URL}/api/v1/reports`, { content }, { headers: { Authorization: `Bearer ${token}` }, timeout: 30000 });
+      sentOn.current = new Date(privacyDay() + 25200000).toISOString().slice(0, 10);
+      hapticFeedback.success(); if (isMounted.current) setReportSend('sent');
+    } catch { hapticFeedback.error(); if (isMounted.current) setReportSend('error'); }
+  };
+  // C4: a shift that ends while the app is open sends the report by itself once the day shows the end (staff only, the
+  // accountant keeps the Báo cáo ngày row); opened after the shift, or the send failed: one tap on Gửi báo cáo
+  const sawActive = useRef(false);
+  useEffect(() => {
+    if (shiftStatus === 'ACTIVE') sawActive.current = true;
+    if (!gonOn() || gonTabs(profile?.role)?.includes('flow') || shiftStatus !== 'ENDED' || !sawActive.current || !doneToday
+      || !timeline?.some(i => i.kind === 'end') || reportSend !== 'idle') return;
+    sawActive.current = false;
+    void sendReport(composeDayReport(timeline, doneToday));
+  }, [shiftStatus, doneToday, timeline]);
+  const [gonMoney, setGonMoney] = useState<GonMoney | null | undefined>(undefined);
+  const [gonNeeds, setGonNeeds] = useState<GonNeeds | null>(null);
+  const [planHours, setPlanHours] = useState<string | null>(null);
 
   const fadeAnim = useRef(new Animated.Value(1)).current;
   const slideAnim = useRef(new Animated.Value(0)).current;
@@ -200,6 +236,8 @@ export default function HomeScreen({ navigation }: any) {
       if (isMounted.current) setHasLocationPerm(permResult.status === "granted");
       if (isMounted.current) setIsOnline(!!net.isConnected);
       if (isMounted.current) setNow(Date.now());
+      // B240f: the assigned shift as the person knows it (08:00 – 17:00); read on every refresh, login saves it a moment late
+      if (UI_GON) AsyncStorage.getItem(SHIFT_PLAN_KEY).then(v => { const p = parseShiftPlan(JSON.parse(v || 'null')); if (isMounted.current) setPlanHours(p ? `${hm(p.startMinute)} – ${hm(p.endMinute)}` : null); }).catch(() => {});
 
       if (currentUser?.id) {
         const [locs, chks, atts] = await Promise.all([
@@ -297,6 +335,15 @@ export default function HomeScreen({ navigation }: any) {
         fetchTasks(user.id).catch(() => null),
       ]);
       if (!isMounted.current) return;
+      if (gonOn()) {
+        setOpenTasks((tasks || []).filter((task: any) => task?.status !== 'COMPLETED')); void sendKeptPapers().catch(() => {});
+        const day = new Date(privacyDay() + 25200000).toISOString().slice(0, 10);
+        const sent = !reports || reports.some((r: any) => (r.userId ?? r.user?.id) === user.id && String(r.date).startsWith(day));
+        // sent from here today: keep "Đã gửi" on screen, also when this list was read before the send (the shift-end send races it)
+        const mine = sentOn.current === day;
+        setDoneToday(sent && !mine ? null : (tasks || []).filter((task: any) => task?.status === 'COMPLETED' && Date.parse(task.completedAt) >= privacyDay()));
+        if (!sent && !mine) setReportSend(v => v === 'busy' ? v : 'idle');
+      }
       // Cả báo cáo và đơn nghỉ đều lỗi mạng/máy chủ → hiện lỗi + Thử lại thay vì danh sách thiếu.
       setTodoError(failures >= 2);
       setTodos(buildTodos(user, { reports, leaves, tasks }));
@@ -338,6 +385,14 @@ export default function HomeScreen({ navigation }: any) {
       if (!isMounted.current) return;
       setFinance({ tasks: openTaskCount(groups), missing: missing.length, adjustments, route: 'FinanceTab' }); // every accounting role has the Kế toán tab (B116)
       setFinanceError(false);
+      if (gonOn()) {
+        // B240f: the accountant's Hôm nay — today's money and the "Cần làm" counts, each a read the server already allows.
+        const month = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 7);
+        const [flow, advances, papers] = await Promise.all([getCashFlow().catch(() => null), getAdvances(month).catch(() => []), listPapers().catch(() => [])]);
+        if (!isMounted.current) return;
+        setGonMoney(flow ? { in: Number(flow.periods?.today?.in || 0), out: Number(flow.periods?.today?.out || 0), cash: flow.balance?.cash ? Number(flow.balance.cash.amount) : null } : null);
+        setGonNeeds({ untagged: flow?.tags?.untagged || 0, advances: advances.filter(a => a.state === 'WAITING_TRANSFER').length, papers: papers.length, missing: missing.length, tasks: openTaskCount(groups) });
+      }
       prefetchHub(user?.id, role);
     } catch (e: any) {
       if (!isMounted.current) return;
@@ -379,6 +434,15 @@ export default function HomeScreen({ navigation }: any) {
 
   const refresh = () => { setRefreshing(true); loadData(); checkPayrollAlerts(); loadTodos(); loadTeam(); loadFinance(); };
 
+  // Đề xuất B240f: the slimmed Hôm nay (staff, office, accountant); quản lý and the owner keep HomeDashboard.
+  const gon = UI_GON && !!gonTabs(profile?.role);
+  const endOpen = shiftStatus === 'ACTIVE' && now >= privacyDay(now) + SHIFT_TIMES.overtimeOpen;
+  // Same request as Ca làm's own slide: TrackingScreen runs handleEndShift(true), the hold being the confirmation.
+  const handleEndPress = () => { hapticFeedback.action(); navigation.navigate("TrackingTab", { endShift: Date.now() }); };
+  // The accountant's thumb zone stays for the money: the stub comes back only to start or to end the shift.
+  const showStub = !gon || !gonTabs(profile?.role)?.includes('flow') || shiftStatus === 'NO_SHIFT' || endOpen;
+  const gonHours = planHours || `${SHIFT_HOURS.start} – ${SHIFT_HOURS.end}`;
+
   // Cùng luồng với tab Ca làm: TrackingScreen nhận yêu cầu và chạy handleStartShift (quyền → GPS → API → lưu).
   const handleStartPress = () => {
     hapticFeedback.action();
@@ -406,10 +470,15 @@ export default function HomeScreen({ navigation }: any) {
   // B240b: kiểu A paints it the shift's colour block, kiểu B leaves it clear over the sky (palette.screenGround).
   const statusGround = UI_KIEU === 'a' ? stateBlocks[blockKey(shiftStatus)].bg : theme.colors.screenGround;
   return <SafeAreaView style={{ flex: 1, backgroundColor: statusGround }} edges={['top', 'left', 'right']}>
-    <Animated.ScrollView style={{ flex: 1, backgroundColor: theme.colors.screenGround }} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: CUSTOM_TAB_BAR_HEIGHT + 36 + stubHeight }} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={theme.colors.navy} />}
+    <Animated.ScrollView style={{ flex: 1, backgroundColor: theme.colors.screenGround }} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: CUSTOM_TAB_BAR_HEIGHT + 36 + (showStub ? stubHeight : 0) }} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={theme.colors.navy} />}
       scrollEventThrottle={16} onScroll={UI_KIEU === 'b' ? Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: true }) : undefined}>
       <Animated.View style={{ opacity: fadeAnim, transform: [{ translateY: slideAnim }] }}>
-        <HomeDashboard ownerId={profile?.id} name={profile?.fullName || profile?.username || 'Bạn'} avatarUrl={profile?.avatarUrl}
+        {gon ? <HomeGon role={profile?.role} name={profile?.fullName || profile?.username || 'Bạn'} status={shiftStatus} elapsed={elapsedTime}
+          hours={gonHours} stub={showStub} online={isOnline} pending={queueCount} gpsOff={!hasLocationPerm || !locationOn}
+          gpsProblem={gpsProblem} onFixGps={() => { void fixShiftGps(); }}
+          tasks={openTasks} todos={todos} money={gonMoney} needs={gonNeeds} onNavigate={(r, params) => { hapticFeedback.touch(); navigation.navigate(r, params); }}
+          report={shiftStatus === 'ENDED' && doneToday ? { text: composeDayReport(timeline || [], doneToday), state: reportSend } : null} onSendReport={text => void sendReport(text)} />
+        : <HomeDashboard ownerId={profile?.id} name={profile?.fullName || profile?.username || 'Bạn'} avatarUrl={profile?.avatarUrl}
           status={shiftStatus} elapsed={elapsedTime} online={isOnline} pending={queueCount} locationPermission={hasLocationPerm} locationServices={locationOn} clockSkewMs={clockSkew} gpsProblem={gpsProblem} onFixGps={() => { void fixShiftGps(); }} loading={isLoading && !profile}
           canStart={canStartAttendance(now, profile?.role || '')} exempt={profile?.attendanceMode === 'EXEMPT'}
           salaryUnread={hasUnreadSalary} payrollUnread={hasUnreadPayroll} showStaff={DIRECTORY_ROLES.includes(String(profile?.role || '').toUpperCase())}
@@ -422,15 +491,15 @@ export default function HomeScreen({ navigation }: any) {
           finance={finance} financeError={financeError} onRetryFinance={loadFinance}
           cards={homeCards(profile?.role)} teamRoute={teamRoute(profile?.role)}
           onCheckin={handleCheckinPress} timeline={timeline} route={route} routeCheckins={routeCheckins} weekStarts={weekStarts}
-          pinnedAction onStart={handleStartPress} onRefresh={refresh} onNavigate={route => { hapticFeedback.touch(); navigation.navigate(route); }} scrollY={scrollY} />
+          pinnedAction onStart={handleStartPress} onRefresh={refresh} onNavigate={route => { hapticFeedback.touch(); navigation.navigate(route); }} scrollY={scrollY} />}
       </Animated.View>
     </Animated.ScrollView>
     {/* Đề xuất B240: the one action of Hôm nay as a ticket stub in the thumb zone, standing on the dock's top edge */}
     {/* B240c kiểu C: edge to edge, slid under the tab bar so the two make one forest slab */}
     <View pointerEvents="box-none" style={UI_KIEU === 'c' ? { position: 'absolute', left: 0, right: 0, bottom: dockTop(insets.bottom) - slab.overlap } : { position: 'absolute', left: 12, right: 12, bottom: dockTop(insets.bottom) + 8 }}>
-      <HomeAction style={UI_KIEU === 'c' ? { paddingBottom: slab.overlap } : undefined} status={shiftStatus} elapsed={elapsedTime} loading={isLoading && !profile} canStart={canStartAttendance(now, profile?.role || '')}
-        shiftStart={shiftStart} breakMinutes={breakMinutes} onStart={handleStartPress} onCheckin={handleCheckinPress}
-        onNavigate={route => { hapticFeedback.touch(); navigation.navigate(route); }} onHeight={setStubHeight} />
+      {showStub ? <HomeAction style={UI_KIEU === 'c' ? { paddingBottom: slab.overlap } : undefined} status={shiftStatus} elapsed={elapsedTime} loading={isLoading && !profile} canStart={canStartAttendance(now, profile?.role || '')}
+        shiftStart={shiftStart} breakMinutes={breakMinutes} onStart={handleStartPress} onCheckin={handleCheckinPress} onEnd={gon ? handleEndPress : undefined} endOpen={endOpen} hours={gon ? gonHours : undefined}
+        onNavigate={route => { hapticFeedback.touch(); navigation.navigate(route); }} onHeight={setStubHeight} /> : null}
     </View>
     <RefreshMark refreshing={refreshing} />
   </SafeAreaView>;

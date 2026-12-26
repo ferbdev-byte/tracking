@@ -2,7 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { View, Animated, Easing, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BlurView } from 'expo-blur';
-import { Home, Clock, User, Users, ClipboardList, Receipt, Landmark } from 'lucide-react-native';
+import { Home, Clock, User, Users, ClipboardList, Receipt, Landmark, ArrowLeftRight, PenLine } from 'lucide-react-native';
 import { theme, DOCK_HEIGHT, UI_KIEU, glass, slab } from '../theme';
 import { useReduceMotion } from '../theme/motion';
 import { hapticFeedback } from '../utils/haptics';
@@ -10,6 +10,7 @@ import { hapticFeedback } from '../utils/haptics';
 export const PAY_BADGE_SUFFIX = ', có phiếu mới chưa xem';
 const TAB_ICONS: Record<string, typeof Home> = {
   ManagerDashboardTab: Users, HomeTab: Home, FinanceTab: Landmark, TrackingTab: Clock, TasksTab: ClipboardList, PayTab: Receipt, ProfileTab: User,
+  FlowTab: ArrowLeftRight, WriteTab: PenLine,
 };
 
 // Tab bar (direction "C · Giấy & Mực", owner 10/11/2026): an ink dock floating above the bottom edge, 5 tabs of icon +
@@ -40,15 +41,19 @@ export function TabIcon({ focused, children }: { focused: boolean; children: Rea
   );
 }
 
-export function BottomTabBar({ state, descriptors, navigation }: any) {
+/** `hidden` (đề xuất B240f): route name → the button that lights while that route is open; those routes get no button. */
+export function BottomTabBar({ state, descriptors, navigation, hidden = {} }: any) {
   const insets = useSafeAreaInsets();
+  const openName = state.routes[state.index]?.name;
   return (
     <View pointerEvents="box-none" style={[styles.tabDock, { paddingBottom: Math.max(insets.bottom, 10) }]}>
       <View style={styles.tabBar} accessibilityRole="tablist">
         {KIEU_B ? <BlurView pointerEvents="none" intensity={60} tint="default" style={StyleSheet.absoluteFill} /> : null}
         {state.routes.map((route: any, index: number) => {
+          if (route.name in hidden) return null;
           const { options } = descriptors[route.key];
-          const isFocused = state.index === index;
+          const open = state.index === index;
+          const isFocused = open || hidden[openName] === route.name;
           const badge = options.tabBarBadge != null;
           const Icon = TAB_ICONS[route.name] || Home;
           const color = KIEU_B ? theme.colors.ink : isFocused ? theme.colors.onDock : theme.colors.onDockMuted;
@@ -56,7 +61,7 @@ export function BottomTabBar({ state, descriptors, navigation }: any) {
 
           const onPress = () => {
             const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
-            if (!isFocused && !event.defaultPrevented) {
+            if (!open && !event.defaultPrevented) {
               hapticFeedback.selection();
               navigation.navigate(route.name, route.params);
             }

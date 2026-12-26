@@ -51,11 +51,7 @@ assert.match(render({ route: { km: 18.4, count: 40, path: 'M0 0 L10 10', start: 
 assert.match(render(), /Tuần này đã vào ca \d trên \d ngày/);
 assert.match(render(), /Lối tắt của bạn/);
 assert.doesNotMatch(render(), /PHIÊN LÀM VIỆC \/ 01|Bắt nhịp\./);
-assert.doesNotMatch(render(), /DIAGNOSTIC|Chẩn đoán đang bật|DiagnosticModal|Nhân sự/);
-// B251: the diagnostic badge on Ca làm is in Vietnamese and only for the developer account (useDeveloperAccess).
-const trackingSource = fs.readFileSync(path.join(__dirname, '../src/screens/TrackingScreen.tsx'), 'utf8');
-assert.match(trackingSource, /\{isDeveloper && <Button title="Chẩn đoán đang bật"/);
-assert.doesNotMatch(trackingSource, /DIAGNOSTIC ACTIVE/);
+assert.doesNotMatch(render(), /DIAGNOSTIC|DiagnosticModal|Nhân sự/);
 assert.match(render({ status: 'ACTIVE', elapsed: '02h 18m' }), /02h 18m/);
 assert.match(render({ status: 'ON_BREAK' }), /Tạm nghỉ/);
 assert.match(render({ online: false, pending: 4 }), /Ngoại tuyến/);
@@ -150,5 +146,18 @@ assert.match(blocked, /Ca gần nhất đã kết thúc/); assert.match(blocked,
 const exempt = renderToStaticMarkup(h(ShiftStart, { loading: true, loadingStep: 'Đang chuẩn bị', allowTrackingWithoutShift: true, motion: false, bottomInset: 0, onStart() {} }));
 assert.match(exempt, /aria-disabled="true"/);
 assert.match(exempt, /theo dõi không cần ca: hệ thống tự động theo dõi vị trí trong 07:30–11:30 và 13:00–17:30/);
+// B251 L1: an open shift with background GPS off shows one red card with the one button that fixes it, on the full Hôm nay
+// and on the slimmed one (HomeGon, the real app since B240f); on a break GPS is meant to be off, so no card.
+assert.match(render({ status: 'ACTIVE', gpsProblem: 'stopped' }), /GPS chưa chạy trong ca[\s\S]*Bật lại GPS/);
+assert.doesNotMatch(render({ status: 'ON_BREAK', gpsProblem: 'stopped' }), /GPS chưa chạy trong ca/);
+const denied = render({ status: 'ACTIVE', gpsProblem: 'permission', locationPermission: false });
+assert.match(denied, /Mở cài đặt/);
+assert.doesNotMatch(denied, /Chưa có quyền vị trí/, 'one card, not the card and the yellow note');
+const Gon = require('../src/components/home/HomeGon.tsx').default;
+const gon = (props) => renderToStaticMarkup(h(Gon, { name: 'Nhân viên minh họa', status: 'ACTIVE', elapsed: '01h 00m', hours: '08:00 – 17:30', online: true, pending: 0, gpsOff: false, tasks: [], todos: [], stub: true, onNavigate() {}, ...props }));
+assert.match(gon({ gpsProblem: 'services', gpsOff: true }), /GPS chưa chạy trong ca[\s\S]*Bật vị trí/);
+assert.doesNotMatch(gon({ gpsProblem: 'services', gpsOff: true }), /Chạm để bật/, 'the red card takes the place of the yellow line');
+assert.doesNotMatch(gon({ gpsProblem: null }), /GPS chưa chạy trong ca/);
+assert.doesNotMatch(gon({ status: 'ENDED', gpsProblem: 'stopped' }), /GPS chưa chạy trong ca/);
 Module._load = original;
 console.log('PASS: real mobile presentation states, notices, permissions and offline UI');

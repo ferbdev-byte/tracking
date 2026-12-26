@@ -187,8 +187,9 @@ const nav = { navigate() {}, goBack() {} };
   assert.match(detail, /—, —/, 'a point without coordinates does not crash');
   assert.match(detail, /Các điểm cần đến \(2\)/);
   const doneDetail = render(h(TaskDetail, { route: { params: { task: { ...task, status: 'COMPLETED', points: [] }, userId: 'u1' } }, navigation: nav }));
-  assert.match(doneDetail, /Không có thao tác lùi trạng thái/);
-  assert.match(doneDetail, /Nhiệm vụ này không có điểm cần đến/);
+  // B240f (UI_GON on for every role): a done task drops the technical line and the empty "Các điểm cần đến" section
+  assert.match(doneDetail, /Nhiệm vụ đã hoàn thành/);
+  assert.doesNotMatch(doneDetail, /Không có thao tác lùi trạng thái|Nhiệm vụ này không có điểm cần đến/);
   assert.doesNotMatch(doneDetail, /Bắt đầu làm nhiệm vụ|Hoàn thành nhiệm vụ/);
   assert.match(render(h(TaskDetail, { route: { params: { task: { ...task, status: 'IN_PROGRESS' } } }, navigation: nav })), /aria-label="Hoàn thành nhiệm vụ"/);
 

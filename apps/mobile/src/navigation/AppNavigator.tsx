@@ -20,7 +20,8 @@ import AppBackground from '../components/ui/AppBackground';
 import PushNotificationsBridge from '../components/PushNotificationsBridge';
 import { AppLockGate } from '../components/AppLock';
 import ShiftPrivacyBridge from '../components/ShiftPrivacyBridge';
-import { BOSS_ROLES, roleGroups } from './roleGroups';
+import { BOSS_ROLES, GonTab, gonTabs, roleGroups } from './roleGroups';
+import { setGonRole, UI_GON } from './uiGon';
 
 // Screens
 import TermsGate from '../components/TermsGate';
@@ -56,6 +57,10 @@ import CashMoveScreen from '../screens/CashMoveScreen';
 import BankFeedScreen from '../screens/BankFeedScreen';
 import ReceiptCaptureScreen from '../screens/ReceiptCaptureScreen';
 import VideoGuideScreen from '../screens/VideoGuideScreen';
+import CashFlowScreen from '../screens/CashFlowScreen';
+import WriteScreen from '../screens/WriteScreen';
+import ScanPaperScreen from '../screens/ScanPaperScreen';
+import ConfirmPapersScreen from '../screens/ConfirmPapersScreen';
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
@@ -68,8 +73,9 @@ export const CUSTOM_TAB_BAR_HEIGHT = TAB_BAR_HEIGHT;
 const SafeTrackingScreen = (props: any) => <ScreenErrorBoundary name="Ca làm"><TrackingScreen {...props} /></ScreenErrorBoundary>;
 
 // MOBILE-TARGET-IA §1 / §5.1. Route names are stable: deep links and navigate('...') depend on them.
-export type TabKey = 'team' | 'home' | 'finance' | 'shift' | 'tasks' | 'pay' | 'me';
-export interface TabSpec { key: TabKey; name: string; title: string; payBadge: boolean }
+export type TabKey = 'team' | 'home' | 'finance' | 'shift' | 'tasks' | 'pay' | 'me' | 'flow' | 'write';
+/** `hidden` (đề xuất B240f): registered so navigate('…') still lands, but drawn on no tab button. */
+export interface TabSpec { key: TabKey; name: string; title: string; payBadge: boolean; hidden?: boolean }
 const TAB_META: Record<TabKey, { name: string; title: string }> = {
   team: { name: 'ManagerDashboardTab', title: 'Đội' },
   home: { name: 'HomeTab', title: 'Hôm nay' },
@@ -78,9 +84,12 @@ const TAB_META: Record<TabKey, { name: string; title: string }> = {
   tasks: { name: 'TasksTab', title: 'Công việc' },
   pay: { name: 'PayTab', title: 'Lương' },
   me: { name: 'ProfileTab', title: 'Tôi' },
+  flow: { name: 'FlowTab', title: 'Dòng tiền' },
+  write: { name: 'WriteTab', title: 'Ghi' },
 };
 const TAB_SCREENS: Record<TabKey, React.ComponentType<any>> = {
   team: ManagerDashboardScreen, home: HomeScreen, finance: FinanceScreen, shift: SafeTrackingScreen, tasks: TasksScreen, pay: SalaryListScreen, me: ProfileScreen,
+  flow: CashFlowScreen, write: WriteScreen,
 };
 export const TEAM_ROLES = BOSS_ROLES;
 export { BottomTabBar, TabIcon, PAY_BADGE_SUFFIX } from './TabBar';
@@ -105,6 +114,21 @@ export function tabsForRole(role?: string | null): TabSpec[] {
 function isNewer(slips: unknown, lastSeenId: string | null) {
   return Array.isArray(slips) && slips.length > 0 && slips[0]?.id !== lastSeenId;
 }
+
+/**
+ * Đề xuất B240f (navigation/uiGon.ts): the slimmed tab bar. Staff and office: Hôm nay · Việc · Tôi; the accountant: Hôm nay ·
+ * Dòng tiền · Ghi · Tôi; quản lý and the owner keep tabsForRole. The role's old tabs stay registered behind them (hidden), so
+ * every navigate('TrackingTab' | 'PayTab' | 'FinanceTab' | 'TasksTab') of Hôm nay, push and reminders still lands. Lương lives in
+ * Tôi, so the "new payslip" dot sits there.
+ */
+export function gonTabsForRole(role?: string | null): TabSpec[] {
+  const shown = gonTabs(role), old = tabsForRole(role);
+  if (!shown) return old;
+  const visible = shown.map(key => ({ key, ...TAB_META[key], ...(key === 'tasks' ? { title: 'Việc' } : null), payBadge: key === 'me' }));
+  return [...visible, ...old.filter(t => !shown.includes(t.key as GonTab)).map(t => ({ ...t, payBadge: false, hidden: true }))];
+}
+/** Which tab button lights while a hidden tab is open: Ca làm and the accountant's Công việc belong to Hôm nay, Lương to Tôi. */
+const HIDDEN_PARENT: Partial<Record<TabKey, string>> = { shift: 'HomeTab', tasks: 'HomeTab', pay: 'ProfileTab', finance: 'WriteTab' };
 
 function TabNavigator() {
   // null until the stored role is read, so a manager never lands on the staff tab set first.
@@ -179,12 +203,14 @@ function TabNavigator() {
   }, [checkPayUnread]);
 
   if (!role) return null;
-  const tabs = tabsForRole(role);
+  setGonRole(!!gonTabs(role)); // before any screen draws: the slimmed steps follow the slimmed tabs
+  const tabs = UI_GON ? gonTabsForRole(role) : tabsForRole(role);
+  const hidden = Object.fromEntries(tabs.filter(t => t.hidden).map(t => [t.name, HIDDEN_PARENT[t.key] ?? '']));
 
   return (
     <Tab.Navigator
       key={tabs.map(t => t.key).join()}
-      tabBar={(props) => <BottomTabBar {...props} />}
+      tabBar={(props) => <BottomTabBar {...props} hidden={hidden} />}
       screenOptions={{
         headerShown: false,
         sceneStyle: { backgroundColor: 'transparent' },
@@ -276,6 +302,11 @@ export default function AppNavigator({
         <Stack.Screen name="ReceiptCapture" component={ReceiptCaptureScreen} />
         {/* Video hướng dẫn (07/11/2026): the web's step-by-step Kế toán videos, opened from Kế toán. */}
         <Stack.Screen name="VideoGuide" component={VideoGuideScreen} />
+        {/* Đề xuất B240f Chụp giấy tờ (văn phòng và kế toán): quét, máy đọc, người xác nhận; and the accountant's list of papers to confirm. */}
+        <Stack.Screen name="ScanPaper" component={ScanPaperScreen} />
+        <Stack.Screen name="ConfirmPapers" component={ConfirmPapersScreen} />
+        {/* Đề xuất B240f vòng 2: "Cài đặt & tài khoản" of the slimmed Tôi (the same screen, its second page). */}
+        <Stack.Screen name="ProfileSettings" component={ProfileScreen} />
       </Stack.Navigator>
     </View>
   );
