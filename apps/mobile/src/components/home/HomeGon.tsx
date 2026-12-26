@@ -4,7 +4,7 @@ import { Camera } from 'lucide-react-native';
 import { Button } from '../ui';
 import { theme, slab } from '../../theme';
 import { roleGroups } from '../../navigation/roleGroups';
-import { dueLabel } from '../../api/tasks';
+import { dueLabel, type AssignedTask } from '../../api/tasks';
 import { vnd } from '../../api/finance';
 import type { Todo } from './HomeDashboard';
 
@@ -14,7 +14,7 @@ export type GonMoney = { in: number; out: number; cash: number | null };
 export type GonNeeds = { untagged: number; advances: number; papers: number; missing: number; tasks: number };
 export type HomeGonProps = {
   role?: string | null; name: string; status: string; elapsed: string; hours: string; online: boolean; pending: number; gpsOff: boolean;
-  tasks: any[] | null; todos: Todo[] | null; money?: GonMoney | null; needs?: GonNeeds | null;
+  tasks: AssignedTask[] | null; todos: Todo[] | null; money?: GonMoney | null; needs?: GonNeeds | null;
   onNavigate: (route: string, params?: object) => void;
 };
 
@@ -84,10 +84,10 @@ export default function HomeGon(p: HomeGonProps) {
             : !p.tasks.length ? <Text style={s.muted}>Hôm nay chưa có việc được giao.</Text>
             : p.tasks.slice(0, 3).map(task => (
               <View key={task.id} style={s.task}>
-                <Text style={s.taskTitle} numberOfLines={2}>{task.title}</Text>
+                <Text style={s.taskTitle} numberOfLines={2}>{task.name}</Text>
                 {task.dueAt ? <Text style={s.taskDue}>{dueLabel({ status: task.status, dueAt: task.dueAt })}</Text> : null}
                 <Button title={task.requirePhoto ? 'Chụp ảnh xong việc' : 'Xong'} variant="accent" size="lg" icon={task.requirePhoto ? <Camera size={22} color={slab.onPlate} /> : undefined}
-                  onPress={() => p.onNavigate('TaskDetail', { task, finish: Date.now() })} accessibilityLabel={`Xong việc ${task.title}`} />
+                  onPress={() => p.onNavigate('TaskDetail', { task, finish: Date.now() })} accessibilityLabel={`Xong việc ${task.name}`} />
               </View>
             ))}
           {p.tasks && p.tasks.length > 3 ? <Button title={`Xem cả ${p.tasks.length} việc`} variant="secondary" size="lg" onPress={() => p.onNavigate('TasksTab')} /> : null}

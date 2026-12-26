@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
@@ -21,17 +21,19 @@ export default function ConfirmPapersScreen({ navigation }: any) {
   const load = useCallback(() => { listPapers().then(setPapers).catch(e => { setError(sendError(e, 'Chưa tải được giấy tờ')); setPapers([]); }); }, []);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
+  const top = useRef<ScrollView>(null);
   const run = async (job: () => Promise<string>) => {
     if (busy) return;
     setBusy(true); setError(null);
-    try { setNotice(await job()); hapticFeedback.success(); load(); } catch (e) { setError(sendError(e, 'Chưa lưu được')); } finally { setBusy(false); }
+    // back to the top after either result: the notice and the next paper start there, the button was at the bottom
+    try { setNotice(await job()); hapticFeedback.success(); load(); } catch (e) { setError(sendError(e, 'Chưa lưu được')); } finally { setBusy(false); top.current?.scrollTo({ y: 0, animated: true }); }
   };
   const first = papers?.[0];
   const sureOnes = (papers || []).filter(sure);
   return (
     <ScreenReveal><SafeAreaView style={s.container} edges={['left', 'right']}>
       <ScreenHeader guide="ConfirmPapers" title="Xác nhận giấy tờ" subtitle={papers?.length ? `Còn ${papers.length} tờ máy đã đọc` : undefined} onBack={() => navigation.goBack()} />
-      <ScrollView contentContainerStyle={s.content} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+      <ScrollView ref={top} contentContainerStyle={s.content} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
         {notice ? <Text style={s.notice} accessibilityRole="alert">{notice}</Text> : null}
         {error ? <Text style={s.error} accessibilityRole="alert">{error}</Text> : null}
         {papers === null ? <StateView kind="loading" title="Đang tải giấy tờ…" />
