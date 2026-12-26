@@ -96,6 +96,14 @@ const day = [{ at: at(7, 52), kind: 'start', title: '' }, { at: at(8, 1), kind: 
 assert.equal(composeDayReport(day, [{ name: 'Thu gom tại Khu A', photoCount: 2 }, { name: 'Vệ sinh khu tập kết', photoCount: 0 }]),
   'Ca làm: 07:52 – 17:10.\nCheck-in có ảnh: 1 lần.\nViệc đã xong (2):\n- Thu gom tại Khu A (2 ảnh)\n- Vệ sinh khu tập kết');
 assert.equal(composeDayReport([], []), 'Hôm nay chưa có việc nào báo xong.');
+// C4 "nếu server cho thì tự gửi khi kết thúc ca": the server keeps one report a day, so the end seen while the app is
+// open sends it, once, for staff; the accountant keeps the Báo cáo ngày row in Cần làm (no report card there)
+const home = fs.readFileSync(path.join(__dirname, '../src/screens/HomeScreen.tsx'), 'utf8');
+assert.match(home, /shiftStatus !== 'ENDED' \|\| !sawActive\.current \|\| !doneToday\s+\|\| !timeline\?\.some\(i => i\.kind === 'end'\) \|\| reportSend !== 'idle'\) return;\s+sawActive\.current = false;\s+void sendReport\(composeDayReport\(timeline, doneToday\)\);/,
+  'only an end seen in this session, with the end in the day, sends; once');
+assert.match(home, /gonTabs\(profile\?\.role\)\?\.includes\('flow'\) \|\| shiftStatus !== 'ENDED'/, 'not for the accountant');
+assert.match(fs.readFileSync(path.join(__dirname, '../src/components/home/HomeGon.tsx'), 'utf8'), /x\.key !== 'report' \|\| \(g\.some\(r => r !== 'field'\) && \(accountant \|\| !p\.report\)\)/,
+  'the accountant keeps Báo cáo ngày after the shift');
 
 // Xin nghỉ and Ứng lương in 2 taps (vòng 2): no amount above the server's limit; "đã báo quản lý" only once the server recorded the day
 const adv = require('../src/api/salaryAdvance.ts');

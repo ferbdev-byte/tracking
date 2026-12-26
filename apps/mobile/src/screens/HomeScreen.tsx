@@ -141,6 +141,16 @@ export default function HomeScreen({ navigation }: any) {
       hapticFeedback.success(); if (isMounted.current) setReportSend('sent');
     } catch { hapticFeedback.error(); if (isMounted.current) setReportSend('error'); }
   };
+  // C4: a shift that ends while the app is open sends the report by itself once the day shows the end (staff only, the
+  // accountant keeps the Báo cáo ngày row); opened after the shift, or the send failed: one tap on Gửi báo cáo
+  const sawActive = useRef(false);
+  useEffect(() => {
+    if (shiftStatus === 'ACTIVE') sawActive.current = true;
+    if (!UI_GON || gonTabs(profile?.role)?.includes('flow') || shiftStatus !== 'ENDED' || !sawActive.current || !doneToday
+      || !timeline?.some(i => i.kind === 'end') || reportSend !== 'idle') return;
+    sawActive.current = false;
+    void sendReport(composeDayReport(timeline, doneToday));
+  }, [shiftStatus, doneToday, timeline]);
   const [gonMoney, setGonMoney] = useState<GonMoney | null | undefined>(undefined);
   const [gonNeeds, setGonNeeds] = useState<GonNeeds | null>(null);
   const [planHours, setPlanHours] = useState<string | null>(null);
