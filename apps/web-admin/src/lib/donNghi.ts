@@ -6,7 +6,9 @@
 import { refusalText } from './chamCong';
 
 /** Same names as the app (LeaveScreen LEAVE_TYPES), most used first. */
-export const LEAVE_TYPES: Record<string, string> = { ANNUAL: 'Nghỉ phép năm', SICK: 'Nghỉ ốm', UNPAID: 'Nghỉ không lương', OTHER: 'Khác' };
+export const LEAVE_TYPES: Record<string, string> = { SICK: 'Nghỉ ốm', UNPAID: 'Nghỉ không lương', OTHER: 'Khác' };
+/** B247b: the company has no annual leave. Old ANNUAL rows still read "Nghỉ"; the form offers only LEAVE_TYPES. */
+export const leaveTypeName = (type: string) => (type === 'ANNUAL' ? 'Nghỉ' : LEAVE_TYPES[type] || type);
 export const LEAVE_STATUS: Record<string, string> = { PENDING: 'Chờ duyệt', APPROVED: 'Đã ghi', REJECTED: 'Từ chối', CANCELLED: 'Đã hủy' };
 
 export interface Leave {

@@ -57,7 +57,8 @@ export const createLeave = async (req: AuthorizedRequest, res: Response) => {
       data: {
         userId: authUser.id,
         organizationId: authUser.organizationId,
-        type,
+        // B247b: the company has no annual leave. Old apps still send ANNUAL; store it as OTHER (neutral: UNPAID would claim a pay effect nobody decided, ANNUAL would add rows for a leave that does not exist). The enum stays for old rows.
+        type: type === 'ANNUAL' ? 'OTHER' : type,
         startDate: start,
         endDate: end,
         reason,

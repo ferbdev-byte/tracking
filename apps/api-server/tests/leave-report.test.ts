@@ -115,6 +115,17 @@ describe('Leave and Report Validation Logic', () => {
       expect(prismaMock.leaveRequest.create).toHaveBeenCalled();
     });
 
+    it('B247b: an old app still sending ANNUAL is stored as OTHER; the other types are kept', async () => {
+      for (const [sent, stored] of [['ANNUAL', 'OTHER'], ['SICK', 'SICK'], ['UNPAID', 'UNPAID'], ['OTHER', 'OTHER']]) {
+        prismaMock.leaveRequest.create.mockClear();
+        mockReq.body = { type: sent, startDate: '2026-10-15', endDate: '2026-10-16', reason: 'x' };
+        prismaMock.leaveRequest.findFirst.mockResolvedValueOnce(null);
+        prismaMock.leaveRequest.create.mockResolvedValueOnce({ id: 'l', userId: 'user-1', startDate: new Date('2026-10-15'), endDate: new Date('2026-10-16'), reason: 'x' });
+        await createLeave(mockReq, mockRes);
+        expect(prismaMock.leaveRequest.create).toHaveBeenCalledWith({ data: expect.objectContaining({ type: stored }) });
+      }
+    });
+
     // B247: self-approval and the push to managers
     it('records a new request as APPROVED and tells the requester and the managers in scope', async () => {
       const { sendPushNotification } = require('../src/services/notification');
