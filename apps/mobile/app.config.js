@@ -53,6 +53,8 @@ module.exports = ({ config }) => ({
   plugins: [
       '@react-native-google-signin/google-signin',
     "./plugins/withGpsPrivacyDeadline",
+    // B240e: a 1x1 home-screen widget, icon D with the dragon moving; a tap opens the app (plugins/withBlsHubWidget.js)
+    "./plugins/withBlsHubWidget",
     // System splash (APK 1.0.8, icon D): the dragon with no disc on kiểu C's mist ground. The image is the first frame
     // of the launch picture that takes over from it, at the same width (LAUNCH_MARK_SIZE in src/components/brand/LaunchIntro.tsx).
     ["expo-splash-screen", { backgroundColor: "#F1F4EE", image: "./assets/splash-icon.png", imageWidth: 97 }],
