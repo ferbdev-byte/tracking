@@ -13,7 +13,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, TextInput, Image, Linking, AppState } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CommonActions, useFocusEffect } from '@react-navigation/native';
-import { CalendarClock, Landmark, CalendarDays, FileText, History, Contact, Banknote, FileSpreadsheet, UserCog, Lock, Smartphone, Bell, ShieldCheck, LifeBuoy, Wrench, Calendar, ChevronRight, ALargeSmall, BookOpen } from 'lucide-react-native';
+import { CalendarClock, Landmark, CalendarDays, FileText, History, Contact, Banknote, FileSpreadsheet, UserCog, Lock, Smartphone, Bell, ShieldCheck, LifeBuoy, Wrench, Calendar, ChevronRight, ALargeSmall, BookOpen, ClipboardList } from 'lucide-react-native';
 import { TEXT_SIZE, TEXT_SIZES, TextSizeKey } from '../theme/textScale';
 import { applyTextSize } from '../services/TextSizeService';
 import { openFirstRunGuide } from '../components/FirstRunGuide';
@@ -278,7 +278,8 @@ export default function ProfileScreen({ navigation }: any) {
               <Row icon={FileSpreadsheet} title="Phiếu lương và bảng công" right={hasUnreadSalarySlip || hasUnreadSlip ? <Chip tone="danger" label="MỚI" /> : null} onPress={() => go('SalaryList')} />
               <Row icon={CalendarClock} title="Ngày công của tôi" onPress={() => go('MyTimesheet')} />
               <Row icon={History} title="Lịch sử check-in" onPress={() => go('CheckinHistory')} />
-              {roleGroups(role).includes('office') ? <Row icon={FileText} title="Báo cáo ngày" onPress={() => go('ReportScreen')} /> : null}
+              {!gonTabs(role)?.includes('tasks') ? <Row icon={ClipboardList} title="Công việc" onPress={() => go('TasksTab')} /> : null}
+              {roleGroups(role).some(r => r !== 'field') ? <Row icon={FileText} title="Báo cáo ngày" onPress={() => go('ReportScreen')} /> : null}
               {DIRECTORY_ROLES.includes(role) ? <Row icon={Contact} title="Danh bạ nhân sự" onPress={() => go('StaffScreen')} /> : null}
             </Group>
           </> : <>
@@ -316,7 +317,7 @@ export default function ProfileScreen({ navigation }: any) {
               ? <Row icon={Calendar} title="Ngày nghỉ" subtitle="Nghỉ 4 Chủ nhật đầu tháng (chạm để xem)" right={<Chip tone="mute" label="Chỉ xem" />} onPress={() => setSheet('exempt')} /> : null}
             {!profile?.hideAttendanceMode && profile?.attendanceMode && profile.attendanceMode !== 'EXEMPT' ? <Info label="Khu vực hoạt động" value="Rạch Giá - An Giang" /> : null}
             {!profile?.hideAttendanceMode && profile?.attendanceMode && profile.attendanceMode !== 'EXEMPT' ? <Info label="Lịch làm việc" value="Thứ 2 - Thứ 6" /> : null}
-            {!profile?.hideAttendanceMode && profile?.attendanceMode && profile.attendanceMode !== 'EXEMPT'
+            {!gon && !profile?.hideAttendanceMode && profile?.attendanceMode && profile.attendanceMode !== 'EXEMPT'
               ? <Info label="Giờ tiêu chuẩn" value="Vào ca 07:30–08:15 · nghỉ trưa 11:30–13:00 · kết thúc 17:30" note="GPS ghi từ 07:30 khi đang trong ca; tăng ca theo dõi tới 22:00." /> : null}
           </Group>
 

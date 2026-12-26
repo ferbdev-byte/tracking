@@ -29,7 +29,8 @@ export default function HomeGon(p: HomeGonProps) {
   const first = p.name.trim().split(' ').at(-1) || p.name;
   const state = `${STATUS[p.status] || 'Chưa vào ca'}${STATUS[p.status] && p.status !== 'ENDED' ? ` · ${p.elapsed}` : ''}`;
   const problem = !p.online ? `Chưa có mạng${p.pending ? ` · ${p.pending} mục chờ gửi` : ''}` : p.gpsOff ? 'Chưa bật vị trí: mở Ca làm để bật' : null;
-  const todos = (p.todos || []).filter(x => x.key !== 'tasks' && (x.key !== 'report' || g.includes('office')));
+  // the accountant has no Việc tab, so "Công việc đang mở" stays in Cần làm; only field-only staff drop the daily report
+  const todos = (p.todos || []).filter(x => (x.key !== 'tasks' || accountant) && (x.key !== 'report' || g.some(r => r !== 'field')));
   const todoRows = todos.map(x => <Row key={x.key} title={x.title} sub={x.sub} button="Mở" onPress={() => p.onNavigate(x.route)} />);
   return (
     <View style={s.page}>

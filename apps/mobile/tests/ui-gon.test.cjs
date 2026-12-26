@@ -10,11 +10,13 @@ for (const ext of ['.ts', '.tsx']) require.extensions[ext] = (mod, file) => mod.
 const original = Module._load;
 const store = {};
 let online = false;
+let gonOn = false;
 const sent = [];
 Module._load = function (id, parent, main) {
   if (id === 'axios') return { __esModule: true, default: { post: async (url, body) => { if (!online) throw new Error('Network Error'); sent.push(body.get ? body.get('id') : url); return { data: {} }; } } };
   if (id === '@react-native-async-storage/async-storage') return { __esModule: true, default: { getItem: async (k) => store[k] ?? null, setItem: async (k, v) => { store[k] = v; } } };
   if (id === '../services/TokenStorage') return { getAuthToken: async () => 'token' };
+  if (id === '../navigation/uiGon' && gonOn) return { UI_GON: true };
   return original.call(this, id, parent, main);
 };
 global.FormData = class { constructor() { this.m = []; } append(k, v) { this.m.push([k, v]); } get(k) { return (this.m.find(([x]) => x === k) || [])[1]; } };
@@ -47,6 +49,23 @@ assert.ok(!papers.sure({ ...p, unsure: ['amount'] }), 'a yellow field never goes
 assert.equal(papers.savedText(p, false), 'Đã lưu hồ sơ · Đã xếp vào: Hóa đơn', 'văn phòng never sees the bank line');
 assert.equal(papers.savedText(p, true), 'Đã lưu hồ sơ · Đã xếp vào: Hóa đơn · Đã ghép với dòng ACB 09:12 · 1.250.000 đ');
 assert.equal(Object.keys(papers.KIND_LABEL).length, 7, 'hóa đơn, phiếu thu, phiếu chi, ủy nhiệm chi, hợp đồng, biên bản, khác');
+
+// with the slimmed UI on, the one-minute tour is the only help left: it names the new tabs and real buttons only
+gonOn = true;
+const { guidePages } = require('../src/utils/screenGuides.ts');
+const path = require('node:path');
+const appSrc = [];
+const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const f = path.join(d, e.name); if (e.isDirectory()) walk(f); else if (/\.tsx?$/.test(e.name) && !/screenGuides\.ts$/.test(e.name)) appSrc.push(fs.readFileSync(f, 'utf8')); } };
+walk(path.join(__dirname, '..', 'src'));
+const allSrc = appSrc.join('\n');
+for (const r of ['USER', 'OFFICE', 'ACCOUNTANT', 'MANAGER']) {
+  const lines = guidePages(r).flatMap((pg) => [pg.title, ...pg.lines]);
+  assert.ok(!lines.some((l) => /Xem cách làm/.test(l)), `${r}: no screen shows "Xem cách làm" any more`);
+  for (const [, name] of lines.join('\n').matchAll(/“([^”]+)”/g)) assert.ok(allSrc.includes(name), `${r}: “${name}” is a real button`);
+}
+for (const r of ['USER', 'OFFICE', 'ACCOUNTANT']) assert.ok(!guidePages(r).some((pg) => pg.lines.some((l) => /Tab (Lương|Kế toán|Công việc)|Trượt/.test(l))), `${r}: the tour names only the slimmed tabs`);
+assert.ok(guidePages('ACCOUNTANT')[2].lines.some((l) => l.startsWith('Tab Dòng tiền')) && !guidePages('ACCOUNTANT')[2].lines.some((l) => l.startsWith('Tab Việc')));
+assert.ok(guidePages('OFFICE')[2].lines.some((l) => l.includes('Chụp giấy tờ')) && !guidePages('USER')[2].lines.some((l) => l.includes('Chụp giấy tờ')));
 
 (async () => {
   await papers.keepPaper({ id: 'k1', pages: ['file://a.jpg'] });
