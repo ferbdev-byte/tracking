@@ -152,6 +152,10 @@ Neutral `canvas` behind every screen; cards, sheets and inputs sit on white `sur
 
 Text: `ink` primary, `inkMuted` secondary, `inkSubtle` captions and timestamps — all at least 4.5:1 on canvas, surface and surfaceSunken. White (`onNavy`) only on navy. Legacy mapping: `primary`→navy, `primaryDark`→navyHover, `primaryGlow`/`accentSubtle`/`infoLight`→navyTint, `textPrimary/Secondary/Tertiary/Muted`→ink/inkMuted/inkSubtle/inkSubtle, `textInverted`→onNavy, `success/warning/danger`→*Text, `*Light`→*Tint, `border`/`divider`→line, `borderStrong`→borderControl, `background`→canvas, `backgroundSubtle`/`surfaceElevated`→surfaceSunken, `work*`→surface/line/ink.
 
+## Đề xuất B240c · kiểu C, Bảng hiệu ngoài trời (26/12/2026) — a demo on branch `de-xuat/b240c`, not approved yet
+
+A new system, not built on Giấy & Mực or on A/B (`UI_KIEU` `'c'`; the shipped value stays `'hien-tai'`): a mist ground, a full-width forest slab at the bottom that joins the main action and the tab bar, the dragon's gold as the main action and only on forest, states drawn as sign shapes with words, Big Shoulders for titles and figures, Work Sans for reading. Same screens, data, words, actions and API. Tokens, type, shapes and motion: `DESIGN-B240c.md`. The web demo now opens in C.
+
 ## Đề xuất B240b · two new looks beside today's: A Expressive đậm, B Kính nổi tiết chế (25/12/2026) — a demo on branch `de-xuat/b240b`, not approved yet
 
 The owner opened the B240 demo and asked "rồi ui mới đâu": B240 kept the Giấy & Mực tokens, so it looked like the shipped app. B240b draws two looks that read as new at first sight. `theme/uiKieu.ts` picks one (`UI_KIEU`: `'hien-tai'`, `'a'`, `'b'`); the shipped value stays `'hien-tai'` (asserted in `tests/mobile-design.test.ts`), and every StyleSheet reads its look once at load. The web demo swaps that file for one that reads `?kieu=` (the DEMO bar's "Kiểu" reloads the app) and opens in A. Same screens, data, words, actions and API.
