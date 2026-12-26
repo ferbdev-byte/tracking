@@ -78,6 +78,17 @@ backHome(asked); backHome(asked + 1); backHome(asked); backHome(null); backHome(
 assert.equal(wentHome, 2, 'each ask goes back once, even after another ask; no ask or a stale one stays on Ca làm');
 assert.match(trk, /if \(!UI_GON \|\| !capturedImageUri \|\| checkinType !== "REGULAR"/, 'the check-in photo goes by itself only in the slimmed UI');
 
+// Phân loại ACB (vòng 2, C7): a suggested tag for each line still to sort; the same payee as last time beats the word rules
+const yesterday = [{ id: 'y1', source: 'BANK', direction: 'OUT', amount: 1, text: 'UNC 2512 Công ty TNHH Mẫu Một vận chuyển', tag: 'PAYMENT', canTag: true }];
+const S = (text, extra = {}) => ({ id: text, source: 'BANK', direction: 'OUT', amount: 1, text, tag: null, canTag: true, ...extra });
+assert.equal(flow.suggestTag(S('UNC 2612 Công ty TNHH Mẫu Một vận chuyển'), yesterday), 'PAYMENT', 'sorted like last time');
+assert.equal(flow.suggestTag(S('UNC 2612 Công ty TNHH Mẫu Một vận chuyển'), []), 'OPERATIONS', 'vận chuyển, with no history');
+assert.equal(flow.suggestTag(S('CK ứng lương NV BL-0412'), yesterday), 'SALARY');
+assert.equal(flow.suggestTag(S('CK VPP MAU thanh toán hóa đơn 0000123'), []), 'OPERATIONS');
+assert.equal(flow.suggestTag(S('CK Công ty TNHH Mẫu Hai'), yesterday), null, 'company words alone are not the same payee');
+assert.equal(flow.suggestTag(S('CK lương', { tag: 'SALARY' }), []), null, 'a sorted line gets no suggestion');
+assert.equal(flow.suggestTag(S('Nhận tiền lương', { direction: 'IN', canTag: false }), []), null, 'money in is not sorted');
+
 // Xin nghỉ and Ứng lương in 2 taps (vòng 2): no amount above the server's limit; "đã báo quản lý" only once the server recorded the day
 const adv = require('../src/api/salaryAdvance.ts');
 assert.deepEqual(adv.advancePicks(1500000), [500000, 1000000], 'no amount above the limit');

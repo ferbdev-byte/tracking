@@ -8,7 +8,7 @@ import { theme } from '../theme';
 import { hapticFeedback } from '../utils/haptics';
 import { sendError } from '../utils/receiptPhoto';
 import { vnd } from '../api/finance';
-import { CashFlow, filterFlow, FLOW_TAGS, FlowFilter, FlowLine, FlowTag, getCashFlow, tagFlowLine, untagged } from '../api/cashFlow';
+import { CashFlow, filterFlow, FLOW_TAGS, FlowFilter, FlowLine, FlowTag, getCashFlow, suggestTag, tagFlowLine, untagged } from '../api/cashFlow';
 import { CUSTOM_TAB_BAR_HEIGHT } from '../navigation/AppNavigator';
 
 const c = theme.colors, t = theme.typography, sp = theme.spacing;
@@ -28,9 +28,11 @@ export default function CashFlowScreen({ navigation, route }: any) {
   const [busy, setBusy] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const tapId = useRef<string>('');
+  const [past, setPast] = useState<FlowLine[]>([]); // the day before, for "sorted like last time" (vòng 2, C7)
 
   const load = useCallback((d: string) => {
     getCashFlow(d).then(f => { setFlow(f); setError(null); }).catch(setError).finally(() => setRefreshing(false));
+    getCashFlow(vnDay(Date.parse(d) - 86400000)).then(f => setPast(f.lines), () => setPast([]));
   }, []);
   useFocusEffect(useCallback(() => { load(day); }, [load, day]));
   useEffect(() => {
@@ -38,16 +40,31 @@ export default function CashFlowScreen({ navigation, route }: any) {
   }, [route?.params?.filter, navigation]);
 
   const step = (days: number) => { const next = vnDay(Date.parse(day) + days * 86400000); if (next <= today) { setFlow(null); setDay(next); } };
+  const put = async (line: FlowLine, tag: FlowTag | null, id: string) => {
+    const r = await tagFlowLine(id, line, tag);
+    setFlow(f => f && { ...f, lines: f.lines.map(l => l.id === r.lineId ? { ...l, tag: r.tag } : l) });
+  };
   const choose = async (tag: FlowTag | null) => {
     if (!open || busy) return;
     setBusy(true);
     try {
-      const r = await tagFlowLine(tapId.current, open, tag);
+      await put(open, tag, tapId.current);
       hapticFeedback.success();
-      setFlow(f => f && { ...f, lines: f.lines.map(l => l.id === r.lineId ? { ...l, tag: r.tag } : l) });
       setOpen(null);
     } catch (e) { setError(sendError(e, 'Chưa phân loại được')); } finally { setBusy(false); }
   };
+  // "Đúng" on one line, or "Đúng hết": the suggested tags, one line after the other (each line its own tap id)
+  const accept = async (items: { line: FlowLine; tag: FlowTag }[]) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      for (const x of items) await put(x.line, x.tag, String(uuid.v4()));
+      hapticFeedback.success();
+    } catch (e) { setError(sendError(e, 'Chưa phân loại được')); } finally { setBusy(false); }
+  };
+  const history = [...(flow?.lines || []), ...past];
+  const sure = (flow?.lines || []).flatMap(l => { const tag = suggestTag(l, history); return tag ? [{ line: l, tag }] : []; });
+  const sugOf = (l: FlowLine) => sure.find(x => x.line.id === l.id)?.tag;
 
   const lines = flow ? filterFlow(flow.lines, filter) : [];
   const sum = (dir: 'IN' | 'OUT') => (flow?.lines || []).filter(l => l.direction === dir).reduce((a, l) => a + Number(l.amount || 0), 0);
@@ -69,6 +86,8 @@ export default function CashFlowScreen({ navigation, route }: any) {
           {FILTERS.map(f => <Button key={f.key} title={f.title} variant={filter === f.key ? 'primary' : 'secondary'} style={s.filter}
             onPress={() => setFilter(filter === f.key ? 'all' : f.key)} accessibilityLabel={`Lọc ${f.title}${filter === f.key ? ', đang chọn' : ''}`} />)}
         </View>
+        {sure.length > 1 ? <Button title={`Đúng hết (${sure.length} dòng)`} size="lg" loading={busy} onPress={() => void accept(sure)}
+          accessibilityLabel={`Đúng hết, phân loại ${sure.length} dòng theo gợi ý`} /> : null}
         {error && !flow ? <StateView kind="error" error={error} onRetry={() => load(day)} />
           : !flow ? <StateView kind="loading" title="Đang tải dòng tiền…" />
           : !lines.length ? <Text style={s.empty}>{filter === 'untagged' ? 'Ngày này đã phân loại hết.' : 'Chưa có dòng tiền nào.'}</Text>
@@ -81,7 +100,11 @@ export default function CashFlowScreen({ navigation, route }: any) {
                 <Text style={[s.amount, l.direction === 'IN' && { color: c.successText }]}>{l.direction === 'IN' ? '+' : '−'}{vnd(l.amount)}</Text>
               </View>
               <Text style={s.text} numberOfLines={2}>{l.text || '—'}</Text>
-              {l.canTag ? <Text style={[s.tag, untagged(l) && { color: c.warningText }]}>{tagLabel(l.tag) || 'Chưa phân loại · chạm để chọn'}</Text> : null}
+              {sugOf(l) ? <View style={s.sug}>
+                <View style={s.sugWords}><Text style={s.sugText}>Gợi ý: {tagLabel(sugOf(l))}</Text><Text style={s.time}>Sai thì chạm dòng để chọn loại khác</Text></View>
+                <Button title="Đúng" size="sm" disabled={busy} onPress={() => void accept([{ line: l, tag: sugOf(l)! }])} accessibilityLabel={`Đúng, ${tagLabel(sugOf(l))}`} />
+              </View>
+              : l.canTag ? <Text style={[s.tag, untagged(l) && { color: c.warningText }]}>{tagLabel(l.tag) || 'Chưa phân loại · chạm để chọn'}</Text> : null}
             </Pressable>
           ))}
         {error && flow ? <Text style={s.error} accessibilityRole="alert">{typeof error === 'string' ? error : 'Chưa tải được, kéo xuống để thử lại.'}</Text> : null}
@@ -117,6 +140,9 @@ const s = StyleSheet.create({
   amount: { ...t.amount, color: c.ink },
   text: { ...t.bodyLg, color: c.ink },
   tag: { ...t.bodyStrong, fontSize: 17, color: c.inkMuted },
+  sug: { flexDirection: 'row', alignItems: 'center', gap: sp.s3 },
+  sugWords: { flex: 1, minWidth: 0, gap: 2 },
+  sugText: { ...t.bodyStrong, fontSize: 18, color: c.ink },
   error: { ...t.bodyStrong, fontSize: 17, color: c.dangerText },
   sheetLine: { ...t.bodyLg, color: c.ink, marginBottom: sp.s3 },
   tags: { gap: sp.xs },

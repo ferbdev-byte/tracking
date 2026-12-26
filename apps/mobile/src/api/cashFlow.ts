@@ -37,3 +37,24 @@ export const untagged = (l: FlowLine) => !!l.canTag && !l.tag;
 export function filterFlow(lines: FlowLine[], f: FlowFilter): FlowLine[] {
   return lines.filter(l => f === 'all' || (f === 'in' ? l.direction === 'IN' : f === 'out' ? l.direction === 'OUT' : untagged(l)));
 }
+
+// Đề xuất B240f vòng 2 (C7): the phone suggests a tag, the accountant taps "Đúng" or picks another. An earlier sorted line
+// with two name words in common (one, when the line has only one) is the same payee and wins; else a word rule. Bank and
+// company words do not count as names.
+// shortcut: history is the lines loaded (the day shown and the day before); a server-side suggestion from all past tags is better.
+const fold = (s?: string | null) => (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[đĐ]/g, 'd').toLowerCase();
+const STOP = new Set(['chuyen', 'khoan', 'tien', 'cho', 'den', 'nhan', 'thanh', 'toan', 'mau', 'unc', 'cong', 'tnhh', 'ctcp', 'dich', 'van']);
+const names = (s?: string | null) => fold(s).split(/[^a-z]+/).filter(w => w.length >= 3 && !STOP.has(w));
+const RULES: [FlowTag, RegExp][] = [
+  ['SALARY', /\b(luong|thuong)\b/],
+  ['OPERATIONS', /\b(xang|dien|nuoc|cuoc|van chuyen|thue xe|sua chua|vpp|van phong pham|internet|bao tri|boc xep)\b/],
+  ['PAYMENT', /\b(hoa don|ncc|nha cung cap|tra no)\b/],
+];
+export function suggestTag(line: FlowLine, history: FlowLine[]): FlowTag | null {
+  if (!untagged(line)) return null;
+  const mine = new Set(names(line.text));
+  const past = mine.size ? history.find(h => h.tag && h.id !== line.id && [...new Set(names(h.text))].filter(w => mine.has(w)).length >= Math.min(2, mine.size)) : null;
+  if (past?.tag) return past.tag;
+  const text = fold(line.text);
+  return RULES.find(([, re]) => re.test(text))?.[0] ?? null;
+}
