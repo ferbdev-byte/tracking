@@ -289,7 +289,7 @@ const logo = require('../src/theme').FRESH['hien-tai']; // the logo's own colour
 const cfg = read(mobile, 'app.config.js');
 assert.match(cfg, new RegExp(`adaptiveIcon: \\{\\s*backgroundColor: "${logo.dock}"`), 'adaptive icon ground: the logo ink');
 assert.match(cfg, new RegExp(`\\["expo-splash-screen", \\{ backgroundColor: "${logo.ground}", image: "\\./assets/splash-icon\\.png", imageWidth: ${Intro.LAUNCH_DISC_SIZE} \\}\\]`), 'system splash: the ink disc on the app paper, as wide as the launch picture\'s disc');
-assert.match(cfg, /version: "1\.0\.7"/, 'same runtime: the motion goes out as an update, the icons with the next APK');
+assert.match(cfg, /version: "1\.0\.8"/, 'B240d: the icons ship in the 1.0.8 APK; the motion and kiểu C reached 1.0.7 phones as an update first');
 console.log('✓ 8. Icon files are the approved set; app.config.js has the ink icon ground and the paper splash');
 
 console.log('\nPASS brand-logo: approved motion, worklets, pass-through props, launch picture, Đăng nhập, Kéo để tải lại, Đã check-in, icons');
