@@ -17,6 +17,9 @@ export type HomeGonProps = {
   tasks: AssignedTask[] | null; todos: Todo[] | null; money?: GonMoney | null; needs?: GonNeeds | null;
   /** the pinned stub is on screen: it carries the hours, the state and the one shift button, so the page does not repeat them */
   stub: boolean;
+  /** vòng 2 (C4): after the shift, today's report already written from the day; one tap sends it */
+  report?: { text: string; state: 'idle' | 'busy' | 'sent' | 'error' } | null;
+  onSendReport?: (text: string) => void;
   onNavigate: (route: string, params?: object) => void;
 };
 
@@ -32,8 +35,8 @@ export default function HomeGon(p: HomeGonProps) {
   const first = p.name.trim().split(' ').at(-1) || p.name;
   const state = `${STATUS[p.status] || 'Chưa vào ca'}${STATUS[p.status] && p.status !== 'ENDED' ? ` · ${p.elapsed}` : ''}`;
   // pending leave is not news (B247 records it at once); the accountant has no Việc tab, so open tasks stay in Cần làm;
-  // only field-only staff drop the daily report
-  const todos = (p.todos || []).filter(x => x.key !== 'leave' && (x.key !== 'tasks' || accountant) && (x.key !== 'report' || g.some(r => r !== 'field')));
+  // the daily report: field-only staff get only the written report after the shift, office keeps the reminder until then
+  const todos = (p.todos || []).filter(x => x.key !== 'leave' && (x.key !== 'tasks' || accountant) && (x.key !== 'report' || (g.some(r => r !== 'field') && !p.report)));
   const todoRows = todos.map(x => <Row key={x.key} title={x.title} sub={x.sub} button="Mở" onPress={() => p.onNavigate(x.route)} />);
   return (
     <View style={s.page}>
@@ -73,6 +76,15 @@ export default function HomeGon(p: HomeGonProps) {
         </>
       ) : (
         <>
+          {p.report ? (
+            <View style={s.card}>
+              <Text style={s.cardTitle}>Báo cáo hôm nay</Text>
+              <Text style={s.reportText}>{p.report.text}</Text>
+              {p.report.state === 'sent' ? <Text style={s.sent} accessibilityRole="alert">Đã gửi báo cáo hôm nay.</Text>
+                : <Button title="Gửi báo cáo" variant="accent" size="lg" loading={p.report.state === 'busy'} onPress={() => p.onSendReport?.(p.report!.text)} />}
+              {p.report.state === 'error' ? <Text style={s.problem} accessibilityRole="alert">Chưa gửi được. Kiểm tra mạng rồi bấm lại.</Text> : null}
+            </View>
+          ) : null}
           {g.includes('office') ? (
             <Button title="Chụp giấy tờ" variant="accent" size="lg" icon={<Camera size={24} color={slab.onPlate} />} onPress={() => p.onNavigate('ScanPaper')}
               accessibilityHint="Máy đọc giấy và tự xếp đúng loại" style={s.scan} />
@@ -124,6 +136,8 @@ const s = StyleSheet.create({
   problemTap: { minHeight: 48, justifyContent: 'center' },
   card: { backgroundColor: c.surface, borderRadius: theme.radius.card, padding: sp.md, gap: sp.sm },
   cardTitle: { ...t.sectionTitle, color: c.ink },
+  reportText: { ...t.bodyLg, color: c.ink },
+  sent: { ...t.bodyStrong, fontSize: 19, color: c.successText },
   money: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: sp.s3 },
   moneyLabel: { ...t.bodyLg, color: c.inkMuted },
   moneyValue: { ...t.figure, color: c.ink, fontVariant: ['tabular-nums'] },

@@ -35,7 +35,7 @@ import { hapticFeedback } from "../utils/haptics";
 import { CUSTOM_TAB_BAR_HEIGHT } from "../navigation/AppNavigator";
 import { loadHomeToday } from "../services/HomeTodayData";
 import { CLOCK_SKEW_KEY } from "../services/ClockSkew";
-import { buildTimeline, routeModel, RouteModel, TimelineItem } from "../utils/homeToday";
+import { buildTimeline, composeDayReport, routeModel, RouteModel, TimelineItem } from "../utils/homeToday";
 import { ROUTE_W, ROUTE_H } from "../components/home/RouteWeek";
 import RefreshMark from "../components/brand/RefreshMark";
 
@@ -128,6 +128,19 @@ export default function HomeScreen({ navigation }: any) {
   const [weekStarts, setWeekStarts] = useState<number[]>([]);
   // Đề xuất B240f (navigation/uiGon.ts): what the slimmed Hôm nay shows besides the shift.
   const [openTasks, setOpenTasks] = useState<any[] | null>(null);
+  // vòng 2 (C4): the tasks finished today while today's report is not sent yet (null: sent, or the role has no reports)
+  const [doneToday, setDoneToday] = useState<any[] | null>(null);
+  const [reportSend, setReportSend] = useState<'idle' | 'busy' | 'sent' | 'error'>('idle');
+  const sendReport = async (content: string) => {
+    if (reportSend === 'busy') return;
+    setReportSend('busy');
+    try {
+      const token = await getAuthToken();
+      // one report a day: the server keeps today's and replaces it, so a second send changes nothing
+      await axios.post(`${API_URL}/api/v1/reports`, { content }, { headers: { Authorization: `Bearer ${token}` }, timeout: 30000 });
+      hapticFeedback.success(); if (isMounted.current) setReportSend('sent');
+    } catch { hapticFeedback.error(); if (isMounted.current) setReportSend('error'); }
+  };
   const [gonMoney, setGonMoney] = useState<GonMoney | null | undefined>(undefined);
   const [gonNeeds, setGonNeeds] = useState<GonNeeds | null>(null);
   const [planHours, setPlanHours] = useState<string | null>(null);
@@ -306,7 +319,13 @@ export default function HomeScreen({ navigation }: any) {
         fetchTasks(user.id).catch(() => null),
       ]);
       if (!isMounted.current) return;
-      if (UI_GON) { setOpenTasks((tasks || []).filter((task: any) => task?.status !== 'COMPLETED')); void sendKeptPapers().catch(() => {}); }
+      if (UI_GON) {
+        setOpenTasks((tasks || []).filter((task: any) => task?.status !== 'COMPLETED')); void sendKeptPapers().catch(() => {});
+        const day = new Date(privacyDay() + 25200000).toISOString().slice(0, 10);
+        const sent = !reports || reports.some((r: any) => (r.userId ?? r.user?.id) === user.id && String(r.date).startsWith(day));
+        setDoneToday(sent ? null : (tasks || []).filter((task: any) => task?.status === 'COMPLETED' && Date.parse(task.completedAt) >= privacyDay()));
+        if (!sent) setReportSend(v => v === 'busy' ? v : 'idle');
+      }
       // Cả báo cáo và đơn nghỉ đều lỗi mạng/máy chủ → hiện lỗi + Thử lại thay vì danh sách thiếu.
       setTodoError(failures >= 2);
       setTodos(buildTodos(user, { reports, leaves, tasks }));
@@ -438,7 +457,8 @@ export default function HomeScreen({ navigation }: any) {
       <Animated.View style={{ opacity: fadeAnim, transform: [{ translateY: slideAnim }] }}>
         {gon ? <HomeGon role={profile?.role} name={profile?.fullName || profile?.username || 'Bạn'} status={shiftStatus} elapsed={elapsedTime}
           hours={gonHours} stub={showStub} online={isOnline} pending={queueCount} gpsOff={!hasLocationPerm || !locationOn}
-          tasks={openTasks} todos={todos} money={gonMoney} needs={gonNeeds} onNavigate={(r, params) => { hapticFeedback.touch(); navigation.navigate(r, params); }} />
+          tasks={openTasks} todos={todos} money={gonMoney} needs={gonNeeds} onNavigate={(r, params) => { hapticFeedback.touch(); navigation.navigate(r, params); }}
+          report={shiftStatus === 'ENDED' && doneToday ? { text: composeDayReport(timeline || [], doneToday), state: reportSend } : null} onSendReport={text => void sendReport(text)} />
         : <HomeDashboard ownerId={profile?.id} name={profile?.fullName || profile?.username || 'Bạn'} avatarUrl={profile?.avatarUrl}
           status={shiftStatus} elapsed={elapsedTime} online={isOnline} pending={queueCount} locationPermission={hasLocationPerm} locationServices={locationOn} clockSkewMs={clockSkew} loading={isLoading && !profile}
           canStart={canStartAttendance(now, profile?.role || '')} exempt={profile?.attendanceMode === 'EXEMPT'}

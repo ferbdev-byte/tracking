@@ -101,6 +101,19 @@ export function buildTimeline(input: TimelineInput, now = Date.now()): TimelineI
   return items.sort((a, b) => a.at - b.at);
 }
 
+/** Đề xuất B240f vòng 2 (C4): the day's report written from what the phone already knows (the shift, the check-ins, the
+ *  tasks finished today with their photos), so the person only taps Gửi. */
+export function composeDayReport(items: TimelineItem[], done: { name?: string | null; photoCount?: number | null }[]): string {
+  const start = items.find(i => i.kind === 'start'), end = [...items].reverse().find(i => i.kind === 'end');
+  const checkins = items.filter(i => i.kind === 'checkin').length;
+  const lines: string[] = [];
+  if (start) lines.push(`Ca làm: ${vnTime(start.at)}${end && end.at > start.at ? ` – ${vnTime(end.at)}` : ''}.`);
+  if (checkins) lines.push(`Check-in có ảnh: ${checkins} lần.`);
+  lines.push(done.length ? `Việc đã xong (${done.length}):` : 'Hôm nay chưa có việc nào báo xong.');
+  for (const t of done) lines.push(`- ${t.name || 'Việc được giao'}${t.photoCount ? ` (${t.photoCount} ảnh)` : ''}`);
+  return lines.join('\n');
+}
+
 /* ---------- 4a. Mini route ---------- */
 export interface RoutePoint { latitude: number; longitude: number; accuracy?: number | null; deviceTime?: string }
 export interface RouteModel { km: number; count: number; path: string; start?: { x: number; y: number }; end?: { x: number; y: number }; marks: { x: number; y: number }[] }

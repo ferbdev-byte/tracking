@@ -89,6 +89,14 @@ assert.equal(flow.suggestTag(S('CK Công ty TNHH Mẫu Hai'), yesterday), null, 
 assert.equal(flow.suggestTag(S('CK lương', { tag: 'SALARY' }), []), null, 'a sorted line gets no suggestion');
 assert.equal(flow.suggestTag(S('Nhận tiền lương', { direction: 'IN', canTag: false }), []), null, 'money in is not sorted');
 
+// Báo cáo ngày (vòng 2, C4): written from the day, so the person only taps Gửi
+const { composeDayReport } = require('../src/utils/homeToday.ts');
+const at = (h, m) => Date.UTC(2026, 11, 26, h - 7, m);
+const day = [{ at: at(7, 52), kind: 'start', title: '' }, { at: at(8, 1), kind: 'checkin', title: '' }, { at: at(17, 10), kind: 'end', title: '' }];
+assert.equal(composeDayReport(day, [{ name: 'Thu gom tại Khu A', photoCount: 2 }, { name: 'Vệ sinh khu tập kết', photoCount: 0 }]),
+  'Ca làm: 07:52 – 17:10.\nCheck-in có ảnh: 1 lần.\nViệc đã xong (2):\n- Thu gom tại Khu A (2 ảnh)\n- Vệ sinh khu tập kết');
+assert.equal(composeDayReport([], []), 'Hôm nay chưa có việc nào báo xong.');
+
 // Xin nghỉ and Ứng lương in 2 taps (vòng 2): no amount above the server's limit; "đã báo quản lý" only once the server recorded the day
 const adv = require('../src/api/salaryAdvance.ts');
 assert.deepEqual(adv.advancePicks(1500000), [500000, 1000000], 'no amount above the limit');
