@@ -20,7 +20,7 @@ Hệ thiết kế mới cho app nhân viên, làm theo lệnh `lenh-b240c-thiet-
 | Mực nhạt | `#44584D` | chữ phụ (6,9:1 trên nền) |
 | Rừng | `#0E3B2C` | khối đáy, nút chính trên nền sáng, thẻ lương |
 | Vàng rồng | `#F2C230` | nút chính trên rừng, tab đang chọn (chữ rừng 7,5:1) |
-| Vàng đậm | `#D9A514` | vệt quét khi giữ nút (chữ rừng 5,5:1) |
+| Vàng đậm | `#D9A514` | vệt quét khi giữ nút (chữ rừng 5,6:1) |
 | Viền | `#6A7D71` | ô nhập, nút viền (3,9:1 trên nền) |
 
 - Xanh lấy từ màu lá của baolongscrap.vn, làm đậm cho đủ tương phản dưới nắng. Vàng lấy từ logo rồng y2.
