@@ -83,6 +83,38 @@ const applyLocationRateLimit = (error: any) => {
   const seconds = parseInt(error?.response?.headers?.['retry-after'], 10);
   locationRetryCooldownUntil = Date.now() + (seconds > 0 ? Math.min(seconds * 1000, 60000) : 15000);
 };
+/**
+ * B250: GPS uploads have their own lock. They used to share `isSyncing` with syncAll, so while syncAll worked through
+ * attendance, check-in photos and tasks (tens of seconds on a weak network) every background upload was dropped, and a
+ * dropped point waited for the next fix, which never comes while the phone stands still. Now one location upload at a time
+ * (syncLocations and syncLocationsOnly share this flag, so a point is never sent twice at once), and a skipped upload
+ * sets a one-shot timer instead of waiting for the next fix.
+ */
+let locationSending = false;
+let locationFlushTimer: ReturnType<typeof setTimeout> | null = null;
+let locationFlushDueAt = 0;
+let locationFlushEnabled = true;
+const armLocationFlush = (userId: string, delayMs: number) => {
+  if (!locationFlushEnabled || locationFlushTimer) return;
+  const wait = Math.max(50, delayMs);
+  locationFlushDueAt = Date.now() + wait;
+  locationFlushTimer = setTimeout(() => {
+    locationFlushTimer = null;
+    locationFlushDueAt = 0;
+    void syncLocationsOnly(userId).catch(() => {});
+  }, wait);
+  (locationFlushTimer as any)?.unref?.();
+};
+export const getLocationFlushDueAt = () => locationFlushDueAt;
+export const __setLocationFlushEnabledForTest = (enabled: boolean) => {
+  locationFlushEnabled = enabled;
+  if (!enabled && locationFlushTimer) { clearTimeout(locationFlushTimer); locationFlushTimer = null; locationFlushDueAt = 0; }
+};
+/** Runs the armed flush now (tests drive their own clock). */
+export const __fireLocationFlushForTest = async (userId: string) => {
+  if (locationFlushTimer) { clearTimeout(locationFlushTimer); locationFlushTimer = null; locationFlushDueAt = 0; }
+  await syncLocationsOnly(userId);
+};
 export const getLocationRetryCooldownUntil = () => locationRetryCooldownUntil;
 export const __setLocationRetryCooldownUntilForTest = (time: number) => {
   locationRetryCooldownUntil = time;
@@ -180,6 +212,7 @@ import { stopBackgroundTracking } from './BackgroundTasks';
 import { stopHeartbeatService } from './HeartbeatService';
 import { disconnectSocket } from './SocketClient';
 import { noteLiveViewer, LIVE_SYNC_MIN_INTERVAL_MS } from './LiveViewer';
+import { readUploadNetwork } from './UploadNetwork';
 
 /**
  * Perform a complete logout, clearing local auth state.
@@ -340,6 +373,8 @@ const hasPendingTrackingAdmission = async (userId: string) =>
   await hasPendingStartAttendance(userId) || (await getUnsyncedAttendances(userId)).some((event: any) => event.type === 'RESUME');
 
 export const syncLocations = async (userId: string) => {
+  if (locationSending) { logSyncDiag('[SYNC_SKIP] a location upload is already running'); return; }
+  locationSending = true;
   let locations: any[] = [];
   try {
     locations = await getUnsyncedLocations(userId);
@@ -395,9 +430,10 @@ export const syncLocations = async (userId: string) => {
       console.log(`[LOCATION SYNC] count=${payload.length}, endpoint=/api/v1/location/batch`);
 
       try {
+        const network = await readUploadNetwork();
         const response = await axios.post(
           `${API_URL}/api/v1/location/batch`,
-          { locations: payload },
+          { locations: payload, network },
           authConfig
         );
         console.log(`[API] POST /api/v1/location/batch | status=${response.status} accepted=${response.data?.accepted ?? '?'}`);
@@ -531,6 +567,8 @@ export const syncLocations = async (userId: string) => {
     }
   } catch (error: any) {
     console.error('Failed to sync locations:', { status: axios.isAxiosError(error) ? error.response?.status ?? null : null });
+  } finally {
+    locationSending = false;
   }
 };
 
@@ -555,16 +593,23 @@ export const syncLocationsOnly = async (userId: string, minIntervalMs = BG_SYNC_
   const elapsedSinceLast = now - lastBackgroundSyncTime;
   if (elapsedSinceLast < minIntervalMs) {
     logSyncDiag(`[SYNC_SKIP] background sync throttled (${minIntervalMs - elapsedSinceLast}ms remaining)`);
+    armLocationFlush(userId, minIntervalMs - elapsedSinceLast + 50); // B250: do not wait for the next fix
     return;
   }
 
   checkAndResetSyncWatchdog();
 
-  if (isSyncing) {
-    logSyncDiag('[SYNC_SKIP] isSyncing=true (dropped background sync)');
+  if (locationSending) {
+    logSyncDiag('[SYNC_SKIP] another location upload is running (retry in 1s)');
+    armLocationFlush(userId, 1000);
     return;
   }
 
+  locationSending = true; // taken before the first await, so two callers cannot both pass the check
+  try { await uploadPendingLocations(userId); } finally { locationSending = false; }
+};
+
+const uploadPendingLocations = async (userId: string): Promise<void> => {
   let locations: any[] = [];
   try {
     locations = await getUnsyncedLocations(userId);
@@ -584,21 +629,34 @@ export const syncLocationsOnly = async (userId: string, minIntervalMs = BG_SYNC_
     return;
   }
 
-  isSyncing = true;
-  currentSyncRunId++;
-  const runId = currentSyncRunId;
-  syncStartedAt = Date.now();
-  lastSyncHeartbeatAt = Date.now();
   lastBackgroundSyncTime = Date.now();
 
   try {
     // Try to flush pending START attendance first before sending background locations
     if (await hasPendingTrackingAdmission(userId)) {
+      checkAndResetSyncWatchdog();
+      if (isSyncing) {
+        // syncAll is already sending the START: wait for it (it holds isSyncing), then upload the points.
+        logSyncDiag('[SYNC_SKIP] BG sync: syncAll is sending the START attendance (retry in 2s)');
+        armLocationFlush(userId, 2000);
+        return;
+      }
       logSyncDiag('[SYNC_DIAG] BG sync: pending START attendance detected, attempting push before sending locations...');
+      // Hold isSyncing only for the START push, so syncAll cannot send the same START at the same time.
+      isSyncing = true;
+      currentSyncRunId++;
+      const startRunId = currentSyncRunId;
+      syncStartedAt = Date.now();
+      lastSyncHeartbeatAt = Date.now();
       try {
         await syncAttendances(userId, 10000);
-      } catch {}
-      touchSyncHeartbeat(runId);
+      } catch {} finally {
+        if (currentSyncRunId === startRunId) {
+          isSyncing = false;
+          syncStartedAt = 0;
+          lastSyncHeartbeatAt = 0;
+        }
+      }
       if (await hasPendingTrackingAdmission(userId)) {
         logSyncDiag('[SYNC_SKIP] BG sync skipped: pending attendance START still not synced');
         return;
@@ -627,9 +685,10 @@ export const syncLocationsOnly = async (userId: string, minIntervalMs = BG_SYNC_
     logSyncDiag(`[SYNC_DIAG] BG sync sending ${payload.length} location(s) to /location/batch`);
 
     try {
+      const network = await readUploadNetwork();
       const response = await axios.post(
         `${API_URL}/api/v1/location/batch`,
-        { locations: payload },
+        { locations: payload, network },
         authConfig
       );
 
@@ -643,6 +702,7 @@ export const syncLocationsOnly = async (userId: string, minIntervalMs = BG_SYNC_
         if (accepted.length > 0) {
           await markAsSynced(accepted);
         }
+        if (locations.length > chunk.length) armLocationFlush(userId, 1000); // a backlog (after a dead zone) drains without waiting for a fix
         logSyncDiag(`[SYNC_DIAG] BG sync 200 accepted=${accepted.length}/${chunk.length}`);
         try {
           await recordDiagnosticSync({
@@ -756,14 +816,6 @@ export const syncLocationsOnly = async (userId: string, minIntervalMs = BG_SYNC_
     }
   } catch (error: any) {
     logSyncDiag(`[SYNC_ERROR] BG sync unexpected error: ${error?.message || error}`, true);
-  } finally {
-    if (currentSyncRunId === runId) {
-      isSyncing = false;
-      syncStartedAt = 0;
-      lastSyncHeartbeatAt = 0;
-    } else {
-      logSyncDiag(`[SYNC_LOCK] Stale syncLocationsOnly runId=${runId} completed; active lock preserved for runId=${currentSyncRunId}`);
-    }
   }
 };
 
