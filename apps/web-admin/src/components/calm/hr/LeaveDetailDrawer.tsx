@@ -24,13 +24,16 @@ export function LeaveDetailDrawer({ leave, onClose, busy, onApprove, onReject }:
   if (!leave) return null;
   const name = leave.user?.fullName || 'Không xác định';
   const isPending = leave.status === 'PENDING';
+  const isRecorded = leave.status === 'APPROVED'; // B247: new requests are recorded at once; the manager may still reject
   return (
     <Drawer open onClose={onClose} title="Chi tiết đơn" closeLabel="Đóng chi tiết đơn" width={440}
-      footer={isPending ? (
+      footer={isPending || isRecorded ? (
         <>
-          <button type="button" className="calm-btn calm-btn--primary" onClick={() => onApprove(leave.id)} disabled={busy}>
-            <Check size={16} aria-hidden="true" />Duyệt
-          </button>
+          {isPending && (
+            <button type="button" className="calm-btn calm-btn--primary" onClick={() => onApprove(leave.id)} disabled={busy}>
+              <Check size={16} aria-hidden="true" />Duyệt
+            </button>
+          )}
           <button type="button" className="calm-btn hr-btn--danger" onClick={() => onReject(leave.id)} disabled={busy}>
             <X size={16} aria-hidden="true" />Từ chối…
           </button>
@@ -59,7 +62,7 @@ export function LeaveDetailDrawer({ leave, onClose, busy, onApprove, onReject }:
         {leave.status === 'REJECTED' && leave.rejectReason && (
           <div className="hr-banner" style={{ color: 'var(--calm-danger-text)' }}><span className="hr-banner-text"><strong>Từ chối:</strong> {leave.rejectReason}</span></div>
         )}
-        {!isPending && (
+        {!isPending && !isRecorded && (
           <div className="hr-banner"><span className="hr-banner-text">Đơn đã ở trạng thái cuối — không thu hồi, sửa hay mở lại. &quot;Đã hủy&quot; do nhân viên tự hủy trên di động khi còn chờ duyệt.</span></div>
         )}
       </div>
