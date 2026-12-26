@@ -42,7 +42,7 @@ const leaves = [
 ];
 
 // 1. Map nhãn loại nghỉ / trạng thái (LR-031, LR-035) + ngày ISO thô (LR-032) + nhận diện 403 (LR-021 / LR-R04)
-assert.deepEqual(shared.LEAVE_TYPES, { SICK: 'Nghỉ ốm', ANNUAL: 'Nghỉ phép năm', UNPAID: 'Nghỉ không lương', OTHER: 'Khác' });
+assert.deepEqual(shared.LEAVE_TYPES, { SICK: 'Nghỉ ốm', ANNUAL: 'Nghỉ', UNPAID: 'Nghỉ không lương', OTHER: 'Khác' });
 assert.equal(shared.leaveTypeLabel('ZZZ'), 'ZZZ', 'mã lạ in thô');
 assert.deepEqual(Object.fromEntries(Object.entries(shared.LEAVE_STATUS).map(([k, v]: any) => [k, v.label])), { PENDING: 'Chờ duyệt', APPROVED: 'Đã ghi', REJECTED: 'Từ chối', CANCELLED: 'Đã hủy' });
 assert.equal(shared.leaveStatusLabel('ODD'), 'ODD'); assert.equal(shared.leaveStatusTone('ODD'), 'mute');
@@ -76,7 +76,7 @@ assert.equal(count(html, 'title="Chọn đơn của'), 1, 'chỉ dòng PENDING c
 assert.equal(count(html, 'aria-hidden="true">—</span>'), 3, 'dòng khác hiện —');
 assert.ok(html.includes('>NV001</span>') && html.includes('>NV002</span>'), 'mã NV viết hoa');
 assert.ok(html.includes('aria-label="Mở chi tiết đơn của Nguyễn Văn An"'), 'ô Nhân viên là nút mở drawer');
-for (const t of ['Nghỉ phép năm', 'Nghỉ ốm', 'Nghỉ không lương']) assert.ok(html.includes(`>${t}</td>`), `loại ${t}`);
+for (const t of ['Nghỉ', 'Nghỉ ốm', 'Nghỉ không lương']) assert.ok(html.includes(`>${t}</td>`), `loại ${t}`);
 assert.ok(html.includes('>WEIRD</td>'), 'mã lạ in thô');
 assert.ok(html.includes('Từ: 2026-11-03') && html.includes('Đến: 2026-11-04'), 'ISO thô, không DD/MM');
 assert.ok(/title="Việc gia đình"[^>]*>Việc gia đình</.test(html), 'tooltip lý do');
@@ -136,7 +136,7 @@ console.log('✓ 6. Lịch nghỉ: panel, chọn tháng, lưới Thứ Hai, n đ
 // 7. Drawer chi tiết đơn: role=dialog, tiêu đề, tên/mã/loại/ngày/lý do, nút Duyệt/Từ chối chỉ PENDING, Từ chối: khi REJECTED, trạng thái cuối
 html = r(React.createElement(LeaveDetailDrawer, { leave: leaves[0], onClose: noop, busy: false, onApprove: noop, onReject: noop }));
 assert.ok(html.includes('role="dialog"') && html.includes('aria-modal="true"') && html.includes('>Chi tiết đơn</h2>') && html.includes('aria-label="Đóng chi tiết đơn"'));
-assert.ok(html.includes('Nguyễn Văn An') && html.includes('>NV001</div>') && html.includes('>Nghỉ phép năm</span>') && html.includes('>2026-11-03</span>') && html.includes('>2026-11-04</span>') && html.includes('Việc gia đình'));
+assert.ok(html.includes('Nguyễn Văn An') && html.includes('>NV001</div>') && html.includes('>Nghỉ</span>') && html.includes('>2026-11-03</span>') && html.includes('>2026-11-04</span>') && html.includes('Việc gia đình'));
 assert.ok(html.includes('>Duyệt</button>') && html.includes('Từ chối…</button>'), 'nút trong footer drawer cho PENDING');
 html = r(React.createElement(LeaveDetailDrawer, { leave: leaves[2], onClose: noop, busy: false, onApprove: noop, onReject: noop }));
 assert.ok(html.includes('<strong>Từ chối:</strong> Thiếu người') && html.includes('Đơn đã ở trạng thái cuối'));

@@ -360,7 +360,7 @@ export const ADMIN_GUIDE_DATA: GuideChapter[] = [
           },
           {
             title: 'Bước 2: Xem chi tiết lý do và thời gian',
-            desc: 'Kiểm tra người nộp, loại phép (Nghỉ ốm, Phép năm, Nghỉ không lương, Khác), khoảng ngày xin nghỉ và lý do nhân viên trình bày.'
+            desc: 'Kiểm tra người nộp, loại phép (Nghỉ ốm, Nghỉ không lương, Khác), khoảng ngày xin nghỉ và lý do nhân viên trình bày.'
           },
           {
             title: 'Bước 3: Duyệt đơn',
