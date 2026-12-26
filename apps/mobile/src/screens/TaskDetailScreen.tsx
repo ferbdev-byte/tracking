@@ -8,7 +8,7 @@ import { Check, MapPin, Play, Camera, X, Navigation } from 'lucide-react-native'
 import { directionsUrl } from '../utils/leafletHtml';
 import { theme } from '../theme';
 import { UI_GON } from '../navigation/uiGon';
-import { Button, Card, Chip, ScreenHeader, StateView, Sheet, errorStatus } from '../components/ui';
+import { AnimatedCheck, Button, Card, Chip, ScreenHeader, StateView, Sheet, errorStatus } from '../components/ui';
 import { formatVnDate, formatVnTime } from '../components/DatePickerModal';
 import { completeTask, dueLabel, isOverdue, TASK_PHOTO_MAX } from '../api/tasks';
 import { DOCUMENT_PHOTO, shrinkCheckinPhoto } from '../utils/checkinPhoto';
@@ -43,17 +43,25 @@ export default function TaskDetailScreen({ route, navigation }: any) {
     setDoneError(null);
     try {
       const perm = await ImagePicker.requestCameraPermissionsAsync();
-      if (!perm.granted) { setDoneError('Cần quyền camera để chụp ảnh báo xong. Bật trong cài đặt của máy.'); return; }
+      if (!perm.granted) { setDoneError('Cần quyền camera để chụp ảnh báo xong. Bật trong cài đặt của máy.'); return false; }
       const shot = await ImagePicker.launchCameraAsync({ quality: 0.7 });
-      if (shot.canceled || !shot.assets?.[0]) return;
+      if (shot.canceled || !shot.assets?.[0]) return false;
       const a = shot.assets[0];
       const uri = await shrinkCheckinPhoto({ uri: a.uri, width: a.width, height: a.height }, DOCUMENT_PHOTO);
       setPhotos(prev => [...prev, { uri }].slice(0, TASK_PHOTO_MAX));
-    } catch { setDoneError('Không mở được camera.'); }
+      return true;
+    } catch { setDoneError('Không mở được camera.'); return false; }
   };
 
   // Đề xuất B240f: one button from an open task straight to "Báo xong việc", the camera already open when a photo is needed.
-  const finishNow = () => { setDoneError(null); setDoneOpen(true); if (task.requirePhoto) void takePhoto(); };
+  // Vòng 2 (C1): then it goes by itself after 5 seconds; "Chụp lại" or "Hủy" stops it. The wait comes before the send because
+  // the server keeps the first report of a done task (a resend changes nothing), so a retake after it could not replace the photo.
+  const [autoAt, setAutoAt] = useState<number | null>(null);
+  const [doneOk, setDoneOk] = useState(false);
+  const shoot = async () => { setAutoAt(null); setPhotos([]); if (await takePhoto()) setAutoAt(Date.now()); };
+  const finishNow = () => { setDoneError(null); setDoneOpen(true); if (task.requirePhoto) void shoot(); else setAutoAt(Date.now()); };
+  const closeDone = () => { setAutoAt(null); setDoneOpen(false); };
+  const shownDone = () => { setDoneOk(true); setTimeout(() => navigation.goBack(), 1200); };
   const finishAsked = Number(route.params?.finish);
   useEffect(() => {
     if (UI_GON && finishAsked && Date.now() - finishAsked < 60000 && task.status !== 'COMPLETED') { navigation.setParams?.({ finish: undefined }); finishNow(); }
@@ -62,18 +70,23 @@ export default function TaskDetailScreen({ route, navigation }: any) {
   const submitDone = async () => {
     const mode = completionMode(task.requirePhoto, photos.length, note);
     if (mode === 'needPhoto') { setDoneError('Việc này cần ít nhất 1 ảnh.'); return; }
-    if (mode === 'queue') { setDoneOpen(false); await handleUpdateTaskStatus('COMPLETED'); return; }
+    if (mode === 'queue') { if (!UI_GON) setDoneOpen(false); const ok = await handleUpdateTaskStatus('COMPLETED'); if (UI_GON) { if (ok) shownDone(); else setDoneOpen(false); } return; }
     setSending(true); setDoneError(null);
     try {
       const updated = await completeTask(task.id, photos, note);
       setTask({ ...task, ...(updated || {}), status: 'COMPLETED', points: task.points });
-      setDoneOpen(false); setPhotos([]); setNote('');
-      if (UI_GON) navigation.goBack(); // B240f: done is done; back to where the task was opened from
+      if (UI_GON) shownDone(); // B240f: "Đã xong" for a moment, then back to where the task was opened from
+      else { setDoneOpen(false); setPhotos([]); setNote(''); }
     } catch (e: any) {
       const st = errorStatus(e);
       setDoneError(e?.response?.data?.error || (st ? `Không báo xong được (máy chủ trả ${st}).` : 'Không có mạng. Báo xong kèm ảnh cần mạng; thử lại khi có sóng.'));
     } finally { setSending(false); }
   };
+  useEffect(() => {
+    if (!autoAt) return;
+    const t = setTimeout(() => { setAutoAt(null); void submitDone(); }, 5000);
+    return () => clearTimeout(t);
+  }, [autoAt]);
 
   useEffect(() => {
     if (!userId) {
@@ -105,8 +118,10 @@ export default function TaskDetailScreen({ route, navigation }: any) {
       setFailure(null);
       setTask({ ...task, status: newStatus });
       sendNow();
+      return true;
     } catch (e) {
       setFailure({ title: 'Không thể cập nhật trạng thái', retry: () => handleUpdateTaskStatus(newStatus) });
+      return false;
     }
   };
 
@@ -173,7 +188,7 @@ export default function TaskDetailScreen({ route, navigation }: any) {
 
   return (
     <ScreenReveal><SafeAreaView style={styles.container} edges={['left', 'right']}>
-      <ScreenHeader guide="TaskDetail" title="Chi tiết công việc" subtitle={task.name} onBack={() => navigation.goBack()} />
+      <ScreenHeader guide="TaskDetail" title="Chi tiết công việc" subtitle={UI_GON ? undefined : task.name} onBack={() => navigation.goBack()} />
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {failure ? (
@@ -199,7 +214,7 @@ export default function TaskDetailScreen({ route, navigation }: any) {
           </View>
           <Text style={styles.taskName}>{task.name}</Text>
           {task.description ? <Text style={styles.taskDesc}>{task.description}</Text> : null}
-          <Text style={styles.meta}>{done}/{points.length} điểm hẹn · Tạo {formatVnDate(task.createdAt)}{task.createdByName ? ` · ${task.createdByName} giao` : ''}</Text>
+          <Text style={styles.meta}>{UI_GON && !points.length ? '' : `${done}/${points.length} điểm hẹn · `}Tạo {formatVnDate(task.createdAt)}{task.createdByName ? ` · ${task.createdByName} giao` : ''}</Text>
           {task.dueAt || task.requirePhoto ? (
             <View style={[styles.chipRow, { marginTop: theme.spacing.sm }]}>
               {task.dueAt ? <Chip label={dueLabel({ status: task.status, dueAt: task.dueAt })} tone={isOverdue({ status: task.status, dueAt: task.dueAt }) ? 'danger' : 'warn'} /> : null}
@@ -216,7 +231,7 @@ export default function TaskDetailScreen({ route, navigation }: any) {
               title="Bắt đầu làm"
               size="lg"
               icon={<Play size={18} color={theme.colors.onNavy} />}
-              onPress={() => handleUpdateTaskStatus('IN_PROGRESS')}
+              onPress={() => { void handleUpdateTaskStatus('IN_PROGRESS'); }}
               accessibilityLabel="Bắt đầu làm nhiệm vụ"
               style={styles.mainBtn}
             />
@@ -231,22 +246,23 @@ export default function TaskDetailScreen({ route, navigation }: any) {
               style={styles.mainBtn}
             />
           )}
-          {task.status === 'COMPLETED' && <Text style={styles.meta}>Nhiệm vụ đã hoàn thành{task.completedAt ? ` lúc ${formatVnTime(task.completedAt)}` : ''}{task.photoCount ? ` · ${task.photoCount} ảnh` : ''}. Không có thao tác lùi trạng thái.</Text>}
+          {task.status === 'COMPLETED' && <Text style={styles.meta}>Nhiệm vụ đã hoàn thành{task.completedAt ? ` lúc ${formatVnTime(task.completedAt)}` : ''}{task.photoCount ? ` · ${task.photoCount} ảnh` : ''}.{UI_GON ? '' : ' Không có thao tác lùi trạng thái.'}</Text>}
           {task.status === 'COMPLETED' && task.completionNote ? <Text style={styles.taskDesc}>"{task.completionNote}"</Text> : null}
-          <Text style={styles.note}>Chỉ người được giao mới cập nhật được. Thao tác lưu trên máy trước rồi gửi ngay; mất mạng thì vào hàng đợi.</Text>
+          {!UI_GON && <Text style={styles.note}>Chỉ người được giao mới cập nhật được. Thao tác lưu trên máy trước rồi gửi ngay; mất mạng thì vào hàng đợi.</Text>}
         </Card>
 
-        <Text style={styles.sectionTitle} accessibilityRole="header">Các điểm cần đến ({points.length})</Text>
-        {points.length === 0 ? (
+        {UI_GON && !points.length ? null : <Text style={styles.sectionTitle} accessibilityRole="header">Các điểm cần đến ({points.length})</Text>}
+        {UI_GON && !points.length ? null : points.length === 0 ? (
           <StateView kind="empty" title="Nhiệm vụ này không có điểm cần đến" message="Vẫn bắt đầu và hoàn thành được như bình thường." />
         ) : (
           <Card>{points.map(renderPoint)}</Card>
         )}
       </ScrollView>
 
-      <Sheet visible={doneOpen} onClose={() => setDoneOpen(false)} title="Báo xong việc">
+      <Sheet visible={doneOpen} onClose={closeDone} title="Báo xong việc">
         <ScrollView style={{ maxHeight: 560 }} contentContainerStyle={{ gap: theme.spacing.s3, paddingBottom: theme.spacing.md }} keyboardShouldPersistTaps="handled">
-          <Text style={styles.taskDesc}>{task.requirePhoto ? 'Người giao cần ít nhất 1 ảnh.' : 'Ảnh và ghi chú không bắt buộc.'} Tối đa {TASK_PHOTO_MAX} ảnh.</Text>
+          {doneOk ? <View style={styles.doneOk}><AnimatedCheck size={64} /><Text style={styles.doneOkText} accessibilityRole="alert">Đã xong</Text></View> : <>
+          {!UI_GON && <Text style={styles.taskDesc}>{task.requirePhoto ? 'Người giao cần ít nhất 1 ảnh.' : 'Ảnh và ghi chú không bắt buộc.'} Tối đa {TASK_PHOTO_MAX} ảnh.</Text>}
           <View style={styles.photos}>
             {photos.map((p, i) => (
               <View key={p.uri}>
@@ -256,16 +272,20 @@ export default function TaskDetailScreen({ route, navigation }: any) {
                 </TouchableOpacity>
               </View>
             ))}
-            {photos.length < TASK_PHOTO_MAX ? (
-              <TouchableOpacity onPress={takePhoto} style={[styles.photo, styles.photoAdd]} accessibilityRole="button" accessibilityLabel="Chụp ảnh báo xong">
+            {photos.length < TASK_PHOTO_MAX && !(UI_GON && autoAt) ? (
+              <TouchableOpacity onPress={UI_GON ? () => void shoot() : takePhoto} style={[styles.photo, styles.photoAdd]} accessibilityRole="button" accessibilityLabel="Chụp ảnh báo xong">
                 <Camera size={24} color={theme.colors.navy} /><Text style={styles.meta}>Chụp ảnh</Text>
               </TouchableOpacity>
             ) : null}
           </View>
-          <TextInput style={styles.noteInput} value={note} onChangeText={setNote} multiline maxLength={1000} placeholder="Ghi chú cho người giao (không bắt buộc)" placeholderTextColor={theme.colors.inkSubtle} accessibilityLabel="Ghi chú khi báo xong" />
+          {!UI_GON && <TextInput style={styles.noteInput} value={note} onChangeText={setNote} multiline maxLength={1000} placeholder="Ghi chú cho người giao (không bắt buộc)" placeholderTextColor={theme.colors.inkSubtle} accessibilityLabel="Ghi chú khi báo xong" />}
           {doneError ? <Text style={styles.error} accessibilityRole="alert">{doneError}</Text> : null}
-          <Button title="Báo xong" size="lg" icon={<Check size={18} color={theme.colors.onNavy} />} onPress={submitDone} loading={sending} accessibilityLabel="Gửi báo xong" />
-          <Text style={styles.note}>Không ảnh, không ghi chú: lưu trên máy và gửi khi có mạng. Có ảnh hoặc ghi chú: cần mạng để gửi.</Text>
+          {UI_GON && autoAt ? <>
+            <Text style={styles.taskDesc} accessibilityRole="alert">Tự gửi sau 5 giây.</Text>
+            <Button title={task.requirePhoto ? 'Chụp lại' : 'Hủy'} variant="secondary" size="lg" onPress={task.requirePhoto ? () => void shoot() : closeDone} />
+          </> : <Button title="Báo xong" size="lg" icon={<Check size={18} color={theme.colors.onNavy} />} onPress={submitDone} loading={sending} accessibilityLabel="Gửi báo xong" />}
+          {!UI_GON && <Text style={styles.note}>Không ảnh, không ghi chú: lưu trên máy và gửi khi có mạng. Có ảnh hoặc ghi chú: cần mạng để gửi.</Text>}
+          </>}
         </ScrollView>
       </Sheet>
     </SafeAreaView></ScreenReveal>
@@ -299,4 +319,6 @@ const styles = StyleSheet.create({
   photoX: { position: 'absolute', top: 4, right: 4, width: 28, height: 28, borderRadius: 10, backgroundColor: c.navy, alignItems: 'center', justifyContent: 'center' },
   noteInput: { ...theme.typography.body, color: c.ink, minHeight: 84, textAlignVertical: 'top', borderWidth: 1, borderColor: c.borderControl, borderRadius: theme.radius.control, padding: theme.spacing.s3, backgroundColor: c.surface },
   error: { ...theme.typography.bodyStrong, color: c.dangerText },
+  doneOk: { alignItems: 'center', gap: theme.spacing.s3, paddingVertical: theme.spacing.lg },
+  doneOkText: { ...theme.typography.bodyStrong, fontSize: 21, lineHeight: 28, color: c.successText },
 });

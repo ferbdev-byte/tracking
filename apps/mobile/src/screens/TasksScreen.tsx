@@ -97,10 +97,10 @@ export function TaskCard({ task, pending, rejected, onPress }: { task: Task; pen
         </View>
       ) : null}
       <View style={styles.cardFoot}>
-        <View style={styles.footItem}>
+        {UI_GON && !total ? null : <View style={styles.footItem}>
           <MapPin size={14} color={theme.colors.inkMuted} />
           <Text style={styles.footText}>{done}/{total} điểm hẹn</Text>
-        </View>
+        </View>}
         <View style={styles.footItem}>
           <Clock size={14} color={theme.colors.inkMuted} />
           <Text style={styles.footText}>Tạo {created}</Text>
@@ -451,7 +451,7 @@ export default function TasksScreen({ navigation, route }: any) {
               onDismiss={() => act(item.id, dismissRejectedTaskUpdate)}
             />
           ))}
-          <Text style={styles.hint}>Lỗi mạng, 5xx, 401 vẫn giữ trong hàng đợi và tự gửi lại.</Text>
+          {!UI_GON && <Text style={styles.hint}>Lỗi mạng, 5xx, 401 vẫn giữ trong hàng đợi và tự gửi lại.</Text>}
         </ScrollView>
       </Sheet>
     </SafeAreaView></ScreenReveal>

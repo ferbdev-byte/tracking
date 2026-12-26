@@ -207,6 +207,8 @@ export default function HomeScreen({ navigation }: any) {
       if (isMounted.current) setHasLocationPerm(permResult.status === "granted");
       if (isMounted.current) setIsOnline(!!net.isConnected);
       if (isMounted.current) setNow(Date.now());
+      // B240f: the assigned shift as the person knows it (08:00 – 17:00); read on every refresh, login saves it a moment late
+      if (UI_GON) AsyncStorage.getItem(SHIFT_PLAN_KEY).then(v => { const p = parseShiftPlan(JSON.parse(v || 'null')); if (isMounted.current) setPlanHours(p ? `${hm(p.startMinute)} – ${hm(p.endMinute)}` : null); }).catch(() => {});
 
       if (currentUser?.id) {
         const [locs, chks, atts] = await Promise.all([
@@ -364,8 +366,6 @@ export default function HomeScreen({ navigation }: any) {
   useFocusEffect(
     useCallback(() => {
       loadData();
-      // B240f: the assigned shift as the person knows it (08:00 – 17:00), not the wider window the app accepts a start in.
-      if (UI_GON) AsyncStorage.getItem(SHIFT_PLAN_KEY).then(v => { const p = parseShiftPlan(JSON.parse(v || 'null')); setPlanHours(p ? `${hm(p.startMinute)} – ${hm(p.endMinute)}` : null); }).catch(() => {});
       checkPayrollAlerts();
       loadTodos();
       loadTeam();
@@ -404,6 +404,7 @@ export default function HomeScreen({ navigation }: any) {
   const handleEndPress = () => { hapticFeedback.action(); navigation.navigate("TrackingTab", { endShift: Date.now() }); };
   // The accountant's thumb zone stays for the money: the stub comes back only to start or to end the shift.
   const showStub = !gon || !gonTabs(profile?.role)?.includes('flow') || shiftStatus === 'NO_SHIFT' || endOpen;
+  const gonHours = planHours || `${SHIFT_HOURS.start} – ${SHIFT_HOURS.end}`;
 
   // Cùng luồng với tab Ca làm: TrackingScreen nhận yêu cầu và chạy handleStartShift (quyền → GPS → API → lưu).
   const handleStartPress = () => {
@@ -436,7 +437,7 @@ export default function HomeScreen({ navigation }: any) {
       scrollEventThrottle={16} onScroll={UI_KIEU === 'b' ? Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: true }) : undefined}>
       <Animated.View style={{ opacity: fadeAnim, transform: [{ translateY: slideAnim }] }}>
         {gon ? <HomeGon role={profile?.role} name={profile?.fullName || profile?.username || 'Bạn'} status={shiftStatus} elapsed={elapsedTime}
-          hours={planHours || `${SHIFT_HOURS.start} – ${SHIFT_HOURS.end}`} online={isOnline} pending={queueCount} gpsOff={!hasLocationPerm || !locationOn}
+          hours={gonHours} stub={showStub} online={isOnline} pending={queueCount} gpsOff={!hasLocationPerm || !locationOn}
           tasks={openTasks} todos={todos} money={gonMoney} needs={gonNeeds} onNavigate={(r, params) => { hapticFeedback.touch(); navigation.navigate(r, params); }} />
         : <HomeDashboard ownerId={profile?.id} name={profile?.fullName || profile?.username || 'Bạn'} avatarUrl={profile?.avatarUrl}
           status={shiftStatus} elapsed={elapsedTime} online={isOnline} pending={queueCount} locationPermission={hasLocationPerm} locationServices={locationOn} clockSkewMs={clockSkew} loading={isLoading && !profile}
@@ -458,7 +459,7 @@ export default function HomeScreen({ navigation }: any) {
     {/* B240c kiểu C: edge to edge, slid under the tab bar so the two make one forest slab */}
     <View pointerEvents="box-none" style={UI_KIEU === 'c' ? { position: 'absolute', left: 0, right: 0, bottom: dockTop(insets.bottom) - slab.overlap } : { position: 'absolute', left: 12, right: 12, bottom: dockTop(insets.bottom) + 8 }}>
       {showStub ? <HomeAction style={UI_KIEU === 'c' ? { paddingBottom: slab.overlap } : undefined} status={shiftStatus} elapsed={elapsedTime} loading={isLoading && !profile} canStart={canStartAttendance(now, profile?.role || '')}
-        shiftStart={shiftStart} breakMinutes={breakMinutes} onStart={handleStartPress} onCheckin={handleCheckinPress} onEnd={gon ? handleEndPress : undefined} endOpen={endOpen}
+        shiftStart={shiftStart} breakMinutes={breakMinutes} onStart={handleStartPress} onCheckin={handleCheckinPress} onEnd={gon ? handleEndPress : undefined} endOpen={endOpen} hours={gon ? gonHours : undefined}
         onNavigate={route => { hapticFeedback.touch(); navigation.navigate(route); }} onHeight={setStubHeight} /> : null}
     </View>
     <RefreshMark refreshing={refreshing} />

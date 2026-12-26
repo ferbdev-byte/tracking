@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { Camera } from 'lucide-react-native';
 import { Button } from '../ui';
 import { theme, slab } from '../../theme';
@@ -15,50 +15,55 @@ export type GonNeeds = { untagged: number; advances: number; papers: number; mis
 export type HomeGonProps = {
   role?: string | null; name: string; status: string; elapsed: string; hours: string; online: boolean; pending: number; gpsOff: boolean;
   tasks: AssignedTask[] | null; todos: Todo[] | null; money?: GonMoney | null; needs?: GonNeeds | null;
+  /** the pinned stub is on screen: it carries the hours, the state and the one shift button, so the page does not repeat them */
+  stub: boolean;
   onNavigate: (route: string, params?: object) => void;
 };
 
 /**
- * Hôm nay, rút gọn (đề xuất B240f, chưa duyệt). Staff and office: the shift card, then at most three of today's tasks with
- * their "Xong" button; office also gets Chụp giấy tờ. The accountant: one shift line, today's money, then "Cần làm" with one
- * button a row. The one shift button (vào ca, check-in, kết thúc) is the stub HomeScreen pins above the tab bar.
+ * Hôm nay, rút gọn (đề xuất B240f, chưa duyệt). Staff and office: at most three of today's tasks, each with one button;
+ * office also gets Chụp giấy tờ. Their shift lives only in the stub HomeScreen pins in the thumb zone (hours, state, the one
+ * button). The accountant: today's money in full, then "Cần làm" with the most urgent first and one button a row; the
+ * shift is one line here while the stub is away (it comes back to start or to end the shift).
  */
 export default function HomeGon(p: HomeGonProps) {
   const g = roleGroups(p.role);
   const accountant = g.includes('accounting');
   const first = p.name.trim().split(' ').at(-1) || p.name;
   const state = `${STATUS[p.status] || 'Chưa vào ca'}${STATUS[p.status] && p.status !== 'ENDED' ? ` · ${p.elapsed}` : ''}`;
-  const problem = !p.online ? `Chưa có mạng${p.pending ? ` · ${p.pending} mục chờ gửi` : ''}` : p.gpsOff ? 'Chưa bật vị trí: mở Ca làm để bật' : null;
-  // the accountant has no Việc tab, so "Công việc đang mở" stays in Cần làm; only field-only staff drop the daily report
-  const todos = (p.todos || []).filter(x => (x.key !== 'tasks' || accountant) && (x.key !== 'report' || g.some(r => r !== 'field')));
+  // pending leave is not news (B247 records it at once); the accountant has no Việc tab, so open tasks stay in Cần làm;
+  // only field-only staff drop the daily report
+  const todos = (p.todos || []).filter(x => x.key !== 'leave' && (x.key !== 'tasks' || accountant) && (x.key !== 'report' || g.some(r => r !== 'field')));
   const todoRows = todos.map(x => <Row key={x.key} title={x.title} sub={x.sub} button="Mở" onPress={() => p.onNavigate(x.route)} />);
   return (
     <View style={s.page}>
       <Text style={s.hello} accessibilityRole="header">Chào {first}</Text>
+      {!p.online ? <Text style={s.problem}>Chưa có mạng{p.pending ? ` · ${p.pending} mục chờ gửi` : ''}</Text>
+        : p.gpsOff ? <Pressable onPress={() => p.onNavigate('TrackingTab')} accessibilityRole="button" style={s.problemTap}><Text style={s.problem}>Chưa bật vị trí. Chạm để bật.</Text></Pressable> : null}
       {accountant ? (
         <>
-          <View style={s.line}>
-            <Text style={s.lineText} numberOfLines={2}>Ca {p.hours} · {state}</Text>
-            <Button title="Chi tiết ca" variant="ghost" onPress={() => p.onNavigate('TrackingTab')} />
-          </View>
-          {problem ? <Text style={s.problem}>{problem}</Text> : null}
+          {!p.stub ? (
+            <Pressable style={s.line} onPress={() => p.onNavigate('TrackingTab')} accessibilityRole="button" accessibilityLabel={`Ca ${p.hours}, ${state}. Mở Ca làm`}>
+              <Text style={s.lineText} numberOfLines={2}>Ca {p.hours} · {state}</Text>
+            </Pressable>
+          ) : null}
           <View style={s.card}>
             <Text style={s.cardTitle}>Dòng tiền hôm nay</Text>
             {p.money ? (
-              <View style={s.figures}>
-                <Figure label="Thu" value={`+${vnd(p.money.in)}`} tone={c.successText} />
-                <Figure label="Chi" value={`−${vnd(p.money.out)}`} />
-                {p.money.cash != null ? <Figure label="Tiền mặt còn" value={vnd(p.money.cash)} /> : null}
-              </View>
+              <>
+                <Money label="Thu" value={`+${vnd(p.money.in)}`} tone={c.successText} />
+                <Money label="Chi" value={`−${vnd(p.money.out)}`} />
+                {p.money.cash != null ? <Money label="Tiền mặt còn" value={vnd(p.money.cash)} /> : null}
+              </>
             ) : <Text style={s.muted}>{p.money === null ? 'Chưa tải được, kéo xuống để thử lại.' : 'Đang tải…'}</Text>}
-            <Button title="Xem dòng tiền" variant="secondary" size="lg" onPress={() => p.onNavigate('FlowTab')} />
           </View>
           <Text style={s.section}>Cần làm</Text>
           {p.needs ? (
             <View style={s.gap}>
-              {p.needs.papers ? <Row title={`${p.needs.papers} giấy tờ máy đã đọc chờ xác nhận`} button="Xác nhận" main onPress={() => p.onNavigate('ConfirmPapers')} /> : null}
-              {p.needs.untagged ? <Row title={`${p.needs.untagged} dòng ACB chưa phân loại`} button="Phân loại" main onPress={() => p.onNavigate('FlowTab', { filter: 'untagged' })} /> : null}
+              {/* most urgent first: people waiting for their money, then bank lines, then papers */}
               {p.needs.advances ? <Row title={`${p.needs.advances} khoản ứng lương chờ chuyển`} button="Chuyển" main onPress={() => p.onNavigate('AdvancePay')} /> : null}
+              {p.needs.untagged ? <Row title={`${p.needs.untagged} dòng ACB chưa phân loại`} button="Phân loại" main onPress={() => p.onNavigate('FlowTab', { filter: 'untagged' })} /> : null}
+              {p.needs.papers ? <Row title={`${p.needs.papers} giấy tờ máy đã đọc chờ xác nhận`} button="Xác nhận" main onPress={() => p.onNavigate('ConfirmPapers')} /> : null}
               {p.needs.missing ? <Row title={`${p.needs.missing} chứng từ còn thiếu`} button="Mở" onPress={() => p.onNavigate('Documents')} /> : null}
               {p.needs.tasks ? <Row title={`${p.needs.tasks} việc kế toán khác`} button="Mở" onPress={() => p.onNavigate('Finance')} /> : null}
               {todoRows}
@@ -68,13 +73,6 @@ export default function HomeGon(p: HomeGonProps) {
         </>
       ) : (
         <>
-          <View style={s.shift}>
-            <Text style={s.shiftLabel}>Ca hôm nay</Text>
-            <Text style={s.hours} numberOfLines={1} adjustsFontSizeToFit>{p.hours}</Text>
-            <Text style={s.state}>{state}</Text>
-            {problem ? <Text style={s.problemOnSlab}>{problem}</Text> : null}
-            <Button title="Chi tiết ca" variant="onDark" onPress={() => p.onNavigate('TrackingTab')} style={s.detail} />
-          </View>
           {g.includes('office') ? (
             <Button title="Chụp giấy tờ" variant="accent" size="lg" icon={<Camera size={24} color={slab.onPlate} />} onPress={() => p.onNavigate('ScanPaper')}
               accessibilityHint="Máy đọc giấy và tự xếp đúng loại" style={s.scan} />
@@ -98,8 +96,9 @@ export default function HomeGon(p: HomeGonProps) {
   );
 }
 
-function Figure({ label, value, tone }: { label: string; value: string; tone?: string }) {
-  return <View style={s.figure}><Text style={s.figureLabel}>{label}</Text><Text style={[s.figureValue, tone ? { color: tone } : null]} numberOfLines={1} adjustsFontSizeToFit>{value}</Text></View>;
+/** One money line: the label left, the whole amount right (wraps under the label rather than being cut). */
+function Money({ label, value, tone }: { label: string; value: string; tone?: string }) {
+  return <View style={s.money}><Text style={s.moneyLabel}>{label}</Text><Text style={[s.moneyValue, tone ? { color: tone } : null]}>{value}</Text></View>;
 }
 function Row({ title, sub, button, main, onPress }: { title: string; sub?: string; button: string; main?: boolean; onPress: () => void }) {
   return (
@@ -114,26 +113,20 @@ const s = StyleSheet.create({
   page: { paddingHorizontal: sp.md, paddingTop: sp.md, gap: sp.s3 },
   hello: { ...t.pageTitle, color: c.ink },
   gap: { gap: sp.s3 },
-  shift: { backgroundColor: slab.bg, borderRadius: slab.radius, padding: sp.lg, gap: 6 },
-  shiftLabel: { ...t.bodyLg, color: slab.onMuted },
-  hours: { ...t.display, color: slab.on },
-  state: { ...t.bodyLg, fontSize: 19, color: slab.on },
-  problemOnSlab: { ...t.bodyLg, color: slab.plate },
-  detail: { alignSelf: 'flex-start', marginTop: sp.xs },
   scan: { minHeight: 80 },
   section: { ...t.sectionTitle, color: c.ink, marginTop: sp.sm },
   task: { backgroundColor: c.surface, borderRadius: theme.radius.card, padding: sp.md, gap: sp.xs },
-  taskTitle: { ...t.bodyLg, fontSize: 19, lineHeight: 27, color: c.ink },
+  taskTitle: { ...t.bodyStrong, fontSize: 21, lineHeight: 28, color: c.ink },
   taskDue: { ...t.bodyLg, color: c.inkMuted },
-  line: { flexDirection: 'row', alignItems: 'center', gap: sp.s3, backgroundColor: c.surface, borderRadius: theme.radius.card, paddingLeft: sp.md, minHeight: 56 },
-  lineText: { ...t.bodyLg, color: c.ink, flex: 1 },
-  problem: { ...t.bodyLg, color: c.warningText },
-  card: { backgroundColor: c.surface, borderRadius: theme.radius.card, padding: sp.md, gap: sp.s3 },
+  line: { justifyContent: 'center', backgroundColor: c.surface, borderRadius: theme.radius.card, paddingHorizontal: sp.md, paddingVertical: sp.sm, minHeight: 56 },
+  lineText: { ...t.bodyLg, color: c.ink },
+  problem: { ...t.bodyStrong, color: c.warningText },
+  problemTap: { minHeight: 48, justifyContent: 'center' },
+  card: { backgroundColor: c.surface, borderRadius: theme.radius.card, padding: sp.md, gap: sp.sm },
   cardTitle: { ...t.sectionTitle, color: c.ink },
-  figures: { flexDirection: 'row', gap: sp.s3 },
-  figure: { flex: 1 },
-  figureLabel: { ...t.bodyLg, color: c.inkMuted },
-  figureValue: { ...t.figure, color: c.ink },
+  money: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: sp.s3 },
+  moneyLabel: { ...t.bodyLg, color: c.inkMuted },
+  moneyValue: { ...t.figure, color: c.ink, fontVariant: ['tabular-nums'] },
   row: { flexDirection: 'row', alignItems: 'center', gap: sp.s3, backgroundColor: c.surface, borderRadius: theme.radius.card, padding: sp.s3, minHeight: 64 },
   rowText: { flex: 1, gap: 2 },
   rowTitle: { ...t.bodyLg, color: c.ink },
