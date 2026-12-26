@@ -7,7 +7,7 @@ import { refusalText } from './chamCong';
 
 /** Same names as the app (LeaveScreen LEAVE_TYPES), most used first. */
 export const LEAVE_TYPES: Record<string, string> = { ANNUAL: 'Nghỉ phép năm', SICK: 'Nghỉ ốm', UNPAID: 'Nghỉ không lương', OTHER: 'Khác' };
-export const LEAVE_STATUS: Record<string, string> = { PENDING: 'Chờ duyệt', APPROVED: 'Đã duyệt', REJECTED: 'Từ chối', CANCELLED: 'Đã hủy' };
+export const LEAVE_STATUS: Record<string, string> = { PENDING: 'Chờ duyệt', APPROVED: 'Đã ghi', REJECTED: 'Từ chối', CANCELLED: 'Đã hủy' };
 
 export interface Leave {
   id: string; userId: string; type: string; startDate: string; endDate: string; reason: string; status: string; rejectReason?: string | null;
