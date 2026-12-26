@@ -1,0 +1,77 @@
+import React, { useState } from 'react';
+import { View, Text, StyleSheet, Image, Pressable, TextInput } from 'react-native';
+import { Button } from './ui';
+import { theme } from '../theme';
+import { FIELDS, KIND_LABEL, Paper, PaperField, PaperKind } from '../api/papers';
+
+const c = theme.colors, t = theme.typography, sp = theme.spacing;
+const KINDS = Object.keys(KIND_LABEL) as PaperKind[];
+
+/**
+ * One read paper beside its picture (đề xuất B240f): the amount and the type stand next to the image, the other fields
+ * below. A field the machine is not sure of is yellow. Tapping a field fixes it (the only typing left, and only when the
+ * machine was wrong); "Đúng, lưu" is the one button.
+ */
+export default function PaperCheck({ paper, accountant, busy, onSave }: { paper: Paper; accountant: boolean; busy: boolean; onSave: (p: Paper) => void }) {
+  const [draft, setDraft] = useState(paper);
+  const [editing, setEditing] = useState<PaperField | 'kind' | null>(null);
+  const unsure = (k: PaperField) => draft.unsure.includes(k);
+  const set = (k: PaperField, v: string) => setDraft(d => ({ ...d, fields: { ...d.fields, [k]: v }, unsure: d.unsure.filter(x => x !== k) }));
+  const amount = draft.fields.amount;
+  return (
+    <View style={s.wrap}>
+      <View style={s.top}>
+        <Image source={{ uri: draft.pages[0] }} style={s.image} resizeMode="contain" accessibilityLabel="Ảnh giấy tờ vừa chụp" />
+        <View style={s.side}>
+          <Pressable onPress={() => setEditing(editing === 'kind' ? null : 'kind')} accessibilityRole="button" accessibilityLabel={`Loại giấy: ${KIND_LABEL[draft.kind]}. Chạm để đổi`} style={s.kind}>
+            <Text style={s.label}>Loại giấy</Text>
+            <Text style={s.kindText}>{KIND_LABEL[draft.kind]}</Text>
+          </Pressable>
+          {amount != null && amount !== '' ? (
+            <Pressable onPress={() => setEditing('amount')} accessibilityRole="button" accessibilityLabel={`Số tiền ${amount}${unsure('amount') ? ', máy chưa chắc' : ''}. Chạm để sửa`} style={[s.amountBox, unsure('amount') && s.unsure]}>
+              <Text style={s.label}>Số tiền</Text>
+              <Text style={s.amount} numberOfLines={1} adjustsFontSizeToFit>{amount}</Text>
+            </Pressable>
+          ) : null}
+        </View>
+      </View>
+      {editing === 'kind' ? (
+        <View style={s.kinds}>
+          {KINDS.map(k => <Button key={k} title={KIND_LABEL[k]} variant={k === draft.kind ? 'primary' : 'secondary'} onPress={() => { setDraft(d => ({ ...d, kind: k })); setEditing(null); }} />)}
+        </View>
+      ) : null}
+      {FIELDS.filter(f => f.key !== 'amount' || editing === 'amount').map(f => (
+        <Pressable key={f.key} onPress={() => setEditing(f.key)} accessibilityRole="button" style={[s.row, unsure(f.key) && s.unsure]}
+          accessibilityLabel={`${f.label}: ${draft.fields[f.key] || 'trống'}${unsure(f.key) ? ', máy chưa chắc' : ''}. Chạm để sửa`}>
+          <Text style={s.label}>{f.label}{unsure(f.key) ? ' · máy chưa chắc' : ''}</Text>
+          {editing === f.key ? (
+            <TextInput autoFocus defaultValue={draft.fields[f.key] || ''} onEndEditing={e => { set(f.key, e.nativeEvent.text); setEditing(null); }}
+              onSubmitEditing={e => { set(f.key, e.nativeEvent.text); setEditing(null); }} style={s.input} accessibilityLabel={`Sửa ${f.label}`}
+              keyboardType={f.key === 'amount' ? 'numeric' : 'default'} returnKeyType="done" />
+          ) : <Text style={s.value}>{draft.fields[f.key] || '—'}</Text>}
+        </Pressable>
+      ))}
+      {accountant && draft.match ? <Text style={s.match}>Khớp dòng ACB: {draft.match.text}</Text> : null}
+      <Button title={busy ? 'Đang lưu…' : 'Đúng, lưu'} variant="accent" size="lg" onPress={() => onSave(draft)} loading={busy} disabled={busy}
+        accessibilityHint={draft.unsure.length ? 'Còn ô màu vàng máy chưa chắc, xem lại rồi lưu' : 'Lưu giấy tờ này vào hồ sơ'} />
+    </View>
+  );
+}
+
+const s = StyleSheet.create({
+  wrap: { gap: sp.s3 },
+  top: { flexDirection: 'row', gap: sp.s3 },
+  image: { width: '46%', height: 240, borderRadius: theme.radius.card, backgroundColor: c.surfaceSunken },
+  side: { flex: 1, gap: sp.s3 },
+  kind: { padding: sp.s3, borderRadius: theme.radius.card, backgroundColor: c.surface, minHeight: 56 },
+  kindText: { ...t.bodyStrong, fontSize: 18, color: c.ink },
+  amountBox: { padding: sp.s3, borderRadius: theme.radius.card, backgroundColor: c.surface, minHeight: 56 },
+  amount: { ...t.figure, color: c.ink },
+  kinds: { gap: sp.xs },
+  row: { padding: sp.s3, borderRadius: theme.radius.card, backgroundColor: c.surface, minHeight: 56 },
+  unsure: { backgroundColor: c.warningTint, borderWidth: 2, borderColor: c.warningText },
+  label: { ...t.caption, color: c.inkMuted },
+  value: { ...t.bodyLg, color: c.ink },
+  input: { ...t.bodyLg, color: c.ink, borderBottomWidth: 2, borderColor: c.ink, paddingVertical: 4 },
+  match: { ...t.bodyStrong, fontSize: 17, color: c.successText },
+});

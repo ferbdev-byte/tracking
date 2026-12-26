@@ -27,7 +27,9 @@ import SupportModal from './SupportModal';
 import { theme, TAB_BAR_HEIGHT, UI_KIEU } from '../theme';
 import { Button, Chip, Sheet, ScreenHeader, StateView, errorStateKind, errorStatus } from '../components/ui';
 import { tabsForRole } from '../navigation/AppNavigator';
-import { DIRECTORY_ROLES } from '../navigation/roleGroups';
+import { DIRECTORY_ROLES, gonTabs, roleGroups } from '../navigation/roleGroups';
+import { UI_GON } from '../navigation/uiGon';
+import { vnd } from '../api/finance';
 import { hapticFeedback } from '../utils/haptics';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL || 'https://tracking-ih70.onrender.com';
@@ -213,8 +215,18 @@ export default function ProfileScreen({ navigation }: any) {
     } catch { setTermsState('error'); }
   };
 
-  const go = (route: string) => navigation.navigate(route);
+  const go = (route: string, params?: object) => navigation.navigate(route, params);
   const role = String(profile?.role || '').toUpperCase();
+  // Đề xuất B240f (navigation/uiGon.ts): the month's pay first, hidden until one tap; quản lý and the owner keep the groups.
+  const gon = UI_GON && !!gonTabs(role);
+  const [pay, setPay] = useState<string | null>(null);
+  const togglePay = async () => {
+    if (pay) { setPay(null); return; }
+    const [salary, work] = await Promise.all([getMySalarySlips().catch(() => null), getMyPayrollSlips().catch(() => null)]);
+    const s0: any = Array.isArray(salary) ? salary[0] : null, w0: any = Array.isArray(work) ? work[0] : null;
+    setPay(salary == null ? 'Chưa tải được, chạm để thử lại' : !s0 ? 'Chưa có phiếu lương'
+      : `${vnd(s0.netSalary)} · tháng ${s0.month}${w0 ? ` · công ${w0.actualWorkDays ?? '—'}/${w0.standardWorkDays ?? '—'}` : ''}`);
+  };
   const label = roleLabel(role);
   const hasPayTab = tabsForRole(role).some(tab => tab.key === 'pay');
   const name = profile?.fullName || profile?.username || 'Chưa cập nhật';
@@ -251,6 +263,24 @@ export default function ProfileScreen({ navigation }: any) {
             </View>
           )}
 
+          {gon ? <>
+            <TouchableOpacity accessibilityRole="button" onPress={() => void togglePay()} style={[st.grp, gs.pay]}
+              accessibilityLabel={pay ? `Lương tháng này: ${pay}. Chạm để ẩn` : 'Lương tháng này, số tiền đang ẩn. Chạm để xem'}>
+              <Text style={gs.payLabel}>Lương tháng này</Text>
+              <Text style={gs.payValue} numberOfLines={2} adjustsFontSizeToFit>{pay ?? '•••••• ₫'}</Text>
+              <Text style={gs.payHint}>{pay ? 'Chạm để ẩn' : 'Chạm để xem'}</Text>
+            </TouchableOpacity>
+            <Group title="Việc của tôi">
+              <Row icon={CalendarDays} title="Xin nghỉ" onPress={() => go('LeaveScreen')} />
+              <Row icon={Banknote} title="Ứng lương" label={'Ứng lương' + (hasUnreadSalarySlip ? ', có phiếu mới' : '')} onPress={() => go('SalaryList', { tab: 'advance' })} />
+              <Row icon={Bell} title="Thông báo" onPress={() => go('Notifications')} />
+              <Row icon={FileSpreadsheet} title="Phiếu lương và bảng công" right={hasUnreadSalarySlip || hasUnreadSlip ? <Chip tone="danger" label="MỚI" /> : null} onPress={() => go('SalaryList')} />
+              <Row icon={CalendarClock} title="Ngày công của tôi" onPress={() => go('MyTimesheet')} />
+              <Row icon={History} title="Lịch sử check-in" onPress={() => go('CheckinHistory')} />
+              {roleGroups(role).includes('office') ? <Row icon={FileText} title="Báo cáo ngày" onPress={() => go('ReportScreen')} /> : null}
+              {DIRECTORY_ROLES.includes(role) ? <Row icon={Contact} title="Danh bạ nhân sự" onPress={() => go('StaffScreen')} /> : null}
+            </Group>
+          </> : <>
           <Group title="Việc của tôi">
             <Row icon={CalendarDays} title="Nghỉ phép" subtitle={role === 'MANAGER' ? 'Tạo đơn của bạn; duyệt đơn trong phạm vi đội' : 'Tạo, hủy đơn và xem trạng thái'} onPress={() => go('LeaveScreen')} />
             <Row icon={FileText} title="Báo cáo ngày" subtitle="Soạn và gửi báo cáo hôm nay" onPress={() => go('ReportScreen')} />
@@ -274,6 +304,7 @@ export default function ProfileScreen({ navigation }: any) {
               </View>
             </View>
           </View>
+          </>}
 
           <Group title="Thông tin công việc">
             <Info label="Phòng ban" value={profile?.department || profile?.departmentName || 'Chưa thiết lập'} />
@@ -395,6 +426,13 @@ export default function ProfileScreen({ navigation }: any) {
 }
 
 const c = theme.colors;
+// B240f: the pay card of the slimmed Tôi
+const gs = StyleSheet.create({
+  pay: { marginHorizontal: theme.spacing.md, marginTop: theme.spacing.md, padding: theme.spacing.lg, gap: 4, minHeight: 120 },
+  payLabel: { ...theme.typography.bodyLg, color: c.inkMuted },
+  payValue: { ...theme.typography.figureLg, color: c.ink },
+  payHint: { ...theme.typography.bodyLg, color: c.navy },
+});
 const st = StyleSheet.create({
   // App v2: the page ground behind the status bar too (the large title sits on it); room at the bottom for the floating tab bar.
   container: { flex: 1, backgroundColor: c.screenGround },

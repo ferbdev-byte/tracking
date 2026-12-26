@@ -7,6 +7,7 @@ import { TextStyle, Platform } from 'react-native';
 import { FONT } from './fonts';
 import { scaled } from './textScale';
 import { UI_KIEU } from './uiKieu';
+import { UI_GON } from '../navigation/uiGon';
 
 const monoFamily = Platform.OS === 'ios' ? 'Menlo' : 'monospace';
 const tabular: TextStyle['fontVariant'] = ['tabular-nums'];
@@ -64,6 +65,8 @@ const outdoorType = {
   caption: f(FONT.regular, 15, 21),
 };
 
-export const typography: typeof baseType = UI_KIEU === 'c' ? { ...baseType, ...outdoorType } : baseType;
+// Đề xuất B240f (navigation/uiGon.ts): the slimmed app reads at 17 at least.
+const gonType = UI_GON ? { body: f(FONT.regular, 17, 25), dense: f(FONT.regular, 17, 23), bodyStrong: f(FONT.bold, 17, 25) } : null;
+export const typography: typeof baseType = UI_KIEU === 'c' ? { ...baseType, ...outdoorType, ...gonType } : baseType;
 
 export type Typography = typeof typography;

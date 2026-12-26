@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Check, MapPin, Play, Camera, X, Navigation } from 'lucide-react-native';
 import { directionsUrl } from '../utils/leafletHtml';
 import { theme } from '../theme';
+import { UI_GON } from '../navigation/uiGon';
 import { Button, Card, Chip, ScreenHeader, StateView, Sheet, errorStatus } from '../components/ui';
 import { formatVnDate, formatVnTime } from '../components/DatePickerModal';
 import { completeTask, dueLabel, isOverdue, TASK_PHOTO_MAX } from '../api/tasks';
@@ -50,6 +51,13 @@ export default function TaskDetailScreen({ route, navigation }: any) {
       setPhotos(prev => [...prev, { uri }].slice(0, TASK_PHOTO_MAX));
     } catch { setDoneError('Không mở được camera.'); }
   };
+
+  // Đề xuất B240f: one button from an open task straight to "Báo xong việc", the camera already open when a photo is needed.
+  const finishNow = () => { setDoneError(null); setDoneOpen(true); if (task.requirePhoto) void takePhoto(); };
+  const finishAsked = Number(route.params?.finish);
+  useEffect(() => {
+    if (UI_GON && finishAsked && Date.now() - finishAsked < 60000 && task.status !== 'COMPLETED') { navigation.setParams?.({ finish: undefined }); finishNow(); }
+  }, [finishAsked]);
 
   const submitDone = async () => {
     const mode = completionMode(task.requirePhoto, photos.length, note);
@@ -198,7 +206,11 @@ export default function TaskDetailScreen({ route, navigation }: any) {
             </View>
           ) : null}
 
-          {task.status === 'PENDING' && (
+          {UI_GON && task.status !== 'COMPLETED' && (
+            <Button title={task.requirePhoto ? 'Chụp ảnh xong việc' : 'Xong việc'} size="lg" icon={task.requirePhoto ? <Camera size={20} color={theme.colors.onNavy} /> : <Check size={18} color={theme.colors.onNavy} />}
+              onPress={finishNow} accessibilityLabel="Báo xong việc" style={styles.mainBtn} />
+          )}
+          {!UI_GON && task.status === 'PENDING' && (
             <Button
               title="Bắt đầu làm"
               size="lg"
@@ -208,7 +220,7 @@ export default function TaskDetailScreen({ route, navigation }: any) {
               style={styles.mainBtn}
             />
           )}
-          {task.status === 'IN_PROGRESS' && (
+          {!UI_GON && task.status === 'IN_PROGRESS' && (
             <Button
               title="Hoàn thành việc"
               size="lg"

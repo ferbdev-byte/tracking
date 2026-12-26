@@ -134,8 +134,11 @@ function shiftFacts(p: ShiftProps) {
  * cobalt ticket stub. HomeScreen pins it in the thumb zone above the dock; the page draws it in place when `pinnedAction`
  * is off. The same actions, labels and conditions as the buttons it replaces on the attendance card.
  */
-export function HomeAction(p: ShiftProps & { style?: StyleProp<ViewStyle>; onHeight?: (height: number) => void }) {
-  const { active, label, live, since, action } = shiftFacts(p);
+export function HomeAction(p: ShiftProps & { style?: StyleProp<ViewStyle>; onHeight?: (height: number) => void; onEnd?: () => void; endOpen?: boolean }) {
+  const { active, label, live, since, action: shown } = shiftFacts(p);
+  // Đề xuất B240f: from the end of the shift the stub holds "Giữ để kết thúc ca" (the hold is the confirmation).
+  const ending = !!(p.onEnd && p.endOpen && p.status === 'ACTIVE');
+  const action = ending ? 'start' : shown;
   const head = <View style={s.stubHead}>
     {active && <LivePulse live={live} color={stubMark} size={8} />}
     <Text style={s.stubHeadText} numberOfLines={2}>{active ? `${label} · ${p.elapsed}` : since[0]}</Text>
@@ -143,7 +146,8 @@ export function HomeAction(p: ShiftProps & { style?: StyleProp<ViewStyle>; onHei
   </View>;
   const startHint = 'Kiểm tra quyền vị trí, lấy GPS, gửi máy chủ rồi mở Ca làm';
   return <ActionStub shape={action} live={live} head={head} style={p.style} onHeight={p.onHeight}>
-    {action === 'checkin' ? <Button title="Check-in ảnh" variant={stubMain} size="lg" icon={<Camera size={20} color={stubMainIcon} />} onPress={p.onCheckin || (() => p.onNavigate('TrackingTab'))} accessibilityLabel="Check-in ảnh tại điểm" accessibilityHint="Mở Ca làm và bật camera" />
+    {ending ? <HoldPlate label="Giữ để kết thúc ca" sub="Giữ nút khoảng 1 giây" onComplete={p.onEnd!} accessibilityLabel="Kết thúc ca" accessibilityHint="Lấy vị trí, gửi máy chủ rồi kết thúc ca" />
+      : action === 'checkin' ? <Button title="Check-in ảnh" variant={stubMain} size="lg" icon={<Camera size={20} color={stubMainIcon} />} onPress={p.onCheckin || (() => p.onNavigate('TrackingTab'))} accessibilityLabel="Check-in ảnh tại điểm" accessibilityHint="Mở Ca làm và bật camera" />
       : action === 'resume' ? <Button title="Mở Ca làm để tiếp tục" variant={stubMain} size="lg" onPress={() => p.onNavigate('TrackingTab')} accessibilityLabel="Mở Ca làm để tiếp tục" />
       : action === 'history' ? <Button title="Xem lịch sử check-in & ca" variant={stubSide} size="lg" onPress={() => p.onNavigate('CheckinHistory')} />
       : KIEU_A ? <MorphStart label={p.loading ? 'Đang tải…' : 'Giữ để vào ca'} sub="Giữ nút khoảng 1 giây" onComplete={p.onStart} disabled={p.loading || !p.canStart} accessibilityLabel="Bắt đầu ca" accessibilityHint={startHint} />

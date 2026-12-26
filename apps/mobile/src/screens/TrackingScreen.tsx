@@ -173,6 +173,7 @@ export default function TrackingScreen({ navigation, route }: any) {
   const [syncNote, setSyncNote] = useState<{ text: string; tone: ChipTone } | null>(null);
   const [now, setNow] = useState(Date.now());
   const startRequestRef = useRef<number | null>(null);
+  const endRequestRef = useRef<number | null>(null);
   const checkinRequestRef = useRef<number | null>(null);
 
   const locationWatchRef = useRef<Location.LocationSubscription | null>(null);
@@ -1313,6 +1314,15 @@ export default function TrackingScreen({ navigation, route }: any) {
     navigation.setParams?.({ startShift: undefined });
     if (Date.now() - requested < 60000 && (shiftStatus === "NO_SHIFT" || shiftStatus === "ENDED") && !isShiftLoading) void handleStartShift();
   }, [route?.params?.startShift, user?.id]);
+
+  // Đề xuất B240f: "Giữ để kết thúc ca" ở Hôm nay — giữ nút là xác nhận, cùng handleEndShift(true) như trượt ở đây.
+  useEffect(() => {
+    const requested = Number(route?.params?.endShift);
+    if (!requested || !user || endRequestRef.current === requested) return;
+    endRequestRef.current = requested;
+    navigation.setParams?.({ endShift: undefined });
+    if (Date.now() - requested < 60000 && shiftStatus === "ACTIVE" && !isShiftLoading) void handleEndShift(true);
+  }, [route?.params?.endShift, user?.id]);
 
   useEffect(() => {
     if (shiftStatus !== "ACTIVE") return;
