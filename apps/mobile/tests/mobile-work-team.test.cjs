@@ -223,7 +223,7 @@ const nav = { navigate() {}, goBack() {} };
   assert.match(Leave.bulkResultMessage('APPROVED', 3, ['a'], [{ id: 'b', reason: 'Không thể duyệt hoặc từ chối đơn xin phép của chính mình' }]).message, /1\/3 đơn.*chính mình/);
   assert.equal(Leave.BULK_LIMIT, 50);
   const own = render(h(Leave.LeaveCard, { item: leaves[0], onCancel() {} }));
-  assert.match(own, /Nghỉ phép năm/);
+  assert.match(own, /Nghỉ</);
   assert.match(own, /Từ 05\/11\/2026 — Đến 06\/11\/2026/, 'dd/mm/yyyy, not a cut ISO string');
   assert.match(own, /aria-label="Hủy đơn xin nghỉ phép"/);
   const refused = render(h(Leave.LeaveCard, { item: leaves[3], onCancel() {} }));

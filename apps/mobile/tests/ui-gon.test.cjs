@@ -113,6 +113,9 @@ const adv = require('../src/api/salaryAdvance.ts');
 assert.deepEqual(adv.advancePicks(1500000), [500000, 1000000], 'no amount above the limit');
 assert.deepEqual(adv.advancePicks(0), []);
 const qls = fs.readFileSync(path.join(__dirname, '../src/components/QuickLeaveSheet.tsx'), 'utf8');
+// the company has no annual leave (owner 26/12 10:38): no screen, guide or form names it, in either look (as B247b on main)
+assert.ok(![...appSrc, fs.readFileSync(path.join(__dirname, '../src/utils/screenGuides.ts'), 'utf8')].some(s => /phép năm/i.test(s)), 'no "phép năm" anywhere');
+assert.match(fs.readFileSync(path.join(__dirname, '../src/screens/LeaveScreen.tsx'), 'utf8'), /useState\('OTHER'\)[\s\S]*Object\.entries\(PICK_TYPES\)\.filter\(\(\[key\]\) => key !== 'ANNUAL'\)/, 'the full form neither defaults to nor offers ANNUAL');
 const leaveSrc = qls.match(/const WEEKDAY[\s\S]*?export function leaveAnswer[\s\S]*?\r?\n}\r?\n/);
 assert.ok(leaveSrc, 'QuickLeaveSheet keeps dayText and leaveAnswer');
 const lv = require('node:vm').runInNewContext(`${ts.transpile(leaveSrc[0].replace(/export /g, ''))}\n({ dayText, leaveAnswer })`, {});

@@ -20,12 +20,13 @@ const API_URL = (process.env.EXPO_PUBLIC_API_URL && process.env.EXPO_PUBLIC_API_
 
 export const LEAVE_TYPES: Record<string, string> = {
   'SICK': 'Nghỉ ốm',
-  'ANNUAL': 'Nghỉ phép năm',
+  'ANNUAL': 'Nghỉ', // B247b: the company has no annual leave; old rows keep the enum and read "Nghỉ", the form no longer offers it
   'UNPAID': 'Nghỉ không lương',
   'OTHER': 'Khác'
 };
 
-// Đề xuất B240f vòng 2: the company has no annual leave (owner 26/12 10:38), so the slimmed form offers only these
+// Đề xuất B240f vòng 2: the company has no annual leave (owner 26/12 10:38): the full form drops it as B247b does on
+// main, and the slimmed form offers only these
 const PICK_TYPES: Record<string, string> = UI_GON ? { SICK: LEAVE_TYPES.SICK, OTHER: 'Việc nhà hoặc khác' } : LEAVE_TYPES;
 
 export const LEAVE_STATUS: Record<string, { label: string; tone: ChipTone }> = {
@@ -163,7 +164,7 @@ export default function LeaveScreen({ navigation, route }: any) {
   const [tabChoice, setTabChoice] = useState<'mine' | 'approve'>(route?.params?.tab === 'approve' ? 'approve' : 'mine');
 
   const [showForm, setShowForm] = useState(false);
-  const [type, setType] = useState(UI_GON ? 'OTHER' : 'ANNUAL');
+  const [type, setType] = useState('OTHER');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [reason, setReason] = useState('');
@@ -565,7 +566,7 @@ export default function LeaveScreen({ navigation, route }: any) {
         <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 560 }} keyboardShouldPersistTaps="handled">
           <Text style={styles.label} nativeID="leave-type-label">Loại nghỉ phép</Text>
           <View style={styles.typeRow} accessibilityRole="radiogroup" accessibilityLabel="Loại nghỉ phép">
-            {Object.entries(PICK_TYPES).map(([key, label]) => (
+            {Object.entries(PICK_TYPES).filter(([key]) => key !== 'ANNUAL').map(([key, label]) => (
               <TouchableOpacity
                 key={key}
                 style={[styles.typeButton, type === key && styles.typeButtonActive]}
