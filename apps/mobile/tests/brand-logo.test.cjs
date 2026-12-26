@@ -55,16 +55,14 @@ const fingerprint = (reduce) => {
   tour(reduce, (s) => h.update(`${s.name}${D.CHANNELS.map((k) => String(s.v[k])).join(',')}|${[s.orbit, s.mane, s.burstK, s.burstAmt].map(String).join(',')}\n`));
   return h.digest('hex').slice(0, 16);
 };
-// Recorded from the approved demo (C:/Orca/_tam/b241/demo/rig.js, ring body) over this tour, and again for B240e (owner chose
-// icon D with the launch animation, 26/12/2026 08:41): Mở app now starts on the system splash's picture instead of fading
-// in and coiling along its ring; the rest moves as in the demo. A change here changes what the owner approved: re-record
-// only with a new approval.
-assert.equal(fingerprint(false), '63a4727f246c5835', 'every channel of every frame moves as approved');
-assert.equal(fingerprint(true), '9cfe93acf8aa1bc6', 'under Giảm chuyển động too');
+// Recorded from the approved demo (C:/Orca/_tam/b241/demo/rig.js, ring body) over this tour. A change here changes what
+// the owner approved: re-record only with a new approval.
+assert.equal(fingerprint(false), 'afc5bc771bae372a', 'every channel of every frame moves as in the approved demo');
+assert.equal(fingerprint(true), '859b1dfbc6704728', 'under Giảm chuyển động too');
 let rings = 0;
 tour(false, (s) => { rings = Math.max(rings, s.rl.filter((l) => l > 0).length); });
 assert.ok(rings < 5, `the ring pool (5) never fills on the tour, so no ring is cut short (at most ${rings} at once)`);
-console.log(`✓ 1. The motion is the approved one (the B241 demo, Mở app starting on the splash; fingerprints match), at most ${rings} rings at once`);
+console.log(`✓ 1. The motion is the approved demo's (fingerprints match), at most ${rings} rings at once`);
 
 // 2. States: one-shots go back to Nghỉ, the screen's state waits for a one-shot, taps, the two bridges, Giảm chuyển động.
 for (const [name, length] of [['intro', 2.6], ['tap', 1.25], ['checkIn', 2.9], ['checkOut', 2.3]]) {
@@ -105,8 +103,7 @@ for (const name of ['intro', 'idle', 'tap', 'checkIn', 'checkOut', 'offline', 'l
   const r = D.makeRig(name, 'idle', true);
   for (let i = 0; i < 180; i++) {
     D.stepRig(r, 1 / 60);
-    // Mở app holds the splash's picture (the pearl still above) for its first 18 frames (0.3 s), then the pearl is in the mouth
-    for (const k of MOVES) assert.equal(r.v[k], name === 'intro' && k === 'pearlY' && i < 18 ? -620 : 0, `Giảm chuyển động, ${name}: ${k} stays still`);
+    for (const k of MOVES) assert.equal(r.v[k], 0, `Giảm chuyển động, ${name}: ${k} stays still`);
     assert.ok(r.v.swim === 1 && r.rl.every((l) => l === 0) && r.burstK === 1, `Giảm chuyển động, ${name}: coiled, no ring, no sparkle`);
     for (const k of D.CHANNELS) if (!['vis', 'light', 'glow', 'sig'].includes(k)) assert.equal(r.dv[k], 0, `Giảm chuyển động, ${name}: ${k} changes in one step, never in motion`);
   }
@@ -114,12 +111,9 @@ for (const name of ['intro', 'idle', 'tap', 'checkIn', 'checkOut', 'offline', 'l
 assert.ok(steps(D.makeRig('intro', 'idle', true), 2).v.light > 0.95 && steps(D.makeRig('offline', 'offline', true), 2).v.light < 0.1, 'Giảm chuyển động: the pearl still lights, and dims when offline');
 // The app assumes Giảm chuyển động until the phone answers (src/theme/motion.ts): an entrance just begun then restarts with motion.
 const late = D.makeRig('intro', 'idle', true);
-for (let i = 0; i < 4; i++) {
-  D.tick(late, 16, 'idle', true, 0);
-  assert.ok(late.v.pearlY === -620 && late.v.eyeOpen === 0.3, 'until the phone answers, the splash\'s picture holds: the pearl never snaps into the mouth and back');
-}
+for (let i = 0; i < 4; i++) D.tick(late, 16, 'idle', true, 0);
 D.tick(late, 16, 'idle', false, 0);
-assert.ok(late.name === 'intro' && late.t < 0.02 && late.v.pearlY < -600 && late.v.eyeOpen === 0.3, 'the entrance starts again from the splash\'s picture');
+assert.ok(late.name === 'intro' && late.t < 0.02 && late.v.pearlY < -600 && late.v.swim < 0.1, 'the entrance starts again: the pearl drops, the dragon coils in');
 const later = steps(D.makeRig('intro', 'idle', true), 0.5);
 D.tick(later, 16, 'idle', false, 0);
 assert.ok(later.t > 0.45, 'an entrance well under way is not restarted');
@@ -220,14 +214,8 @@ console.log(`✓ 5. LogoMotion animates the ${parts.length} parts through animat
 // 6. Launch picture: the system splash hands over at the same size, Mở app plays, a slow start shows Đang tải, never stuck.
 const Intro = require('../src/components/brand/LaunchIntro.tsx');
 const introSrc = read(mobile, 'src/components/brand/LaunchIntro.tsx');
-assert.equal(Intro.LAUNCH_MARK_SIZE, Math.round((112 * 0.996) / D.DRAGON_FIT), 'the dragon keeps the size it had on the B241 splash disc');
-assert.equal(Intro.LAUNCH_MARK_SIZE, 97);
-// B240e: the system splash (assets/splash-icon.png) is Mở app's first frame, the same with or without Giảm chuyển động.
-for (const reduce of [false, true]) {
-  const v = D.makeRig('intro', 'idle', reduce).v;
-  assert.ok(v.vis === 1 && v.swim === 1 && v.eyeOpen === 0.3 && v.pearlY === -620, 'Mở app starts on the splash\'s picture: coiled, in full view, eyes half open, the pearl still above');
-}
-assert.equal(JSON.stringify(D.rigFrame(D.makeRig('intro', 'idle', true), null)), JSON.stringify(D.rigFrame(D.makeRig('intro', 'idle', false), null)));
+assert.equal(Intro.LAUNCH_DISC_SIZE, 112);
+assert.equal(Intro.LAUNCH_MARK_SIZE, Math.round((112 * 0.996) / D.DRAGON_FIT), 'the dragon has the size it has on the splash image (0.996 of the disc)');
 assert.ok(D.INTRO_CAUGHT_MS + Intro.LAUNCH_FADE_MS <= 2000, 'a fast start: the picture is gone within 2 s');
 assert.ok(Intro.LAUNCH_MIN_MS <= 800, 'under Giảm chuyển động a fast start is held for less than a second');
 assert.ok(Intro.LAUNCH_GIVE_UP_MS >= D.LOADED_MS + Intro.LAUNCH_FADE_MS + 2000 && Intro.LAUNCH_GIVE_UP_MS <= 8000, 'the last resort stays out of the way and is short');
@@ -253,18 +241,17 @@ assert.deepEqual(ran, ['no picture', 'waited'], 'an entrance under the picture w
 sharedValues.length = 0;
 const intro = renderToStaticMarkup(React.createElement(Intro.default, { ready: false, onDone() {} }));
 assert.match(intro, /aria-label="Đang khởi động BLS HUB…"/);
-assert.ok(intro.includes(`width="${Intro.LAUNCH_MARK_SIZE}"`), 'the dragon is drawn at the splash image\'s width');
+assert.ok(intro.includes(`width="${Intro.LAUNCH_MARK_SIZE}"`), 'the dragon sits in its ink disc');
 assert.equal(sharedValues.find((sv) => sv.value && sv.value.v).value.name, 'intro', 'the launch picture opens with Mở app');
-// B240e (owner chose icon D, 26/12/2026 08:41): the picture is the system splash's, the dragon with no disc on kiểu C's mist.
-assert.match(introSrc, /screen: \{ zIndex: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: FRESH\.c\.ground \}/);
-assert.doesNotMatch(introSrc, /LAUNCH_DISC_SIZE|borderRadius|FRESH\['hien-tai'\]/, 'no disc and no paper behind the dragon');
+// B240d: the picture keeps the logo's ink disc on paper (Giấy & Mực's colours, as the system splash) whatever look ships.
+assert.match(introSrc, /const LOGO = FRESH\['hien-tai'\];[\s\S]*screen: \{[^}]*backgroundColor: LOGO\.ground \},\s*disc: \{ width: LAUNCH_DISC_SIZE, height: LAUNCH_DISC_SIZE, borderRadius: LAUNCH_DISC_SIZE \/ 2, backgroundColor: LOGO\.dock,/);
 const app = read(mobile, 'App.tsx');
 assert.match(app, /\{!introDone && <LaunchIntro ready=\{bootStatus === 'ready'\} onShown=\{hideSystemSplash\} onDone=\{\(\) => setIntroDone\(true\)\} \/>\}/);
 assert.match(app, /const hideSystemSplash = React\.useCallback\(\(\) => \{ SplashScreen\.hideAsync\(\)\.catch\(\(\) => \{\}\); \}, \[\]\);/, 'the system splash goes as soon as the launch picture is laid out');
 assert.doesNotMatch(app, /ActivityIndicator|FieldPulseLogo|boot\.mark/, 'the dragon is the loader');
 assert.ok(app.indexOf("if (bootStatus === 'error')") < app.indexOf('<LaunchIntro'), 'a boot error shows its own screen, without the launch picture');
 assert.equal(count(app, 'SplashScreen.hideAsync()'), 3, 'error path, ready path and the launch picture');
-console.log(`✓ 6. Launch picture: the ${Intro.LAUNCH_MARK_SIZE} px dragon on the mist, starting on the splash's picture, Mở app, Đang tải and Tải xong, a last resort at ${Intro.LAUNCH_GIVE_UP_MS} ms`);
+console.log(`✓ 6. Launch picture: ${Intro.LAUNCH_MARK_SIZE} px dragon in the ${Intro.LAUNCH_DISC_SIZE} px disc, Mở app, Đang tải and Tải xong, a last resort at ${Intro.LAUNCH_GIVE_UP_MS} ms`);
 
 // 7. The other places: Đăng nhập, Kéo để tải lại on Hôm nay, Đã check-in. Drawing only: no logic or API change around them.
 const loginSrc = read(mobile, 'src/components/login/LoginHeader.tsx');
@@ -287,12 +274,10 @@ assert.ok(pulling.includes(`width="${RefreshMark.REFRESH_DISC}"`) && sharedValue
 assert.ok(RefreshMark.REFRESH_DISC > 40, 'the disc covers Android\'s 40 dp spinner');
 console.log('✓ 7. Đăng nhập, Kéo để tải lại and Đã check-in show the dragon; the screens\' logic is unchanged');
 
-// 8. Icon files (the approved set) and app.config.js. B240e icon D: the y2 foreground and monochrome kept; the ground, icon.png
-// and splash-icon.png made by C:/Orca/_tam/b240/tools/b240e-anh.cjs (splash-icon.png is Mở app's first frame drawn by
-// LogoMotion, so a change to that frame needs a new splash and a new APK).
+// 8. Icon files (the approved set, copied as they are) and app.config.js.
 const ICONS = {
-  'icon.png': '5df724178ffc1e9e', 'android-icon-foreground.png': '0bdccc39c9df796b', 'android-icon-background.png': 'e7b18d615688b415',
-  'android-icon-monochrome.png': '93c2c7b94d76bbbb', 'splash-icon.png': 'a2fbdb74403b531f',
+  'icon.png': '4279c5817626fde7', 'android-icon-foreground.png': '0bdccc39c9df796b', 'android-icon-background.png': '6c12e9ad6e459ca6',
+  'android-icon-monochrome.png': '93c2c7b94d76bbbb', 'splash-icon.png': '63ef76f854414082',
 };
 for (const [name, sha] of Object.entries(ICONS)) {
   const b = fs.readFileSync(path.join(mobile, 'assets', name));
@@ -300,11 +285,11 @@ for (const [name, sha] of Object.entries(ICONS)) {
   assert.deepEqual([b.readUInt32BE(16), b.readUInt32BE(20)], [1024, 1024], name);
   assert.equal(crypto.createHash('sha256').update(b).digest('hex').slice(0, 16), sha, `${name} is the approved file`);
 }
-const mist = require('../src/theme').FRESH.c.ground; // B240e icon D: kiểu C's mist behind the icon and the splash
+const logo = require('../src/theme').FRESH['hien-tai']; // the logo's own colours (B240d ships kiểu C, the icon keeps them)
 const cfg = read(mobile, 'app.config.js');
-assert.match(cfg, new RegExp(`adaptiveIcon: \\{\\s*backgroundColor: "${mist}"`), 'adaptive icon ground: the mist');
-assert.match(cfg, new RegExp(`\\["expo-splash-screen", \\{ backgroundColor: "${mist}", image: "\\./assets/splash-icon\\.png", imageWidth: ${Intro.LAUNCH_MARK_SIZE} \\}\\]`), 'system splash: Mở app\'s first frame on the mist, as wide as the launch picture\'s dragon');
+assert.match(cfg, new RegExp(`adaptiveIcon: \\{\\s*backgroundColor: "${logo.dock}"`), 'adaptive icon ground: the logo ink');
+assert.match(cfg, new RegExp(`\\["expo-splash-screen", \\{ backgroundColor: "${logo.ground}", image: "\\./assets/splash-icon\\.png", imageWidth: ${Intro.LAUNCH_DISC_SIZE} \\}\\]`), 'system splash: the ink disc on the app paper, as wide as the launch picture\'s disc');
 assert.match(cfg, /version: "1\.0\.8"/, 'B240d: the icons ship in the 1.0.8 APK; the motion and kiểu C reached 1.0.7 phones as an update first');
-console.log('✓ 8. Icon files are the approved set; app.config.js has the mist icon ground and the mist splash at the launch picture\'s size');
+console.log('✓ 8. Icon files are the approved set; app.config.js has the ink icon ground and the paper splash');
 
 console.log('\nPASS brand-logo: approved motion, worklets, pass-through props, launch picture, Đăng nhập, Kéo để tải lại, Đã check-in, icons');
