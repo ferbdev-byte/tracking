@@ -12,7 +12,7 @@
     "@react-navigation/native": "^7.4.1",
     "@react-navigation/native-stack": "^7.19.2",
     "@shopify/react-native-skia": "2.6.2",
-    "axios": "^1.20.0",
+    "axios": "^1.23.0",
     "babel-preset-expo": "~57.0.0",
     "caniuse-lite": "^1.0.30001810",
     "eventemitter3": "^5.0.4",
