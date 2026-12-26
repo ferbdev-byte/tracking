@@ -14,6 +14,7 @@ import { Button, Card, Chip, ChipTone, ScreenHeader, Sheet, StateView, Toast, To
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { TEAM_ROLES } from '../navigation/AppNavigator';
 import { hapticFeedback } from '../utils/haptics';
+import { gonOn, UI_GON } from '../navigation/uiGon';
 
 const API_URL = (process.env.EXPO_PUBLIC_API_URL && process.env.EXPO_PUBLIC_API_URL !== 'undefined') ? process.env.EXPO_PUBLIC_API_URL : 'https://tracking-ih70.onrender.com';
 
@@ -23,6 +24,10 @@ export const LEAVE_TYPES: Record<string, string> = {
   'UNPAID': 'Nghỉ không lương',
   'OTHER': 'Khác'
 };
+
+// B240f vòng 2: the company has no annual leave (owner 26/12 10:38): the full form drops it as B247b does, and the
+// slimmed form (staff, office, accountant) offers only these; quản lý keeps the full list
+const pickTypes = (): Record<string, string> => gonOn() ? { SICK: LEAVE_TYPES.SICK, OTHER: 'Việc nhà hoặc khác' } : LEAVE_TYPES;
 
 export const LEAVE_STATUS: Record<string, { label: string; tone: ChipTone }> = {
   'PENDING': { label: 'Chờ duyệt', tone: 'warn' },
@@ -267,7 +272,7 @@ export default function LeaveScreen({ navigation, route }: any) {
     setSubmitting(true);
     try {
       const token = await getAuthToken();
-      await axios.post(`${API_URL}/api/v1/leaves`, {
+      const created = await axios.post(`${API_URL}/api/v1/leaves`, {
         type,
         startDate,
         endDate,
@@ -280,7 +285,9 @@ export default function LeaveScreen({ navigation, route }: any) {
       resetForm();
       fetchLeaves();
       hapticFeedback.success();
-      setToast({ message: 'Đã tạo đơn xin phép', type: 'success' });
+      // Đề xuất B240f vòng 2: a server that records the day at once (B247) answers APPROVED; say so, and that the manager knows
+      const span = startDate === endDate ? formatDay(startDate) : `${formatDay(startDate)} – ${formatDay(endDate)}`;
+      setToast({ message: UI_GON && created.data?.data?.status === 'APPROVED' ? `Đã ghi nghỉ ${span}, đã báo quản lý` : 'Đã tạo đơn xin phép', type: 'success' });
       setSubmitting(false);
     } catch (e: any) {
       console.warn(`[Leave Submit Error] status: ${e.response?.status}, data:`, e.response?.data);
@@ -559,7 +566,7 @@ export default function LeaveScreen({ navigation, route }: any) {
         <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 560 }} keyboardShouldPersistTaps="handled">
           <Text style={styles.label} nativeID="leave-type-label">Loại nghỉ phép</Text>
           <View style={styles.typeRow} accessibilityRole="radiogroup" accessibilityLabel="Loại nghỉ phép">
-            {Object.entries(LEAVE_TYPES).filter(([key]) => key !== 'ANNUAL').map(([key, label]) => (
+            {Object.entries(pickTypes()).filter(([key]) => key !== 'ANNUAL').map(([key, label]) => (
               <TouchableOpacity
                 key={key}
                 style={[styles.typeButton, type === key && styles.typeButtonActive]}

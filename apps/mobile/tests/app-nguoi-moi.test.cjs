@@ -1,5 +1,5 @@
 // App cho người mới (B116, cấu trúc lại app): reading text and button words ≥ 16 px, the A+ size kept on the phone, a
-// "Màn này để …" line with "Xem cách làm" on every screen (every quoted button name real), and the one-minute first-run
+// "Màn này để …" line with "Xem cách làm" on every screen (B240f: drawn on none, UI_GON is on; every quoted button name real), and the one-minute first-run
 // tour by role, skippable. Rendered with react-native-web; no Expo or network.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -105,8 +105,10 @@ assert.deepEqual(S.scaled(16, 24), { fontSize: 18, lineHeight: 28 });
     for (const name of quoted(line)) assert.ok(everything.includes(name), `“${name}” is not a real button or tab in the app`);
   }
   const header = renderToStaticMarkup(h(require(src('components/ui/ScreenHeader.tsx')).default, { title: 'Công việc', guide: 'Tasks' }));
-  assert.match(header, /Màn này để xem các việc được giao cho bạn\./);
-  assert.match(header, /Xem cách làm/);
+  // B240f (owner approved 26/12 12:48, order item 1): UI_GON is on, so no screen draws the line or "Xem cách làm", for any role;
+  // the purposes and steps above stay for the web demo's full UI, and the tour below is the help left
+  assert.match(header, /Công việc/);
+  assert.doesNotMatch(header, /Màn này để|Xem cách làm/);
   assert.doesNotMatch(renderToStaticMarkup(h(require(src('components/ui/ScreenHeader.tsx')).default, { title: 'Lương' })), /Màn này để/, 'no guide, no line');
   // Chụp hóa đơn had its own line before B116: now one line, from the shared text (receipt-capture-mobile renders it)
   const receipt = read('screens/ReceiptCaptureScreen.tsx');
@@ -116,8 +118,8 @@ assert.deepEqual(S.scaled(16, 24), { fontSize: 18, lineHeight: 28 });
   const Dash = require(src('components/home/HomeDashboard.tsx')).default;
   const home = renderToStaticMarkup(h(Dash, { name: 'Lê Văn A', status: 'NO_SHIFT', elapsed: '00h 00m', online: true, pending: 0, locationPermission: true, loading: false, canStart: false,
     salaryUnread: false, payrollUnread: false, showStaff: false, notices: [], todos: [], onStart() {}, onRefresh() {}, onNavigate() {}, now: Date.parse('2026-12-15T03:00:00Z') }));
-  assert.match(home, /Màn này để xem nhanh việc hôm nay và bắt đầu ca làm\./);
-  ok('every screen says what it is for, with 2 to 4 steps; every quoted button name exists');
+  assert.doesNotMatch(home, /Màn này để|Xem cách làm/);
+  ok('the screen guides keep 2 to 4 short steps and real button names; no screen draws the line (UI_GON on)');
 
   // ---------- Hướng dẫn 1 phút ----------
   for (const r of ['USER', 'ACCOUNTANT', 'MANAGER', 'SUPER_ADMIN', null]) {
@@ -127,8 +129,9 @@ assert.deepEqual(S.scaled(16, 24), { fontSize: 18, lineHeight: 28 });
     assert.ok(pages.every(p => p.lines.length >= 1 && p.lines.every(l => words(l) <= 20)));
   }
   const own = r => guidePages(r)[2].lines.join(' ');
-  assert.match(own('USER'), /Tab Lương/); assert.doesNotMatch(own('USER'), /Kế toán|Đội/);
-  assert.match(own('ACCOUNTANT'), /Tab Kế toán/); assert.doesNotMatch(own('ACCOUNTANT'), /Đội|việc bạn giao/);
+  // B240f: staff and the accountant get the slimmed tabs' tour (ui-gon checks it); quản lý and the owner keep theirs
+  assert.match(own('USER'), /Tab Việc/); assert.doesNotMatch(own('USER'), /Kế toán|Đội|Tab Lương/);
+  assert.match(own('ACCOUNTANT'), /Tab Dòng tiền/); assert.doesNotMatch(own('ACCOUNTANT'), /Đội|việc bạn giao/);
   assert.match(own('MANAGER'), /Tab Đội/);
   assert.match(own('SUPER_ADMIN'), /Tab Kế toán[\s\S]*“Mở Đội”/, 'the owner holds two roles and gets both, Đội from Hôm nay');
   const tour = read('components/FirstRunGuide.tsx');

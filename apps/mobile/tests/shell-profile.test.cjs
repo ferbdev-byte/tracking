@@ -55,6 +55,7 @@ async function profileScenario({ stored, server, serverError, push, developer = 
   const storage = store({ user: JSON.stringify(stored) });
   const h = harness('src/screens/ProfileScreen.tsx', {
     '../components/DiagnosticModal': 'DiagnosticModal', '../components/AccountSessionsSheet': 'AccountSessionsSheet', '../components/AppReleaseInfo': 'AppReleaseInfo', '../components/AppLock': { AppLockSetting: 'AppLockSetting' }, '../components/ui/ScreenReveal': 'ScreenReveal', '../components/AvatarHalo': 'AvatarHalo',
+    '../components/QuickLeaveSheet': 'QuickLeaveSheet', '../components/QuickAdvanceSheet': 'QuickAdvanceSheet',
     '../hooks/useDeveloperAccess': { useDeveloperAccess: () => developer }, '../services/DeveloperAccessState': { getDeveloperGeneration: () => 1 },
     '../services/SyncService': { logout: async () => { calls.logout++; } }, '../services/PushNotifications': { readPushPermission: async () => push },
     '../services/TermsService': { loadTerms: async () => ({ userId: 'u1', version: '2026-10-25.1', acceptedAt: null, sections: [{ title: '1. Mục đích', body: 'GPS' }] }) },
@@ -65,6 +66,8 @@ async function profileScenario({ stored, server, serverError, push, developer = 
     '../services/TokenStorage': { getAuthToken: async () => 'token-a' }, '../api/payroll': { getMyPayrollSlips: async () => [{ id: 'p2' }], getMySalarySlips: async () => [{ id: 's1' }] },
     './EditProfileModal': 'EditProfileModal', './ExemptDaysModal': 'ExemptDaysModal', './SupportModal': 'SupportModal', '../theme': { theme: deep() }, '../components/ui': ui,
     '../navigation/roleGroups': realModule('src/navigation/roleGroups.ts'),
+    // B240f: this file checks the full Tôi (quản lý, admin, IT and the owner keep it); the slimmed Tôi is checked by the web demo run
+    '../navigation/uiGon': { UI_GON: false, gonOn: () => false }, '../api/finance': { vnd: v => `${v} ₫` },
     '../navigation/AppNavigator': { tabsForRole: role => ['MANAGER', 'ADMIN', 'SUPER_ADMIN', 'IT'].includes(String(role || '').toUpperCase()) ? [{ key: 'team' }, { key: 'me' }] : String(role || '').toUpperCase() === 'ACCOUNTANT' ? [{ key: 'finance' }, { key: 'me' }] : [{ key: 'pay' }, { key: 'me' }] },
     '../utils/haptics': { hapticFeedback: new Proxy({}, { get: () => () => {} }) },
     // B116 app cho người mới: Cỡ chữ (A+) and Xem lại hướng dẫn

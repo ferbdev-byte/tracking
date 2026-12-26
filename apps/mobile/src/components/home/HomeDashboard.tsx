@@ -134,16 +134,25 @@ function shiftFacts(p: ShiftProps) {
  * cobalt ticket stub. HomeScreen pins it in the thumb zone above the dock; the page draws it in place when `pinnedAction`
  * is off. The same actions, labels and conditions as the buttons it replaces on the attendance card.
  */
-export function HomeAction(p: ShiftProps & { style?: StyleProp<ViewStyle>; onHeight?: (height: number) => void }) {
-  const { active, label, live, since, action } = shiftFacts(p);
-  const head = <View style={s.stubHead}>
+export function HomeAction(p: ShiftProps & { style?: StyleProp<ViewStyle>; onHeight?: (height: number) => void; onEnd?: () => void; endOpen?: boolean; hours?: string }) {
+  const { active, label, live, since, action: shown } = shiftFacts(p);
+  // Đề xuất B240f: from the end of the shift the stub holds "Giữ để kết thúc ca" (the hold is the confirmation).
+  const ending = !!(p.onEnd && p.endOpen && p.status === 'ACTIVE');
+  const action = ending ? 'start' : shown;
+  // B240f vòng 2: the slimmed Hôm nay has no shift card, so the stub is the card: the hours (a tap opens Ca làm), the state
+  const state = active ? `${label} · ${p.elapsed}` : p.status === 'ENDED' ? 'Đã hết ca' : 'Chưa vào ca';
+  const head = p.hours ? <Pressable onPress={() => p.onNavigate('TrackingTab')} accessibilityRole="button" accessibilityLabel={`Ca ${p.hours}, ${state}. Mở Ca làm`} style={s.stubHead}>
+    {active && <LivePulse live={live} color={stubMark} size={8} />}
+    <View style={s.stubWho}><Text style={s.stubHours} numberOfLines={1} adjustsFontSizeToFit>{p.hours}</Text><Text style={s.stubHeadText}>{state}</Text></View>
+  </Pressable> : <View style={s.stubHead}>
     {active && <LivePulse live={live} color={stubMark} size={8} />}
     <Text style={s.stubHeadText} numberOfLines={2}>{active ? `${label} · ${p.elapsed}` : since[0]}</Text>
     {action === 'checkin' && <Button title="Mở Ca làm" variant={stubSide} onPress={() => p.onNavigate('TrackingTab')} accessibilityLabel="Mở Ca làm" style={s.stubSide} />}
   </View>;
   const startHint = 'Kiểm tra quyền vị trí, lấy GPS, gửi máy chủ rồi mở Ca làm';
   return <ActionStub shape={action} live={live} head={head} style={p.style} onHeight={p.onHeight}>
-    {action === 'checkin' ? <Button title="Check-in ảnh" variant={stubMain} size="lg" icon={<Camera size={20} color={stubMainIcon} />} onPress={p.onCheckin || (() => p.onNavigate('TrackingTab'))} accessibilityLabel="Check-in ảnh tại điểm" accessibilityHint="Mở Ca làm và bật camera" />
+    {ending ? <HoldPlate label="Giữ để kết thúc ca" sub="Giữ nút khoảng 1 giây" onComplete={p.onEnd!} accessibilityLabel="Kết thúc ca" accessibilityHint="Lấy vị trí, gửi máy chủ rồi kết thúc ca" />
+      : action === 'checkin' ? <Button title={p.hours ? 'Chụp ảnh check-in' : 'Check-in ảnh'} variant={stubMain} size="lg" icon={<Camera size={20} color={stubMainIcon} />} onPress={p.onCheckin || (() => p.onNavigate('TrackingTab'))} accessibilityLabel="Check-in ảnh tại điểm" accessibilityHint="Mở Ca làm và bật camera" />
       : action === 'resume' ? <Button title="Mở Ca làm để tiếp tục" variant={stubMain} size="lg" onPress={() => p.onNavigate('TrackingTab')} accessibilityLabel="Mở Ca làm để tiếp tục" />
       : action === 'history' ? <Button title="Xem lịch sử check-in & ca" variant={stubSide} size="lg" onPress={() => p.onNavigate('CheckinHistory')} />
       : KIEU_A ? <MorphStart label={p.loading ? 'Đang tải…' : 'Giữ để vào ca'} sub="Giữ nút khoảng 1 giây" onComplete={p.onStart} disabled={p.loading || !p.canStart} accessibilityLabel="Bắt đầu ca" accessibilityHint={startHint} />
@@ -418,6 +427,8 @@ const s = StyleSheet.create({
   // The action stub: its head line (white on cobalt, figures in step) and the narrow second action beside it
   stubHead: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 28 },
   stubHeadText: { flex: 1, ...t.bodyStrong, color: stubInk, fontVariant: ['tabular-nums'] },
+  stubWho: { flex: 1 },
+  stubHours: { ...t.display, fontSize: 34, lineHeight: 40, color: stubInk },
   stubSide: { paddingHorizontal: 14 },
   warn: { ...t.dense, color: c.warningText, backgroundColor: c.warningTint, padding: sp.s3, borderRadius: 12 },
   nudge: { flexDirection: 'row', alignItems: 'center', gap: sp.s2, paddingHorizontal: sp.s3, paddingVertical: 10, borderRadius: 12, backgroundColor: fresh.tealSoft },

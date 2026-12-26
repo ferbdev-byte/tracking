@@ -75,3 +75,18 @@ export async function markAdvanceTransferred(advanceId: string) {
 export const advanceItems = (amounts: Record<string, string>) =>
   Object.entries(amounts).filter(([, v]) => /^[1-9]\d{0,11}$/.test(v)).map(([userId, amount]) => ({ userId, amount }));
 export const advanceTotal = (amounts: Record<string, string>) => advanceItems(amounts).reduce((n, i) => n + Number(i.amount), 0);
+
+// ---------- Đề xuất B240f vòng 2 (C6): the employee asks for an advance on the phone ----------
+// Proposed API, not on the server yet (only the web demo answers it): GET /salary-advances/mine/limit → { max }, the most
+// the employee may ask now; POST /salary-advances/mine/requests { id, amount } keeps one request per id (the same id sent
+// again answers the first one). Asking moves no money: the accountant still confirms it and records the transfer.
+export const ADVANCE_PICKS = [500000, 1000000, 2000000];
+export const advancePicks = (max: number) => ADVANCE_PICKS.filter(a => a <= max);
+export async function getMyAdvanceLimit(): Promise<number> {
+  const res = await axios.get(`${API_URL}/api/v1/salary-advances/mine/limit`, { headers: await auth(), timeout: 15000 });
+  return Math.max(0, Number(res.data?.max) || 0);
+}
+export async function askAdvance(id: string, amount: number) {
+  const res = await axios.post(`${API_URL}/api/v1/salary-advances/mine/requests`, { id, amount: String(amount) }, { headers: await auth(), timeout: 30000 });
+  return res.data as { id: string; amount: string };
+}

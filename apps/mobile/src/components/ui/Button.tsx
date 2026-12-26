@@ -13,6 +13,7 @@ import {
 import { theme, motionSpec, UI_KIEU, slab } from '../../theme';
 import { isReduceMotionEnabled } from '../../theme/motion';
 import { scaled } from '../../theme/textScale';
+import { UI_GON } from '../../navigation/uiGon';
 import { hapticFeedback } from '../../utils/haptics';
 
 // Buttons (direction C · Giấy & Mực, owner 10/11/2026): 12 px corners; primary = cobalt fill on a short ink shadow, white
@@ -121,9 +122,9 @@ const styles = StyleSheet.create({
   iconRight: { marginLeft: theme.spacing.sm },
   disabled: { opacity: 0.45 },
   // Sizes: every size keeps the 44 px touch target; the main action (Vào ca / Ra ca) is 56 px tall.
-  size_sm: { minHeight: theme.touchTarget.minHeight, paddingHorizontal: theme.spacing.md, paddingVertical: theme.spacing.xs },
+  size_sm: { minHeight: theme.touchTarget.minHeight, paddingHorizontal: theme.spacing.md, paddingVertical: theme.spacing.xs, ...(UI_GON ? { minHeight: 56 } : null) },
   // B240c kiểu C: taller for gloves and sun (52 / 60)
-  size_md: { minHeight: OUTDOOR ? 52 : theme.touchTarget.buttonHeight, paddingHorizontal: theme.spacing.xl, paddingVertical: theme.spacing.sm },
+  size_md: { minHeight: UI_GON ? 56 : OUTDOOR ? 52 : theme.touchTarget.buttonHeight, paddingHorizontal: theme.spacing.xl, paddingVertical: theme.spacing.sm },
   size_lg: { minHeight: OUTDOOR ? 60 : theme.touchTarget.largeButtonHeight, paddingHorizontal: theme.spacing.xl, paddingVertical: theme.spacing.s3 },
   // Variants: one filled navy button (the web's primary), one white secondary with a control border, text-only ghost
   primary: { backgroundColor: b.coral, borderColor: b.coral, ...(OUTDOOR ? null : theme.shadows.elevated) },

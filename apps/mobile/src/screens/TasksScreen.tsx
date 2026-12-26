@@ -6,6 +6,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { MapPin, Clock, RefreshCw, AlertTriangle, Plus, UserRound } from 'lucide-react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { theme, TAB_BAR_HEIGHT, dockTop } from '../theme';
+import { gonOn, UI_GON } from '../navigation/uiGon';
 import AnimatedButton from '../components/AnimatedButton';
 import { Card, Chip, ChipTone, ScreenHeader, StateView, Sheet, Button, errorStateKind } from '../components/ui';
 import { formatVnDate, formatVnTime } from '../components/DatePickerModal';
@@ -52,7 +53,9 @@ export function applyPendingUpdates(tasks: Task[], pending: PendingTaskUpdate[])
 export const updateBelongsTo = (task: Task, u: Pick<PendingTaskUpdate, 'type' | 'targetId'>) =>
   u.type === 'TASK' ? u.targetId === task.id : !!task.points?.some(p => p.id === u.targetId);
 
-export type TaskFilter = 'ALL' | 'PENDING' | 'IN_PROGRESS' | 'COMPLETED';
+export type TaskFilter = 'ALL' | 'PENDING' | 'IN_PROGRESS' | 'COMPLETED' | 'OPEN';
+/** Đề xuất B240f (navigation/uiGon.ts): two buttons only, the open tasks first. */
+export const GON_FILTERS: { key: TaskFilter; label: string }[] = [{ key: 'OPEN', label: 'Đang làm' }, { key: 'COMPLETED', label: 'Xong' }];
 export const TASK_FILTERS: { key: TaskFilter; label: string }[] = [
   { key: 'ALL', label: 'Tất cả' },
   { key: 'PENDING', label: 'Chờ xử lý' },
@@ -61,7 +64,8 @@ export const TASK_FILTERS: { key: TaskFilter; label: string }[] = [
 ];
 /** On-device filter only (no extra API). Unknown statuses count as "Chờ xử lý", like their label. */
 export const filterTasks = (tasks: Task[], filter: TaskFilter) =>
-  filter === 'ALL' ? tasks : tasks.filter(t => (TASK_STATUS[t.status] ? t.status : 'PENDING') === filter);
+  filter === 'ALL' ? tasks : filter === 'OPEN' ? tasks.filter(t => t.status !== 'COMPLETED')
+    : tasks.filter(t => (TASK_STATUS[t.status] ? t.status : 'PENDING') === filter);
 
 export function TaskCard({ task, pending, rejected, onPress }: { task: Task; pending: boolean; rejected: boolean; onPress: () => void }) {
   const st = taskStatus(task.status);
@@ -93,10 +97,10 @@ export function TaskCard({ task, pending, rejected, onPress }: { task: Task; pen
         </View>
       ) : null}
       <View style={styles.cardFoot}>
-        <View style={styles.footItem}>
+        {UI_GON && !total ? null : <View style={styles.footItem}>
           <MapPin size={14} color={theme.colors.inkMuted} />
           <Text style={styles.footText}>{done}/{total} điểm hẹn</Text>
-        </View>
+        </View>}
         <View style={styles.footItem}>
           <Clock size={14} color={theme.colors.inkMuted} />
           <Text style={styles.footText}>Tạo {created}</Text>
@@ -212,7 +216,7 @@ export default function TasksScreen({ navigation, route }: any) {
   const [meta, setMeta] = useState<{ fromCache: boolean; offline: boolean; error?: unknown } | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [userId, setUserId] = useState<string | null>(null);
-  const [filter, setFilter] = useState<TaskFilter>('ALL');
+  const [filter, setFilter] = useState<TaskFilter>(() => gonOn() ? 'OPEN' : 'ALL');
   const [showRejected, setShowRejected] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [canAssign, setCanAssign] = useState(false);
@@ -348,7 +352,7 @@ export default function TasksScreen({ navigation, route }: any) {
     body = (
       <>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters} accessibilityLabel="Lọc nhiệm vụ theo trạng thái">
-          {TASK_FILTERS.map(f => {
+          {(gonOn() ? GON_FILTERS : TASK_FILTERS).map(f => {
             const selected = filter === f.key;
             const n = filterTasks(shown, f.key).length;
             return (
@@ -390,14 +394,14 @@ export default function TasksScreen({ navigation, route }: any) {
 
   return (
     <ScreenReveal><SafeAreaView style={styles.container} edges={['left', 'right']}>
-      <ScreenHeader guide="Tasks" title="Công việc" subtitle={canAssign ? 'Việc của bạn và việc bạn giao' : 'Nhiệm vụ được giao cho bạn'} right={refreshButton} />
+      <ScreenHeader guide="Tasks" title={gonOn() ? 'Việc' : 'Công việc'} subtitle={gonOn() ? undefined : canAssign ? 'Việc của bạn và việc bạn giao' : 'Nhiệm vụ được giao cho bạn'} right={refreshButton} />
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={theme.colors.navy} />}
         showsVerticalScrollIndicator={false}
       >
         {segment}
-        <Text style={styles.hint}>Tải lại mỗi khi mở tab · kéo xuống để làm mới</Text>
+        {UI_GON ? null : <Text style={styles.hint}>Tải lại mỗi khi mở tab · kéo xuống để làm mới</Text>}
         {meta?.fromCache ? (
           <StateView
             kind="offline"
@@ -447,7 +451,7 @@ export default function TasksScreen({ navigation, route }: any) {
               onDismiss={() => act(item.id, dismissRejectedTaskUpdate)}
             />
           ))}
-          <Text style={styles.hint}>Lỗi mạng, 5xx, 401 vẫn giữ trong hàng đợi và tự gửi lại.</Text>
+          {!UI_GON && <Text style={styles.hint}>Lỗi mạng, 5xx, 401 vẫn giữ trong hàng đợi và tự gửi lại.</Text>}
         </ScrollView>
       </Sheet>
     </SafeAreaView></ScreenReveal>

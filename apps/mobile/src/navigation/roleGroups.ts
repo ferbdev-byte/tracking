@@ -27,6 +27,15 @@ export function teamRoute(role?: string | null): 'ManagerDashboardTab' | 'Team' 
   return g.includes('boss') && !g.includes('accounting') ? 'ManagerDashboardTab' : 'Team';
 }
 
+/** Đề xuất B240f (navigation/uiGon.ts): the tab buttons of the slimmed app; null = the role keeps its tabs (quản lý, chủ). */
+export type GonTab = 'home' | 'tasks' | 'flow' | 'write' | 'me';
+export function gonTabs(role?: string | null): GonTab[] | null {
+  const g = roleGroups(role);
+  if (g.includes('boss')) return null;
+  if (g.includes('accounting')) return ['home', 'flow', 'write', 'me'];
+  return ['home', 'tasks', 'me'];
+}
+
 export type HomeCard = 'todos' | 'team' | 'finance' | 'docs';
 /**
  * Order of the work cards on Hôm nay, under the shift card: the person's main job first. A boss sees Việc hôm nay (leave to

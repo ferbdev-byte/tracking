@@ -143,8 +143,9 @@ assert.deepEqual([...sendSrc.matchAll(/^import .* from '\.\.\/api\/[^']+';$/gm)]
 for (const b of ['Chụp giấy tờ', 'Chọn ảnh', 'Chụp lại', 'Gửi cho kế toán']) assert.ok(sendSrc.includes(`title="${b}"`) || sendSrc.includes(`'${b}'`), `button ${b} named in the guide is on the screen`);
 const guides = require(src('utils/screenGuides.ts'));
 assert.ok(guides.SCREEN_GUIDES.SendDocument, 'Xem cách làm for Gửi giấy tờ');
-assert.ok(guides.guidePages('OFFICE')[2].lines.some(l => l.includes('Gửi giấy tờ')) && guides.guidePages('OFFICE')[2].lines.some(l => l.includes('Tab Lương')));
-assert.ok(!guides.guidePages('USER')[2].lines.some(l => l.includes('Gửi giấy tờ')));
+// B240f (UI_GON on): Văn phòng's tour sends papers to Chụp giấy tờ on Hôm nay, and Lương is in Tôi
+assert.ok(guides.guidePages('OFFICE')[2].lines.some(l => l.includes('Chụp giấy tờ')) && guides.guidePages('OFFICE')[2].lines.some(l => l.includes('Tab Tôi: lương')));
+assert.ok(!guides.guidePages('USER')[2].lines.some(l => /Gửi giấy tờ|Chụp giấy tờ/.test(l)));
 ok('Văn phòng: staff tabs, Gửi giấy tờ on Hôm nay, a screen that only uploads');
 
 console.log(`${passed} role tab checks passed`);

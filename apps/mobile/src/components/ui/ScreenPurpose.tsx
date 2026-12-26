@@ -5,12 +5,14 @@ import { theme } from '../../theme';
 import Button from './Button';
 import Sheet from './Sheet';
 import { SCREEN_GUIDES, GuideKey } from '../../utils/screenGuides';
+import { UI_GON } from '../../navigation/uiGon';
 
 // B116 app cho người mới: one line under the title says what the screen is for; "Xem cách làm" opens its steps.
+// Đề xuất B240f: the slimmed app draws neither; the steps live only in Tôi › Xem lại hướng dẫn.
 export default function ScreenPurpose({ guide, style }: { guide: GuideKey; style?: StyleProp<ViewStyle> }) {
   const [open, setOpen] = useState(false);
   const g = SCREEN_GUIDES[guide];
-  if (!g) return null;
+  if (!g || UI_GON) return null;
   return (
     <View style={[s.wrap, style]}>
       <Text style={s.text}>Màn này để {g.purpose}.</Text>

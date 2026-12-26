@@ -117,7 +117,7 @@ async function main() {
 
   const contractId = randomUUID();
   await test('the accountant creates a contract; the same request again (double click) adds nothing; bad input refused', async () => {
-    const body = { id: contractId, partyId: binhSon, code: '12/2026/HĐ-DV', title: 'Thu gom bao gói thuốc BVTV 2026', signedDate: '2026-03-02', endDate: '2026-12-31', unitPrice: '43.900.000', vatIncluded: false, maxKg: '9000', value: '395000000', note: '' };
+    const body = { id: contractId, partyId: binhSon, code: '12/2026/HĐ-DV', title: 'Thu gom phế liệu 2026', signedDate: '2026-03-02', endDate: '2026-12-31', unitPrice: '43.900.000', vatIncluded: false, maxKg: '9000', value: '395000000', note: '' };
     const r = await call(tKT, 'POST', '/accounting/contracts', body);
     assert.equal(r.status, 201, r.text);
     const again = await call(tKT, 'POST', '/accounting/contracts', body);

@@ -3,7 +3,8 @@
  * pages by role. Plain words for older and new staff. A name in “ ” is a real button, tab or row on that screen
  * (app-nguoi-moi.test.cjs checks each one exists in the app's source).
  */
-import { roleGroups, teamRoute } from '../navigation/roleGroups';
+import { gonTabs, roleGroups, teamRoute } from '../navigation/roleGroups';
+import { UI_GON } from '../navigation/uiGon';
 
 export interface ScreenGuide { title: string; purpose: string; steps: string[] }
 
@@ -157,6 +158,25 @@ export const SCREEN_GUIDES = {
     'Chạm một bước bên dưới để tua video tới đó.',
     'Xem tiếp video khác ở cuối màn.',
   ] },
+  CashFlow: { title: 'Dòng tiền', purpose: 'xem tiền vào ra trong ngày và phân loại từng dòng', steps: [
+    'Bấm “Chưa phân loại” để xem các dòng chưa gắn loại.',
+    'Chạm một dòng rồi chọn loại khoản.',
+    'Bấm “Thu” hoặc “Chi” để chỉ xem tiền vào hoặc tiền ra.',
+  ] },
+  Write: { title: 'Ghi', purpose: 'ghi một khoản tiền hoặc chụp giấy tờ cho máy đọc', steps: [
+    'Có giấy tờ thì bấm “Chụp giấy tờ”. Máy đọc và điền sẵn.',
+    'Khoản không có giấy thì bấm “Ghi nhanh 1 dòng”.',
+  ] },
+  ScanPaper: { title: 'Chụp giấy tờ', purpose: 'chụp giấy tờ để máy đọc và xếp vào hồ sơ', steps: [
+    'Chụp rõ cả tờ giấy.',
+    'Xem các ô máy đã điền. Ô vàng là máy chưa chắc, chạm để sửa.',
+    'Đúng thì bấm “Đúng, lưu”. Mất mạng thì máy giữ giấy và tự gửi sau.',
+  ] },
+  ConfirmPapers: { title: 'Xác nhận giấy tờ', purpose: 'xem lại giấy tờ máy đã đọc rồi lưu', steps: [
+    'Xem ảnh và các ô bên cạnh. Ô vàng là máy chưa chắc.',
+    'Đúng thì bấm “Đúng, lưu”. Sai ô nào thì chạm ô đó để sửa.',
+    'Nhiều tờ máy đọc chắc chắn thì bấm “Lưu luôn” một lần.',
+  ] },
 } satisfies Record<string, ScreenGuide>;
 export type GuideKey = keyof typeof SCREEN_GUIDES;
 
@@ -164,6 +184,22 @@ export interface GuidePage { title: string; lines: string[] }
 /** The one-minute tour: Hôm nay, Ca làm, the person's own tabs (merged when they hold several roles), where help is. */
 export function guidePages(role?: string | null): GuidePage[] {
   const g = roleGroups(role);
+  // Đề xuất B240f: the slimmed app draws no "Xem cách làm" (every role), so this tour is the only help left
+  const help = { title: 'Cần giúp thì xem ở đâu', lines: UI_GON
+    ? ['Vào Tôi, chọn “Cài đặt & tài khoản”, bấm “Xem lại hướng dẫn”.', 'Chữ nhỏ quá thì bấm “Cỡ chữ” ở cùng chỗ đó.']
+    : ['Mỗi màn có nút “Xem cách làm”.', 'Chữ nhỏ quá thì vào Tôi, bấm “Cỡ chữ”.'] };
+  // and staff and the accountant get other tabs, with the shift button on Hôm nay
+  if (UI_GON && gonTabs(role)) return [
+    { title: 'Mở app là vào Hôm nay', lines: ['Ca làm và việc cần làm ngay nằm ở đây.', 'Mỗi việc có một nút chính.'] },
+    { title: 'Vào ca ngay trên Hôm nay', lines: ['Đến chỗ làm, giữ nút “Giữ để vào ca”.', 'Hết giờ làm thì giữ nút “Giữ để kết thúc ca”.'] },
+    { title: 'Việc của bạn', lines: [
+      ...(g.includes('accounting') ? ['Tab Dòng tiền: tiền vào ra, phân loại từng dòng.', 'Tab Ghi: chụp giấy tờ hoặc ghi nhanh 1 dòng.']
+        : ['Tab Việc: việc được giao cho bạn.']),
+      ...(g.includes('office') ? ['Giấy tờ: bấm “Chụp giấy tờ” trên Hôm nay. Máy đọc và xếp vào hồ sơ.'] : []),
+      'Tab Tôi: lương, xin nghỉ, ứng lương, thông báo.',
+    ] },
+    help,
+  ];
   const own: string[] = [];
   if (g.includes('field')) own.push('Tab Công việc: việc được giao cho bạn.', 'Tab Lương: phiếu lương, bảng công, ứng lương.');
   if (g.includes('office')) own.push('Gửi giấy tờ: bấm “Gửi giấy tờ” trên Hôm nay, chụp rồi gửi cho kế toán.');
@@ -174,6 +210,6 @@ export function guidePages(role?: string | null): GuidePage[] {
     { title: 'Mở app là vào Hôm nay', lines: ['Việc cần làm ngay nằm ở đây.', 'Việc gấp nằm trên cùng.'] },
     { title: 'Chấm công ở Ca làm', lines: ['Đến chỗ làm, trượt nút “Trượt để vào ca”.', 'Hết giờ làm thì bấm “Kết thúc ca”.'] },
     { title: 'Việc của bạn', lines: own },
-    { title: 'Cần giúp thì xem ở đâu', lines: ['Mỗi màn có nút “Xem cách làm”.', 'Chữ nhỏ quá thì vào Tôi, bấm “Cỡ chữ”.'] },
+    help,
   ];
 }
