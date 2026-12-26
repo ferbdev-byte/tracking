@@ -4,7 +4,9 @@ const inserted=[];
 const now=Date.parse('2026-10-26T19:00:00+07:00');class Clock extends Date{constructor(...a){super(...(a.length?a:[now]));}static now(){return now;}}
 const appState={currentState:'active'};
 const store={getItem:async key=>key==='attendance_shift_status'?status:key==='user'?JSON.stringify({id:'synthetic-user'}):null,setItem:async()=>{}};
-const location={Accuracy:{High:4},hasStartedLocationUpdatesAsync:async()=>running,startLocationUpdatesAsync:async(_,options)=>{starts++;running=true;lastOptions=options;},stopLocationUpdatesAsync:async()=>{stops++;running=false;}};
+let bgPermission='granted',servicesOn=true,failStart=false;const emitted=[],links=[];
+const location={Accuracy:{High:4},hasStartedLocationUpdatesAsync:async()=>running,startLocationUpdatesAsync:async(_,options)=>{if(failStart)throw new Error('ForegroundServiceStartNotAllowedException');starts++;running=true;lastOptions=options;},stopLocationUpdatesAsync:async()=>{stops++;running=false;},
+ getForegroundPermissionsAsync:async()=>({status:'granted'}),getBackgroundPermissionsAsync:async()=>({status:bgPermission}),hasServicesEnabledAsync:async()=>servicesOn};
 const mocks={
  './LiveViewer':{keepLiveFix:()=>true,liveViewerActive:()=>false,LIVE_UPLOAD_GAP_MS:2500},
  './ShiftPrivacy':{canCollectLocation:async()=>status!=='ON_BREAK',enforceLocalPrivacy:async()=>false,readOvertimeStart:async()=>overtime,
@@ -13,7 +15,7 @@ const mocks={
  'expo-task-manager':{defineTask:(_,callback)=>{task=callback;}},'expo-location':location,
  'react-native-uuid':{default:{v4:()=> 'synthetic-event'}},
  '../utils/trackingPolicy':{getTrackingPolicy:(_,shift)=>{policyStatus=shift;return policy;}},
- 'react-native':{Platform:{OS:'android'},Alert:{alert(){}},AppState:appState},
+ 'react-native':{Platform:{OS:'android'},Alert:{alert(){}},AppState:appState,DeviceEventEmitter:{emit:(name,value)=>{assert.equal(name,'shift_gps_problem');emitted.push(value);}},Linking:{openSettings:async()=>{links.push('settings');},sendIntent:async name=>{links.push(name);}}},
  'expo-constants':{default:{executionEnvironment:'standalone'},ExecutionEnvironment:{StoreClient:'expo-go'}},
  '@react-native-async-storage/async-storage':{default:store},
  './LocationQueue':{initDatabase:async()=>{},insertLocation:async(...args)=>inserted.push(args)},
@@ -43,5 +45,18 @@ vm.runInNewContext(ts.transpileModule(fs.readFileSync(require('node:path').join(
  await task({data:{locations:[{timestamp:evening,coords:{latitude:10,longitude:106,accuracy:10}}]}});assert.equal(inserted.length,2,'overtime point kept');assert.equal(stops,stopsBefore,'overtime GPS is not stopped at 17:30');
  await task({data:{locations:[{timestamp:Date.parse('2026-10-26T22:00:00+07:00'),coords:{latitude:10,longitude:106,accuracy:10}}]}});assert.equal(inserted.length,2,'22:00 point dropped');assert.equal(stops,stopsBefore+1,'GPS stops at the overtime cutoff');
  overtime=null;running=true;assert.equal(await start(),false,'after 17:30 without overtime registration GPS cannot start');
+ // B251 L1: during an open shift every open or return brings GPS back; what blocks it goes to the Hôm nay card.
+ const ensure=output.exports.ensureShiftGps,problem=output.exports.getShiftGpsProblem;
+ status='OVERTIME';overtime=Date.parse('2026-10-26T17:05:00+07:00');appState.currentState='active';running=false;
+ let s0=starts;assert.equal(await ensure(false),null);assert.equal(starts,s0+1,'shift open, GPS not registered: started');
+ s0=starts;assert.equal(await ensure(false),null);assert.equal(starts,s0,'registered and no open/return: left alone');
+ assert.equal(await ensure(true),null);assert.equal(starts,s0+1,'app opened or came back: registered again (a swipe-away leaves a dead registration)');
+ bgPermission='denied';s0=starts;assert.equal(await ensure(true),'permission');assert.equal(starts,s0,'no permission: nothing started');assert.equal(problem(),'permission');
+ assert.equal(await output.exports.fixShiftGps(),'permission');assert.deepEqual(links,['settings'],'fix button opens the app settings');bgPermission='granted';
+ servicesOn=false;assert.equal(await ensure(true),'services');assert.equal(await output.exports.fixShiftGps(),'services');assert.equal(links[1],'android.settings.LOCATION_SOURCE_SETTINGS');servicesOn=true;
+ failStart=true;assert.equal(await ensure(true),'stopped','the start fails (battery saver, service refused): reported');failStart=false;
+ assert.equal(await output.exports.fixShiftGps(),null,'fix button starts GPS again');assert.equal(problem(),null);
+ status='ON_BREAK';s0=starts;assert.equal(await ensure(true),null,'break: GPS is meant to be off, nothing to report');assert.equal(starts,s0);
+ assert.deepEqual(emitted,['permission','services','stopped',null],'one event per change');
  console.log('PASS: native registration refresh, Android lifecycle, break privacy, overtime to 22:00 (native deadline + points) and background HTTP sync');
 })().catch(e=>{console.error(e);process.exitCode=1;});

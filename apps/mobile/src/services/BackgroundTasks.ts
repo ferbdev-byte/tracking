@@ -19,7 +19,7 @@ import * as TaskManager from 'expo-task-manager';
 import * as Location from 'expo-location';
 import uuid from 'react-native-uuid';
 import { getTrackingPolicy } from '../utils/trackingPolicy';
-import { Platform, Alert, AppState } from 'react-native';
+import { Platform, Alert, AppState, DeviceEventEmitter, Linking } from 'react-native';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { initDatabase, insertLocation } from './LocationQueue';
@@ -384,5 +384,42 @@ export const isBackgroundTrackingRunning = async (): Promise<boolean> => {
   } catch {
     return false;
   }
+};
+
+/** What keeps background GPS off during an open shift: no permission, location off on the phone, or it would not start. */
+export type ShiftGpsProblem = 'permission' | 'services' | 'stopped' | null;
+let shiftGpsProblem: ShiftGpsProblem = null;
+export const getShiftGpsProblem = () => shiftGpsProblem;
+const reportShiftGps = (problem: ShiftGpsProblem) => {
+  if (problem !== shiftGpsProblem) { shiftGpsProblem = problem; DeviceEventEmitter.emit('shift_gps_problem', problem); }
+  return problem;
+};
+
+/**
+ * B251 L1: while the shift's GPS window is open, bring background GPS back. `refresh` (the app was opened or came back)
+ * registers again even when the task looks registered: after a swipe-away the registration stays but the service is gone.
+ * Break, outside the shift's hours, a paused developer, or no shift: nothing to start and nothing to report.
+ */
+export const ensureShiftGps = async (refresh: boolean): Promise<ShiftGpsProblem> => {
+  try {
+    if (isExpoGo || !await canCollectLocation()) return reportShiftGps(null);
+    if (!refresh && await isBackgroundTrackingRunning()) return reportShiftGps(null);
+    const [foreground, background] = await Promise.all([Location.getForegroundPermissionsAsync(), Location.getBackgroundPermissionsAsync()]);
+    if (foreground.status !== 'granted' || background.status !== 'granted') return reportShiftGps('permission');
+    if (!await Location.hasServicesEnabledAsync().catch(() => true)) return reportShiftGps('services');
+    return reportShiftGps(await startBackgroundTracking() && await isBackgroundTrackingRunning() ? null : 'stopped');
+  } catch {
+    return reportShiftGps('stopped');
+  }
+};
+
+/** The one button on the Hôm nay card: settings for a missing permission or location, else start GPS again. */
+export const fixShiftGps = async (): Promise<ShiftGpsProblem> => {
+  if (shiftGpsProblem === 'permission') { await Linking.openSettings().catch(() => {}); return shiftGpsProblem; }
+  if (shiftGpsProblem === 'services') {
+    await Linking.sendIntent('android.settings.LOCATION_SOURCE_SETTINGS').catch(() => Linking.openSettings().catch(() => {}));
+    return shiftGpsProblem;
+  }
+  return ensureShiftGps(true);
 };
 

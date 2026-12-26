@@ -17,6 +17,7 @@ import { getUnsyncedAttendances } from "../services/AttendanceQueue";
 import { getAuthToken } from "../services/TokenStorage";
 import { fetchTasks } from "../services/TaskQueue";
 import { overtimeStartOf, privacyDay, SHIFT_TIMES } from "../services/ShiftPrivacy";
+import { fixShiftGps, getShiftGpsProblem, type ShiftGpsProblem } from "../services/BackgroundTasks";
 import { canStartAttendance } from "../utils/trackingPolicy";
 import {
   getMyPayrollSlips,
@@ -87,6 +88,9 @@ export default function HomeScreen({ navigation }: any) {
   const [queueCount, setQueueCount] = useState<number>(0);
   const [hasLocationPerm, setHasLocationPerm] = useState(true);
   const [locationOn, setLocationOn] = useState(true);
+  // B251 L1: ShiftPrivacyBridge reports what keeps background GPS off during the shift; Hôm nay shows one red card for it.
+  const [gpsProblem, setGpsProblem] = useState<ShiftGpsProblem>(getShiftGpsProblem());
+  useEffect(() => { const sub = DeviceEventEmitter.addListener('shift_gps_problem', setGpsProblem); return () => sub.remove(); }, []);
   const [clockSkew, setClockSkew] = useState<number | null>(null);
   const [elapsedTime, setElapsedTime] = useState("00h 00m");
   const [now, setNow] = useState(Date.now());
@@ -406,7 +410,7 @@ export default function HomeScreen({ navigation }: any) {
       scrollEventThrottle={16} onScroll={UI_KIEU === 'b' ? Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: true }) : undefined}>
       <Animated.View style={{ opacity: fadeAnim, transform: [{ translateY: slideAnim }] }}>
         <HomeDashboard ownerId={profile?.id} name={profile?.fullName || profile?.username || 'Bạn'} avatarUrl={profile?.avatarUrl}
-          status={shiftStatus} elapsed={elapsedTime} online={isOnline} pending={queueCount} locationPermission={hasLocationPerm} locationServices={locationOn} clockSkewMs={clockSkew} loading={isLoading && !profile}
+          status={shiftStatus} elapsed={elapsedTime} online={isOnline} pending={queueCount} locationPermission={hasLocationPerm} locationServices={locationOn} clockSkewMs={clockSkew} gpsProblem={gpsProblem} onFixGps={() => { void fixShiftGps(); }} loading={isLoading && !profile}
           canStart={canStartAttendance(now, profile?.role || '')} exempt={profile?.attendanceMode === 'EXEMPT'}
           salaryUnread={hasUnreadSalary} payrollUnread={hasUnreadPayroll} showStaff={DIRECTORY_ROLES.includes(String(profile?.role || '').toUpperCase())}
           notices={notices} noticeError={noticeError} onRetryNotices={checkPayrollAlerts}

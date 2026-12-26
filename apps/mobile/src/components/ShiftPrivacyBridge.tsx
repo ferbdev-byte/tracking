@@ -6,13 +6,13 @@ import { canCollectLocation, enforceLocalPrivacy, privacyDay, SHIFT_TIMES } from
 import { developerGpsPause } from '../services/DeveloperGpsPrivacy';
 import { getDeveloperAccess } from '../services/DeveloperAccessState';
 import * as Location from 'expo-location';
-import { isBackgroundTrackingRunning, startBackgroundTracking, stopBackgroundTracking } from '../services/BackgroundTasks';
+import { ensureShiftGps, isBackgroundTrackingRunning, startBackgroundTracking, stopBackgroundTracking } from '../services/BackgroundTasks';
 import { startSyncInterval } from '../services/SyncService';
 
 export default function ShiftPrivacyBridge() {
   useEffect(() => {
     let active = true, running = false, scheduled = '', lastDevRefresh = 0;
-    const tick = async () => {
+    const tick = async (refresh = false) => {
       if (!active || running) return;
       running = true;
       try {
@@ -37,6 +37,8 @@ export default function ShiftPrivacyBridge() {
           await stopBackgroundTracking();
           if (active && await AsyncStorage.getItem('attendance_shift_status') !== status) DeviceEventEmitter.emit('shift_restored');
         }
+        // B251 L1: every open or return to the app (refresh) and every tick while it is open, GPS comes back if the shift needs it.
+        if (Platform.OS !== 'web' && AppState.currentState === 'active') await ensureShiftGps(refresh);
         const key = `${user.id}:${privacyDay(start)}`;
         // enforceLocalPrivacy above loaded the shift's hours; a shift with no break has no afternoon confirmation.
         const afternoon = SHIFT_TIMES.afternoon;
@@ -55,9 +57,9 @@ export default function ShiftPrivacyBridge() {
       } catch { /* Privacy checks never start location services. */ }
       finally { running = false; }
     };
-    void tick();
+    void tick(true);
     const timer = setInterval(() => { void tick(); }, 10000);
-    const subscription = AppState.addEventListener('change', state => { if (state === 'active') void tick(); });
+    const subscription = AppState.addEventListener('change', state => { if (state === 'active') void tick(true); });
     return () => { active = false; clearInterval(timer); subscription.remove(); };
   }, []);
   return null;
