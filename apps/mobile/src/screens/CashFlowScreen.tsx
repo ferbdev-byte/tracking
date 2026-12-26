@@ -79,8 +79,8 @@ export default function CashFlowScreen({ navigation, route }: any) {
           <Button title="›" variant="secondary" onPress={() => step(1)} disabled={day >= today} accessibilityLabel="Ngày sau" style={s.dayBtn} />
         </View>
         <View style={s.totals}>
-          <View style={s.total}><Text style={s.label}>Thu</Text><Text style={[s.figure, { color: c.successText }]} numberOfLines={1} adjustsFontSizeToFit>+{vnd(sum('IN'))}</Text></View>
-          <View style={s.total}><Text style={s.label}>Chi</Text><Text style={s.figure} numberOfLines={1} adjustsFontSizeToFit>−{vnd(sum('OUT'))}</Text></View>
+          <View style={s.total}><Text style={s.label}>Thu</Text><Text style={[s.figure, { color: c.successText }]}>+{vnd(sum('IN'))}</Text></View>
+          <View style={s.total}><Text style={s.label}>Chi</Text><Text style={s.figure}>−{vnd(sum('OUT'))}</Text></View>
         </View>
         <View style={s.filters} accessibilityRole="tablist">
           {FILTERS.map(f => <Button key={f.key} title={f.title} variant={filter === f.key ? 'primary' : 'secondary'} style={s.filter}
@@ -126,8 +126,9 @@ const s = StyleSheet.create({
   days: { flexDirection: 'row', alignItems: 'center', gap: sp.s3 },
   dayBtn: { minWidth: 56 },
   day: { ...t.sectionTitle, color: c.ink, flex: 1, textAlign: 'center' },
-  totals: { flexDirection: 'row', gap: sp.s3 },
-  total: { flex: 1, padding: sp.s3, borderRadius: theme.radius.card, backgroundColor: c.surface },
+  // one row each, label left and the whole amount right: two half-width cards cut a long amount (L2)
+  totals: { gap: sp.xs },
+  total: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: sp.s3, paddingHorizontal: sp.s3, paddingVertical: sp.sm, borderRadius: theme.radius.card, backgroundColor: c.surface },
   label: { ...t.caption, color: c.inkMuted },
   figure: { ...t.figure, color: c.ink },
   filters: { flexDirection: 'row', gap: sp.xs, flexWrap: 'wrap' },
