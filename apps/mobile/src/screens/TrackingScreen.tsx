@@ -1816,7 +1816,7 @@ export default function TrackingScreen({ navigation, route }: any) {
         <View style={[styles.header, { paddingTop: (KIEU_A ? 0 : insets.top) + sp.s3 }]}>
           <Text style={[styles.headerTitle, KIEU_A && { color: tone.on }]} accessibilityRole="header">Ca làm</Text>
           {/* Chạm 5 lần trong 2 giây để mở bảng chẩn đoán (chỉ developer). */}
-          {isDeveloper && <Button title="DIAGNOSTIC ACTIVE" variant="secondary" size="sm" haptic={false} onPress={handleDiagBadgePress} accessibilityLabel="Chẩn đoán đang bật, chạm 5 lần để mở" />}
+          {isDeveloper && <Button title="Chẩn đoán" variant="secondary" size="sm" haptic={false} onPress={handleDiagBadgePress} accessibilityLabel="Chẩn đoán đang bật, chạm 5 lần để mở" />}
           <AnimatedButton onPress={openHistory} style={[styles.iconBtn, KIEU_A && { backgroundColor: tone.chip, borderColor: tone.chip }]} accessibilityRole="button" accessibilityLabel="Lịch sử check-in và ca">
             <History size={22} color={KIEU_A ? tone.on : c.ink} />
           </AnimatedButton>

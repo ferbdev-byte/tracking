@@ -77,6 +77,9 @@ assert.ok(guidePages('OFFICE')[2].lines.some((l) => l.includes('Chụp giấy t�
 
 // Ca làm (vòng 2): a start, check-in or end asked from Hôm nay goes back there once, and only within two minutes
 const trk = fs.readFileSync(path.join(__dirname, '../src/screens/TrackingScreen.tsx'), 'utf8');
+// owner's phone shot 26/12 13:16: Ca làm showed an English DIAGNOSTIC chip and a Xem cách làm row over the log title
+assert.match(trk, /\{isDeveloper && <Button title="Chẩn đoán" /, 'the diagnostic chip is Vietnamese and only for the IT developer account');
+assert.doesNotMatch(allSrc, /DIAGNOSTIC ACTIVE/, 'no English diagnostic chip left');
 const backSrc = trk.match(/const homeBackRef[\s\S]*?navigation\.navigate\("HomeTab"\);\s*\};/);
 assert.ok(backSrc, 'TrackingScreen keeps backHome');
 let wentHome = 0;
