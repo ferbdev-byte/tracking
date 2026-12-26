@@ -84,6 +84,8 @@ async function runTests() {
     insertedLocations.push(...data);
     return { count: data.length };
   };
+  // B251 L4: the batch first looks up earlier copies of its points; none are stored in this fake.
+  (prisma.location as any).findMany = async () => [];
 
   // Dùng ngày hôm qua theo GMT+7 để chắc chắn deviceTime < now và không bị lỗi deviceTime in the future
   const now = new Date();

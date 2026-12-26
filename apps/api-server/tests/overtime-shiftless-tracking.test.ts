@@ -10,7 +10,7 @@ import { closeExpiredShift, isShiftExpired } from '../src/utils/shiftExpiry';
 jest.mock('../src/db', () => ({ prisma: {
   attendance: { findMany: jest.fn(), findFirst: jest.fn(), updateMany: jest.fn(), update: jest.fn() },
   attendanceBreak: { findMany: jest.fn(), updateMany: jest.fn(), update: jest.fn(), create: jest.fn() },
-  auditLog: { findMany: jest.fn() }, location: { createMany: jest.fn() }, geofence: { findMany: jest.fn() },
+  auditLog: { findMany: jest.fn() }, location: { createMany: jest.fn(), findMany: jest.fn() }, geofence: { findMany: jest.fn() },
   checkin: { create: jest.fn() }, user: { findUnique: jest.fn() }, $transaction: jest.fn(), $queryRaw: jest.fn(),
 } }));
 jest.mock('../src/services/SocketService', () => ({ socketService: { emitToAuthorizedScope: jest.fn(), liveViewerMs: () => 0 } }));
@@ -39,6 +39,7 @@ beforeEach(() => {
   db.auditLog.findMany.mockResolvedValue([]);
   db.geofence.findMany.mockResolvedValue([]);
   db.location.createMany.mockResolvedValue({ count: 0 });
+  db.location.findMany.mockResolvedValue([]); // B251 L4: no earlier copies of the batch's points
   db.attendanceBreak.findMany.mockResolvedValue([]);
   db.attendanceBreak.updateMany.mockResolvedValue({ count: 0 });
   db.attendance.updateMany.mockResolvedValue({ count: 1 });

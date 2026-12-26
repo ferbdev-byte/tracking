@@ -37,6 +37,8 @@ let inserted: any[] = [];
 (prisma as any).$transaction = async (arg: any) => (typeof arg === 'function' ? arg(prisma) : []);
 (prisma.geofence as any).findMany = async () => [];
 (prisma.location as any).createMany = async ({ data }: any) => { inserted.push(...data); return { count: data.length }; };
+// B251 L4: the batch first looks up earlier copies of its points; none are stored in this fake.
+(prisma.location as any).findMany = async () => [];
 
 const at = (clock: string) => new Date(`2026-12-09T${clock}.000+07:00`).toISOString();
 const point = (eventId: string | undefined, deviceTime: string, extra: Record<string, unknown> = {}) =>
