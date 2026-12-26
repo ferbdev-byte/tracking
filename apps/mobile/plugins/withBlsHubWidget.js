@@ -3,18 +3,19 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 // B240e (26/12/2026): a 1x1 home-screen widget that looks like icon D (the y2 dragon on the mist tile, the app's name below
-// it, as a launcher writes it under an icon) and moves: a blink, the lime pearl flares, the ring body stirs, then a rest.
+// it, as a launcher writes it under an icon) and moves in the loop Claude chat showed the owner (09:12): a gentle breath, a
+// blink and a quick second one, the pearl flares, then a still end.
 // Android has no moving app icons, so the frames take turns in a ViewFlipper in the widget's layout. The launcher draws it,
 // and ViewFlipper flips only while its window is shown and the screen is on (it follows window visibility, SCREEN_OFF and
 // USER_PRESENT): it stops when another app covers the home screen or the screen goes off. Nothing runs in this app; the
 // provider only makes a tap open the app. No package, no permission, no periodic update.
-// Frames: plugins/bls-hub-widget/, made by C:/Orca/_tam/b240/tools/b240e-widget-khung.cjs with the renderer of the icon files.
+// Frames: plugins/bls-hub-widget/, made by C:/Orca/_tam/b240/tools/b240e-widget-khung.cjs from assets/android-icon-foreground.png.
 const NAME = 'bls_hub_widget';
 const PROVIDER = 'BlsHubWidgetProvider';
-const FLIP_MS = 80;
-const MOVES = 22; // frames 01..22: blink, pearl flare, body stir (1.76 s)
-const REST = 31; // frame 00 is icon D: 31 x 80 ms = 2.48 s of rest, and the widget starts on it
-const SEQUENCE = [...Array(REST).fill(0), ...Array.from({ length: MOVES }, (_, i) => i + 1)];
+const FLIP_MS = 83; // 12 frames a second: the 5 s sample (150 frames at 30 fps) in 60 flips, one per 2.5 sample frames
+const MOVES = 43; // frames 01..43: sample frames 2.5-107.5 (the breath, two blinks, the pearl's flare)
+const STILL = 16; // then frame 00 (icon D) again for sample frames 110-147.5, the still end; the widget starts on 00
+const SEQUENCE = [0, ...Array.from({ length: MOVES }, (_, i) => i + 1), ...Array(STILL).fill(0)];
 const frame = (n) => `${NAME}_${String(n).padStart(2, '0')}`;
 const FRAMES_DIR = path.join(__dirname, 'bls-hub-widget');
 
@@ -134,4 +135,4 @@ module.exports = (config) => {
     return mod;
   }]);
 };
-Object.assign(module.exports, { NAME, PROVIDER, FLIP_MS, MOVES, REST, SEQUENCE, FRAMES_DIR, frame, layoutXml, widgetInfoXml, providerJava, addReceiver, writeWidgetFiles });
+Object.assign(module.exports, { NAME, PROVIDER, FLIP_MS, MOVES, STILL, SEQUENCE, FRAMES_DIR, frame, layoutXml, widgetInfoXml, providerJava, addReceiver, writeWidgetFiles });

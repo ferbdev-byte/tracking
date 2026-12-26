@@ -1,6 +1,7 @@
-// B240e: the BLS HUB 1x1 widget (plugins/withBlsHubWidget.js). It starts on icon D, moves in a loop with a 2-3 s rest, opens
-// the app on a tap, adds no permission and no timer, stays under 600 KB, and a second prebuild leaves one receiver. Where
-// this machine has the Android SDK, the written resources, manifest and provider also build with aapt2 and javac.
+// B240e: the BLS HUB 1x1 widget (plugins/withBlsHubWidget.js). It starts on icon D, plays Claude chat's 5 s sample loop (09:12)
+// at 12 frames a second with a still end, opens the app on a tap, adds no permission and no timer, stays under 600 KB, and a
+// second prebuild leaves one receiver. Where this machine has the Android SDK, the written resources, manifest and provider
+// also build with aapt2 and javac.
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
@@ -10,27 +11,30 @@ const { spawnSync } = require('node:child_process');
 const { compileModsAsync } = require('@expo/config-plugins');
 const W = require('../plugins/withBlsHubWidget');
 
-// 1. the loop: icon D first and for 2-3 s, then each moving frame once, in order
-assert.equal(W.SEQUENCE.length, W.REST + W.MOVES);
-assert.deepEqual(W.SEQUENCE.slice(0, W.REST), Array(W.REST).fill(0), 'the widget starts on icon D and rests there');
-assert.deepEqual(W.SEQUENCE.slice(W.REST), Array.from({ length: W.MOVES }, (_, i) => i + 1));
-const rest = (W.REST * W.FLIP_MS) / 1000;
-assert.ok(rest >= 2 && rest <= 3, `rest ${rest} s`);
+// 1. the loop: the sample's 150 frames at 30 fps, one widget frame per 2.5 of them: icon D first, each moving frame once in
+// order (sample frames 2.5-107.5), then icon D again for the still end (110-150)
+assert.equal(Math.round(1000 / W.FLIP_MS), 12, '12 frames a second');
+assert.equal(W.SEQUENCE.length * 2.5, 150);
+assert.deepEqual(W.SEQUENCE, [0, ...Array.from({ length: W.MOVES }, (_, i) => i + 1), ...Array(W.STILL).fill(0)], 'starts on icon D');
+assert.equal((1 + W.MOVES) * 2.5, 110, 'the moves end at sample frame 110');
+const loop = (W.SEQUENCE.length * W.FLIP_MS) / 1000, still = (W.STILL * W.FLIP_MS) / 1000;
+assert.ok(Math.abs(loop - 5) < 0.05, `loop ${loop} s`);
 
-// 2. the frames C:/Orca/_tam/b240/tools/b240e-widget-khung.cjs wrote (it checks frame 00 against the icon files pixel for
-// pixel): webp, under 600 KB together; a new set needs that tool run again and this hash changed on purpose
+// 2. the frames C:/Orca/_tam/b240/tools/b240e-widget-khung.cjs wrote (it checks frame 00 against the icon files, the shut
+// eye, the breath and the pearl's flare): lossless-format webp (VP8L), under 600 KB together; a new set needs that tool run
+// again and this hash changed on purpose
 const files = fs.readdirSync(W.FRAMES_DIR).sort();
 assert.deepEqual(files, Array.from({ length: W.MOVES + 1 }, (_, n) => `${W.frame(n)}.webp`));
 const hash = crypto.createHash('sha256');
 let bytes = 0;
 for (const f of files) {
   const b = fs.readFileSync(path.join(W.FRAMES_DIR, f));
-  assert.equal(b.toString('latin1', 0, 4) + b.toString('latin1', 8, 12), 'RIFFWEBP', f);
+  assert.equal(b.toString('latin1', 0, 4) + b.toString('latin1', 8, 16), 'RIFFWEBPVP8L', f);
   hash.update(b);
   bytes += b.length;
 }
 assert.ok(bytes < 600 * 1024, `${bytes} bytes`);
-assert.equal(hash.digest('hex'), '65463d2a7ae862d4a96ade760ebb6db25f4dc85e3ec6a7cf7c9059af5146dbfb');
+assert.equal(hash.digest('hex'), '392e81e6ecd0c60945a428f4e6bb080ac686cfe66d10c8fb228afb928cbdd1f6');
 
 // 3. layout, widget info and provider
 const layout = W.layoutXml();
@@ -51,7 +55,7 @@ assert.match(java, /getLaunchIntentForPackage\(context\.getPackageName\(\)\)/, '
 assert.match(java, /PendingIntent\.FLAG_UPDATE_CURRENT \| PendingIntent\.FLAG_IMMUTABLE/);
 assert.doesNotMatch(java, /AlarmManager|Handler|Thread|Timer|WorkManager|startService|Location/, 'the provider does nothing but the tap');
 assert.match(fs.readFileSync(path.join(__dirname, '../app.config.js'), 'utf8'), /^\s+"\.\/plugins\/withBlsHubWidget",\r?$/m);
-console.log(`✓ 1-3. ${W.MOVES} moving frames + icon D (${(bytes / 1024).toFixed(0)} KB), ${((W.SEQUENCE.length * W.FLIP_MS) / 1000).toFixed(2)} s loop, ${rest.toFixed(2)} s rest, tap opens the app`);
+console.log(`✓ 1-3. ${W.MOVES} moving frames + icon D (${(bytes / 1024).toFixed(0)} KB), ${loop.toFixed(2)} s loop at 12 a second, ${still.toFixed(2)} s still end, tap opens the app`);
 
 // 4. prebuild twice on a small Android project: one receiver, not exported, no new permission, every file in place
 (async () => {
