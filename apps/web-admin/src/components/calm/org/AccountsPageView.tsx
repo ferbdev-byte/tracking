@@ -8,6 +8,7 @@ import { ButtonTabs, tabPanelProps } from './ButtonTabs';
 import { FormDrawer } from './FormDrawer';
 import { ShiftPlansPanel } from './ShiftPlansPanel';
 import { SitesPanel } from './SitesPanel';
+import { CompanyWifiPanel } from './CompanyWifiPanel';
 import './org.css';
 import AccountAssignmentEditor from '@/components/AccountAssignmentEditor';
 import { Chip } from '@/components/calm/Chip';
@@ -589,6 +590,9 @@ export function AccountsPageView({
             </div>
             <div style={{ flexBasis: '100%' }}>
               <SitesPanel accounts={accounts} />
+            </div>
+            <div style={{ flexBasis: '100%' }}>
+              <CompanyWifiPanel />
             </div>
             <div style={{ flexBasis: '100%' }}>
               <span className="calm-org-label">Nhân viên</span>
