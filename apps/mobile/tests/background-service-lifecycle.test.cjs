@@ -9,7 +9,7 @@ const mocks={
  './LiveViewer':{keepLiveFix:()=>true,liveViewerActive:()=>false,LIVE_UPLOAD_GAP_MS:2500},
  './ShiftPrivacy':{canCollectLocation:async()=>status!=='ON_BREAK',enforceLocalPrivacy:async()=>false,readOvertimeStart:async()=>overtime,
   // Khung tăng ca: chỉ khi ca đã đăng ký tăng ca và trước 22:00 (giá trị thật được kiểm ở shift-privacy.test.cjs).
-  trackingWindowOpen:(at,start)=>start!=null&&at<Date.parse('2026-10-26T22:00:00+07:00'),privacyDay:at=>Date.parse('2026-10-26T00:00:00+07:00'),SHIFT_TIMES:{overtimeEnd:79200000},SHIFT_HOURS:{gps:'07:30 - 11:30, 13:00 - 17:30',overtimeEnd:'22:00'}},
+  trackingWindowOpen:(at,start)=>start!=null&&at<Date.parse('2026-10-26T22:00:00+07:00'),trackingWindowEnd:(at,start)=>Date.parse(start!=null?'2026-10-26T22:00:00+07:00':'2026-10-26T17:30:00+07:00'),privacyDay:at=>Date.parse('2026-10-26T00:00:00+07:00'),SHIFT_TIMES:{overtimeEnd:79200000},SHIFT_HOURS:{gps:'07:30 - 11:30, 13:00 - 17:30',overtimeEnd:'22:00'}},
  'expo-task-manager':{defineTask:(_,callback)=>{task=callback;}},'expo-location':location,
  'react-native-uuid':{default:{v4:()=> 'synthetic-event'}},
  '../utils/trackingPolicy':{getTrackingPolicy:(_,shift)=>{policyStatus=shift;return policy;}},
@@ -35,9 +35,10 @@ vm.runInNewContext(ts.transpileModule(fs.readFileSync(require('node:path').join(
  assert.equal(inserted.length,1);assert.equal(inserted[0][1],'synthetic-user');assert.equal(inserted[0][7],new Date(timestamp).toISOString());assert.equal(syncs,1,'native callback uploads without relying on JS interval/socket');
  status='ON_BREAK';await task({data:{locations:[{timestamp,coords:{latitude:10,longitude:106,accuracy:10}}]}});assert.equal(inserted.length,1);assert.equal(syncs,1);
  assert.equal(lastOptions.fieldPulseOvertimeDeadline,undefined,'regular shift never extends the native deadline');
+ assert.equal(lastOptions.fieldPulseShiftDeadline,Date.parse('2026-10-26T17:30:00+07:00'),'B251: every start sends the assigned shift window end to native');
  // Tăng ca đã đăng ký (§5.3): sau 17:30 vẫn khởi động, gửi hạn chót native 22:00 và nhận điểm tới 22:00.
  status='OVERTIME';policy='AFTER_WORK';overtime=Date.parse('2026-10-26T17:05:00+07:00');
- assert.equal(await start(),true);assert.equal(lastOptions.fieldPulseOvertimeDeadline,Date.parse('2026-10-26T22:00:00+07:00'));
+ assert.equal(await start(),true);assert.equal(lastOptions.fieldPulseOvertimeDeadline,Date.parse('2026-10-26T22:00:00+07:00'));assert.equal(lastOptions.fieldPulseShiftDeadline,Date.parse('2026-10-26T22:00:00+07:00'));
  const evening=Date.parse('2026-10-26T19:40:00+07:00');const stopsBefore=stops;
  await task({data:{locations:[{timestamp:evening,coords:{latitude:10,longitude:106,accuracy:10}}]}});assert.equal(inserted.length,2,'overtime point kept');assert.equal(stops,stopsBefore,'overtime GPS is not stopped at 17:30');
  await task({data:{locations:[{timestamp:Date.parse('2026-10-26T22:00:00+07:00'),coords:{latitude:10,longitude:106,accuracy:10}}]}});assert.equal(inserted.length,2,'22:00 point dropped');assert.equal(stops,stopsBefore+1,'GPS stops at the overtime cutoff');

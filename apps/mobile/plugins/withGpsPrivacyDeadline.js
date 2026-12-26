@@ -2,8 +2,8 @@ const { withDangerousMod } = require('@expo/config-plugins');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 
-// Marker of this patch version. A source patched by the previous version (17:30 only) must be reinstalled.
-const MARK = 'fieldPulseOvertimeDeadline';
+// Marker of this patch version (B251: the assigned shift's window end). A source patched by an older version must be reinstalled.
+const MARK = 'fieldPulseShiftDeadline';
 function guard(source, oldMark) {
   if (source.includes(MARK)) return true;
   if (source.includes(oldMark)) throw new Error('expo-location was patched by an older privacy plugin; reinstall node_modules/expo-location before building.');
@@ -16,15 +16,20 @@ function patchLocationHelpers(source) {
   if (!source.includes(anchor) || !source.includes(companion) || !source.includes('return CurrentLocationRequest.Builder().apply {')) {
     throw new Error('Expo Location source changed; review native privacy expiry before building.');
   }
-  // 07:30–11:30 → 11:30; 13:00–17:30 → 17:30; a shift that registered overtime (17:00–17:29) runs until its
-  // overtime deadline (≤ 22:00 the same day). Anything else expires immediately.
+  // JS sends the end of the assigned shift's open window (B251: a shift with no lunch break runs through 11:30–13:00);
+  // used when it is later than now and not past 22:00 today. Without it, the fixed day: 07:30–11:30 → 11:30;
+  // 13:00–17:30 → 17:30; a shift that registered overtime (17:00–17:29) runs until its overtime deadline
+  // (≤ 22:00 the same day). Anything else expires immediately.
   const duration = `
     // Provider-owned expiry works when the JS runtime is suspended.
     @Volatile var fieldPulseOvertimeDeadline: Long = 0L
+    @Volatile var fieldPulseShiftDeadline: Long = 0L
     internal fun fieldPulsePrivacyDeadlineMillis(): Long {
       val now = System.currentTimeMillis()
       val day = Math.floorDiv(now + 25200000L, 86400000L) * 86400000L - 25200000L
       val offset = now - day
+      val shift = fieldPulseShiftDeadline
+      if (shift > now && shift <= day + 79200000L) return shift
       val overtime = fieldPulseOvertimeDeadline
       val overtimeOk = overtime > now && overtime > day + 63000000L && overtime <= day + 79200000L
       val deadline = when {
@@ -41,18 +46,20 @@ function patchLocationHelpers(source) {
     .replace(anchor, anchor + '\n        .setDurationMillis(fieldPulsePrivacyDurationMillis())')
     .replace('return CurrentLocationRequest.Builder().apply {', 'return CurrentLocationRequest.Builder().apply {\n        setDurationMillis(fieldPulsePrivacyDurationMillis().coerceAtMost(30000L))');
 }
-// JS passes `fieldPulseOvertimeDeadline` (epoch ms) to startLocationUpdatesAsync only for an overtime shift.
+// JS passes `fieldPulseShiftDeadline` (epoch ms, the open window's end) to startLocationUpdatesAsync, and
+// `fieldPulseOvertimeDeadline` only for an overtime shift (older native builds read only that one).
 function patchLocationArguments(source) {
-  if (source.includes(MARK)) return source;
+  if (guard(source, 'fieldPulseOvertimeDeadline')) return source;
   const anchor = '  @Field var foregroundService: LocationTaskServiceOptions? = null\n) : LocationOptions() {';
   if (!source.includes(anchor)) throw new Error('Expo Location task options changed; review overtime privacy deadline.');
-  return source.replace(anchor, '  @Field var foregroundService: LocationTaskServiceOptions? = null,\n  @Field var fieldPulseOvertimeDeadline: Double? = null\n) : LocationOptions() {');
+  return source.replace(anchor, '  @Field var foregroundService: LocationTaskServiceOptions? = null,\n  @Field var fieldPulseOvertimeDeadline: Double? = null,\n  @Field var fieldPulseShiftDeadline: Double? = null\n) : LocationOptions() {');
 }
 function patchLocationModule(source) {
   if (guard(source, 'fieldPulsePrivacyDeadline')) return source;
   const anchor = 'mTaskManager.registerTask(taskName, LocationTaskConsumer::class.java, options.toMutableMap())';
   if (!source.includes(anchor)) throw new Error('Expo Location registration changed; review privacy deadline persistence.');
   return source.replace(anchor, `LocationHelpers.fieldPulseOvertimeDeadline = options.fieldPulseOvertimeDeadline?.toLong() ?: 0L
+      LocationHelpers.fieldPulseShiftDeadline = options.fieldPulseShiftDeadline?.toLong() ?: 0L
       val privacyOptions = options.toMutableMap()
       privacyOptions["fieldPulsePrivacyDeadline"] = LocationHelpers.fieldPulsePrivacyDeadlineMillis()
       mTaskManager.registerTask(taskName, LocationTaskConsumer::class.java, privacyOptions)`);

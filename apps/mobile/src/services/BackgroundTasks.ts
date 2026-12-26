@@ -27,7 +27,7 @@ import { syncAll, syncLocationsOnly } from './SyncService';
 import { ensureMigrated } from './StorageMigration';
 import { appendDiagnosticLog, recordDiagnosticTaskRun } from './DiagnosticHelper';
 import { keepLiveFix, liveViewerActive, LIVE_UPLOAD_GAP_MS } from './LiveViewer';
-import { canCollectLocation, enforceLocalPrivacy, privacyDay, readOvertimeStart, SHIFT_HOURS, SHIFT_TIMES, trackingWindowOpen } from './ShiftPrivacy';
+import { canCollectLocation, enforceLocalPrivacy, privacyDay, readOvertimeStart, SHIFT_HOURS, SHIFT_TIMES, trackingWindowEnd, trackingWindowOpen } from './ShiftPrivacy';
 
 const logBgDiag = (msg: string) => {
   console.log(msg);
@@ -321,7 +321,9 @@ export const startBackgroundTracking = async (): Promise<boolean> => {
         notificationColor: '#fa5d19',
       },
       pausesUpdatesAutomatically: false,
-      // Android (plugins/withGpsPrivacyDeadline): hạn chót native kéo tới 22:00 chỉ cho ca đã đăng ký tăng ca.
+      // Android (plugins/withGpsPrivacyDeadline): hạn chót native = lúc khung ghi của ca được gán đóng (B251: ca không
+      // nghỉ trưa chạy qua 11:30–13:00); bản native cũ chỉ đọc hạn tăng ca, kéo tới 22:00 cho ca đã đăng ký tăng ca.
+      fieldPulseShiftDeadline: trackingWindowEnd(Date.now(), overtimeStart),
       ...(overtimeStart != null ? { fieldPulseOvertimeDeadline: privacyDay(overtimeStart) + SHIFT_TIMES.overtimeEnd } : {}),
     } as Location.LocationTaskOptions);
 
