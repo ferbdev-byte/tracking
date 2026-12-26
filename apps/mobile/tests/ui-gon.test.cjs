@@ -80,6 +80,7 @@ const trk = fs.readFileSync(path.join(__dirname, '../src/screens/TrackingScreen.
 // owner's phone shot 26/12 13:16: Ca làm showed an English DIAGNOSTIC chip and a Xem cách làm row over the log title
 assert.match(trk, /\{isDeveloper && <Button title="Chẩn đoán" /, 'the diagnostic chip is Vietnamese and only for the IT developer account');
 assert.doesNotMatch(allSrc, /DIAGNOSTIC ACTIVE/, 'no English diagnostic chip left');
+assert.match(fs.readFileSync(path.join(__dirname, '../src/components/ui/ScreenPurpose.tsx'), 'utf8'), /if \(!g \|\| UI_GON\) return null;/, 'no "Màn này để" / "Xem cách làm" row on any screen, for every role');
 const backSrc = trk.match(/const homeBackRef[\s\S]*?navigation\.navigate\("HomeTab"\);\s*\};/);
 assert.ok(backSrc, 'TrackingScreen keeps backHome');
 let wentHome = 0;
