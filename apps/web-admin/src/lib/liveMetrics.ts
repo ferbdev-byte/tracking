@@ -1,4 +1,4 @@
-import { Accepted, createLiveFilter, liveStateOf, LivePoint, LiveState, LOST_MS } from './liveMotion';
+import { Accepted, createLiveFilter, liveStateOf, LivePoint, LiveState, LOST_MS, STILL_LOST_MS } from './liveMotion';
 
 /**
  * B239 figures for one person's day, worked out from the raw GPS points with the same rule as the live dot
@@ -27,7 +27,8 @@ const SAME_PLACE_M = 10; // as the live dot: a phone standing still wanders a fe
  */
 export function stateNow(day: DayMetrics, now: number, lostMs = LOST_MS): DayState | null {
   if (day.lastT === null) return null;
-  return now - day.lastT > lostMs ? 'lost' : day.state ?? 'standing';
+  const state = day.state ?? 'standing';
+  return now - day.lastT > (state === 'standing' ? Math.max(lostMs, STILL_LOST_MS) : lostMs) ? 'lost' : state; // B251: as the live dot
 }
 
 /** What a panel shows for a person: their dot's own state when there is one, else worked out from the day's points. */

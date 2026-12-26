@@ -212,9 +212,13 @@ const {
   __setCurrentSyncRunIdForTest,
   touchSyncHeartbeat,
   getLastSyncHeartbeatAt,
+  __setLocationFlushEnabledForTest,
+  __fireLocationFlushForTest,
+  getLocationFlushDueAt,
 } = require('../src/services/SyncService');
 
 async function runTests() {
+  __setLocationFlushEnabledForTest(false); // B250: the one-shot flush timer is driven by hand in Case 19 only
   console.log('=== TEST: syncLocationsOnly ===');
 
   // Case 1: No pending locations
@@ -587,22 +591,26 @@ async function runTests() {
   }
   console.log('✅ Case 13: Sync idle for 50s without heartbeat is forcibly reset by watchdog');
 
-  // Case 14: syncAll and syncLocationsOnly do not run concurrently when isSyncing is held
+  // Case 14 (B250): a running syncAll no longer swallows the GPS upload; two syncAll still never run together
   networkCalls = [];
+  mockLocations = [{ eventId: 'evt-14', userId: 'user1', latitude: 10.77, longitude: 106.69, accuracy: 5, speed: 0, heading: 0, deviceTime: new Date().toISOString(), synced: 0 }];
   __setLastBackgroundSyncTimeForTest(0);
-  __setSyncingForTest(true, Date.now(), Date.now()); // Simulating an in-flight sync
+  __setLocationRetryCooldownUntilForTest(0);
+  shouldReturn409ForBatch = false; // left on by Case 9
+  __setSyncingForTest(true, Date.now(), Date.now()); // Simulating an in-flight syncAll (slow check-in photo, tasks...)
 
   await syncLocationsOnly('user1');
-  if (networkCalls.length !== 0) {
-    throw new Error('Case 14 failed: syncLocationsOnly should be dropped when isSyncing=true');
+  if (networkCalls.filter(c => c.url.includes('/api/v1/location/batch')).length !== 1 || mockLocations[0].synced !== 1) {
+    throw new Error('Case 14 failed: the GPS upload must go out while syncAll is running: ' + JSON.stringify({ calls: networkCalls.map(c => c.url), loc: mockLocations.map(l => [l.eventId, l.synced, l.nextRetryAt]), att: mockAttendances.map(a => [a.eventId, a.type, a.synced]) }));
   }
 
+  networkCalls = [];
   await syncAll('user1');
   if (networkCalls.length !== 0) {
     throw new Error('Case 14 failed: syncAll should be dropped when isSyncing=true');
   }
   __setSyncingForTest(false);
-  console.log('✅ Case 14: syncAll and syncLocationsOnly do not run concurrently (mutex protected)');
+  console.log('✅ Case 14: a running syncAll does not block the GPS upload; two syncAll still never overlap');
 
   // Case 15: Watchdog resets stale sync, stale sync finally block does NOT release new run lock
   __setCurrentSyncRunIdForTest(10);
@@ -811,6 +819,43 @@ async function runTests() {
   await syncLocationsOnly('user1');
   if (mockLocations[0].synced !== 1) throw new Error('Case 18 failed: after the pause the queued point is sent');
   console.log('✅ Case 18: location 429 keeps the point queued, pauses only locations for Retry-After, attendance keeps syncing');
+
+  // Case 19 (B250): a throttled upload sets a one-shot flush instead of waiting for the next fix (a phone standing still has none)
+  __setLocationFlushEnabledForTest(true);
+  __setSyncingForTest(false);
+  __setLocationRetryCooldownUntilForTest(0);
+  mockLocations = [{ eventId: 'evt-19', userId: 'user1', latitude: 10.78, longitude: 106.70, accuracy: 5, speed: 0, heading: 0, deviceTime: new Date().toISOString(), synced: 0 }];
+  networkCalls = [];
+  __setLastBackgroundSyncTimeForTest(Date.now() - 1000); // sent 1 s ago: the 5 s gap has 4 s left
+  await syncLocationsOnly('user1');
+  if (networkCalls.length !== 0) throw new Error('Case 19 failed: the throttled call itself must not send');
+  const due19 = getLocationFlushDueAt() - Date.now();
+  if (!(due19 > 3000 && due19 <= 4200)) throw new Error(`Case 19 failed: a flush should be armed for the remaining ~4 s (got ${due19} ms)`);
+  __setLastBackgroundSyncTimeForTest(Date.now() - 6000); // the gap has passed
+  await __fireLocationFlushForTest('user1');
+  if (networkCalls.filter(c => c.url.includes('/api/v1/location/batch')).length !== 1 || mockLocations[0].synced !== 1) {
+    throw new Error('Case 19 failed: the flush must send the waiting point');
+  }
+  if (getLocationFlushDueAt() !== 0) throw new Error('Case 19 failed: nothing left to flush, no timer must stay armed');
+  __setLocationFlushEnabledForTest(false);
+  console.log('✅ Case 19: a throttled upload is flushed by a one-shot timer, not by the next fix');
+
+  // Case 20 (B250): syncAll's location phase and the background upload never send the same point twice at once
+  mockLocations = [{ eventId: 'evt-20', userId: 'user1', latitude: 10.78, longitude: 106.70, accuracy: 5, speed: 0, heading: 0, deviceTime: new Date().toISOString(), synced: 0 }];
+  networkCalls = [];
+  __setLastBackgroundSyncTimeForTest(0);
+  await Promise.all([syncLocationsOnly('user1'), syncLocations('user1')]);
+  const batchCalls20 = networkCalls.filter(c => c.url.includes('/api/v1/location/batch'));
+  if (batchCalls20.length !== 1) throw new Error(`Case 20 failed: expected one batch request, got ${batchCalls20.length}`);
+  console.log('✅ Case 20: overlapping uploads send the point once');
+
+  // Case 21 (B250): the batch carries the network the phone is on (netinfo mock gives no type: it must not break the send)
+  const net21 = batchCalls20[0].data.network;
+  if (!net21 || typeof net21.type !== 'string' || net21.appState !== 'background' || net21.isInternetReachable !== true) {
+    throw new Error('Case 21 failed: the batch should carry { type, appState, isInternetReachable }: ' + JSON.stringify(net21));
+  }
+  if (net21.cellularGeneration !== null || net21.carrier !== null) throw new Error('Case 21 failed: generation and carrier stay null when netinfo cannot read them');
+  console.log('✅ Case 21: the batch carries the network (type, app state, reachability; generation and carrier null without the permission)');
 
   console.log('=== ALL syncLocationsOnly TESTS PASSED ===');
 }

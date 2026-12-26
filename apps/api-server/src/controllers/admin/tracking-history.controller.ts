@@ -10,6 +10,7 @@ import { dateQuerySchema } from '../../utils/validation';
 import { sanitizeUserForViewer } from '../../utils/sanitizeUser';
 import { privacyDay } from '../../utils/shiftPrivacy';
 import { getTrackingPolicy } from '../../utils/trackingPolicy';
+import { readLastUploadNetwork } from '../../utils/uploadNetwork';
 
 export const getEmployees = async (req: AuthorizedRequest, res: Response) => {
   const reqStart = Date.now();
@@ -377,7 +378,10 @@ export const getEmployeeHistory = async (req: AuthorizedRequest, res: Response) 
       take: 100
     });
 
-    res.json({ locations, checkins, attendances });
+    // B250: the network of the person's last GPS upload (never throws; null when none is known yet).
+    const network = await readLastUploadNetwork(authUser.organizationId, id);
+
+    res.json({ locations, checkins, attendances, network });
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: 'Internal server error' });

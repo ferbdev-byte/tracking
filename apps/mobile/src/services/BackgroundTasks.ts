@@ -19,7 +19,7 @@ import * as TaskManager from 'expo-task-manager';
 import * as Location from 'expo-location';
 import uuid from 'react-native-uuid';
 import { getTrackingPolicy } from '../utils/trackingPolicy';
-import { Platform, Alert, AppState } from 'react-native';
+import { Platform, Alert, AppState, DeviceEventEmitter, Linking } from 'react-native';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { initDatabase, insertLocation } from './LocationQueue';
@@ -27,7 +27,7 @@ import { syncAll, syncLocationsOnly } from './SyncService';
 import { ensureMigrated } from './StorageMigration';
 import { appendDiagnosticLog, recordDiagnosticTaskRun } from './DiagnosticHelper';
 import { keepLiveFix, liveViewerActive, LIVE_UPLOAD_GAP_MS } from './LiveViewer';
-import { canCollectLocation, enforceLocalPrivacy, privacyDay, readOvertimeStart, SHIFT_HOURS, SHIFT_TIMES, trackingWindowOpen } from './ShiftPrivacy';
+import { canCollectLocation, enforceLocalPrivacy, privacyDay, readOvertimeStart, SHIFT_HOURS, SHIFT_TIMES, trackingWindowEnd, trackingWindowOpen } from './ShiftPrivacy';
 
 const logBgDiag = (msg: string) => {
   console.log(msg);
@@ -43,12 +43,17 @@ const isExpoGo = Constants.executionEnvironment === ExecutionEnvironment.StoreCl
 export const LOCATION_TRACKING_TASK = 'background-location-task';
 export const LOCATION_TRACKING_INTERVAL_MS = 3000;  // 3 seconds (Maps uses ~1s foreground, ~5s background)
 export const LOCATION_TRACKING_DISTANCE_M = 2;      // 2 meters minimum movement
+// B251 L5: the 2 m filter sends nothing while the phone is still, so the admin saw "Mất tín hiệu". A second request with no
+// distance filter gets one fix every 2.5 min (expo sets the fastest interval to the interval, so never more often): a
+// standing person keeps sending a real point, read as standing, not lost. Same handler, same privacy deadline.
+export const GPS_STILL_TASK = 'fieldpulse-gps-still';
+export const GPS_STILL_INTERVAL_MS = 150000;
 
 let dbInitialized = false;
 
 // Task definition MUST be at module scope (top-level), not inside any component.
 try {
-  TaskManager.defineTask(LOCATION_TRACKING_TASK, async ({ data, error }: any) => {
+  const onLocations = async ({ data, error }: any) => {
   if (error) {
     console.error('[BACKGROUND GPS] Task error:', error.message);
     return;
@@ -62,6 +67,7 @@ try {
     await recordDiagnosticTaskRun({ received: points.length, valid: 0, inserted: 0, dropped: points.map(() => ({ reason, timestamp: new Date().toISOString() })) }).catch(() => {});
     await enforceLocalPrivacy();
     await Location.stopLocationUpdatesAsync(LOCATION_TRACKING_TASK).catch(() => {});
+    await Location.stopLocationUpdatesAsync(GPS_STILL_TASK).catch(() => {});
     return;
   }
 
@@ -122,6 +128,7 @@ try {
   if (latestPolicy === 'AFTER_WORK' && !trackingWindowOpen(latestLoc.timestamp, overtimeStart)) {
     console.log('[BACKGROUND GPS] Outside working hours / past cutoff, forcibly stopping GPS tracking.');
     Location.stopLocationUpdatesAsync(LOCATION_TRACKING_TASK).catch(console.error);
+    Location.stopLocationUpdatesAsync(GPS_STILL_TASK).catch(() => {});
   }
 
   // Check policy for each location and log dropped points
@@ -260,7 +267,9 @@ try {
   } else {
     logBgDiag(`[BG_RUN] received=${received}, appState=${currentAppState}, syncCalled=false (no userId)`);
   }
-});
+  };
+  TaskManager.defineTask(LOCATION_TRACKING_TASK, onLocations);
+  TaskManager.defineTask(GPS_STILL_TASK, onLocations);
 } catch (defineError) {
   console.warn('[BACKGROUND GPS] Failed to define task (expected in Expo Go):', defineError);
 }
@@ -321,9 +330,20 @@ export const startBackgroundTracking = async (): Promise<boolean> => {
         notificationColor: '#fa5d19',
       },
       pausesUpdatesAutomatically: false,
-      // Android (plugins/withGpsPrivacyDeadline): hạn chót native kéo tới 22:00 chỉ cho ca đã đăng ký tăng ca.
+      // Android (plugins/withGpsPrivacyDeadline): hạn chót native = lúc khung ghi của ca được gán đóng (B251: ca không
+      // nghỉ trưa chạy qua 11:30–13:00); bản native cũ chỉ đọc hạn tăng ca, kéo tới 22:00 cho ca đã đăng ký tăng ca.
+      fieldPulseShiftDeadline: trackingWindowEnd(Date.now(), overtimeStart),
       ...(overtimeStart != null ? { fieldPulseOvertimeDeadline: privacyDay(overtimeStart) + SHIFT_TIMES.overtimeEnd } : {}),
     } as Location.LocationTaskOptions);
+    // B251 L5: one fix every 2.5 min while still (see GPS_STILL_TASK); no notification of its own, the one above covers the app.
+    await Location.startLocationUpdatesAsync(GPS_STILL_TASK, {
+      accuracy: Location.Accuracy.High,
+      timeInterval: GPS_STILL_INTERVAL_MS,
+      distanceInterval: 0,
+      pausesUpdatesAutomatically: false,
+      fieldPulseShiftDeadline: trackingWindowEnd(Date.now(), overtimeStart),
+      ...(overtimeStart != null ? { fieldPulseOvertimeDeadline: privacyDay(overtimeStart) + SHIFT_TIMES.overtimeEnd } : {}),
+    } as Location.LocationTaskOptions).catch(err => console.warn('[BackgroundTask] Still-phone GPS not started:', err?.message || err));
 
     console.log('[BackgroundTask] Background tracking started.');
     return true;
@@ -353,6 +373,8 @@ export const stopBackgroundTracking = async (): Promise<void> => {
       return;
     }
 
+    // B251 L5: the still-phone request never stays on alone.
+    if (await Location.hasStartedLocationUpdatesAsync(GPS_STILL_TASK).catch(() => false)) await Location.stopLocationUpdatesAsync(GPS_STILL_TASK).catch(() => {});
     const isRunning = await Location.hasStartedLocationUpdatesAsync(LOCATION_TRACKING_TASK)
       .catch(() => false);
 
@@ -382,5 +404,42 @@ export const isBackgroundTrackingRunning = async (): Promise<boolean> => {
   } catch {
     return false;
   }
+};
+
+/** What keeps background GPS off during an open shift: no permission, location off on the phone, or it would not start. */
+export type ShiftGpsProblem = 'permission' | 'services' | 'stopped' | null;
+let shiftGpsProblem: ShiftGpsProblem = null;
+export const getShiftGpsProblem = () => shiftGpsProblem;
+const reportShiftGps = (problem: ShiftGpsProblem) => {
+  if (problem !== shiftGpsProblem) { shiftGpsProblem = problem; DeviceEventEmitter.emit('shift_gps_problem', problem); }
+  return problem;
+};
+
+/**
+ * B251 L1: while the shift's GPS window is open, bring background GPS back. `refresh` (the app was opened or came back)
+ * registers again even when the task looks registered: after a swipe-away the registration stays but the service is gone.
+ * Break, outside the shift's hours, a paused developer, or no shift: nothing to start and nothing to report.
+ */
+export const ensureShiftGps = async (refresh: boolean): Promise<ShiftGpsProblem> => {
+  try {
+    if (isExpoGo || !await canCollectLocation()) return reportShiftGps(null);
+    if (!refresh && await isBackgroundTrackingRunning()) return reportShiftGps(null);
+    const [foreground, background] = await Promise.all([Location.getForegroundPermissionsAsync(), Location.getBackgroundPermissionsAsync()]);
+    if (foreground.status !== 'granted' || background.status !== 'granted') return reportShiftGps('permission');
+    if (!await Location.hasServicesEnabledAsync().catch(() => true)) return reportShiftGps('services');
+    return reportShiftGps(await startBackgroundTracking() && await isBackgroundTrackingRunning() ? null : 'stopped');
+  } catch {
+    return reportShiftGps('stopped');
+  }
+};
+
+/** The one button on the Hôm nay card: settings for a missing permission or location, else start GPS again. */
+export const fixShiftGps = async (): Promise<ShiftGpsProblem> => {
+  if (shiftGpsProblem === 'permission') { await Linking.openSettings().catch(() => {}); return shiftGpsProblem; }
+  if (shiftGpsProblem === 'services') {
+    await Linking.sendIntent('android.settings.LOCATION_SOURCE_SETTINGS').catch(() => Linking.openSettings().catch(() => {}));
+    return shiftGpsProblem;
+  }
+  return ensureShiftGps(true);
 };
 

@@ -66,5 +66,17 @@ const time = t => { now = Date.parse(`2026-10-26T${t}+07:00`); };
   await localPause.saveGpsPause('exempt', true, true); assert.equal(await privacy.canCollectLocation(), false); await localPause.saveGpsPause('exempt', false, false);
   store.set('attendance_shift_status', 'ON_BREAK'); store.set('attendance_shift_start_time', String(at('07:40:00'))); assert.equal(await privacy.canCollectLocation(), false, 'break interval excluded');
   store.set('attendance_shift_status', 'NO_SHIFT'); store.set('user', JSON.stringify({ id: 'plain' })); assert.equal(await privacy.canCollectLocation(), false, 'no flag, no shift: no GPS');
-  console.log('PASS: all-role privacy boundaries, explicit afternoon consent, account ownership, no backfill, 17:30 cutoff, overtime to 22:00, shiftless windows');
+  // B251 L2: the native deadline follows the assigned shift; a shift with no lunch break never pauses at 11:30–13:00.
+  privacy.applyShiftPlan({ startMinute: 480, endMinute: 1050, breakStartMinute: null, breakEndMinute: null, lateGraceMinutes: 15 });
+  time('12:50:00'); assert.equal(privacy.trackingWindowOpen(now), true, 'no-break shift: 12:50 is inside the window');
+  assert.equal(privacy.trackingWindowEnd(now), Date.parse('2026-10-26T18:00:00+07:00'), 'no-break shift: native deadline is the shift end, not 11:30 or now');
+  time('11:24:00'); assert.equal(privacy.trackingWindowEnd(now), Date.parse('2026-10-26T18:00:00+07:00'), 'no-break shift started in the morning is not cut at 11:30');
+  privacy.applyShiftPlan({ startMinute: 480, endMinute: 1050, breakStartMinute: 690, breakEndMinute: 780, lateGraceMinutes: 15 });
+  time('10:00:00'); assert.equal(privacy.trackingWindowEnd(now), Date.parse('2026-10-26T11:30:00+07:00'), 'shift with a break: morning ends at the break');
+  time('12:50:00'); assert.equal(privacy.trackingWindowEnd(now), 0, 'shift with a break: closed during the break');
+  privacy.applyShiftPlan(null);
+  time('14:00:00'); assert.equal(privacy.trackingWindowEnd(now), Date.parse('2026-10-26T17:30:00+07:00'), 'fixed day: afternoon ends 17:30');
+  time('17:10:00'); assert.equal(privacy.trackingWindowEnd(now, Date.parse('2026-10-26T17:05:00+07:00')), Date.parse('2026-10-26T22:00:00+07:00'), 'registered overtime runs to 22:00');
+  time('06:00:00'); assert.equal(privacy.trackingWindowEnd(now), 0, 'before the window: no deadline');
+  console.log('PASS: all-role privacy boundaries, explicit afternoon consent, account ownership, no backfill, 17:30 cutoff, overtime to 22:00, shiftless windows, shift-plan native deadline (B251)');
 })().catch(error => { console.error(error); process.exitCode = 1; });

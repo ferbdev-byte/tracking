@@ -6,7 +6,7 @@ import { theme, slab } from '../../theme';
 import { roleGroups } from '../../navigation/roleGroups';
 import { dueLabel, type AssignedTask } from '../../api/tasks';
 import { vnd } from '../../api/finance';
-import type { Todo } from './HomeDashboard';
+import { GpsProblemCard, gpsCardOf, type Todo } from './HomeDashboard';
 
 const c = theme.colors, t = theme.typography, sp = theme.spacing;
 const STATUS: Record<string, string> = { ACTIVE: 'Đang trong ca', ON_BREAK: 'Đang tạm rời', OVERTIME: 'Đang tăng ca', ENDED: 'Đã hết ca' };
@@ -14,6 +14,8 @@ export type GonMoney = { in: number; out: number; cash: number | null };
 export type GonNeeds = { untagged: number; advances: number; papers: number; missing: number; tasks: number };
 export type HomeGonProps = {
   role?: string | null; name: string; status: string; elapsed: string; hours: string; online: boolean; pending: number; gpsOff: boolean;
+  /** B251 L1: what keeps background GPS off during the shift; one red card with the one button that fixes it */
+  gpsProblem?: 'permission' | 'services' | 'stopped' | null; onFixGps?: () => void;
   tasks: AssignedTask[] | null; todos: Todo[] | null; money?: GonMoney | null; needs?: GonNeeds | null;
   /** the pinned stub is on screen: it carries the hours, the state and the one shift button, so the page does not repeat them */
   stub: boolean;
@@ -34,6 +36,7 @@ export default function HomeGon(p: HomeGonProps) {
   const accountant = g.includes('accounting');
   const first = p.name.trim().split(' ').at(-1) || p.name;
   const state = `${STATUS[p.status] || 'Chưa vào ca'}${STATUS[p.status] && p.status !== 'ENDED' ? ` · ${p.elapsed}` : ''}`;
+  const gpsCard = gpsCardOf(p.status, p.gpsProblem);
   // pending leave is not news (B247 records it at once); the accountant has no Việc tab, so open tasks stay in Cần làm;
   // the daily report: field-only staff get only the written report after the shift, office keeps the reminder until then
   const todos = (p.todos || []).filter(x => x.key !== 'leave' && (x.key !== 'tasks' || accountant) && (x.key !== 'report' || (g.some(r => r !== 'field') && (accountant || !p.report))));
@@ -41,8 +44,9 @@ export default function HomeGon(p: HomeGonProps) {
   return (
     <View style={s.page}>
       <Text style={s.hello} accessibilityRole="header">Chào {first}</Text>
+      {gpsCard ? <GpsProblemCard card={gpsCard} onFix={p.onFixGps} /> : null}
       {!p.online ? <Text style={s.problem}>Chưa có mạng{p.pending ? ` · ${p.pending} mục chờ gửi` : ''}</Text>
-        : p.gpsOff ? <Pressable onPress={() => p.onNavigate('TrackingTab')} accessibilityRole="button" style={s.problemTap}><Text style={s.problem}>Chưa bật vị trí. Chạm để bật.</Text></Pressable> : null}
+        : p.gpsOff && !gpsCard ? <Pressable onPress={() => p.onNavigate('TrackingTab')} accessibilityRole="button" style={s.problemTap}><Text style={s.problem}>Chưa bật vị trí. Chạm để bật.</Text></Pressable> : null}
       {accountant ? (
         <>
           {!p.stub ? (
