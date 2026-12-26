@@ -210,12 +210,15 @@ function orbitFromMouth(s: Rig): void {
   const mx = fx + X * Math.cos(a) - Y * Math.sin(a), my = fy + X * Math.sin(a) + Y * Math.cos(a);
   s.orbit = (Math.atan2(my - CY, mx - CX) * 180) / Math.PI;
 }
+// B240e (owner chose icon D with the launch animation, 26/12/2026 08:41): Mở app starts on the picture of the system splash
+// (assets/splash-icon.png is this frame), the dragon already coiled and in full view, eyes half open, the pearl still above,
+// so the splash hands over without a jump. It no longer fades in and swims along its ring (B241).
 function enterIntro(s: Rig): void {
   'worklet';
-  jump(s, 'vis', 0);
   jump(s, 'light', 0.12);
   jump(s, 'glow', 0);
-  if (!s.reduce) { jump(s, 'swim', 0); jump(s, 'pearlY', -620); jump(s, 'eyeOpen', 0.3); }
+  jump(s, 'pearlY', -620);
+  jump(s, 'eyeOpen', 0.3);
 }
 export function enterState(s: Rig, n: DragonState): void {
   'worklet';
@@ -227,16 +230,19 @@ export function enterState(s: Rig, n: DragonState): void {
   else if (n === 'loading') orbitFromMouth(s);
 }
 
-// (1) Mở app: the dragon coils in along its ring, opens its mouth, the pearl drops in, the mouth shuts, the pearl lights.
+// (1) Mở app: the dragon wakes, opens its mouth, the pearl drops in, the mouth shuts, the pearl lights.
 function driveIntro(s: Rig): void {
   'worklet';
   base(s);
   const t = s.t;
   to(s, 'light', t < 1.42 ? 0.12 : 1, 'quick');
   to(s, 'glow', t < 1.42 ? 0 : t < 1.85 ? 1.8 : 0.6, t < 1.85 ? 'quick' : 'soft');
-  if (s.reduce) return;
-  const u = clamp(t / 1.2, 0, 1);
-  setv(s, 'swim', 1 - Math.pow(1 - u, 4));
+  if (s.reduce) {
+    // the splash's picture holds through the window in which tick() restarts the entrance with motion (the phone's answer),
+    // so a phone without Giảm chuyển động never sees the pearl snap into the mouth and back; then they change in one step
+    if (t < 0.3) { to(s, 'pearlY', -620); to(s, 'eyeOpen', 0.3); }
+    return;
+  }
   to(s, 'eyeOpen', t < 0.6 ? 0.3 : 1, 'quick'); to(s, 'pupil', t > 0.6 && t < 1.6 ? 1.15 : 1);
   to(s, 'lookY', t > 0.75 && t < 1.32 ? -0.95 : 0); to(s, 'lookX', t > 0.75 && t < 1.32 ? 0.35 : 0);
   to(s, 'browY', t > 0.7 && t < 1.4 ? -10 : 0);
