@@ -169,6 +169,16 @@ async function runTest() {
     });
     assert(r.status === 200 || r.status === 201, "D. Self location batch → ALLOW", r);
 
+    // B251 L4: the same fix (user + deviceTime + coordinates) queued again under new eventIds is stored once, and every
+    // copy is acknowledged so the phone stops resending it.
+    const fixB = { userId: userA.id, latitude: 10.0001, longitude: 106.0, accuracy: 10, speed: 0, heading: 0, deviceTime: now };
+    const dupInBatch = await callApi('POST', '/location/batch', tokenA, { locations: [{ ...fixB, eventId: `evt_loc_dup1_${postfix}` }, { ...fixB, eventId: `evt_loc_dup2_${postfix}` }] });
+    const dupOfD = await callApi('POST', '/location/batch', tokenA, { locations: [{ userId: userA.id, latitude: 10.0, longitude: 106.0, accuracy: 10, speed: 0, heading: 0, deviceTime: now, eventId: `evt_loc_dup3_${postfix}` }] });
+    const rowsB = await prisma.location.count({ where: { userId: userA.id, deviceTime: new Date(now), latitude: 10.0001, longitude: 106.0 } });
+    const rowsD = await prisma.location.count({ where: { userId: userA.id, deviceTime: new Date(now), latitude: 10.0, longitude: 106.0 } });
+    assert([200, 201].includes(dupInBatch.status) && [200, 201].includes(dupOfD.status) && rowsB === 1 && rowsD === 1, 'B251 L4. Same user + time + coordinates under new eventIds → one Location row', { dupInBatch, dupOfD, rowsB, rowsD });
+    assert([`evt_loc_dup1_${postfix}`, `evt_loc_dup2_${postfix}`].every(id => dupInBatch.data?.acceptedEventIds?.includes(id)) && dupOfD.data?.acceptedEventIds?.includes(`evt_loc_dup3_${postfix}`), 'B251 L4. Dropped copies are acknowledged', { dupInBatch: dupInBatch.data, dupOfD: dupOfD.data });
+
     // ─── Scenario E: Self checkin batch ─────────────
     console.log("\n--- SCENARIO E: Self checkin batch ---");
     // A's shift was started before D

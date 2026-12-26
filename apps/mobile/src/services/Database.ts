@@ -175,6 +175,8 @@ export const ensureTableSchemas = async (d: SQLite.SQLiteDatabase) => {
     await addCol('locations', 'firstErrorAt', 'TEXT');
     await addCol('locations', 'nextRetryAt', 'TEXT');
     await addCol('locations', 'quarantineReason', 'TEXT');
+    // B251: insertLocation looks up the same user + time + coordinates before queueing a fix.
+    await d.execAsync('CREATE INDEX IF NOT EXISTS idx_locations_user_time ON locations(userId, deviceTime)');
 
     isSchemaMigrated = true;
     console.log('[SQLite Migration] ensureTableSchemas completed successfully.');

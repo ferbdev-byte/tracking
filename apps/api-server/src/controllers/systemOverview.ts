@@ -14,7 +14,7 @@ import { lagByUser } from '../utils/uploadNetwork';
 // B250: per-person GPS lag for the Dev page. A failed name lookup leaves the name empty; it never fails the overview.
 async function lagByUserNamed(organizationId: string, rows: Array<{ userId: string; deviceTime: Date; serverTime: Date }>) {
   const lags = lagByUser(rows);
-  let names = new Map<string, string>();
+  let names = new Map<string, string | null>();
   try {
     const users = await prisma.user.findMany({ where: { organizationId, id: { in: lags.map(l => l.userId) } }, select: { id: true, fullName: true } });
     names = new Map(users.map(u => [u.id, u.fullName]));

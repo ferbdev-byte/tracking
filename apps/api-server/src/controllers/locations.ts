@@ -195,7 +195,18 @@ export const processLocationBatch = async (req: AuthorizedRequest, res: Response
 
     // 3. Database Insertion (Duplicate events ignored)
     await withGpsWrite(authUser.organizationId, [authUser.id], async (tx, blocked) => {
-      const kept = data.filter(point => !blocked(point.userId, point.deviceTime));
+      // B251: a phone could queue the same fix 2-3 times under new eventIds; keep one row per user + deviceTime + coordinates.
+      // withGpsWrite holds this user's row lock, so two batches cannot both pass the check.
+      const fix = (p: { deviceTime: Date; latitude: number; longitude: number }) => `${p.deviceTime.getTime()}|${p.latitude}|${p.longitude}`;
+      const seen = new Set((await tx.location.findMany({
+        where: { userId: authUser.id, organizationId: authUser.organizationId, deviceTime: { in: data.map(point => point.deviceTime) } },
+        select: { deviceTime: true, latitude: true, longitude: true },
+      })).map(fix));
+      const kept = data.filter(point => {
+        if (blocked(point.userId, point.deviceTime) || seen.has(fix(point))) return false;
+        seen.add(fix(point));
+        return true;
+      });
       await tx.location.createMany({ data: kept, skipDuplicates: true });
     });
     console.log(`[API Server] Inserted ${data.length} locations for user ${authUser.id}`);
