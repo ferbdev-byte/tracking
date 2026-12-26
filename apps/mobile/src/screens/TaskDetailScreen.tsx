@@ -267,9 +267,10 @@ export default function TaskDetailScreen({ route, navigation }: any) {
             {photos.map((p, i) => (
               <View key={p.uri}>
                 <Image source={{ uri: p.uri }} style={styles.photo} accessibilityLabel={`Ảnh ${i + 1}`} />
-                <TouchableOpacity onPress={() => setPhotos(prev => prev.filter(x => x.uri !== p.uri))} style={styles.photoX} accessibilityRole="button" accessibilityLabel={`Bỏ ảnh ${i + 1}`}>
+                {/* vòng 2: no removing during the 5 s wait (the send already holds this photo); "Chụp lại" replaces it */}
+                {!(UI_GON && autoAt) ? <TouchableOpacity onPress={() => setPhotos(prev => prev.filter(x => x.uri !== p.uri))} style={styles.photoX} accessibilityRole="button" accessibilityLabel={`Bỏ ảnh ${i + 1}`}>
                   <X size={16} color={theme.colors.onNavy} />
-                </TouchableOpacity>
+                </TouchableOpacity> : null}
               </View>
             ))}
             {photos.length < TASK_PHOTO_MAX && !(UI_GON && autoAt) ? (
