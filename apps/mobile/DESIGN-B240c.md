@@ -65,4 +65,4 @@ Hệ thiết kế mới cho app nhân viên, làm theo lệnh `lenh-b240c-thiet-
 - Gói app vẫn chứa phông của mọi kiểu: 475 KB phông C và 476 KB phông các kiểu cũ, giữ lại cho bản demo web. Gỡ code Giấy & Mực, A, B thì bỏ luôn phông cũ.
 - Tên việc dài trên thẻ Công việc in bằng Big Shoulders 26 nên có thể xuống ba dòng. Chữ vẫn to, dễ đọc, nhưng thẻ dài hơn.
 - B240d đổi `UI_KIEU` thành `'c'` và sửa các bài kiểm từng ghim kiểu cũ. Phông nạp lúc mở app (`services/AppFonts.ts`, `Font.loadAsync`), không phải mã native, nên có lẽ OTA là đủ, không cần APK mới. Điều này chưa thử trên điện thoại.
-- B240e (anh chọn biểu tượng D, 26/12/2026 08:41): biểu tượng và màn khởi động hệ thống dùng nền sương `#F1F4EE`. Ảnh splash là khung đầu của Mở app: rồng không đĩa, rộng 97 dp, đúng chỗ `LaunchIntro` vẽ khung đó. Mở app bắt đầu từ khung này, không còn hiện dần và cuộn vào vòng. Màn khởi động nằm trong APK, nên thay đổi này cần APK 1.0.8.
+- Hình mở app (`LaunchIntro`) giữ màu của logo: đĩa mực trên nền giấy, cho khớp màn khởi động hệ thống đã đóng trong APK (`app.config.js`). Muốn đổi sang đĩa rừng trên nền sương thì cần ảnh splash mới và một bản APK mới.
