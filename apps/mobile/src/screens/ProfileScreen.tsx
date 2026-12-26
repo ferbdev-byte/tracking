@@ -1,5 +1,7 @@
 import DiagnosticModal from '../components/DiagnosticModal';
 import AccountSessionsSheet from '../components/AccountSessionsSheet';
+import QuickLeaveSheet from '../components/QuickLeaveSheet';
+import QuickAdvanceSheet from '../components/QuickAdvanceSheet';
 import AppReleaseInfo from '../components/AppReleaseInfo';
 import { AppLockSetting } from '../components/AppLock';
 import ScreenReveal from '../components/ui/ScreenReveal';
@@ -223,6 +225,7 @@ export default function ProfileScreen({ navigation, route }: any) {
   // Vòng 2 (G4): the slimmed Tôi is one screen; the person, account, settings and Đăng xuất open as "Cài đặt & tài khoản"
   const settings = gon && route?.params?.settings === true;
   const slim = gon && !settings;
+  const [quick, setQuick] = useState<null | 'leave' | 'advance'>(null);
   const [pay, setPay] = useState<string | null>(null);
   const togglePay = async () => {
     if (pay) { setPay(null); return; }
@@ -276,8 +279,8 @@ export default function ProfileScreen({ navigation, route }: any) {
               <Text style={gs.payHint}>{pay ? 'Chạm để ẩn' : 'Chạm để xem'}</Text>
             </TouchableOpacity>
             <View style={gs.big}>
-              <Button size="lg" variant="secondary" title="Xin nghỉ" icon={<CalendarDays size={22} color={c.ink} />} onPress={() => go('LeaveScreen')} />
-              <Button size="lg" variant="secondary" title="Ứng lương" icon={<Banknote size={22} color={c.ink} />} onPress={() => go('SalaryList', { tab: 'advance' })} />
+              <Button size="lg" variant="secondary" title="Xin nghỉ" icon={<CalendarDays size={22} color={c.ink} />} onPress={() => setQuick('leave')} />
+              <Button size="lg" variant="secondary" title="Ứng lương" icon={<Banknote size={22} color={c.ink} />} onPress={() => setQuick('advance')} />
               <Button size="lg" variant="secondary" title={hasUnreadSalarySlip || hasUnreadSlip ? 'Phiếu lương & bảng công · Mới' : 'Phiếu lương & bảng công'}
                 icon={<FileSpreadsheet size={22} color={c.ink} />} onPress={() => go('SalaryList')} />
             </View>
@@ -375,6 +378,8 @@ export default function ProfileScreen({ navigation, route }: any) {
 
       {isDeveloper && developerToolsVisible && <DiagnosticModal visible={developerToolsVisible} onClose={() => setDeveloperToolsVisible(false)} />}
       <AccountSessionsSheet visible={sheet === 'sessions'} onClose={() => setSheet(null)} />
+      {slim ? <QuickLeaveSheet visible={quick === 'leave'} onClose={() => setQuick(null)} onMore={() => go('LeaveScreen')} /> : null}
+      {slim ? <QuickAdvanceSheet visible={quick === 'advance'} onClose={() => setQuick(null)} onMore={() => go('SalaryList', { tab: 'advance' })} /> : null}
       {sheet === 'edit' && (
         <EditProfileModal visible onClose={() => setSheet(null)} profile={profile} onSuccess={() => { void reloadProfile(); setSheet(null); }} />
       )}

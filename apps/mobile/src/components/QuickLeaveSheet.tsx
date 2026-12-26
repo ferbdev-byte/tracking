@@ -1,0 +1,115 @@
+// Đề xuất B240f vòng 2 (C5): xin nghỉ trong 2 chạm. The day is tomorrow until tapped, the reason is one tap (Ốm, Việc nhà)
+// or one short optional line (Khác); nothing must be typed. The company has no annual leave (owner 26/12 10:38): Ốm goes
+// as SICK, Việc nhà and Khác as OTHER with the reason in words. Same POST /leaves as LeaveScreen; many days and the
+// list of sent requests stay on LeaveScreen. "Đã báo quản lý" is said only when the server answers that it recorded the
+// day (B247); a server that still keeps the request waiting gets the plain "Đã gửi".
+import React, { useRef, useState } from 'react';
+import { View, Text, StyleSheet, TextInput, TouchableOpacity } from 'react-native';
+import axios from 'axios';
+import { Button, Sheet } from './ui';
+import { vnDateKey } from './DatePickerModal';
+import { getAuthToken } from '../services/TokenStorage';
+import { theme } from '../theme';
+import { hapticFeedback } from '../utils/haptics';
+
+const API_URL = process.env.EXPO_PUBLIC_API_URL || 'https://tracking-ih70.onrender.com';
+const WEEKDAY = ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
+
+/** "2026-12-27" → "Thứ Bảy 27/12" */
+export function dayText(key: string) {
+  const [y, m, d] = key.split('-').map(Number);
+  return `${WEEKDAY[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]} ${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}`;
+}
+
+/** The answer line after a send: recorded (server says APPROVED), sent, or why not. */
+export function leaveAnswer(day: string, status?: string | null, httpStatus?: number) {
+  if (httpStatus === 409) return `Ngày ${dayText(day)} đã có đơn nghỉ rồi.`;
+  if (httpStatus) return 'Chưa gửi được. Kiểm tra mạng rồi bấm lại.';
+  return status === 'APPROVED' ? `Đã ghi nghỉ ${dayText(day)}, đã báo quản lý.` : `Đã gửi đơn nghỉ ${dayText(day)}.`;
+}
+
+const REASONS = [{ key: 'om', label: 'Ốm', type: 'SICK' }, { key: 'nha', label: 'Việc nhà', type: 'OTHER' }, { key: 'khac', label: 'Khác', type: 'OTHER' }] as const;
+
+export default function QuickLeaveSheet({ visible, onClose, onMore }: { visible: boolean; onClose: () => void; onMore: () => void }) {
+  const tomorrow = vnDateKey(Date.now() + 86400000);
+  const [day, setDay] = useState<string | null>(null);
+  const [pickDay, setPickDay] = useState(false);
+  const [other, setOther] = useState(false);
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [answer, setAnswer] = useState<{ text: string; ok: boolean } | null>(null);
+  const sending = useRef(false); // a second tap before the screen redraws does not send twice
+  const shown = day ?? tomorrow;
+
+  const close = () => { setDay(null); setPickDay(false); setOther(false); setText(''); setAnswer(null); onClose(); };
+  const send = async (type: 'SICK' | 'OTHER', reason: string) => {
+    if (sending.current) return;
+    sending.current = true;
+    setBusy(true); setAnswer(null);
+    try {
+      const token = await getAuthToken();
+      const res = await axios.post(`${API_URL}/api/v1/leaves`, { type, startDate: shown, endDate: shown, reason },
+        { headers: { Authorization: `Bearer ${token}` }, timeout: 60000 });
+      hapticFeedback.success();
+      setAnswer({ text: leaveAnswer(shown, res.data?.data?.status), ok: true }); // the server answers { data: leave }
+    } catch (e: any) {
+      hapticFeedback.error();
+      setAnswer({ text: leaveAnswer(shown, null, e?.response?.status || 1), ok: false });
+    } finally { sending.current = false; setBusy(false); }
+  };
+  const days = Array.from({ length: 7 }, (_, i) => vnDateKey(Date.now() + i * 86400000));
+
+  return (
+    <Sheet visible={visible} onClose={close} title="Xin nghỉ" closeLabel="Đóng xin nghỉ">
+      {answer?.ok ? <View style={s.body}>
+        <Text style={s.done} accessibilityRole="alert">{answer.text}</Text>
+        <Button size="lg" title="Xong" onPress={close} />
+      </View> : <View style={s.body}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Nghỉ ${dayText(shown)}. Chạm để đổi ngày`} onPress={() => setPickDay(v => !v)} style={s.day}>
+          <Text style={s.dayLabel}>Nghỉ ngày</Text>
+          <Text style={s.dayValue}>{shown === tomorrow ? 'Ngày mai · ' : ''}{dayText(shown)}</Text>
+          <Text style={s.dayHint}>{pickDay ? 'Chọn ngày bên dưới' : 'Chạm để đổi ngày'}</Text>
+        </TouchableOpacity>
+        {pickDay ? <View style={s.chips}>
+          {days.map(k => <TouchableOpacity key={k} accessibilityRole="button" accessibilityState={{ selected: k === shown }} onPress={() => { setDay(k); setPickDay(false); }}
+            style={[s.chip, k === shown && s.chipOn]}><Text style={[s.chipText, k === shown && s.chipTextOn]}>{k === days[0] ? 'Hôm nay' : dayText(k)}</Text></TouchableOpacity>)}
+        </View> : null}
+        <Text style={s.ask}>Lý do</Text>
+        <View style={s.reasons}>
+          {REASONS.map(r => <Button key={r.key} size="lg" variant={r.key === 'khac' && other ? 'primary' : 'secondary'} title={r.label} style={s.reason} disabled={busy}
+            onPress={() => r.key === 'khac' ? setOther(true) : void send(r.type, r.label)} />)}
+        </View>
+        {other ? <View style={s.other}>
+          <TextInput value={text} onChangeText={setText} placeholder="Ghi ngắn, có thể bỏ trống" style={s.input} maxLength={120}
+            returnKeyType="send" onSubmitEditing={() => void send('OTHER', text.trim() || 'Khác')} accessibilityLabel="Lý do khác, có thể bỏ trống" />
+          <Button size="lg" title="Gửi" loading={busy} onPress={() => void send('OTHER', text.trim() || 'Khác')} />
+        </View> : null}
+        {busy && !other ? <Text style={s.hint} accessibilityRole="alert">Đang gửi…</Text> : null}
+        {answer ? <Text style={s.error} accessibilityRole="alert">{answer.text}</Text> : null}
+        <Button variant="ghost" title="Nghỉ nhiều ngày, xem đơn đã gửi" onPress={() => { close(); onMore(); }} />
+      </View>}
+    </Sheet>
+  );
+}
+
+const c = theme.colors;
+const s = StyleSheet.create({
+  body: { gap: theme.spacing.s3, paddingBottom: theme.spacing.md },
+  day: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.line, borderRadius: theme.radius.card, padding: theme.spacing.md, gap: 2 },
+  dayLabel: { ...theme.typography.bodyLg, color: c.inkMuted },
+  dayValue: { ...theme.typography.sectionTitle, color: c.ink },
+  dayHint: { ...theme.typography.bodyLg, color: c.navy },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm },
+  chip: { minHeight: 48, paddingHorizontal: theme.spacing.s3, borderRadius: theme.radius.pill, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface, justifyContent: 'center' },
+  chipOn: { backgroundColor: c.navyTint, borderColor: c.navy },
+  chipText: { ...theme.typography.bodyStrong, color: c.ink },
+  chipTextOn: { color: c.navy },
+  ask: { ...theme.typography.bodyStrong, color: c.ink, marginTop: theme.spacing.xs },
+  reasons: { flexDirection: 'row', gap: theme.spacing.sm },
+  reason: { flex: 1 },
+  other: { gap: theme.spacing.sm },
+  input: { minHeight: 52, borderWidth: 1, borderColor: c.borderControl, borderRadius: theme.radius.control, paddingHorizontal: theme.spacing.s3, fontSize: 18, color: c.ink, backgroundColor: c.surface },
+  hint: { ...theme.typography.bodyLg, color: c.inkMuted },
+  error: { ...theme.typography.bodyLg, color: c.dangerText },
+  done: { ...theme.typography.sectionTitle, color: c.successText, paddingVertical: theme.spacing.md },
+});

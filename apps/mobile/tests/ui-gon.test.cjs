@@ -78,6 +78,21 @@ backHome(asked); backHome(asked + 1); backHome(asked); backHome(null); backHome(
 assert.equal(wentHome, 2, 'each ask goes back once, even after another ask; no ask or a stale one stays on Ca làm');
 assert.match(trk, /if \(!UI_GON \|\| !capturedImageUri \|\| checkinType !== "REGULAR"/, 'the check-in photo goes by itself only in the slimmed UI');
 
+// Xin nghỉ and Ứng lương in 2 taps (vòng 2): no amount above the server's limit; "đã báo quản lý" only once the server recorded the day
+const adv = require('../src/api/salaryAdvance.ts');
+assert.deepEqual(adv.advancePicks(1500000), [500000, 1000000], 'no amount above the limit');
+assert.deepEqual(adv.advancePicks(0), []);
+const qls = fs.readFileSync(path.join(__dirname, '../src/components/QuickLeaveSheet.tsx'), 'utf8');
+const leaveSrc = qls.match(/const WEEKDAY[\s\S]*?export function leaveAnswer[\s\S]*?\r?\n}\r?\n/);
+assert.ok(leaveSrc, 'QuickLeaveSheet keeps dayText and leaveAnswer');
+const lv = require('node:vm').runInNewContext(`${ts.transpile(leaveSrc[0].replace(/export /g, ''))}\n({ dayText, leaveAnswer })`, {});
+assert.equal(lv.dayText('2026-12-27'), 'Chủ nhật 27/12');
+assert.equal(lv.leaveAnswer('2026-12-28', 'APPROVED'), 'Đã ghi nghỉ Thứ Hai 28/12, đã báo quản lý.');
+assert.equal(lv.leaveAnswer('2026-12-28', 'PENDING'), 'Đã gửi đơn nghỉ Thứ Hai 28/12.', 'a server that keeps it waiting (before B247) gets no "đã báo quản lý"');
+assert.equal(lv.leaveAnswer('2026-12-28', null, 409), 'Ngày Thứ Hai 28/12 đã có đơn nghỉ rồi.');
+assert.match(lv.leaveAnswer('2026-12-28', null, 1), /^Chưa gửi được/);
+assert.ok(!/ANNUAL/.test(qls), 'the company has no annual leave');
+
 (async () => {
   await papers.keepPaper({ id: 'k1', pages: ['file://a.jpg'] });
   await papers.keepPaper({ id: 'k1', pages: ['file://a.jpg'] });
