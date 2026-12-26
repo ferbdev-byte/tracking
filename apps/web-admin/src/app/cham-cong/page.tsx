@@ -7,7 +7,7 @@ import {
   type PendingPunch, type PunchKind, type ShiftNow,
 } from '../../lib/chamCong';
 import { call } from '../../lib/staffApi';
-import { LEAVE_STATUS, LEAVE_TYPES, leaveError, leaveFormError, leaveSpan, myLeaves, overtimeRefusal, type Leave } from '../../lib/donNghi';
+import { LEAVE_STATUS, LEAVE_TYPES, leaveError, leaveFormError, leaveSpan, leaveTypeName, myLeaves, overtimeRefusal, type Leave } from '../../lib/donNghi';
 
 interface Me { id: string; fullName?: string | null; username: string }
 const BIG_KEY = 'cong_viec_chu_to'; // same A+ choice as /cong-viec
@@ -50,7 +50,7 @@ export default function ChamCongPage() {
   const [leaves, setLeaves] = useState<Leave[] | null>(null);
   const [leaveOpen, setLeaveOpen] = useState(false);
   const [leaveBusy, setLeaveBusy] = useState(false);
-  const [leaveType, setLeaveType] = useState('ANNUAL');
+  const [leaveType, setLeaveType] = useState('OTHER');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [reason, setReason] = useState('');
@@ -327,7 +327,7 @@ export default function ChamCongPage() {
                   <ul className="flex flex-col gap-2">
                     {leaves.slice(0, 10).map((l) => (
                       <li key={l.id} className="flex flex-col gap-1 rounded-lg bg-stone-100 p-3">
-                        <p><span className="font-semibold">{LEAVE_TYPES[l.type] || l.type}</span>, {leaveSpan(l).toLowerCase()}: {LEAVE_STATUS[l.status] || l.status}</p>
+                        <p><span className="font-semibold">{leaveTypeName(l.type)}</span>, {leaveSpan(l).toLowerCase()}: {LEAVE_STATUS[l.status] || l.status}</p>
                         {l.status === 'REJECTED' && l.rejectReason ? <p className="text-stone-700">Lý do từ chối: {l.rejectReason}</p> : null}
                         {l.status === 'PENDING' ? (
                           <button type="button" disabled={leaveBusy} onClick={() => cancelLeave(l)} style={{ minHeight: 44 }} className="self-start rounded-lg px-2 text-base text-stone-700 underline disabled:opacity-60">Hủy đơn</button>

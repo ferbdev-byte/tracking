@@ -20,7 +20,7 @@ export interface LeaveRequest {
 /** LR-031: map nhãn loại nghỉ (mã lạ → in thô). */
 export const LEAVE_TYPES: Record<string, string> = {
   SICK: 'Nghỉ ốm',
-  ANNUAL: 'Nghỉ phép năm',
+  ANNUAL: 'Nghỉ', // B247b: no annual leave in this company; old rows keep the enum
   UNPAID: 'Nghỉ không lương',
   OTHER: 'Khác',
 };
