@@ -40,7 +40,7 @@ assert.match(render(), /Bắt đầu ca/);
 assert.doesNotMatch(render(), /08:00 - 17:30|👋/, 'no hard-coded office hours, no emoji');
 // The hours note is folded behind "Giờ làm và GPS" (less text in the attendance card); its wording is unchanged in the source.
 assert.match(render(), /Giờ làm và GPS/);
-assert.match(fs.readFileSync(path.join(__dirname, '../src/components/home/HomeDashboard.tsx'), 'utf8'), /\{rulesOpen && <Text style=\{s\.rulesNote\}>Vào ca \{SHIFT_HOURS\.admission\} · GPS ghi \{SHIFT_HOURS\.morning\} và \{SHIFT_HOURS\.afternoon\}/);
+assert.match(fs.readFileSync(path.join(__dirname, '../src/components/home/HomeDashboard.tsx'), 'utf8'), /\{rulesOpen && <Text style=\{(?:s\.rulesNote|\[s\.rulesNote, bs\?\.muted\])\}>Vào ca \{SHIFT_HOURS\.admission\} · GPS ghi \{SHIFT_HOURS\.morning\} và \{SHIFT_HOURS\.afternoon\}/);
 // Ideas 1–4: ring, contextual action, timeline, route and week tiles.
 assert.match(render({ status: 'ACTIVE', elapsed: '02h 18m' }), /Check-in ảnh tại điểm/);
 assert.match(render({ status: 'ON_BREAK' }), /Mở Ca làm để tiếp tục/);
@@ -117,6 +117,21 @@ assert.match(overtime, /live-pulse-ring/, 'GPS collecting with a fix shows the l
 assert.match(overtime, /Ca tăng ca của bạn/); assert.match(overtime, /Đã yêu cầu đồng bộ/);
 const stopped = renderToStaticMarkup(h(Instrument, { elapsed: '08:38:00', status: 'ACTIVE', location: { latitude: 10, longitude: 105, accuracy: 9 }, collecting: false, online: true, onSync() {} }));
 assert.match(stopped, /Tạm dừng ghi vị trí/, 'outside the GPS window the instrument says paused');
+// Đề xuất B240 (Theo dõi): the pinned stub says how the phone moves, carries the time worked and ends the shift by sliding.
+const ShiftAction = require('../src/components/tracking/ShiftAction.tsx');
+const RouteSheet = require('../src/components/tracking/RouteSheet.tsx').default;
+assert.equal(ShiftAction.motionLine(3.4), 'Đang di chuyển · 12 km/h');
+assert.equal(ShiftAction.motionLine(0.2), 'Đang đứng yên');
+assert.equal(ShiftAction.motionLine(null), ''); assert.equal(ShiftAction.motionLine(-1), '', 'Android reports -1 when it has no speed');
+const stubProps = { status: 'ACTIVE', elapsed: '02:18:31', speed: 3.4, paused: false, locked: false, ending: false, resumeOpen: true, resuming: false, insetBottom: 0, onEnd() {}, onConfirmEnd() {}, onResume() {} };
+const inShiftStub = renderToStaticMarkup(h(ShiftAction.default, stubProps));
+assert.match(inShiftStub, /Đang trong ca · Đang di chuyển · 12 km\/h/); assert.match(inShiftStub, /Trượt để kết thúc ca/);
+assert.match(inShiftStub, /aria-label="Thời gian làm việc 02:18:31"/); assert.match(inShiftStub, />02:18<[\s\S]*>:31</);
+const breakStub = renderToStaticMarkup(h(ShiftAction.default, { ...stubProps, status: 'ON_BREAK', resumeOpen: false }));
+assert.match(breakStub, /Đang tạm nghỉ/); assert.match(breakStub, /Tiếp tục làm việc/); assert.doesNotMatch(breakStub, /Trượt để kết thúc ca/);
+assert.doesNotMatch(renderToStaticMarkup(h(ShiftAction.default, { ...stubProps, locked: true })), /Trượt để kết thúc ca/, 'after the cut-off the stub only shows the time');
+assert.match(renderToStaticMarkup(h(ShiftAction.default, { ...stubProps, paused: true })), /Đang trong ca · Tạm dừng ghi vị trí/);
+assert.match(renderToStaticMarkup(h(RouteSheet, { points: [], live: true, paused: false })), /Chưa có lộ trình hôm nay[\s\S]*Lộ trình hiện khi GPS ghi trong ca/);
 const login = renderToStaticMarkup(h(LoginHeader));
 assert.match(login, /Chào ngày mới/);
 assert.doesNotMatch(login, /data-testid="orbit-motion"/, 'login must not put a location illustration over its title');

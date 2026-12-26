@@ -24,7 +24,7 @@ import { getMyPayrollSlips, getMySalarySlips } from '../api/payroll';
 import EditProfileModal from './EditProfileModal';
 import ExemptDaysModal from './ExemptDaysModal';
 import SupportModal from './SupportModal';
-import { theme, TAB_BAR_HEIGHT } from '../theme';
+import { theme, TAB_BAR_HEIGHT, UI_KIEU } from '../theme';
 import { Button, Chip, Sheet, ScreenHeader, StateView, errorStateKind, errorStatus } from '../components/ui';
 import { tabsForRole } from '../navigation/AppNavigator';
 import { DIRECTORY_ROLES } from '../navigation/roleGroups';
@@ -397,26 +397,29 @@ export default function ProfileScreen({ navigation }: any) {
 const c = theme.colors;
 const st = StyleSheet.create({
   // App v2: the page ground behind the status bar too (the large title sits on it); room at the bottom for the floating tab bar.
-  container: { flex: 1, backgroundColor: c.canvas },
-  scroll: { flex: 1, backgroundColor: c.canvas },
+  container: { flex: 1, backgroundColor: c.screenGround },
+  scroll: { flex: 1, backgroundColor: c.screenGround },
   scrollContent: { paddingHorizontal: theme.spacing.md, paddingBottom: TAB_BAR_HEIGHT + theme.spacing.xl, gap: theme.spacing.s3 },
   header: { marginHorizontal: -theme.spacing.md },
   block: { marginBottom: 0 },
   // The person (direction B · Bạc hà tươi, Claude Design canvas B-Toi): a white card, the avatar centred in a turning halo,
   // name, code and role chips below.
-  card: { backgroundColor: c.surface, borderRadius: 20, ...theme.shadows.elevated },
+  // Đề xuất B240: paper does not float; the person is a ticket drawn in ink, the name the one large line
+  // Đề xuất B240b: kiểu A and B set the person on a plain white card (A flat on its tinted ground, B with the soft shadow)
+  card: UI_KIEU === 'hien-tai' ? { backgroundColor: c.surface, borderRadius: 20, borderWidth: 1.5, borderColor: c.ink }
+    : { backgroundColor: c.surface, borderRadius: theme.radius.card, ...theme.shadows.card },
   profile: { alignItems: 'center', gap: 12, padding: 20 },
   avatar: { width: 76, height: 76, borderRadius: 38, backgroundColor: c.navyTint, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   avatarImage: { width: '100%', height: '100%' },
   avatarText: { fontSize: 24, fontWeight: '700', color: c.navy },
-  name: { ...theme.typography.sectionTitle, fontSize: 22, lineHeight: 28, color: c.ink, textAlign: 'center' },
+  name: { ...theme.typography.pageTitle, color: c.ink, textAlign: 'center' },
   code: { ...theme.typography.caption, color: c.inkMuted, fontVariant: ['tabular-nums'], textAlign: 'center' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'center' },
   section: { gap: theme.spacing.sm },
   sec: { ...theme.typography.sectionTitle, color: c.ink, paddingHorizontal: theme.spacing.xs, marginTop: theme.spacing.md },
   secNote: { paddingHorizontal: theme.spacing.xs },
   grp: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.line, borderRadius: theme.radius.card, overflow: 'hidden' },
-  sep: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line },
+  sep: { borderTopWidth: 3, borderTopColor: c.canvas },
   row: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.s3, minHeight: 64, paddingVertical: theme.spacing.s3, paddingHorizontal: theme.spacing.md },
   rowAction: { paddingHorizontal: theme.spacing.md, paddingBottom: theme.spacing.s3 },
   ri: { width: 40, height: 40, borderRadius: 16, backgroundColor: c.navyTint, alignItems: 'center', justifyContent: 'center' },

@@ -5,7 +5,7 @@ import {
   Platform,
   AppState,
 } from 'react-native';
-import { useIsFocused } from '@react-navigation/native';
+import { useIsFocused, DefaultTheme, ThemeProvider } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -13,7 +13,7 @@ import { connectSocket } from '../services/SocketClient';
 import { restoreActiveShiftRuntime, syncShiftFromServer } from '../services/ShiftRestore';
 import { getAuthToken } from '../services/TokenStorage';
 import { getMyPayrollSlips, getMySalarySlips } from '../api/payroll';
-import { theme, TAB_BAR_HEIGHT } from '../theme';
+import { theme, TAB_BAR_HEIGHT, UI_KIEU } from '../theme';
 import { useReduceMotion } from '../theme/motion';
 import { BottomTabBar } from './TabBar';
 import AppBackground from '../components/ui/AppBackground';
@@ -189,6 +189,7 @@ function TabNavigator() {
         headerShown: false,
         sceneStyle: { backgroundColor: 'transparent' },
       }}
+      screenLayout={HIDE_BACK_TABS ? frontTabLayout : undefined}
     >
       {tabs.map(tab => (
         <Tab.Screen
@@ -202,6 +203,17 @@ function TabNavigator() {
   );
 }
 
+// Đề xuất B240b kiểu B: every screen is clear over the sky (palette.screenGround). On web React Navigation paints its theme
+// background (#F2F2F2) under each stack screen, so B hands it a clear one; and on web the bottom tabs keep every visited tab
+// drawn behind the current one (react-native-screens detaches them only on a phone), so B hides the tabs not in front.
+const KIEU_B_NAV_THEME = UI_KIEU === 'b' ? { ...DefaultTheme, colors: { ...DefaultTheme.colors, background: 'transparent' } } : null;
+const HIDE_BACK_TABS = UI_KIEU === 'b' && Platform.OS === 'web';
+function FrontTabOnly({ children }: { children: React.ReactNode }) {
+  const focused = useIsFocused();
+  return <View style={[styles.frontTab, !focused && styles.backTab]}>{children}</View>;
+}
+const frontTabLayout = ({ children }: { children: React.ReactNode }) => <FrontTabOnly>{children}</FrontTabOnly>;
+
 function ConsentedTabs({ navigation }: { navigation: any }) {
   return <TermsGate><PushNotificationsBridge navigation={navigation} /><ShiftPrivacyBridge /><AppLockGate><TabNavigator /></AppLockGate><FirstRunGuide /></TermsGate>;
 }
@@ -213,7 +225,7 @@ export default function AppNavigator({
 }) {
   const reduceMotion = useReduceMotion();
 
-  return (
+  const nav = (
     <View style={styles.appRoot}>
       {/* Shared decoration never controls location or shift state. */}
       <AppBackground />
@@ -267,9 +279,12 @@ export default function AppNavigator({
       </Stack.Navigator>
     </View>
   );
+  return KIEU_B_NAV_THEME ? <ThemeProvider value={KIEU_B_NAV_THEME}>{nav}</ThemeProvider> : nav;
 }
 
 const c = theme.colors;
 const styles = StyleSheet.create({
   appRoot: { flex: 1, backgroundColor: c.canvas },
+  frontTab: { flex: 1 },
+  backTab: { display: 'none' },
 });

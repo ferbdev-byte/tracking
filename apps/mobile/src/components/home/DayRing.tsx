@@ -14,8 +14,10 @@ const TICKS = 40;
  * 11:30–13:00 is a row of short faint ticks, the rest wait in a quiet grey. The ticks rise one after another when the screen
  * opens. Drawn with plain views on the ink attendance card: no SVG.
  */
-export default function DayRing({ model, elapsed, active, children }: {
+export default function DayRing({ model, elapsed, active, children, tone }: {
   model: RingModel; elapsed: string; active: boolean; size?: number; stroke?: number; children?: React.ReactNode;
+  /** Đề xuất B240b kiểu A: the ruler drawn on a colour block (theme stateBlocks) instead of the ink card. */
+  tone?: { tick: string; lunch: string; worked: string; text: string };
 }) {
   const reduceMotion = useReduceMotion();
   const grow = useRef(new Animated.Value(reduceMotion ? 1 : 0)).current;
@@ -36,12 +38,13 @@ export default function DayRing({ model, elapsed, active, children }: {
   return <View accessible accessibilityRole="progressbar" accessibilityLabel={label} style={s.root}>
     <View style={s.center}>{children}</View>
     <Animated.View style={[s.ruler, { opacity: grow, transform: [{ scaleY: grow.interpolate({ inputRange: [0, 1], outputRange: [0.3, 1] }) }] }]}>
-      {ticks.map(tick => <View key={tick.key} style={[s.tick, tick.lunch && s.tickLunch, tick.worked && s.tickWorked]} />)}
+      {ticks.map(tick => <View key={tick.key} style={[s.tick, tick.lunch && s.tickLunch, tick.worked && s.tickWorked,
+        tone && { backgroundColor: tick.worked ? tone.worked : tick.lunch ? tone.lunch : tone.tick }]} />)}
     </Animated.View>
     <View style={s.ends}>
-      <Text style={s.end}>{SHIFT_HOURS.start}</Text>
-      {SHIFT_TIMES.lunch < SHIFT_TIMES.afternoon && <Text style={s.end}>nghỉ trưa</Text>}
-      <Text style={s.end}>{model.endLabel}</Text>
+      <Text style={[s.end, tone && { color: tone.text }]}>{SHIFT_HOURS.start}</Text>
+      {SHIFT_TIMES.lunch < SHIFT_TIMES.afternoon && <Text style={[s.end, tone && { color: tone.text }]}>nghỉ trưa</Text>}
+      <Text style={[s.end, tone && { color: tone.text }]}>{model.endLabel}</Text>
     </View>
   </View>;
 }

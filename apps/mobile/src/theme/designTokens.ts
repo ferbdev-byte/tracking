@@ -1,4 +1,5 @@
 // Canonical values for apps/mobile/DESIGN.md. RN dimensions use logical pixels.
+import { UI_KIEU } from './uiKieu';
 // `calm` mirrors designs/fieldpulse-accounting/project/tokens.json (Calm Enterprise, light) one-to-one: the web's palette,
 // kept as the reference the app's colours are measured against (the app no longer follows it: owner 09/11/2026).
 export const calm = {
@@ -18,7 +19,7 @@ export const calm = {
 // quyền sáng tạo") replaces B's values under the same key names, because every screen reads these keys: a warm paper
 // ground, near-black ink, ONE cobalt for actions (the `teal*` keys now hold it), a lime marker for what is live or current
 // (`glow`), cream cards drawn with an ink hairline instead of a shadow, squarer "ticket" shapes. Never orange.
-export const fresh = {
+const paper = {
   ground: '#F4EFE4', ink: '#17140F', inkMuted: '#5A5346', line: '#E0D7C4', sunken: '#ECE5D6', card: '#FFFDF8', edge: '#8E8573',
   teal: '#2337D6', tealDeep: '#1A2AA8', tealTint: '#E1E6FF', tealSoft: '#ECEFFF', ring: '#4A63FF', glow: '#D4F03C', glowSoft: 'rgba(212, 240, 60, 0.3)',
   onTeal: '#FFFFFF', onTealMuted: '#D7DDFF', onTint: '#16238C',
@@ -32,9 +33,75 @@ export const fresh = {
   blobMint: '#E3F49A', blobSky: '#C9D2FF', blobLilac: '#DDD6FE',
 } as const;
 
+// Đề xuất B240b (25/12/2026, chưa duyệt; theme/uiKieu.ts picks one), same key names so every screen follows:
+// A · Expressive đậm (Material 3 Expressive): a cool tinted ground, pure white cards with no line, the brand's cobalt and
+// lime as large fields of colour, a near-black dock.
+const expressive = {
+  ground: '#EEEFFA', ink: '#12131C', inkMuted: '#474A5E', line: '#D8DAEA', sunken: '#E2E4F4', card: '#FFFFFF', edge: '#767A93',
+  teal: '#2337D6', tealDeep: '#1A2AA8', tealTint: '#DCE1FF', tealSoft: '#E9ECFF', ring: '#4A63FF', glow: '#D4F03C', glowSoft: 'rgba(212, 240, 60, 0.3)',
+  onTeal: '#FFFFFF', onTealMuted: '#D7DDFF', onTint: '#16238C',
+  glassDark: 'rgba(10, 16, 84, 0.42)', glassLine: 'rgba(215, 221, 255, 0.5)', sun: '#FCD34D',
+  dock: '#12131C', onDock: '#FFFFFF', onDockMuted: '#B4B7CC',
+  sky: '#0369A1', skyTint: '#E0F2FE', violet: '#6D28D9', violetTint: '#F1EAFF',
+  amber: '#92400E', amberTint: '#FFF0D6', rose: '#9D174D', roseTint: '#FCE7F3', red: '#B91C1C', badge: '#DC2626',
+  blobMint: '#E3F49A', blobSky: '#C9D2FF', blobLilac: '#DDD6FE',
+} as const;
+// B · Kính nổi tiết chế (Liquid Glass, kept quiet): a soft sky behind the content (AppBackground), solid white cards that
+// read in sun, a deep navy card for the shift; glass only on what floats (tab bar, sheets: `glass` below).
+const glassy = {
+  ground: '#EEF1F8', ink: '#0E1525', inkMuted: '#465068', line: '#DCE1EC', sunken: '#E9EDF5', card: '#FFFFFF', edge: '#7B8399',
+  teal: '#2337D6', tealDeep: '#1A2AA8', tealTint: '#DFE4FF', tealSoft: '#ECEFFF', ring: '#4A63FF', glow: '#D4F03C', glowSoft: 'rgba(212, 240, 60, 0.3)',
+  onTeal: '#FFFFFF', onTealMuted: '#D7DDFF', onTint: '#16238C',
+  glassDark: 'rgba(10, 16, 84, 0.42)', glassLine: 'rgba(215, 221, 255, 0.5)', sun: '#FCD34D',
+  dock: '#111C3F', onDock: '#FFFFFF', onDockMuted: '#AEB8D6',
+  sky: '#0369A1', skyTint: '#E0F2FE', violet: '#6D28D9', violetTint: '#F1EAFF',
+  amber: '#92400E', amberTint: '#FFF0D6', rose: '#9D174D', roseTint: '#FCE7F3', red: '#B91C1C', badge: '#DC2626',
+  blobMint: '#E3F49A', blobSky: '#C9D2FF', blobLilac: '#DDD6FE',
+} as const;
+// Đề xuất B240c (26/12/2026, chưa duyệt): C · Bảng hiệu ngoài trời, a system of its own (apps/mobile/DESIGN-B240c.md), not
+// built on Giấy & Mực: a light mist ground, a deep forest green (the company web's green, darkened) for words, the one action
+// colour, the bottom slab and the tab bar; dragon gold (the y2 logo's body) only ever on forest (1.5:1 on the ground).
+// `teal*` keys hold the forest, `glow` the gold. Words 6:1 and up on every ground; no cobalt, no lime, no glass.
+const outdoor = {
+  ground: '#F1F4EE', ink: '#0D2B20', inkMuted: '#44584D', line: '#CFD9D0', sunken: '#E3EAE2', card: '#FFFFFF', edge: '#6A7D71',
+  teal: '#0E3B2C', tealDeep: '#082A1F', tealTint: '#D9E9DE', tealSoft: '#E8F1EA', ring: '#1F6B45', glow: '#F2C230', glowSoft: 'rgba(242, 194, 48, 0.28)',
+  onTeal: '#FFFFFF', onTealMuted: '#B9CFC2', onTint: '#0E3B2C',
+  glassDark: 'rgba(4, 24, 16, 0.42)', glassLine: 'rgba(185, 207, 194, 0.5)', sun: '#F2C230',
+  dock: '#0E3B2C', onDock: '#FFFFFF', onDockMuted: '#B9CFC2',
+  sky: '#145C7A', skyTint: '#DDEEF4', violet: '#5B3D8F', violetTint: '#EEE8F7',
+  amber: '#6B4E00', amberTint: '#FFF1C2', rose: '#8E1F4E', roseTint: '#FBE6EE', red: '#B3261E', badge: '#D93025',
+  blobMint: '#F7E7A6', blobSky: '#CFE3D5', blobLilac: '#E3EAE2',
+} as const;
+export const FRESH = { 'hien-tai': paper, a: expressive, b: glassy, c: outdoor } as const;
+export const fresh = FRESH[UI_KIEU];
+// C: the slab at the bottom (tab bar and the screen's main action, one forest block with 28 px top corners) and the gold
+// plate the main action is drawn on. `overlap` is how far an action block slides under the tab bar to join it.
+export const slab = { bg: outdoor.teal, on: outdoor.onTeal, onMuted: outdoor.onTealMuted, plate: outdoor.glow, plateDeep: '#D9A514', onPlate: outdoor.teal, radius: 28, overlap: 28 } as const;
+// C: status words and their tints (kiểu C only; the other looks keep the Calm ones). Each also has a sign shape (ui/Chip).
+export const outdoorStatus = { successText: '#146637', successTint: '#DDF3E2', warningText: '#6B4E00', warningTint: '#FFF1C2', dangerText: '#B3261E', dangerTint: '#FBE5E2' } as const;
+
+// A: the block at the top of Hôm nay and Ca làm takes the shift's colour — cobalt before, lime in shift, lilac on a break,
+// ink once it ended. `on`/`onMuted`/`accent` are its words and marks (4.5:1, tests/mobile-design.test.ts); `track`, `soft`
+// and `chip` are translucent fills drawn on the block.
+export const stateBlocks = {
+  before: { bg: '#2337D6', on: '#FFFFFF', onMuted: '#D7DDFF', accent: '#D4F03C', track: 'rgba(255, 255, 255, 0.26)', soft: 'rgba(255, 255, 255, 0.12)', chip: 'rgba(255, 255, 255, 0.1)' },
+  live: { bg: '#D4F03C', on: '#12131C', onMuted: '#4A5218', accent: '#2337D6', track: 'rgba(18, 19, 28, 0.2)', soft: 'rgba(18, 19, 28, 0.1)', chip: 'rgba(18, 19, 28, 0.09)' },
+  pause: { bg: '#C9D2FF', on: '#12131C', onMuted: '#3B3F5C', accent: '#2337D6', track: 'rgba(18, 19, 28, 0.2)', soft: 'rgba(18, 19, 28, 0.1)', chip: 'rgba(18, 19, 28, 0.08)' },
+  ended: { bg: '#12131C', on: '#FFFFFF', onMuted: '#B4B7CC', accent: '#D4F03C', track: 'rgba(255, 255, 255, 0.24)', soft: 'rgba(255, 255, 255, 0.1)', chip: 'rgba(255, 255, 255, 0.12)' },
+} as const;
+export type StateBlockKey = keyof typeof stateBlocks;
+export const blockKey = (status: string): StateBlockKey =>
+  status === 'ACTIVE' || status === 'OVERTIME' ? 'live' : status === 'ON_BREAK' ? 'pause' : status === 'ENDED' ? 'ended' : 'before';
+// B: the sky (three light stops and three soft blobs, light enough that ink and muted words read on any point of it) and the
+// glass of the floating layers, each veil dense enough that its words hold 4.5:1 over the darkest card passing under it:
+// `fill` (tab bar, ink words only) and `sheet` (sheets and the action stub, ink and muted words).
+export const sky = { top: '#DCE3FF', mid: '#F0F2FA', bottom: '#E5F3CF', blobs: ['#B4C2FF', '#D9F27E', '#B8E3FF'], blobAlpha: 0.55 } as const;
+export const glass = { fill: 'rgba(255, 255, 255, 0.62)', sheet: 'rgba(255, 255, 255, 0.84)', edge: 'rgba(255, 255, 255, 0.95)', hairline: 'rgba(14, 21, 37, 0.1)' } as const;
+
 // The app's colours: the Calm names (every screen reads them) resolved onto the paper palette.
 const app = {
   ...calm,
+  ...(UI_KIEU === 'c' ? outdoorStatus : null),
   canvas: fresh.ground, surface: fresh.card, surfaceSunken: fresh.sunken, line: fresh.line, borderControl: fresh.edge, ink: fresh.ink, inkMuted: fresh.inkMuted, inkSubtle: fresh.inkMuted,
   navy: fresh.teal, navyHover: fresh.tealDeep, navyTint: fresh.tealTint, focus: fresh.tealDeep,
 } as const;
@@ -57,6 +124,8 @@ export const palette = {
   skeletonBase: app.surfaceSunken, skeletonHighlight: app.canvas,
   // The ink dock (tab bar) and the lime marker of direction C.
   dock: fresh.dock, onDock: fresh.onDock, onDockMuted: fresh.onDockMuted, glow: fresh.glow,
+  // B240b: the ground of the main screens; clear in kiểu B, so the sky drawn behind the app (ui/AppBackground) shows.
+  screenGround: UI_KIEU === 'b' ? 'transparent' : app.canvas,
   // Calm names, for new code.
   ...app,
 } as const;
@@ -78,7 +147,11 @@ export const motionSpec = { pressScale: 0.96, pressDuration: 90, revealOffset: 1
 
 // The navy hero band (Hôm nay, Ca làm, Đăng nhập): the web's navy as a flat ground, white type, and light status hues
 // that hold 4.5:1 on it (tests/mobile-design.test.ts). Navy stays the one accent; these exist only on the navy band.
-export const hero = {
+export const hero = UI_KIEU === 'c' ? {
+  // C: the band is the forest of the slab, gold for what is live (tests/mobile-design.test.ts)
+  ground: outdoor.teal, groundDeep: outdoor.tealDeep, ink: '#FFFFFF', inkMuted: outdoor.onTealMuted, line: '#2E5C49', track: '#24503F', chip: '#1C4636',
+  live: outdoor.glow, pause: '#F7E7A6', overtime: '#9FD8B4', idle: '#8FA89A',
+} as const : {
   ground: calm.navy, groundDeep: calm.navyHover, ink: '#FFFFFF', inkMuted: '#C3CCE0', line: '#33497A', track: '#2B4070', chip: '#24396B',
   live: '#6EE7A8', pause: '#FCD34D', overtime: '#9CC3FF', idle: '#93A3C4',
 } as const;
@@ -86,7 +159,15 @@ export const hero = {
 // Figure tiles take the web's accent tints by meaning (owner 06/11/2026, option 3), copied from the web's
 // apps/web-admin/src/components/calm/calm-accent.css. Never orange or peach in the app; red only for real problems.
 // Navy stays the one accent for actions, the current tab and links.
-export const tintPairs = {
+export const tintPairs = UI_KIEU === 'c' ? {
+  // C: river blue, leaf, gold ink, plum, sage, red — one family of earth and water tones beside the forest
+  blue: { fg: outdoor.sky, bg: outdoor.skyTint },
+  green: { fg: outdoorStatus.successText, bg: outdoorStatus.successTint },
+  amber: { fg: outdoor.amber, bg: outdoor.amberTint },
+  violet: { fg: outdoor.violet, bg: outdoor.violetTint },
+  slate: { fg: outdoor.inkMuted, bg: outdoor.sunken },
+  red: { fg: outdoor.red, bg: outdoorStatus.dangerTint },
+} as const : {
   blue: { fg: '#1D4ED8', bg: '#E2EBFF' },
   green: { fg: '#0F6B45', bg: '#DDF5E8' },
   amber: { fg: '#92400E', bg: '#FFF0D6' },

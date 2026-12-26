@@ -1,7 +1,7 @@
 import ScreenReveal from '../components/ui/ScreenReveal';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import SalaryAdvanceList from '../components/SalaryAdvanceList';
-import { Animated, View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { Animated, Easing, View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CalendarCheck, ChevronRight, Eye, EyeOff, HandCoins, Receipt } from 'lucide-react-native';
 import {
@@ -13,17 +13,25 @@ import {
   SALARY_FILE_LABEL,
   LAST_SEEN_SALARY_SLIP_KEY,
 } from '../api/payroll';
-import { Card, ScreenHeader } from '../components/ui';
-import { theme, motionSpec, fresh } from '../theme';
+import { Card, HeroFigure, ScreenHeader } from '../components/ui';
+import { theme, motionSpec, fresh, UI_KIEU } from '../theme';
 import { useReduceMotion } from '../theme/motion';
 import type { HubTint } from '../accounting/hub';
 import { PAY_TINTS } from '../accounting/payTints';
 import { hapticFeedback } from '../utils/haptics';
 import { PayrollSection, SlipList, SlipListCopy, SlipTarget, fmtDate } from './PayrollListScreen';
+import { salaryBreakdown } from './SalaryDetailScreen';
 
 export { LAST_SEEN_SALARY_SLIP_KEY };
 
 const c = theme.colors;
+const KIEU_A = UI_KIEU === 'a', KIEU_B = UI_KIEU === 'b', KIEU_C = UI_KIEU === 'c';
+// B240b kiểu B: the newest slip is a solid white card (reads in sun) with cobalt marks; the other looks keep the cobalt card.
+// B240c kiểu C: the forest card keeps the figure; its one action and the "MỚI" tag are dragon gold (gold only on forest).
+const H = KIEU_B
+  ? { bg: c.surface, on: c.ink, muted: c.inkMuted, cell: c.surfaceSunken, eye: fresh.tealTint, eyeIcon: fresh.teal, chip: fresh.tealTint, button: fresh.teal, onButton: fresh.onTeal }
+  : { bg: fresh.teal, on: fresh.onTeal, muted: fresh.onTealMuted, cell: fresh.glassDark, eye: fresh.glassDark, eyeIcon: fresh.onTeal, chip: KIEU_C ? fresh.glow : fresh.onTealMuted,
+    button: KIEU_C ? fresh.glow : fresh.onTeal, onButton: fresh.teal };
 
 const workDays = (item: SalarySlipSummary) =>
   item.actualWorkDays != null ? `${item.actualWorkDays}${item.standardWorkDays ? `/${item.standardWorkDays}` : ''} công` : null;
@@ -56,7 +64,7 @@ function SalaryHero({ item, isNew, onPress }: { item: SalarySlipSummary; isNew: 
   }, [reduceMotion, drift]);
   return (
     <View style={styles.hero} accessibilityLabel={`${title}, thực lĩnh ${shown ? net : 'đang ẩn'}, ${label}${isNew ? ', mới' : ''}`}>
-      <Animated.View pointerEvents="none" style={[styles.heroBlob, { transform: [{ translateY: drift.interpolate({ inputRange: [0, 1], outputRange: [0, -6] }) }] }]} />
+      {!KIEU_C && <Animated.View pointerEvents="none" style={[styles.heroBlob, { transform: [{ translateY: drift.interpolate({ inputRange: [0, 1], outputRange: [0, -6] }) }] }]} />}
       <View style={styles.heroHead}>
         <View style={styles.headText}>
           <Text style={styles.heroTitle} numberOfLines={1}>{`Lương tháng ${item.month}/${item.year}`}</Text>
@@ -67,13 +75,15 @@ function SalaryHero({ item, isNew, onPress }: { item: SalarySlipSummary; isNew: 
       <View style={styles.heroAmountRow}>
         <View style={styles.headText}>
           <Text style={styles.heroCaption}>Thực lĩnh</Text>
-          <Text style={styles.heroAmount} numberOfLines={1} adjustsFontSizeToFit>{shown ? net : '•••••• ₫'}</Text>
+          {/* Đề xuất B240: the month's pay is the screen's one big figure (one line, shrinks to fit, hidden until the eye) */}
+          <HeroFigure value={shown ? net : '•••••• ₫'} color={H.on} />
         </View>
         <TouchableOpacity style={styles.eye} onPress={() => { hapticFeedback.selection(); setShown(v => !v); }}
           accessibilityRole="button" accessibilityLabel={shown ? 'Ẩn số tiền' : 'Hiện số tiền'} hitSlop={6}>
-          {shown ? <EyeOff size={20} color={fresh.onTeal} /> : <Eye size={20} color={fresh.onTeal} />}
+          {shown ? <EyeOff size={20} color={H.eyeIcon} /> : <Eye size={20} color={H.eyeIcon} />}
         </TouchableOpacity>
       </View>
+      {KIEU_B ? <PayBars item={item} shown={shown} /> : null}
       <View style={styles.heroCells}>
         <View style={styles.heroCell}><Text style={styles.heroCellLabel}>Công thực tế</Text><Text style={styles.heroCellValue} numberOfLines={1}>{days ?? '--'}</Text></View>
         <View style={styles.heroCell}><Text style={styles.heroCellLabel}>Trạng thái</Text><Text style={styles.heroCellValue} numberOfLines={1}>Đã phát hành</Text></View>
@@ -81,8 +91,49 @@ function SalaryHero({ item, isNew, onPress }: { item: SalarySlipSummary; isNew: 
       <TouchableOpacity style={styles.heroButton} onPress={onPress} activeOpacity={0.85}
         accessibilityRole="button" accessibilityLabel={`Xem chi tiết ${title.toLowerCase()}`} accessibilityHint="Mở chi tiết phiếu lương">
         <Text style={styles.heroButtonText}>Xem chi tiết phiếu</Text>
-        <ChevronRight size={18} color={fresh.teal} strokeWidth={2.4} />
+        <ChevronRight size={18} color={H.onButton} strokeWidth={2.4} />
       </TouchableOpacity>
+    </View>
+  );
+}
+
+const BAR_FILLS = [0, 1, 2, 3];
+/**
+ * B240b kiểu B: the slip as bars across the whole card (income, other, deductions, take-home), each measured against the
+ * largest. While the amount is hidden the tracks stay empty (no proportions shown); shown, they fill one after another
+ * (at once under Reduce Motion).
+ */
+function PayBars({ item, shown }: { item: SalarySlipSummary; shown: boolean }) {
+  const b = salaryBreakdown(item);
+  const rows = [
+    { label: 'Thu nhập', value: b.totalIncome, color: fresh.teal },
+    ...(b.totalOther ? [{ label: 'Phụ cấp khác', value: b.totalOther, color: c.successText }] : []),
+    { label: 'Khấu trừ', value: b.totalDeduction, color: c.dangerText },
+    { label: 'Thực lĩnh', value: b.net, color: c.ink },
+  ];
+  const max = Math.max(1, ...rows.map(r => Math.abs(r.value)));
+  const reduceMotion = useReduceMotion();
+  const fill = useRef(BAR_FILLS.map(() => new Animated.Value(0))).current;
+  useEffect(() => {
+    if (!shown || reduceMotion) { fill.forEach(v => v.setValue(shown ? 1 : 0)); return; }
+    const run = Animated.stagger(90, fill.map(v => Animated.timing(v, { toValue: 1, duration: 560, easing: Easing.out(Easing.cubic), useNativeDriver: false })));
+    run.start(); return () => run.stop();
+  }, [shown, reduceMotion, fill]);
+  return (
+    <View style={styles.bars} accessible testID="pay-bars"
+      accessibilityLabel={shown ? rows.map(r => `${r.label} ${formatVND(r.value)}`).join(', ') : 'Biểu đồ lương, số tiền đang ẩn'}>
+      {rows.map((r, i) => (
+        <View key={r.label} style={styles.bar}>
+          <View style={styles.barHead}>
+            <Text style={styles.barLabel} numberOfLines={1}>{r.label}</Text>
+            <Text style={styles.barValue} numberOfLines={1}>{shown ? formatVND(r.value) : '•••'}</Text>
+          </View>
+          <View style={styles.barTrack}>
+            <Animated.View style={[styles.barFill, { backgroundColor: r.color,
+              width: fill[i].interpolate({ inputRange: [0, 1], outputRange: ['0%', `${Math.round((Math.abs(r.value) / max) * 100)}%`] }) }]} />
+          </View>
+        </View>
+      ))}
     </View>
   );
 }
@@ -214,7 +265,7 @@ export default function SalaryListScreen({ navigation, route }: any) {
 }
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: c.canvas },
+  safeArea: { flex: 1, backgroundColor: c.screenGround },
   // Direction B (canvas B-Luong): a white pill segmented control; the chosen part filled teal with white text, the others ink.
   tabs: { flexDirection: 'row', gap: 4, marginHorizontal: theme.spacing.md, marginBottom: theme.spacing.sm, padding: 4, borderRadius: theme.radius.pill, backgroundColor: c.surface, ...theme.shadows.card },
   tab: { flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: theme.spacing.xs, borderRadius: theme.radius.pill, paddingHorizontal: 6 },
@@ -233,21 +284,31 @@ const styles = StyleSheet.create({
   headText: { flex: 1, minWidth: 0 },
   caption: { ...theme.typography.caption, color: c.inkMuted },
   // the newest slip: teal card 28, glass cells, white button, a soft mint circle drifting in the corner
-  hero: { borderRadius: 20, backgroundColor: fresh.teal, padding: 20, gap: 14, overflow: 'hidden', ...theme.shadows.elevated },
+  // B240b: kiểu A rounds the card to 32 with more room, kiểu B makes it a solid white card with a soft shadow
+  // kiểu C: no blob and no shadow (it lies on the ground), a gold plate button like the one on Hôm nay's slab
+  hero: { borderRadius: KIEU_A ? theme.radius.xl : KIEU_B || KIEU_C ? theme.radius.card : 20, backgroundColor: H.bg, padding: KIEU_A ? 24 : 20, gap: KIEU_A ? 16 : 14, overflow: 'hidden',
+    ...(KIEU_B || KIEU_C ? theme.shadows.card : theme.shadows.elevated) },
   heroBlob: { position: 'absolute', right: -30, bottom: -40, width: 150, height: 150, borderRadius: 75, backgroundColor: fresh.glowSoft },
   heroHead: { flexDirection: 'row', alignItems: 'flex-start', gap: theme.spacing.sm },
-  heroTitle: { ...theme.typography.bodyStrong, fontWeight: '800', color: fresh.onTeal },
-  heroCaption: { ...theme.typography.caption, color: fresh.onTealMuted },
-  heroNew: { ...theme.typography.captionBold, fontWeight: '800', overflow: 'hidden', paddingHorizontal: 10, paddingVertical: 3, borderRadius: 8, backgroundColor: fresh.onTealMuted, color: fresh.tealDeep },
+  heroTitle: { ...theme.typography.bodyStrong, fontWeight: '800', color: H.on },
+  heroCaption: { ...theme.typography.caption, color: H.muted },
+  heroNew: { ...theme.typography.captionBold, fontWeight: '800', overflow: 'hidden', paddingHorizontal: 10, paddingVertical: 3, borderRadius: 8, backgroundColor: H.chip, color: fresh.tealDeep },
   heroAmountRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 12 },
-  heroAmount: { ...theme.typography.figureLg, fontSize: 32, lineHeight: 40, color: fresh.onTeal, fontVariant: ['tabular-nums'] },
-  eye: { width: 44, height: 44, borderRadius: 16, backgroundColor: fresh.glassDark, alignItems: 'center', justifyContent: 'center' },
+  eye: { width: 44, height: 44, borderRadius: KIEU_A ? 22 : 16, backgroundColor: H.eye, alignItems: 'center', justifyContent: 'center' },
   heroCells: { flexDirection: 'row', gap: 8 },
-  heroCell: { flex: 1, minWidth: 0, borderRadius: 12, backgroundColor: fresh.glassDark, paddingHorizontal: 12, paddingVertical: 10, gap: 2 },
-  heroCellLabel: { ...theme.typography.caption, color: fresh.onTealMuted },
-  heroCellValue: { ...theme.typography.bodyStrong, fontWeight: '800', color: fresh.onTeal },
-  heroButton: { height: 50, borderRadius: 25, backgroundColor: fresh.onTeal, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
-  heroButtonText: { ...theme.typography.bodyStrong, fontWeight: '800', color: fresh.teal },
+  heroCell: { flex: 1, minWidth: 0, borderRadius: KIEU_A ? 20 : 12, backgroundColor: H.cell, paddingHorizontal: 12, paddingVertical: 10, gap: 2 },
+  heroCellLabel: { ...theme.typography.caption, color: H.muted },
+  heroCellValue: { ...theme.typography.bodyStrong, fontWeight: '800', color: H.on },
+  heroButton: { height: KIEU_A ? 56 : KIEU_C ? 56 : 50, borderRadius: KIEU_A ? 28 : KIEU_C ? theme.radius.control : 25, backgroundColor: H.button, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  heroButtonText: { ...theme.typography.bodyStrong, fontWeight: '800', color: H.onButton },
+  // kiểu B's bars: label and amount over a full-width track
+  bars: { gap: 12 },
+  bar: { gap: 6 },
+  barHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 },
+  barLabel: { ...theme.typography.body, color: c.inkMuted, flexShrink: 1 },
+  barValue: { ...theme.typography.bodyStrong, color: c.ink, fontVariant: ['tabular-nums'] },
+  barTrack: { height: 12, borderRadius: 6, backgroundColor: c.surfaceSunken, overflow: 'hidden' },
+  barFill: { height: 12, borderRadius: 6 },
   // older months: short white rows with a month badge
   rowWrap: { gap: theme.spacing.s3 },
   olderTitle: { ...theme.typography.sectionTitle, color: c.ink, marginTop: theme.spacing.sm },

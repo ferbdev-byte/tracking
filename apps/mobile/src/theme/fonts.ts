@@ -3,8 +3,18 @@
 // both cover every Vietnamese letter and ₫ and have tabular figures. Each weight is registered as its own family because
 // Android maps one file per family.
 // No react-native import at the top: Node tests import the theme, and the preview bundle wraps react-native-web itself.
+// Đề xuất B240c, C · Bảng hiệu ngoài trời (theme/uiKieu.ts): Big Shoulders Bold, a condensed civic-signage face, sets titles
+// and the screen's figures (narrow, so a figure can be very big and stay on one line); Work Sans in two weights sets every
+// word read. Both SIL OFL (assets/fonts/BigShoulders-OFL.txt, WorkSans-OFL.txt), both with every Vietnamese letter and ₫.
+import { UI_KIEU } from './uiKieu';
 
-export const FONT = {
+export const FONT = UI_KIEU === 'c' ? {
+  regular: 'WorkSans-Regular',
+  medium: 'WorkSans-Regular',
+  semibold: 'WorkSans-Bold',
+  bold: 'WorkSans-Bold',
+  heavy: 'BigShoulders-Bold',
+} as const : {
   regular: 'Manrope-Regular',
   medium: 'Manrope-Medium',
   semibold: 'Manrope-SemiBold',
@@ -65,6 +75,13 @@ export function installAppFont() {
 
 /** The files for expo-font's loadAsync, keyed by family (a function, so Node tests that import the theme never load a .ttf). */
 export function fontFiles() {
+  // shortcut: every look's files sit in the bundle (static requires: C's 475 KB, the other looks' 476 KB, kept while the web
+  // demo switches looks); drop the Manrope and Bricolage files when Giấy & Mực, A and B leave the code
+  if (UI_KIEU === 'c') return {
+    'WorkSans-Regular': require('../../assets/fonts/WorkSans-Regular.ttf'),
+    'WorkSans-Bold': require('../../assets/fonts/WorkSans-Bold.ttf'),
+    'BigShoulders-Bold': require('../../assets/fonts/BigShoulders-Bold.ttf'),
+  };
   return {
     [FONT.regular]: require('../../assets/fonts/Manrope-Regular.ttf'),
     [FONT.medium]: require('../../assets/fonts/Manrope-Medium.ttf'),

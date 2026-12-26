@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, StyleProp, ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowLeft } from 'lucide-react-native';
 import AnimatedButton from '../AnimatedButton';
-import { theme } from '../../theme';
+import { theme, UI_KIEU, stateBlocks } from '../../theme';
 import ScreenPurpose from './ScreenPurpose';
 import type { GuideKey } from '../../utils/screenGuides';
 
@@ -26,9 +26,8 @@ export interface ScreenHeaderProps {
 
 export default function ScreenHeader({ title, subtitle, overline, onBack, backLabel = 'Quay lại', right, style, inset = true, guide }: ScreenHeaderProps) {
   const insets = useSafeAreaInsets();
-  return (
-    <>
-    <View style={[styles.row, { paddingTop: (inset ? insets.top : 0) + (onBack ? theme.spacing.sm : theme.spacing.md) }, style]}>
+  const row = (
+    <View style={[styles.row, { paddingTop: (inset ? insets.top : 0) + (onBack ? theme.spacing.sm : theme.spacing.md) }, !BLOCK && style]}>
       {onBack ? (
         <AnimatedButton onPress={onBack} style={styles.back} accessibilityRole="button" accessibilityLabel={backLabel}>
           <ArrowLeft size={22} color={c.ink} strokeWidth={2} />
@@ -41,18 +40,29 @@ export default function ScreenHeader({ title, subtitle, overline, onBack, backLa
       </View>
       {right ? <View style={styles.right}>{right}</View> : null}
     </View>
+  );
+  return (
+    <>
+    {BLOCK ? <View style={[styles.block, style]}>{row}</View> : row}
     {guide ? <ScreenPurpose guide={guide} /> : null}
     </>
   );
 }
 
 const c = theme.colors;
+// B240b kiểu A: the title row sits on a tonal colour block (the lilac of the block family, ink words 5.9:1 and more), full
+// width with 32 px bottom corners, up into the status-bar area; the purpose line stays below it on the ground.
+const BLOCK = UI_KIEU === 'a';
 const styles = StyleSheet.create({
+  block: { backgroundColor: stateBlocks.pause.bg, borderBottomLeftRadius: theme.radius.xl, borderBottomRightRadius: theme.radius.xl, paddingBottom: theme.spacing.xs, marginBottom: theme.spacing.s3 },
   row: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.s3, paddingHorizontal: theme.spacing.md, paddingBottom: theme.spacing.s3, marginBottom: theme.spacing.xs },
-  back: { width: 46, height: 46, borderRadius: theme.radius.control, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center', ...theme.shadows.card },
+  // B240b (theme/uiKieu.ts): a round back button in kiểu A and B; kiểu A sets tab titles at the large 38 px size
+  // B240c kiểu C: a 48 px sign plate in pale forest
+  back: UI_KIEU === 'c' ? { width: 48, height: 48, borderRadius: theme.radius.control, backgroundColor: c.navyTint, alignItems: 'center', justifyContent: 'center' }
+    : { width: 46, height: 46, borderRadius: UI_KIEU === 'hien-tai' ? theme.radius.control : 23, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center', ...theme.shadows.card },
   text: { flex: 1, minWidth: 0, gap: 2, justifyContent: 'center', minHeight: 44 },
   overline: { ...theme.typography.caption, color: c.inkMuted },
-  title: { ...theme.typography.pageTitle, color: c.ink },
+  title: { ...(UI_KIEU === 'a' ? theme.typography.pageTitleXl : theme.typography.pageTitle), color: c.ink },
   routeTitle: { ...theme.typography.routeTitle, color: c.ink },
   subtitle: { ...theme.typography.dense, color: c.inkMuted },
   right: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: theme.spacing.xs },

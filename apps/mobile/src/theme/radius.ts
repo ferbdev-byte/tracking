@@ -1,8 +1,9 @@
 // Radii (owner 10/11/2026, direction "C · Giấy & Mực"): squarer, like a printed ticket — buttons, chips and filters have
 // 12 px corners (no pills), inputs and icon squares 10–12, cards 16, figure tiles 14, sheets 22. `full` is for what is truly
 // round (avatar, dot, badge). `pill` keeps its name because screens use it; it is the chip/button corner now.
+import { UI_KIEU } from './uiKieu';
 
-export const radius = {
+const paper = {
   xs: 6,
   sm: 10,
   md: 12,
@@ -16,5 +17,16 @@ export const radius = {
   pill: 12,
   sheet: 22,
 } as const;
+
+// Đề xuất B240b (theme/uiKieu.ts): A · Expressive đậm rounds everything big (cards 28, sheets 32, true pills), B · Kính nổi
+// a little less (cards 24, sheets 30), so the two read apart at a glance.
+const expressive = { xs: 8, sm: 14, md: 16, lg: 28, xl: 32, xxl: 36, full: 9999, control: 16, card: 28, tile: 24, pill: 9999, sheet: 32 } as const;
+const glassy = { xs: 8, sm: 12, md: 14, lg: 22, xl: 26, xxl: 30, full: 9999, control: 14, card: 24, tile: 20, pill: 9999, sheet: 30 } as const;
+
+// Đề xuất B240c, C · Bảng hiệu ngoài trời: radius follows rank — the slab and sheets 28, cards 22, figure tiles 18, buttons
+// and sign plates 16 (rounded rectangles, not pills), chips truly round.
+const outdoor = { xs: 8, sm: 12, md: 14, lg: 22, xl: 28, xxl: 28, full: 9999, control: 16, card: 22, tile: 18, pill: 16, sheet: 28 } as const;
+
+export const radius: { readonly [K in keyof typeof paper]: number } = UI_KIEU === 'a' ? expressive : UI_KIEU === 'b' ? glassy : UI_KIEU === 'c' ? outdoor : paper;
 
 export type Radius = typeof radius;

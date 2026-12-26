@@ -1,14 +1,18 @@
+// Đề xuất B240 (25/12/2026): APP_VARIANT=demo (eas.json profile "demo") builds a second app that installs beside the
+// real one. With APP_VARIANT unset every value below is the real app's (tests/app-variant.test.cjs).
+const demo = () => process.env.APP_VARIANT === "demo";
+
 module.exports = ({ config }) => ({
   ...config,
-  name: "BLS HUB",
+  name: demo() ? "BLS HUB Demo" : "BLS HUB",
   slug: "mobile",
   version: "1.0.7",
   orientation: "portrait",
-  icon: "./assets/icon.png",
+  icon: demo() ? "./assets/demo/icon.png" : "./assets/icon.png",
   userInterfaceStyle: "light",
   ios: {
     supportsTablet: true,
-    bundleIdentifier: "com.tracking.mobile",
+    bundleIdentifier: demo() ? "com.tracking.mobile.demo" : "com.tracking.mobile",
     infoPlist: {
       UIBackgroundModes: [
         "location",
@@ -17,12 +21,14 @@ module.exports = ({ config }) => ({
     }
   },
   android: {
-    package: "com.tracking.mobile",
+    package: demo() ? "com.tracking.mobile.demo" : "com.tracking.mobile",
     versionCode: 13,
-    googleServicesFile: process.env.GOOGLE_SERVICES_JSON ?? "./google-services.json", // EAS file env (production); repo public nen khong giu tep
+    // demo: only its own Firebase file (EAS file env GOOGLE_SERVICES_JSON_DEMO); the production file names another package and
+    // fails the build, so without it the demo builds with no push (registerPushNotifications catches and returns false)
+    googleServicesFile: demo() ? process.env.GOOGLE_SERVICES_JSON_DEMO : (process.env.GOOGLE_SERVICES_JSON ?? "./google-services.json"), // EAS file env (production); repo public nen khong giu tep
     adaptiveIcon: {
       backgroundColor: "#17140F",
-      foregroundImage: "./assets/android-icon-foreground.png",
+      foregroundImage: demo() ? "./assets/demo/android-icon-foreground.png" : "./assets/android-icon-foreground.png",
       backgroundImage: "./assets/android-icon-background.png",
       monochromeImage: "./assets/android-icon-monochrome.png"
     },
