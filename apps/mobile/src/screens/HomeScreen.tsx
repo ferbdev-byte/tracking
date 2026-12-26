@@ -131,6 +131,7 @@ export default function HomeScreen({ navigation }: any) {
   // vòng 2 (C4): the tasks finished today while today's report is not sent yet (null: sent, or the role has no reports)
   const [doneToday, setDoneToday] = useState<any[] | null>(null);
   const [reportSend, setReportSend] = useState<'idle' | 'busy' | 'sent' | 'error'>('idle');
+  const sentOn = useRef<string | null>(null); // the VN day this screen sent the report
   const sendReport = async (content: string) => {
     if (reportSend === 'busy') return;
     setReportSend('busy');
@@ -138,6 +139,7 @@ export default function HomeScreen({ navigation }: any) {
       const token = await getAuthToken();
       // one report a day: the server keeps today's and replaces it, so a second send changes nothing
       await axios.post(`${API_URL}/api/v1/reports`, { content }, { headers: { Authorization: `Bearer ${token}` }, timeout: 30000 });
+      sentOn.current = new Date(privacyDay() + 25200000).toISOString().slice(0, 10);
       hapticFeedback.success(); if (isMounted.current) setReportSend('sent');
     } catch { hapticFeedback.error(); if (isMounted.current) setReportSend('error'); }
   };
@@ -333,8 +335,10 @@ export default function HomeScreen({ navigation }: any) {
         setOpenTasks((tasks || []).filter((task: any) => task?.status !== 'COMPLETED')); void sendKeptPapers().catch(() => {});
         const day = new Date(privacyDay() + 25200000).toISOString().slice(0, 10);
         const sent = !reports || reports.some((r: any) => (r.userId ?? r.user?.id) === user.id && String(r.date).startsWith(day));
-        setDoneToday(sent ? null : (tasks || []).filter((task: any) => task?.status === 'COMPLETED' && Date.parse(task.completedAt) >= privacyDay()));
-        if (!sent) setReportSend(v => v === 'busy' ? v : 'idle');
+        // sent from here today: keep "Đã gửi" on screen, also when this list was read before the send (the shift-end send races it)
+        const mine = sentOn.current === day;
+        setDoneToday(sent && !mine ? null : (tasks || []).filter((task: any) => task?.status === 'COMPLETED' && Date.parse(task.completedAt) >= privacyDay()));
+        if (!sent && !mine) setReportSend(v => v === 'busy' ? v : 'idle');
       }
       // Cả báo cáo và đơn nghỉ đều lỗi mạng/máy chủ → hiện lỗi + Thử lại thay vì danh sách thiếu.
       setTodoError(failures >= 2);

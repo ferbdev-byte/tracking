@@ -102,6 +102,9 @@ const home = fs.readFileSync(path.join(__dirname, '../src/screens/HomeScreen.tsx
 assert.match(home, /shiftStatus !== 'ENDED' \|\| !sawActive\.current \|\| !doneToday\s+\|\| !timeline\?\.some\(i => i\.kind === 'end'\) \|\| reportSend !== 'idle'\) return;\s+sawActive\.current = false;\s+void sendReport\(composeDayReport\(timeline, doneToday\)\);/,
   'only an end seen in this session, with the end in the day, sends; once');
 assert.match(home, /gonTabs\(profile\?\.role\)\?\.includes\('flow'\) \|\| shiftStatus !== 'ENDED'/, 'not for the accountant');
+// the shift-end send races the list read on coming back to Hôm nay: a list read before the send must not undo "Đã gửi"
+assert.match(home, /sentOn\.current = new Date\(privacyDay\(\) \+ 25200000\)\.toISOString\(\)\.slice\(0, 10\);\s+hapticFeedback\.success\(\);/, 'the day is kept only after the server said yes');
+assert.match(home, /const mine = sentOn\.current === day;\s+setDoneToday\(sent && !mine \? null :[^\n]+\n\s+if \(!sent && !mine\) setReportSend/, 'a stale list keeps the sent card');
 assert.match(fs.readFileSync(path.join(__dirname, '../src/components/home/HomeGon.tsx'), 'utf8'), /x\.key !== 'report' \|\| \(g\.some\(r => r !== 'field'\) && \(accountant \|\| !p\.report\)\)/,
   'the accountant keeps Báo cáo ngày after the shift');
 
