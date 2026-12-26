@@ -174,7 +174,7 @@ export default function NotificationCenter() {
             const startD = l.startDate ? l.startDate.split('T')[0] : '';
             const endD = l.endDate ? l.endDate.split('T')[0] : '';
             const dateRange = startD === endD ? startD : `${startD} đến ${endD}`;
-            const leaveType = ({ ANNUAL: 'Nghỉ phép năm', SICK: 'Nghỉ ốm', UNPAID: 'Nghỉ không lương', OTHER: 'Nghỉ khác' } as Record<string, string>)[l.type || ''] || 'Nghỉ phép';
+            const leaveType = ({ ANNUAL: 'Nghỉ', SICK: 'Nghỉ ốm', UNPAID: 'Nghỉ không lương', OTHER: 'Nghỉ khác' } as Record<string, string>)[l.type || ''] || 'Nghỉ phép';
             const desc = l.reason
               ? `${leaveType}: ${l.reason} (${dateRange})`
               : `${leaveType} (${dateRange})`;

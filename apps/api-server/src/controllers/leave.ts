@@ -52,17 +52,28 @@ export const createLeave = async (req: AuthorizedRequest, res: Response) => {
       return res.status(409).json({ error: 'Leave request overlaps with an existing pending or approved request' });
     }
 
+    // B247: a new request is recorded as approved at once; nobody has to press approve. Managers can still reject it.
     const leave = await prisma.leaveRequest.create({
       data: {
         userId: authUser.id,
         organizationId: authUser.organizationId,
-        type,
+        // B247b: the company has no annual leave. Old apps still send ANNUAL; store it as OTHER (neutral: UNPAID would claim a pay effect nobody decided, ANNUAL would add rows for a leave that does not exist). The enum stays for old rows.
+        type: type === 'ANNUAL' ? 'OTHER' : type,
         startDate: start,
         endDate: end,
         reason,
-        status: 'PENDING'
+        status: 'APPROVED'
       }
     });
+
+    logAuditEvent({
+      req,
+      action: 'LEAVE_AUTO_APPROVE',
+      resourceType: 'LeaveRequest',
+      resourceId: leave.id,
+      metadata: { rule: 'B247', leaveType: type }
+    });
+    notifyLeaveRecorded(leave, authUser);
 
     res.status(201).json({ data: leave });
   } catch (err: any) {
@@ -121,6 +132,35 @@ function notifyLeaveDecision(l: { id: string; userId: string; startDate: Date; e
   } catch { /* a notice must never fail the decision */ }
 }
 
+/** B247: tell the requester it is recorded and the managers in scope (ADMIN, SUPER_ADMIN, MANAGER of the person's department/team). Never blocks or fails the request. */
+async function notifyLeaveRecorded(
+  l: { id: string; userId: string; startDate: Date; endDate: Date; reason: string },
+  who: { id: string; organizationId: string; departmentId?: string | null; teamId?: string | null }
+) {
+  try {
+    const span = leaveSpan(l);
+    void sendPushNotification(l.userId, `Đã ghi nghỉ ${span}`, 'Đã báo quản lý', { type: 'LEAVE_DECISION', leaveId: l.id }).catch(() => {});
+    const scopeOr = [
+      ...(who.departmentId ? [{ departmentId: who.departmentId }] : []),
+      ...(who.teamId ? [{ teamId: who.teamId }] : [])
+    ];
+    const assigned = scopeOr.length
+      ? await prisma.managerAssignment.findMany({ where: { organizationId: who.organizationId, OR: scopeOr }, select: { userId: true } })
+      : [];
+    const managers = await prisma.user.findMany({
+      where: {
+        organizationId: who.organizationId, isActive: true, id: { not: who.id },
+        OR: [{ role: { in: ['ADMIN', 'SUPER_ADMIN'] } }, { role: 'MANAGER', id: { in: assigned.map(a => a.userId) } }]
+      },
+      select: { id: true }
+    });
+    const me = await prisma.user.findUnique({ where: { id: who.id }, select: { fullName: true } });
+    const reason = l.reason.length > 60 ? `${l.reason.slice(0, 57)}...` : l.reason;
+    const body = `${me?.fullName || 'Nhân viên'} nghỉ ${span} (${reason}) - đã tự ghi`;
+    for (const m of managers) void sendPushNotification(m.id, 'Có người nghỉ', body, { type: 'LEAVE_RECORDED', leaveId: l.id }).catch(() => {});
+  } catch { /* a notice must never fail the request */ }
+}
+
 export const updateLeaveStatus = async (req: AuthorizedRequest, res: Response) => {
   try {
     const { authUser } = req;
@@ -144,7 +184,8 @@ export const updateLeaveStatus = async (req: AuthorizedRequest, res: Response) =
       return res.status(400).json({ error: 'Cannot approve or reject your own leave request' });
     }
 
-    if (leave.status !== 'PENDING') {
+    // B247: requests are recorded as APPROVED on creation, so a manager may still reject one (the exception path).
+    if (leave.status !== 'PENDING' && !(leave.status === 'APPROVED' && status === 'REJECTED')) {
       return res.status(400).json({ error: 'Can only update PENDING requests' });
     }
 

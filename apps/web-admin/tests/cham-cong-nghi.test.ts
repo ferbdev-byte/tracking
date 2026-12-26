@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { LEAVE_TYPES, leaveError, leaveFormError, leaveSpan, myLeaves, overtimeRefusal, type Leave } from "../src/lib/donNghi";
+import { LEAVE_TYPES, leaveError, leaveFormError, leaveSpan, leaveTypeName, myLeaves, overtimeRefusal, type Leave } from "../src/lib/donNghi";
 
 let passed = 0;
 const test = (name: string, fn: () => void) => { fn(); passed++; console.log(`PASS: ${name}`); };
@@ -56,6 +56,13 @@ test("overtime only while working, leave form and list on the page, nothing from
   for (const words of ["Xin nghỉ", "Đơn nghỉ của tôi", "Hủy đơn", "Màn này để"]) assert.ok(page.includes(words), words);
   assert.ok(!/accounting|payroll|authFetch|admin_jwt_token/.test(page));
   assert.doesNotMatch(page, /sếp|—/);
+});
+
+test("B247b: no annual leave to pick; old rows read Nghỉ", () => {
+  assert.deepEqual(Object.keys(LEAVE_TYPES), ["SICK", "UNPAID", "OTHER"]);
+  assert.equal(leaveTypeName("ANNUAL"), "Nghỉ");
+  assert.equal(leaveTypeName("SICK"), "Nghỉ ốm");
+  assert.match(page, /useState\('OTHER'\)/);
 });
 
 console.log(`\n${passed} passed (cham cong nghi, tang ca)`);

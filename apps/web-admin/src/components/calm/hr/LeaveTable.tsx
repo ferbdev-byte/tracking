@@ -121,14 +121,16 @@ export function LeaveTable({ leaves, selectedIds, allPendingSelected, somePendin
                   <Chip tone={leaveStatusTone(leave.status)}>{leaveStatusLabel(leave.status)}</Chip>
                 </td>
                 <td className="hr-nowrap">
-                  {isPending && (
+                  {(isPending || leave.status === 'APPROVED') && (
                     processingId === leave.id ? (
                       <span className="hr-processing">Đang xử lý...</span>
                     ) : (
                       <span style={{ display: 'inline-flex', gap: 6 }}>
-                        <button type="button" className="hr-ibtn hr-ibtn--ok" onClick={() => onApprove(leave.id)} disabled={busy} title="Duyệt" aria-label={`Duyệt đơn của ${name}`}>
-                          <Check size={16} aria-hidden="true" /> Duyệt
-                        </button>
+                        {isPending && (
+                          <button type="button" className="hr-ibtn hr-ibtn--ok" onClick={() => onApprove(leave.id)} disabled={busy} title="Duyệt" aria-label={`Duyệt đơn của ${name}`}>
+                            <Check size={16} aria-hidden="true" /> Duyệt
+                          </button>
+                        )}
                         <button type="button" className="hr-ibtn hr-ibtn--danger" onClick={() => onReject(leave.id)} disabled={busy} title="Từ chối" aria-label={`Từ chối đơn của ${name}`}>
                           <X size={16} aria-hidden="true" /> Từ chối
                         </button>

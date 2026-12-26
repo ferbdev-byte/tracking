@@ -42,9 +42,9 @@ const leaves = [
 ];
 
 // 1. Map nhãn loại nghỉ / trạng thái (LR-031, LR-035) + ngày ISO thô (LR-032) + nhận diện 403 (LR-021 / LR-R04)
-assert.deepEqual(shared.LEAVE_TYPES, { SICK: 'Nghỉ ốm', ANNUAL: 'Nghỉ phép năm', UNPAID: 'Nghỉ không lương', OTHER: 'Khác' });
+assert.deepEqual(shared.LEAVE_TYPES, { SICK: 'Nghỉ ốm', ANNUAL: 'Nghỉ', UNPAID: 'Nghỉ không lương', OTHER: 'Khác' });
 assert.equal(shared.leaveTypeLabel('ZZZ'), 'ZZZ', 'mã lạ in thô');
-assert.deepEqual(Object.fromEntries(Object.entries(shared.LEAVE_STATUS).map(([k, v]: any) => [k, v.label])), { PENDING: 'Chờ duyệt', APPROVED: 'Đã duyệt', REJECTED: 'Từ chối', CANCELLED: 'Đã hủy' });
+assert.deepEqual(Object.fromEntries(Object.entries(shared.LEAVE_STATUS).map(([k, v]: any) => [k, v.label])), { PENDING: 'Chờ duyệt', APPROVED: 'Đã ghi', REJECTED: 'Từ chối', CANCELLED: 'Đã hủy' });
 assert.equal(shared.leaveStatusLabel('ODD'), 'ODD'); assert.equal(shared.leaveStatusTone('ODD'), 'mute');
 assert.equal(shared.isoDay('2026-11-03T00:00:00.000Z'), '2026-11-03');
 assert.equal(shared.isForbiddenMessage('[403] {"error":"Forbidden"}'), true);
@@ -57,13 +57,13 @@ console.log('✓ 1. Map nhãn loại/trạng thái, ngày ISO thô, nhận diệ
 // 2. Thẻ lọc nhanh (LR-006…008): đếm toàn danh sách, "…" khi tải, aria-pressed theo trạng thái lọc
 let html = r(React.createElement(LeaveStatusTiles, { pending: 1, approved: 1, total: 4, loading: false, filterStatus: 'PENDING', onPick: noop }));
 assert.ok(html.includes('aria-label="Lọc nhanh theo trạng thái"'));
-for (const l of ['Chờ xử lý', 'Đã duyệt', 'Tất cả đơn']) assert.ok(html.includes(`>${l}</span>`), `tile ${l}`);
+for (const l of ['Chờ xử lý', 'Đã ghi', 'Tất cả đơn']) assert.ok(html.includes(`>${l}</span>`), `tile ${l}`);
 assert.equal(count(html, 'aria-pressed="true"'), 1);
 assert.ok(/Chờ xử lý<\/span><span[^>]*>1</.test(html) && /Tất cả đơn<\/span><span[^>]*>4</.test(html));
 html = r(React.createElement(LeaveStatusTiles, { pending: 1, approved: 1, total: 4, loading: true, filterStatus: 'ALL', onPick: noop }));
 assert.equal(count(html, '>…<'), 3, 'đang tải → …');
 assert.ok(/Tất cả đơn<\/span>/.test(html) && /aria-pressed="true"[^>]*>(?:(?!<\/button>).)*?<span class="hr-tile-label">Tất cả đơn/.test(html));
-console.log('✓ 2. Thẻ Chờ xử lý / Đã duyệt / Tất cả đơn: số đếm, "…" khi tải, aria-pressed');
+console.log('✓ 2. Thẻ Chờ xử lý / Đã ghi / Tất cả đơn: số đếm, "…" khi tải, aria-pressed');
 
 // 3. Bảng đơn (LR-027…037): cột, checkbox (title), tên + mã hoa, loại, Từ/Đến ISO, lý do + tooltip, Từ chối:, pill, nút Duyệt/Từ chối chỉ PENDING
 const tableProps = { leaves, selectedIds: new Set(['p1']), allPendingSelected: true, somePendingSelected: false, hasPending: true, bulkProcessing: false, processingId: null, onToggleSelectAll: noop, onToggleSelectRow: noop, onApprove: noop, onReject: noop, onOpen: noop };
@@ -76,13 +76,13 @@ assert.equal(count(html, 'title="Chọn đơn của'), 1, 'chỉ dòng PENDING c
 assert.equal(count(html, 'aria-hidden="true">—</span>'), 3, 'dòng khác hiện —');
 assert.ok(html.includes('>NV001</span>') && html.includes('>NV002</span>'), 'mã NV viết hoa');
 assert.ok(html.includes('aria-label="Mở chi tiết đơn của Nguyễn Văn An"'), 'ô Nhân viên là nút mở drawer');
-for (const t of ['Nghỉ phép năm', 'Nghỉ ốm', 'Nghỉ không lương']) assert.ok(html.includes(`>${t}</td>`), `loại ${t}`);
+for (const t of ['Nghỉ', 'Nghỉ ốm', 'Nghỉ không lương']) assert.ok(html.includes(`>${t}</td>`), `loại ${t}`);
 assert.ok(html.includes('>WEIRD</td>'), 'mã lạ in thô');
 assert.ok(html.includes('Từ: 2026-11-03') && html.includes('Đến: 2026-11-04'), 'ISO thô, không DD/MM');
 assert.ok(/title="Việc gia đình"[^>]*>Việc gia đình</.test(html), 'tooltip lý do');
 assert.ok(html.includes('Từ chối: Thiếu người') && /title="Thiếu người"/.test(html), 'dòng Từ chối: chỉ khi REJECTED có lý do');
 assert.equal(count(html, 'Từ chối: '), 1);
-for (const s of ['Chờ duyệt', 'Đã duyệt', 'Từ chối', 'Đã hủy']) assert.ok(html.includes(`calm-chip--${s === 'Chờ duyệt' ? 'warn' : s === 'Đã duyệt' ? 'ok' : s === 'Từ chối' ? 'danger' : 'mute'}">${s}</span>`), `pill ${s}`);
+for (const s of ['Chờ duyệt', 'Đã ghi', 'Từ chối', 'Đã hủy']) assert.ok(html.includes(`calm-chip--${s === 'Chờ duyệt' ? 'warn' : s === 'Đã ghi' ? 'ok' : s === 'Từ chối' ? 'danger' : 'mute'}">${s}</span>`), `pill ${s}`);
 assert.ok(html.includes('title="Duyệt"') && html.includes('aria-label="Duyệt đơn của Nguyễn Văn An"'));
 assert.ok(html.includes('title="Từ chối"') && html.includes('aria-label="Từ chối đơn của Nguyễn Văn An"'));
 assert.equal(count(html, 'title="Duyệt"'), 1, 'nút Duyệt chỉ trên PENDING');
@@ -136,7 +136,7 @@ console.log('✓ 6. Lịch nghỉ: panel, chọn tháng, lưới Thứ Hai, n đ
 // 7. Drawer chi tiết đơn: role=dialog, tiêu đề, tên/mã/loại/ngày/lý do, nút Duyệt/Từ chối chỉ PENDING, Từ chối: khi REJECTED, trạng thái cuối
 html = r(React.createElement(LeaveDetailDrawer, { leave: leaves[0], onClose: noop, busy: false, onApprove: noop, onReject: noop }));
 assert.ok(html.includes('role="dialog"') && html.includes('aria-modal="true"') && html.includes('>Chi tiết đơn</h2>') && html.includes('aria-label="Đóng chi tiết đơn"'));
-assert.ok(html.includes('Nguyễn Văn An') && html.includes('>NV001</div>') && html.includes('>Nghỉ phép năm</span>') && html.includes('>2026-11-03</span>') && html.includes('>2026-11-04</span>') && html.includes('Việc gia đình'));
+assert.ok(html.includes('Nguyễn Văn An') && html.includes('>NV001</div>') && html.includes('>Nghỉ</span>') && html.includes('>2026-11-03</span>') && html.includes('>2026-11-04</span>') && html.includes('Việc gia đình'));
 assert.ok(html.includes('>Duyệt</button>') && html.includes('Từ chối…</button>'), 'nút trong footer drawer cho PENDING');
 html = r(React.createElement(LeaveDetailDrawer, { leave: leaves[2], onClose: noop, busy: false, onApprove: noop, onReject: noop }));
 assert.ok(html.includes('<strong>Từ chối:</strong> Thiếu người') && html.includes('Đơn đã ở trạng thái cuối'));

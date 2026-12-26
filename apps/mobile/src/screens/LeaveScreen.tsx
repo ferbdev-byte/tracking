@@ -31,7 +31,7 @@ const PICK_TYPES: Record<string, string> = UI_GON ? { SICK: LEAVE_TYPES.SICK, OT
 
 export const LEAVE_STATUS: Record<string, { label: string; tone: ChipTone }> = {
   'PENDING': { label: 'Chờ duyệt', tone: 'warn' },
-  'APPROVED': { label: 'Đã duyệt', tone: 'ok' },
+  'APPROVED': { label: 'Đã ghi', tone: 'ok' },
   'REJECTED': { label: 'Từ chối', tone: 'danger' },
   'CANCELLED': { label: 'Đã hủy', tone: 'mute' }
 };

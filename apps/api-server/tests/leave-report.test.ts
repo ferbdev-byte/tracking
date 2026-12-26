@@ -12,7 +12,10 @@ jest.mock('@prisma/client', () => {
     },
     dailyReport: {
       upsert: jest.fn(),
-    }
+    },
+    user: { findMany: jest.fn(), findUnique: jest.fn() },
+    managerAssignment: { findMany: jest.fn() },
+    auditLog: { create: jest.fn() }
   };
   return {
     PrismaClient: jest.fn(() => mPrisma),
@@ -32,6 +35,8 @@ jest.mock('../src/services/AuthorizationService', () => {
     __mockCanAccessResource: mCanAccessResource
   };
 });
+
+jest.mock('../src/services/notification', () => ({ sendPushNotification: jest.fn().mockResolvedValue(undefined) }));
 
 describe('Leave and Report Validation Logic', () => {
   let mockReq: any;
@@ -108,6 +113,53 @@ describe('Leave and Report Validation Logic', () => {
 
       expect(mockRes.status).toHaveBeenCalledWith(201);
       expect(prismaMock.leaveRequest.create).toHaveBeenCalled();
+    });
+
+    it('B247b: an old app still sending ANNUAL is stored as OTHER; the other types are kept', async () => {
+      for (const [sent, stored] of [['ANNUAL', 'OTHER'], ['SICK', 'SICK'], ['UNPAID', 'UNPAID'], ['OTHER', 'OTHER']]) {
+        prismaMock.leaveRequest.create.mockClear();
+        mockReq.body = { type: sent, startDate: '2026-10-15', endDate: '2026-10-16', reason: 'x' };
+        prismaMock.leaveRequest.findFirst.mockResolvedValueOnce(null);
+        prismaMock.leaveRequest.create.mockResolvedValueOnce({ id: 'l', userId: 'user-1', startDate: new Date('2026-10-15'), endDate: new Date('2026-10-16'), reason: 'x' });
+        await createLeave(mockReq, mockRes);
+        expect(prismaMock.leaveRequest.create).toHaveBeenCalledWith({ data: expect.objectContaining({ type: stored }) });
+      }
+    });
+
+    // B247: self-approval and the push to managers
+    it('records a new request as APPROVED and tells the requester and the managers in scope', async () => {
+      const { sendPushNotification } = require('../src/services/notification');
+      mockReq.authUser = { id: 'user-1', organizationId: 'org-1', departmentId: 'dept-1', teamId: null };
+      mockReq.body = { type: 'ANNUAL', startDate: '2026-10-15', endDate: '2026-10-15', reason: 'Việc gia đình' };
+      prismaMock.leaveRequest.findFirst.mockResolvedValueOnce(null);
+      prismaMock.leaveRequest.create.mockImplementationOnce(async ({ data }: any) => ({ id: 'new-leave-id', ...data }));
+      prismaMock.managerAssignment.findMany.mockResolvedValueOnce([{ userId: 'mgr-1' }]);
+      prismaMock.user.findMany.mockResolvedValueOnce([{ id: 'mgr-1' }, { id: 'admin-1' }]);
+      prismaMock.user.findUnique.mockResolvedValueOnce({ fullName: 'Nhân viên A' });
+
+      await createLeave(mockReq, mockRes);
+      await new Promise(r => setImmediate(r));
+
+      expect(prismaMock.leaveRequest.create).toHaveBeenCalledWith({ data: expect.objectContaining({ status: 'APPROVED' }) });
+      expect(mockRes.status).toHaveBeenCalledWith(201);
+      expect(prismaMock.managerAssignment.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { organizationId: 'org-1', OR: [{ departmentId: 'dept-1' }] } }));
+      expect(prismaMock.user.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ organizationId: 'org-1', id: { not: 'user-1' } }) }));
+      expect(sendPushNotification).toHaveBeenCalledWith('user-1', 'Đã ghi nghỉ ngày 15/10', 'Đã báo quản lý', expect.objectContaining({ leaveId: 'new-leave-id' }));
+      for (const id of ['mgr-1', 'admin-1']) {
+        expect(sendPushNotification).toHaveBeenCalledWith(id, 'Có người nghỉ', 'Nhân viên A nghỉ ngày 15/10 (Việc gia đình) - đã tự ghi', expect.objectContaining({ type: 'LEAVE_RECORDED' }));
+      }
+    });
+
+    it('still answers 201 when the manager notice fails', async () => {
+      mockReq.body = { type: 'SICK', startDate: '2026-10-15', endDate: '2026-10-16', reason: 'Ốm' };
+      prismaMock.leaveRequest.findFirst.mockResolvedValueOnce(null);
+      prismaMock.leaveRequest.create.mockResolvedValueOnce({ id: 'x', userId: 'user-1', startDate: new Date('2026-10-15'), endDate: new Date('2026-10-16'), reason: 'Ốm' });
+      prismaMock.user.findMany.mockRejectedValueOnce(new Error('db down'));
+
+      await createLeave(mockReq, mockRes);
+      await new Promise(r => setImmediate(r));
+
+      expect(mockRes.status).toHaveBeenCalledWith(201);
     });
   });
 
@@ -206,6 +258,18 @@ describe('Leave and Report Validation Logic', () => {
 
       expect(mockRes.status).toHaveBeenCalledWith(400);
       expect(mockRes.json).toHaveBeenCalledWith({ error: 'Can only update PENDING requests' });
+    });
+
+    it('B247: a manager may still reject an APPROVED (self-recorded) request, but not approve it again', async () => {
+      mockReq.authUser.id = 'manager-1';
+      mockReq.body = { status: 'REJECTED', rejectReason: 'Thiếu người' };
+      prismaMock.leaveRequest.findUnique.mockResolvedValueOnce({ id: 'leave-1', userId: 'user-1', status: 'APPROVED' });
+      prismaMock.leaveRequest.update.mockResolvedValueOnce({ id: 'leave-1', status: 'REJECTED' });
+
+      await updateLeaveStatus(mockReq, mockRes);
+
+      expect(mockRes.status).not.toHaveBeenCalledWith(400);
+      expect(prismaMock.leaveRequest.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ status: 'REJECTED' }) }));
     });
 
     it('should reject if REJECTED without rejectReason', async () => {

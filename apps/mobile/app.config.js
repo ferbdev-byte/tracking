@@ -27,7 +27,7 @@ module.exports = ({ config }) => ({
     // fails the build, so without it the demo builds with no push (registerPushNotifications catches and returns false)
     googleServicesFile: demo() ? process.env.GOOGLE_SERVICES_JSON_DEMO : (process.env.GOOGLE_SERVICES_JSON ?? "./google-services.json"), // EAS file env (production); repo public nen khong giu tep
     adaptiveIcon: {
-      backgroundColor: "#17140F",
+      backgroundColor: "#F1F4EE",
       foregroundImage: demo() ? "./assets/demo/android-icon-foreground.png" : "./assets/android-icon-foreground.png",
       backgroundImage: "./assets/android-icon-background.png",
       monochromeImage: "./assets/android-icon-monochrome.png"
@@ -53,9 +53,11 @@ module.exports = ({ config }) => ({
   plugins: [
       '@react-native-google-signin/google-signin',
     "./plugins/withGpsPrivacyDeadline",
-    // System splash (next APK): the mark on its ink disc, on the app's paper ground, the same width as the launch
-    // picture that takes over from it (LAUNCH_DISC_SIZE in src/components/brand/LaunchIntro.tsx).
-    ["expo-splash-screen", { backgroundColor: "#F4EFE4", image: "./assets/splash-icon.png", imageWidth: 112 }],
+    // B240e: a 1x1 home-screen widget, icon D with the dragon moving; a tap opens the app (plugins/withBlsHubWidget.js)
+    "./plugins/withBlsHubWidget",
+    // System splash (APK 1.0.8, icon D): the dragon with no disc on kiểu C's mist ground. The image is the first frame
+    // of the launch picture that takes over from it, at the same width (LAUNCH_MARK_SIZE in src/components/brand/LaunchIntro.tsx).
+    ["expo-splash-screen", { backgroundColor: "#F1F4EE", image: "./assets/splash-icon.png", imageWidth: 97 }],
     ["expo-notifications", { icon: "./assets/notification-icon.png", color: "#2337D6", defaultChannel: "default" }],
     [
       "expo-location",
