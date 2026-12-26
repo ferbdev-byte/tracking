@@ -37,6 +37,8 @@ let geofences: any[] = [];
 let alertSetting: { value: unknown } | null = null;
 (prisma.systemSetting as any).findUnique = async ({ where }: any) => (where.organizationId_key.key === 'maps.geofenceAlerts' ? alertSetting : null);
 (prisma.location as any).createMany = async ({ data }: any) => ({ count: data.length });
+// B251 L4: the batch first looks up earlier copies of its points; none are stored in this fake.
+(prisma.location as any).findMany = async () => [];
 
 // Long Xuyên, An Giang. 0.001° latitude ≈ 111 m.
 const CENTER = { lat: 10.3866, lng: 105.4352 };

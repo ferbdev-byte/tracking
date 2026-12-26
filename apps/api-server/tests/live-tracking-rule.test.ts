@@ -41,6 +41,7 @@ beforeEach(() => {
   db.auditLog.findMany.mockResolvedValue([]);
   db.geofence.findMany.mockResolvedValue([]);
   db.location.createMany.mockResolvedValue({ count: 0 });
+  db.location.findMany.mockResolvedValue([]); // B251 L4: no earlier copies of the batch's points
   db.$queryRaw.mockResolvedValue([]);
   db.$transaction.mockImplementation((run: any) => run(db));
 });
