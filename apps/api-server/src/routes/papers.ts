@@ -37,7 +37,8 @@ router.post(
     pages.array("pages", papers.MAX_PAGES)(req, res, (error) => (error ? res.status(400).json({ error: TOO_BIG }) : next()));
   },
   safe(async (req, res) => {
-    const result = await papers.send(prisma, actor(req), req.body?.id, (req.files as Express.Multer.File[] | undefined) ?? [], readPaper);
+    const sent = req.files; // multer's list for "pages"; anything else counts as no page
+    const result = await papers.send(prisma, actor(req), req.body?.id, Array.isArray(sent) ? sent : [], readPaper);
     return res.status(result.already ? 200 : 201).json(result.paper);
   }),
 );

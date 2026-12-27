@@ -36,7 +36,7 @@ const realFetch = globalThis.fetch;
 let reply: Record<string, unknown> = {};
 let reads = 0;
 globalThis.fetch = (async (input: any, init?: any) => {
-  if (!String(input?.url ?? input).includes('generativelanguage.googleapis.com')) return realFetch(input, init);
+  if (new URL(String(input?.url ?? input)).hostname !== 'generativelanguage.googleapis.com') return realFetch(input, init);
   reads++;
   const body = { candidates: [{ content: { role: 'model', parts: [{ text: JSON.stringify(reply) }] }, finishReason: 'STOP' }] };
   return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
@@ -128,6 +128,15 @@ async function main() {
     }
     assert.equal((await call(t.vp, 'GET', '/papers')).status, 403);
     assert.equal((await call(t.vp, 'POST', '/papers/confirm', { ids: [randomUUID()] })).status, 403);
+    assert.equal(reads, 0, 'nothing was read');
+    assert.equal((await papers(orgA)).length, 0);
+  });
+
+  await test('no pages: a form without pages, or JSON with a "pages" text, is refused (400); nothing read or kept', async () => {
+    const empty = await send(t.vp, randomUUID(), []);
+    assert.equal(empty.status, 400, empty.text);
+    const text = await call(t.vp, 'POST', '/papers', { id: randomUUID(), pages: 'trang-gia-lap' });
+    assert.equal(text.status, 400, text.text);
     assert.equal(reads, 0, 'nothing was read');
     assert.equal((await papers(orgA)).length, 0);
   });

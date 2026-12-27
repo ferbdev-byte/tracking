@@ -60,7 +60,7 @@ const { randomUUID, randomBytes } = require('node:crypto');
   let reply = SAMPLES.INVOICE;
   globalThis.fetch = async (input, init) => {
     const u = String(input && input.url ? input.url : input);
-    if (!u.includes('generativelanguage.googleapis.com')) return realFetch(input, init);
+    if (new URL(u).hostname !== 'generativelanguage.googleapis.com') return realFetch(input, init);
     calls.push({ url: u, body: JSON.parse(init.body) });
     if (reply === 'down') return new Response(JSON.stringify({ error: { code: 429, message: 'quota (giả lập)', status: 'RESOURCE_EXHAUSTED' } }), { status: 429, headers: { 'content-type': 'application/json' } });
     const text = typeof reply === 'string' ? reply : JSON.stringify(reply);
