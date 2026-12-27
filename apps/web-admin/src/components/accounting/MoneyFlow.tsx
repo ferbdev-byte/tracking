@@ -9,6 +9,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, RefreshCw } from "@/icons";
 import { authFetch, getToken } from "@/lib/auth";
+import { operationalFetch, peekOperationalCache } from "@/lib/operationalCache";
 import { buttonStyle, inputStyle, money, dateLabel } from "./types";
 import { errorWithFix } from "../guide/errorCatalog";
 import { Chip } from "../calm/Chip";
@@ -29,7 +30,8 @@ async function send(path: string, body: unknown) {
 
 export default function MoneyFlow() {
   const [day, setDay] = useState<string | null>(null); // null = today, as the server counts it
-  const [data, setData] = useState<Flow | null>(null);
+  // B255: today's last answer shows at once when the page opens again; load() below then brings the fresh one
+  const [data, setData] = useState<Flow | null>(() => peekOperationalCache<Flow>(`${API}/api/v1/accounting/flow`) ?? null);
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
   const [loading, setLoading] = useState(false);
@@ -37,12 +39,14 @@ export default function MoneyFlow() {
   const asked = useRef(0);
   const alertsHead = useRef<HTMLHeadingElement>(null);
 
-  const load = useCallback(async (d: string | null) => {
+  // B255: an answer younger than 30 s is used as is (the menu may have read it a moment ago, lib/routeData); any accounting write
+  // marks it old (lib/operationalCache), and `fresh` (Tải lại, after a press here) always asks the server
+  const load = useCallback(async (d: string | null, fresh = false) => {
     const n = ++asked.current;
     setLoading(true);
     try {
       const token = getToken();
-      const res = await authFetch(`${API}/api/v1/accounting/flow${d ? `?day=${d}` : ""}`);
+      const res = await operationalFetch(`${API}/api/v1/accounting/flow${d ? `?day=${d}` : ""}`, undefined, fresh ? 0 : 30_000);
       if (token !== getToken()) throw Error("Phiên hoặc tài khoản đã thay đổi. Mở lại màn hình.");
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw Object.assign(Error(body.error || "Chưa tải được dòng tiền. Tải lại để thử lại."), { code: body.code });
@@ -67,7 +71,7 @@ export default function MoneyFlow() {
     } catch (e: any) {
       setError(errorWithFix(Object.assign(Error(tagErrorText(e?.code, e?.message)), { code: e?.code })));
     } finally {
-      await load(day);
+      await load(day, true);
       setBusy(null);
     }
   }
@@ -80,7 +84,7 @@ export default function MoneyFlow() {
     } catch (e) {
       setError(errorWithFix(e));
     } finally {
-      await load(day);
+      await load(day, true);
       setBusy(null);
       alertsHead.current?.focus(); // the line leaves the list: keep the keyboard in the warnings
     }
@@ -96,7 +100,7 @@ export default function MoneyFlow() {
           <h1 className="acct-title">Dòng tiền</h1>
           <p className="acct-lead">Tiền vào và tiền ra của công ty mỗi ngày, qua tài khoản ngân hàng và tiền mặt.</p>
         </div>
-        <button type="button" className={`${buttonStyle} acct-btn--sm`} onClick={() => void load(day)} aria-label="Tải lại dòng tiền"><RefreshCw size={14} aria-hidden="true" /> Tải lại</button>
+        <button type="button" className={`${buttonStyle} acct-btn--sm`} onClick={() => void load(day, true)} aria-label="Tải lại dòng tiền"><RefreshCw size={14} aria-hidden="true" /> Tải lại</button>
       </header>
       {error && <p role="alert" className="acct-alert">{error}</p>}
       <p role="status" className="acct-notice" hidden={!status}>{status}</p>

@@ -7,6 +7,7 @@ import { LogOut, MoreHorizontal, X } from '@/icons';
 import { useDeveloperAccess } from '@/components/providers/DeveloperAccessProvider';
 import { getUserInfo, removeToken } from '@/lib/auth';
 import { NAV_ITEMS, filterNavItems, isTabItemActive, type NavItemConfig } from '@/config/navItems';
+import { warmRouteData } from '@/lib/routeData';
 import { usePendingLeaveCount } from './usePendingLeaveCount';
 import './calm-tabbar.css';
 
@@ -47,6 +48,7 @@ export function CalmBottomTabBarView({ items, pathname, pendingLeaveCount, isShe
                 role="tab"
                 aria-selected={isActive}
                 className={`calm-tab${isActive ? ' active' : ''}`}
+                onPointerDown={() => warmRouteData(item.href)}
                 onClick={onCloseSheet}
               >
                 <span className="calm-tab-icon">
@@ -103,6 +105,7 @@ export function CalmBottomTabBarView({ items, pathname, pendingLeaveCount, isShe
                     href={item.href}
                     className={`calm-sheet-item${isActive ? ' active' : ''}`}
                     aria-current={isActive ? 'page' : undefined}
+                    onPointerDown={() => warmRouteData(item.href)}
                     onClick={onCloseSheet}
                   >
                     <span className="calm-sheet-item-icon">

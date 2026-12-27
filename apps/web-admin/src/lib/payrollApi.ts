@@ -203,16 +203,21 @@ async function handleResponse<T>(res: Response, defaultErrorMsg: string): Promis
 // CÁC HÀM GỌI API CHO QUẢN TRỊ BẢNG LƯƠNG
 // ==========================================
 
-export async function getPayrollPeriods(filter?: {
-  year?: number;
-  status?: PayrollStatus | 'ALL';
-}): Promise<PayrollPeriodSummary[]> {
+type PeriodFilter = { year?: number; status?: PayrollStatus | 'ALL' };
+
+/** B255: địa chỉ danh sách kỳ lương theo bộ lọc; trang Kỳ lương và lib/routeData (đọc trước khi bấm menu) dùng chung. */
+export function payrollPeriodsUrl(filter?: PeriodFilter): string {
   const params = new URLSearchParams();
   if (filter?.year) params.append('year', String(filter.year));
   if (filter?.status && filter.status !== 'ALL') params.append('status', filter.status);
 
   const query = params.toString() ? `?${params.toString()}` : '';
-  const res = await authFetch(`${API_URL}/api/v1/admin/payroll/periods${query}`);
+  return `${API_URL}/api/v1/admin/payroll/periods${query}`;
+}
+
+/** `read`: cách gọi mạng (mặc định authFetch); trang Kỳ lương truyền bản có giữ 30 s của lib/operationalCache (B255). */
+export async function getPayrollPeriods(filter?: PeriodFilter, read: (url: string) => Promise<Response> = authFetch): Promise<PayrollPeriodSummary[]> {
+  const res = await read(payrollPeriodsUrl(filter));
   return handleResponse<PayrollPeriodSummary[]>(res, 'Không thể tải danh sách kỳ lương');
 }
 

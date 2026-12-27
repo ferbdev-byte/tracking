@@ -7,6 +7,7 @@
  *   tránh các timer lệch nhịp bắn trùng lặp.
  * - peekOperationalCache trả dữ liệu kể cả hết hạn để phục vụ SWR (Stale-While-Revalidate)
  * - Xóa sạch cache khi nhận window event 'leaves-updated', 'auth-logout', 'auth-account-changed'
+ * - Sau một lệnh ghi (event 'api-written' từ authFetch): đánh dấu cũ các bản đọc cùng khu API (markWrittenArea)
  * - Không lưu localStorage (100% in-memory)
  * - Lỗi không được cache
  */
@@ -20,6 +21,8 @@ interface CachedEntry {
   headers: [string, string][];
   cachedAt: number;
   expiresAt: number;
+  /** có lệnh ghi sau lượt đọc này (markWrittenArea): phải đọc lại trước khi dùng */
+  stale?: boolean;
 }
 
 const memoryCache = new Map<string, CachedEntry>();
@@ -44,6 +47,11 @@ export function registerOperationalCacheWindowListeners(): void {
 
   window.addEventListener('auth-login', () => {
     clearOperationalCache();
+  });
+
+  // B255: authFetch báo khi một lệnh ghi đã được máy chủ nhận (lib/auth.ts)
+  window.addEventListener('api-written', (event) => {
+    markWrittenArea(String((event as CustomEvent).detail ?? ''));
   });
 }
 
@@ -74,6 +82,23 @@ export function invalidateOperationalCache(urlPattern?: string): void {
     if (key.includes(urlPattern)) {
       inFlightPromises.delete(key);
     }
+  }
+}
+
+/**
+ * B255: sau một lệnh ghi tới `url`, các bản đọc đang giữ của cùng khu API (`/api/v1/<khu>`) thành bản cũ: operationalFetch đọc
+ * lại, còn peekOperationalCache vẫn trả bản cũ để trang hiện số liệu trước đó cho tới khi có số mới.
+ * Lượt đọc đang bay có thể đã đi trước lệnh ghi, nên kết quả của nó không được giữ.
+ */
+export function markWrittenArea(url: string): void {
+  const area = /\/api\/v1\/[^/?#]+/.exec(url)?.[0];
+  if (!area) return;
+  currentGeneration++;
+  for (const [key, entry] of memoryCache) {
+    if (key.includes(area)) entry.stale = true;
+  }
+  for (const key of inFlightPromises.keys()) {
+    if (key.includes(area)) inFlightPromises.delete(key);
   }
 }
 
@@ -124,7 +149,7 @@ export async function operationalFetch(
 
   // 1. Kiểm tra cache còn hạn
   const cached = memoryCache.get(cacheKey);
-  if (cached) {
+  if (cached && !cached.stale) {
     const age = now - cached.cachedAt;
     const allowedAge = maxAgeMs !== undefined ? maxAgeMs : DEFAULT_TTL_MS;
     if (age <= allowedAge) {

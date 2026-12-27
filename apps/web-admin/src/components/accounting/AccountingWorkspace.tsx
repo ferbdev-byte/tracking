@@ -24,6 +24,8 @@ import GuidePanel from "../guide/GuidePanel";
 import { errorWithFix } from "../guide/errorCatalog";
 import { nextStep, prefilledHint } from "./nextStep";
 import { authFetch, getToken, getUserInfo } from "@/lib/auth";
+import { operationalFetch, peekOperationalCache } from "@/lib/operationalCache";
+import { warmRouteData } from "@/lib/routeData";
 import { Drawer } from "../calm/Drawer";
 import { StateBlock } from "../calm/StateBlock";
 import { Chip } from "../calm/Chip";
@@ -164,13 +166,12 @@ export default function AccountingWorkspace() {
   void formStep;
   const worklistCount = useWorklistCount(allowed === true);
   const request = useCallback(
-    async (path: string, options: RequestInit = {}) => {
+    // B255: a read given keptMs shares the answer other parts of the page read at that address (lib/operationalCache)
+    async (path: string, options: RequestInit = {}, keptMs?: number) => {
       const token = getToken(),
         generation = authGeneration.current;
-      const res = await authFetch(`${API}/api/v1/accounting${path}`, {
-        ...options,
-        signal: options.signal || AbortSignal.timeout(20000),
-      });
+      const init = { ...options, signal: options.signal || AbortSignal.timeout(20000) };
+      const res = keptMs === undefined ? await authFetch(`${API}/api/v1/accounting${path}`, init) : await operationalFetch(`${API}/api/v1/accounting${path}`, init, keptMs);
       if (token !== getToken() || generation !== authGeneration.current)
         throw Error("Phiên hoặc tài khoản đã thay đổi.");
       if (!res.ok) {
@@ -202,8 +203,12 @@ export default function AccountingWorkspace() {
     setRole(user?.role ?? null);
     if (!user || !["ACCOUNTANT", "SUPER_ADMIN"].includes(user.role))
       setAllowed(false);
-    else
-      void request("/context")
+    else {
+      // B255: when this address will open Dòng tiền (below), its reads start now, alongside /context, not after it; /context
+      // itself is the one useScrap reads, so the page asks for it once
+      const known = peekOperationalCache<{ scrap?: boolean }>(`${API}/api/v1/accounting/context`);
+      if (known?.scrap !== true && !hasRequestedEntry() && !new URLSearchParams(window.location.search).has("muc")) warmRouteData("/accounting/dong-tien");
+      void request("/context", {}, 60_000)
         .then((r) => r.json())
         .then((data) => {
           if (active) {
@@ -224,6 +229,7 @@ export default function AccountingWorkspace() {
             setError(errorText(e));
           }
         });
+    }
     window.addEventListener("auth-logout", reset);
     window.addEventListener("auth-account-changed", reset);
     return () => {
