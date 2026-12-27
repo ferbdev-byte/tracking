@@ -84,6 +84,8 @@ export function CalmRailView({ items, pathname, isWide, pendingLeaveCount, user,
                 <Link
                   key={item.href}
                   href={item.href}
+                  onMouseEnter={() => warmRouteData(item.href)}
+                  onFocus={() => warmRouteData(item.href)}
                   onPointerDown={() => warmRouteData(item.href)}
                   onClick={() => warmRouteData(item.href)}
                   className={`calm-rail-item${isActive ? ' active' : ''}`}

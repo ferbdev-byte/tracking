@@ -17,6 +17,18 @@ export interface LeaveRequest {
   };
 }
 
+/** B255: quyết định hiện ngay trên bảng trước khi máy chủ trả lời (trạng thái, kèm lý do khi từ chối). */
+export function decideLeaves(leaves: LeaveRequest[], ids: Iterable<string>, status: string, reason?: string): LeaveRequest[] {
+  const chosen = new Set(ids);
+  return leaves.map((l) => (chosen.has(l.id) ? { ...l, status, rejectReason: status === 'REJECTED' ? reason || undefined : undefined } : l));
+}
+
+/** B255: máy chủ không nhận: đơn nào còn hiện quyết định `status` thì trở lại như trong `before`; đơn đã có số mới thì giữ. */
+export function undoDecision(leaves: LeaveRequest[], before: LeaveRequest[], status: string): LeaveRequest[] {
+  const old = new Map(before.map((l) => [l.id, l]));
+  return leaves.map((l) => (old.has(l.id) && l.status === status ? old.get(l.id)! : l));
+}
+
 /** LR-031: map nhãn loại nghỉ (mã lạ → in thô). */
 export const LEAVE_TYPES: Record<string, string> = {
   SICK: 'Nghỉ ốm',

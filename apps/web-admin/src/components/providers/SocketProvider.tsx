@@ -3,6 +3,10 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { io, Socket } from 'socket.io-client';
 import { getToken } from '@/lib/auth';
+import { refreshKept } from '@/lib/operationalCache';
+
+// kept reads that follow attendance and check-ins (dashboard, its staff list, daily and weekly reports)
+const KEPT_OPERATIONS = ['/api/v1/admin/dashboard', '/api/v1/admin/employees', '/api/v1/reports', '/api/v1/admin/reports/summary'];
 
 interface SocketContextType {
   socket: Socket | null;
@@ -44,6 +48,13 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
       setIsConnected(false);
       console.log('[SocketProvider] Socket disconnected');
     });
+
+    // B255: the server says figures changed, so the reads kept for the sections are read again in the background and the next
+    // visit shows current figures at once (lib/operationalCache refreshKept, one pass a few seconds after the first message)
+    socketInstance.on('accounting_activity', () => refreshKept('/api/v1/accounting/'));
+    const operationsChanged = () => KEPT_OPERATIONS.forEach((pattern) => refreshKept(pattern, 15_000));
+    socketInstance.on('new_activity', operationsChanged);
+    socketInstance.on('new_checkin', operationsChanged);
 
     // Listen to auth events to connect/disconnect socket dynamically
     const handleAuthChange = () => {

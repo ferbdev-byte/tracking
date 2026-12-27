@@ -49,8 +49,9 @@ const periods = `${API}/api/v1/admin/payroll/periods?year=${getTodayDateStringGM
       assert.deepEqual([routeReads('/accounting', role), routeReads('/accounting/dong-tien', role), routeReads('/timesheets', role)], [[], [], []], String(role));
     }
     assert.deepEqual(routeReads('/accounting?muc=thu-chi', 'ACCOUNTANT'), [], 'an address naming a screen reads other things');
-    assert.deepEqual(routeReads('/', 'SUPER_ADMIN'), []);
-    assert.deepEqual(routeReads('/leaves', 'SUPER_ADMIN'), []);
+    // Bảng điều khiển, Đơn nghỉ phép, Báo cáo, Tài khoản: tests/b255-tuc-thi.test.ts; a page with no early reads sends none
+    assert.deepEqual(routeReads('/website', 'SUPER_ADMIN'), []);
+    assert.deepEqual(routeReads('/audit-log', 'IT'), []);
   });
 
   await test('the pages read the same addresses with the same keep times (else the early read would be a second request)', () => {
