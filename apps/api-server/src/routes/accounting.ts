@@ -134,7 +134,7 @@ router.use("/bank", (req, res, next) => {
     .then((rows) => (rows.length ? next() : requireAccountingOwner(req as AuthorizedRequest, res, next)), next);
 });
 router.use("/cashbook", requireAccountingOwner);
-const safe =
+export const safe =
   (fn: (req: AuthorizedRequest, res: Response) => Promise<unknown>) =>
   (req: AuthorizedRequest, res: Response) => {
     void fn(req, res).catch((error: any) => {

@@ -119,3 +119,28 @@ export function uploadSummary(results: { name: string; ok: boolean; already?: bo
   const parts = [saved ? `Đã nhận và lưu ${saved} tệp` : "", again ? `${again} tệp đã có sẵn (không lưu lần hai)` : "", failed.length ? `${failed.length} tệp chưa lưu được` : ""].filter(Boolean);
   return { text: parts.join(" · ") || "Chưa chọn tệp nào.", failed };
 }
+
+/* ───── B252b: papers the machine read (Chụp giấy tờ on the phone, GET /api/v1/papers), waiting for kế toán's look ───── */
+
+export type PaperKind = "INVOICE" | "RECEIPT" | "PAYMENT" | "BANK_SLIP" | "CONTRACT" | "MINUTES" | "OTHER";
+export type PaperField = "date" | "number" | "party" | "amount" | "content";
+/** The server's seven kinds (receiptScan.ts PAPER_KINDS), with the phone's words. */
+export const PAPER_KINDS: { id: PaperKind; label: string }[] = [
+  { id: "INVOICE", label: "Hóa đơn" }, { id: "RECEIPT", label: "Phiếu thu" }, { id: "PAYMENT", label: "Phiếu chi" },
+  { id: "BANK_SLIP", label: "Ủy nhiệm chi / Giấy nộp tiền" }, { id: "CONTRACT", label: "Hợp đồng" }, { id: "MINUTES", label: "Biên bản" }, { id: "OTHER", label: "Giấy khác" },
+];
+export const PAPER_FIELDS: { id: PaperField; label: string }[] = [
+  { id: "date", label: "Ngày" }, { id: "number", label: "Số giấy" }, { id: "party", label: "Bên bán / mua" }, { id: "amount", label: "Số tiền" }, { id: "content", label: "Nội dung" },
+];
+/** One paper as the server shows it: fields as words (dd/mm/yyyy, "1.250.000 đ"), the ones the machine is unsure of, the ACB line. */
+export type ReadPaper = {
+  id: string; status: "READ" | "SAVED"; kind: PaperKind; pages: string[]; fields: Partial<Record<PaperField, string>>;
+  unsure: PaperField[]; match: { lineId: string; text: string } | null; sentBy: string | null;
+};
+/** "Đúng hết" takes only the papers read with no doubt; a yellow field always gets a look first (the server checks again). */
+export const surePapers = (list: ReadPaper[]) => list.filter((p) => p.unsure.length === 0);
+/** The line after "Đúng, lưu": where the paper went and, when the server paired it, the ACB line. */
+export function paperSavedText(p: ReadPaper) {
+  const where = `Đã lưu hồ sơ · Đã xếp vào: ${PAPER_KINDS.find((k) => k.id === p.kind)?.label ?? "Giấy khác"}`;
+  return p.match ? `${where} · Đã ghép với dòng ACB ${p.match.text}` : where;
+}

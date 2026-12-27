@@ -12,10 +12,12 @@ const store = {};
 let online = false;
 let gonOn = false;
 const sent = [];
+const disk = [];
 Module._load = function (id, parent, main) {
   if (id === 'axios') return { __esModule: true, default: { post: async (url, body) => { if (!online) throw new Error('Network Error'); sent.push(body.get ? body.get('id') : url); return { data: {} }; } } };
   if (id === '@react-native-async-storage/async-storage') return { __esModule: true, default: { getItem: async (k) => store[k] ?? null, setItem: async (k, v) => { store[k] = v; } } };
   if (id === '../services/TokenStorage') return { getAuthToken: async () => 'token' };
+  if (id === 'expo-file-system/legacy') return { documentDirectory: 'file:///docs/', makeDirectoryAsync: async () => {}, copyAsync: async ({ from, to }) => { disk.push(['copy', from, to]); }, deleteAsync: async (uri) => { disk.push(['delete', uri]); } };
   if (id === '../navigation/uiGon' && gonOn) return { UI_GON: true, gonOn: () => true, setGonRole: () => {} };
   return original.call(this, id, parent, main);
 };
@@ -51,11 +53,13 @@ assert.deepEqual(flow.filterFlow(L, 'untagged').map((l) => l.id), ['2'], 'only m
 assert.equal(flow.filterFlow(L, 'all').length, 4);
 assert.deepEqual(flow.FLOW_TAGS.map((x) => x.tag), ['SALARY', 'OPERATIONS', 'PAYMENT', 'OTHER'], 'the four B242 tags');
 
-const p = { id: 'p1', status: 'READ', kind: 'INVOICE', pages: ['x'], fields: { amount: '1.250.000 đ' }, unsure: [], match: { lineId: 'l', text: '09:12 · 1.250.000 đ' } };
+const p = { id: 'p1', status: 'SAVED', kind: 'INVOICE', pages: ['x'], fields: { amount: '1.250.000 đ' }, unsure: [], match: { lineId: 'l', text: '09:12 · 1.250.000 đ' } };
 assert.ok(papers.sure(p));
 assert.ok(!papers.sure({ ...p, unsure: ['amount'] }), 'a yellow field never goes in a batch');
 assert.equal(papers.savedText(p, false), 'Đã lưu hồ sơ · Đã xếp vào: Hóa đơn', 'văn phòng never sees the bank line');
 assert.equal(papers.savedText(p, true), 'Đã lưu hồ sơ · Đã xếp vào: Hóa đơn · Đã ghép với dòng ACB 09:12 · 1.250.000 đ');
+// B252b: văn phòng's "Đúng, lưu" on a paper with money leaves it waiting for kế toán (the server answers READ): said so, no bank line
+assert.equal(papers.savedText({ ...p, status: 'READ' }, false), 'Đã lưu hồ sơ · Chờ kế toán xác nhận: Hóa đơn');
 assert.equal(Object.keys(papers.KIND_LABEL).length, 7, 'hóa đơn, phiếu thu, phiếu chi, ủy nhiệm chi, hợp đồng, biên bản, khác');
 
 // with the slimmed UI on, the one-minute tour is the only help left: it names the new tabs and real buttons only
@@ -143,11 +147,15 @@ assert.ok(!/ANNUAL/.test(qls), 'the company has no annual leave');
   await papers.keepPaper({ id: 'k1', pages: ['file://a.jpg'] });
   await papers.keepPaper({ id: 'k2', pages: ['file://b.jpg'] });
   assert.equal(await papers.keptCount(), 2, 'the same paper kept twice is kept once');
+  // B252b: the pages are copied out of the camera's cache (Android may clear it) into the app's own folder
+  assert.deepEqual(JSON.parse(store.papers_kept_v1).map((k) => k.pages), [['file:///docs/giay-to-cho-gui/k1-1.jpg'], ['file:///docs/giay-to-cho-gui/k2-1.jpg']]);
+  assert.ok(disk.some(([op, from, to]) => op === 'copy' && from === 'file://a.jpg' && to === 'file:///docs/giay-to-cho-gui/k1-1.jpg'));
   assert.equal(await papers.sendKeptPapers(), 0, 'still no network: nothing sent');
   assert.equal(await papers.keptCount(), 2, 'and nothing lost');
   online = true;
   assert.equal(await papers.sendKeptPapers(), 2);
   assert.deepEqual(sent, ['k1', 'k2'], 'each kept paper goes out once, with the id made when it was scanned');
   assert.equal(await papers.keptCount(), 0);
+  assert.ok(disk.some(([op, uri]) => op === 'delete' && uri === 'file:///docs/giay-to-cho-gui/k2-1.jpg'), 'the kept copy is deleted once the server has the paper');
   console.log('ui-gon: ok');
 })().catch((e) => { console.error(e); process.exit(1); });

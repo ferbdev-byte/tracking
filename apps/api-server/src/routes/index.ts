@@ -1,5 +1,6 @@
 import { getTwoFactor, setupTwoFactor, enableTwoFactor, disableTwoFactor, renewRecoveryCodes, resetTwoFactor } from '../controllers/twoFactor';
 import accountingRouter from './accounting';
+import papersRouter from './papers';
 import bankIntegrationRouter from './bankIntegration';
 import websiteRouter from './website';
 import { requireAuthSession } from '../middleware/authSession';
@@ -87,6 +88,7 @@ router.use(authenticate);
 router.use(loadAuthContext);
 router.use(requireAuthSession);
 router.use('/accounting', accountingRouter);
+router.use('/papers', papersRouter);
 router.use('/bank-integration', bankIntegrationRouter);
 router.use('/website', websiteRouter);
 router.get('/auth/me/sessions', getMySessions);

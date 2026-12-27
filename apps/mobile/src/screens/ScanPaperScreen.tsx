@@ -11,7 +11,7 @@ import { theme } from '../theme';
 import { hapticFeedback } from '../utils/haptics';
 import { sendError } from '../utils/receiptPhoto';
 import { scanPaper } from '../services/paperScanner';
-import { confirmPaper, keepPaper, Paper, savedText, sendPaper } from '../api/papers';
+import { confirmPaper, deliverPaper, keepPaper, notRead, Paper, savedText } from '../api/papers';
 import { roleGroups } from '../navigation/roleGroups';
 
 const c = theme.colors, t = theme.typography, sp = theme.spacing;
@@ -34,10 +34,14 @@ export default function ScanPaperScreen({ navigation }: any) {
     if ('error' in r) { setStep({ at: 'idle', error: r.error }); return; }
     idRef.current = String(uuid.v4());
     setStep({ at: 'read' });
-    try { setStep({ at: 'check', paper: await sendPaper(idRef.current, r.pages) }); }
-    catch (e: any) {
-      // a 404: this server has no /papers yet (the server part comes after the app), not a paper the machine cannot read
-      if (e?.response) { setStep({ at: 'idle', error: e.response.status === 404 ? 'Chưa lưu giấy tờ trên app được. Tạm thời làm như cũ.' : sendError(e, 'Máy chưa đọc được giấy này') }); return; }
+    try {
+      const paper = await deliverPaper(idRef.current, r.pages);
+      // null: a server without /papers took the pages into the old paper inbox
+      setStep(paper ? { at: 'check', paper } : { at: 'saved', text: 'Đã gửi cho kế toán.' });
+    } catch (e: any) {
+      // the machine could not read it, but the pages are with kế toán already: the server's own words, nothing to do again
+      if (notRead(e)) { setStep({ at: 'saved', text: e.response.data.error }); return; }
+      if (e?.response) { setStep({ at: 'idle', error: sendError(e, 'Máy chưa đọc được giấy này') }); return; }
       await keepPaper({ id: idRef.current, pages: r.pages }).catch(() => {});
       setStep({ at: 'kept' });
     }
