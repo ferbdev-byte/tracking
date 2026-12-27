@@ -129,11 +129,19 @@ async function bankBalances(db: DB, org: string, accounts: any[]) {
 // a name that already carries the last four digits (e.g. "TK công ty ...1234") keeps them once
 const label = (a: { name: string; accountLast4?: string | null }) => (a.accountLast4 && !a.name.includes(a.accountLast4) ? `${a.name} …${a.accountLast4}` : a.name);
 
-export async function flow(db: DB, actor: Actor, opts: { day?: unknown; today?: string } = {}) {
+/** B257: "week" or "month" lists every line of this week (from Monday) or of this month at once; nothing = the lines of one day. */
+function rangeOf(v: unknown): "week" | "month" | null {
+  if (v === undefined || v === "") return null;
+  if (v === "week" || v === "month") return v;
+  throw new AccountingError("Chọn tuần này hoặc tháng này.", 400, { code: "FLOW_RANGE" });
+}
+
+export async function flow(db: DB, actor: Actor, opts: { day?: unknown; range?: unknown; today?: string } = {}) {
   const org = actor.organizationId;
   const owner = isAccountingOwner(actor.role);
   const today = opts.today ?? vnToday();
-  const asked = opts.day === undefined || opts.day === "" ? today : date(opts.day);
+  const range = rangeOf(opts.range);
+  const asked = range || opts.day === undefined || opts.day === "" ? today : date(opts.day);
   if (asked > today) throw new AccountingError("Chọn một ngày từ hôm nay trở về trước.", 400, { code: "FLOW_DAY_FUTURE" });
   const first = addDays(today, 1 - DAYS);
   const monthFrom = `${today.slice(0, 8)}01`;
@@ -163,7 +171,9 @@ export async function flow(db: DB, actor: Actor, opts: { day?: unknown; today?: 
   ]);
   const ids = accounts.map((a) => a.id);
   const byId = new Map(accounts.map((a) => [a.id, a]));
-  const dayRows = asked >= from ? windowRows.filter((l) => l.date === asked) : await read(ids, asked, asked);
+  const rangeFrom = range === "week" ? weekOf(today).from : monthFrom;
+  const dayRows = range ? windowRows.filter((l) => l.date >= rangeFrom)
+    : asked >= from ? windowRows.filter((l) => l.date === asked) : await read(ids, asked, asked);
 
   const shape = (l: any) => {
     const internal = l.source === "BANK" ? l.classification === "INTERNAL_TRANSFER" : TRANSFER_KINDS.includes(l.kind);
@@ -212,8 +222,9 @@ export async function flow(db: DB, actor: Actor, opts: { day?: unknown; today?: 
     };
   }
 
-  lines.sort((a, b) => (a.time === b.time ? 0 : a.time === null ? 1 : b.time === null ? -1 : a.time < b.time ? 1 : -1) || a.source.localeCompare(b.source) || a.id.localeCompare(b.id));
-  return { generatedAt: new Date().toISOString(), today, day: asked, accounts: accounts.length, ...sum, lines, balance, alerts };
+  lines.sort((a, b) => (a.date === b.date ? 0 : a.date < b.date ? 1 : -1)
+    || (a.time === b.time ? 0 : a.time === null ? 1 : b.time === null ? -1 : a.time < b.time ? 1 : -1) || a.source.localeCompare(b.source) || a.id.localeCompare(b.id));
+  return { generatedAt: new Date().toISOString(), today, day: asked, range, accounts: accounts.length, ...sum, lines, balance, alerts };
 }
 
 const notFound = () => new AccountingError("Không tìm thấy khoản này trong dòng tiền.", 404);
