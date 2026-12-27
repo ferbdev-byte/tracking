@@ -9,6 +9,7 @@ import { TERMS_VERSION } from '../src/controllers/terms';
 
 jest.mock('../src/db', () => ({ prisma: {
   user: { findUnique: jest.fn(), findMany: jest.fn() },
+  role: { findFirst: jest.fn() },
   auditLog: { findFirst: jest.fn(), create: jest.fn() },
   notification: { createMany: jest.fn() },
   $transaction: jest.fn(),
@@ -40,6 +41,7 @@ afterAll(async () => { await new Promise<void>(resolve => server.close(() => res
 beforeEach(() => {
   jest.clearAllMocks();
   db.user.findUnique.mockImplementation(async ({ where }: any) => account(where.id));
+  db.role.findFirst.mockResolvedValue({ name: 'EMPLOYEE' }); // B255: loadAuthContext reads the RBAC role beside the account (the account's rbacRole)
   db.user.findMany.mockResolvedValue([{ id: 'super' }, { id: 'it' }]);
   db.auditLog.findFirst.mockResolvedValue(null);
   db.auditLog.create.mockResolvedValue({});

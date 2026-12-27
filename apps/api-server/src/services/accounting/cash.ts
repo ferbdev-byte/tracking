@@ -64,18 +64,28 @@ async function cashOpening(db: DB, org: string) {
 
 export async function cashOnHand(db: DB, org: string) {
   const today = vnToday();
-  const { opening, problem } = await cashOpening(db, org);
+  // B255: the day's totals and the last deposit do not depend on the opening, so they are read alongside it (one round trip to
+  // the database instead of three; inside a transaction Prisma still runs them one after another on its connection).
+  const [{ opening, problem }, rows, last] = await Promise.all([
+    cashOpening(db, org),
+    db.$queryRaw<any[]>`
+    SELECT COALESCE(SUM(m."amount") FILTER (WHERE m."direction"='IN' AND m."date"=${today}::date),0)::text AS "inToday",
+      COALESCE(SUM(m."amount") FILTER (WHERE m."direction"='OUT' AND m."date"=${today}::date),0)::text AS "outToday",
+      COUNT(*)::int AS movements
+    FROM "AccountingMovement" m WHERE m."organizationId"=${org} AND m."method"='CASH'`,
+    db.$queryRaw<any[]>`
+    SELECT e."date"::text AS date, e."amount"::text AS amount, e."transferGroupId" AS id
+    FROM "AccountingEntry" e
+    WHERE e."organizationId"=${org} AND e."kind"='TRANSFER_IN' AND e."transferGroupId" IS NOT NULL AND ${CASH_HALF}
+      AND EXISTS (SELECT 1 FROM "AccountingMovement" m WHERE m."entryId"=e."id" AND m."organizationId"=e."organizationId" AND m."method"='BANK')
+    ORDER BY e."date" DESC, e."createdAt" DESC LIMIT 1`,
+  ]);
   // From D on only: what was paid or received before D is already in the counted amount.
   const from = opening?.date ?? null;
   const counted = await db.$queryRaw<any[]>`
     SELECT COALESCE(SUM(CASE WHEN m."direction"='IN' THEN m."amount" ELSE -m."amount" END),0)::text AS moved,
       MIN(m."date")::text AS "firstMove", COUNT(*)::int AS n
     FROM "AccountingMovement" m WHERE m."organizationId"=${org} AND m."method"='CASH' AND (${from}::date IS NULL OR m."date">=${from}::date)`;
-  const rows = await db.$queryRaw<any[]>`
-    SELECT COALESCE(SUM(m."amount") FILTER (WHERE m."direction"='IN' AND m."date"=${today}::date),0)::text AS "inToday",
-      COALESCE(SUM(m."amount") FILTER (WHERE m."direction"='OUT' AND m."date"=${today}::date),0)::text AS "outToday",
-      COUNT(*)::int AS movements
-    FROM "AccountingMovement" m WHERE m."organizationId"=${org} AND m."method"='CASH'`;
   const balance = (BigInt(opening?.amount ?? "0") + BigInt(counted[0].moved)).toString();
   const base = {
     balance, inToday: rows[0].inToday, outToday: rows[0].outToday, movements: rows[0].movements,
@@ -84,12 +94,6 @@ export async function cashOnHand(db: DB, org: string) {
     // cash movements dated before D: left out of the figure (the count at D already holds them)
     beforeOpening: rows[0].movements - counted[0].n,
   };
-  const last = await db.$queryRaw<any[]>`
-    SELECT e."date"::text AS date, e."amount"::text AS amount, e."transferGroupId" AS id
-    FROM "AccountingEntry" e
-    WHERE e."organizationId"=${org} AND e."kind"='TRANSFER_IN' AND e."transferGroupId" IS NOT NULL AND ${CASH_HALF}
-      AND EXISTS (SELECT 1 FROM "AccountingMovement" m WHERE m."entryId"=e."id" AND m."organizationId"=e."organizationId" AND m."method"='BANK')
-    ORDER BY e."date" DESC, e."createdAt" DESC LIMIT 1`;
   return { ...base, lastDeposit: last[0] ?? null };
 }
 

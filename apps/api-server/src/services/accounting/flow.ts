@@ -139,14 +139,31 @@ export async function flow(db: DB, actor: Actor, opts: { day?: unknown; today?: 
   const monthFrom = `${today.slice(0, 8)}01`;
   const from = monthFrom < first ? monthFrom : first;
 
-  const accounts = await db.$queryRaw<any[]>`SELECT a."id",a."name",a."bankName",a."accountLast4",a."statementKey",a."holderNote",a."holderType",a."keeperUserId",a."type",a."bookTreatment",a."isActive"
+  // B255: every read is started at once (those needing the accounts or the limit right after them), so the page waits for the
+  // longest chain of round trips to the database, not for the twelve reads one after another. Same reads, same results.
+  const accountsRead = db.$queryRaw<any[]>`SELECT a."id",a."name",a."bankName",a."accountLast4",a."statementKey",a."holderNote",a."holderType",a."keeperUserId",a."type",a."bookTreatment",a."isActive"
     FROM "AccountingAccount" a WHERE a."organizationId"=${org} AND a."type"='BANK' AND a."bookTreatment"='COMPANY' AND a."isActive"=TRUE
       AND (${owner} OR a."keeperUserId"=${actor.id}) ORDER BY a."name"`;
+  const read = async (ids: string[], a: string, b: string) => {
+    const [bank, cash] = await Promise.all([ids.length ? bankLines(db, org, ids, a, b) : [], cashLines(db, org, a, b)]);
+    return [...bank.map((l) => ({ ...l, source: "BANK" as const })), ...cash.map((l) => ({ ...l, source: "CASH" as const }))];
+  };
+  const limitRead = owner ? spendLimit(db, org) : null;
+  const [accounts, windowRows, cash, bankBalance, limit, big, history] = await Promise.all([
+    accountsRead,
+    accountsRead.then((a) => read(a.map((x) => x.id), from, today)),
+    cashOnHand(db, org),
+    accountsRead.then((a) => (owner && a.length ? bankBalances(db, org, a) : [])),
+    limitRead,
+    limitRead && limitRead.then((l) => bigSpends(db, org, l, 50)),
+    owner ? accountsRead.then((a) => (a.length ? db.$queryRaw<any[]>`SELECT b."id",b."accountId",b."description" FROM "AccountingBankTransaction" b
+      WHERE b."organizationId"=${org} AND b."accountId"=ANY(${a.map((x) => x.id)}::text[]) AND ${REAL_LINE} AND b."direction"='OUT'
+        AND b."classification" NOT IN ('PERSONAL','INTERNAL_TRANSFER') AND b."date"<=${today}::date
+      ORDER BY b."date",b."occurredAt" NULLS FIRST,b."createdAt",b."id"` : [])) : [],
+  ]);
   const ids = accounts.map((a) => a.id);
   const byId = new Map(accounts.map((a) => [a.id, a]));
-  const read = async (a: string, b: string) => [...(ids.length ? await bankLines(db, org, ids, a, b) : []).map((l) => ({ ...l, source: "BANK" as const })), ...(await cashLines(db, org, a, b)).map((l) => ({ ...l, source: "CASH" as const }))];
-  const windowRows = await read(from, today);
-  const dayRows = asked >= from ? windowRows.filter((l) => l.date === asked) : await read(asked, asked);
+  const dayRows = asked >= from ? windowRows.filter((l) => l.date === asked) : await read(ids, asked, asked);
 
   const shape = (l: any) => {
     const internal = l.source === "BANK" ? l.classification === "INTERNAL_TRANSFER" : TRANSFER_KINDS.includes(l.kind);
@@ -169,21 +186,14 @@ export async function flow(db: DB, actor: Actor, opts: { day?: unknown; today?: 
   const sum = summarize(all, today);
   const lines = dayRows.map(shape);
 
-  const cash = await cashOnHand(db, org);
   const balance = {
     bankVisible: owner,
-    bank: owner && accounts.length ? await bankBalances(db, org, accounts) : [],
+    bank: bankBalance,
     cash: cash.movements > 0 || cash.opening ? { amount: cash.balance as string, since: (cash.since as string | null) ?? null, problem: cash.openingProblem } : null,
   };
 
   let alerts: null | { limit: string; big: { total: number; items: any[] }; fresh: { total: number; items: any[] } } = null;
-  if (owner) {
-    const limit = await spendLimit(db, org);
-    const big = await bigSpends(db, org, limit, 50);
-    const history = ids.length ? await db.$queryRaw<any[]>`SELECT b."id",b."accountId",b."description" FROM "AccountingBankTransaction" b
-      WHERE b."organizationId"=${org} AND b."accountId"=ANY(${ids}::text[]) AND ${REAL_LINE} AND b."direction"='OUT'
-        AND b."classification" NOT IN ('PERSONAL','INTERNAL_TRANSFER') AND b."date"<=${today}::date
-      ORDER BY b."date",b."occurredAt" NULLS FIRST,b."createdAt",b."id"` : [];
+  if (owner && limit !== null && big) {
     const recent = all.filter((l) => l.source === "BANK" && l.counted && l.direction === "OUT" && l.date >= first);
     const freshIds = new Set(firstTimeOut(history.map((h) => {
       const a = byId.get(h.accountId);

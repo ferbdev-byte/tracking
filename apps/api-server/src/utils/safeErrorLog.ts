@@ -18,10 +18,11 @@ export function dbObjects(message: unknown): string[] {
   return [...found].slice(0, 4);
 }
 
-/** First frame in our own code (src/ or dist/), as a relative file:line. */
+/** First frame in our own code (src/ or dist/), as a relative file:line. The Prisma middleware in db.ts is passed over like
+ * node_modules: it sits in every query's stack, and the line wanted is the code that sent the query. */
 export function codeLocation(stack: unknown): string | null {
   for (const line of String(stack ?? "").split("\n").slice(1)) {
-    if (/node_modules/.test(line)) continue;
+    if (/node_modules|[\\/](?:src|dist)[\\/]db\.[jt]s:/.test(line)) continue;
     const m = line.match(/[\\/](?:src|dist)[\\/]([A-Za-z0-9_./\\-]{1,160}\.[jt]s):(\d{1,6}):\d{1,6}/);
     if (m) return `${m[1].replace(/\\/g, "/")}:${m[2]}`;
   }

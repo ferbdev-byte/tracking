@@ -73,6 +73,8 @@ async function main() {
       ['relation:AccountingBankTransaction', 'constraint:AccountingBankTransaction_class_chk']);
     assert.deepEqual(dbObjects('Key (email)=(a@b.vn) already exists. Failing row contains (NGUYỄN VĂN A, 0912345678).'), [], 'row values are never picked up');
     assert.equal(codeLocation('Error: x\n    at f (C:\\app\\node_modules\\x\\y.js:1:1)\n    at g (C:\\app\\apps\\api-server\\src\\services\\accounting\\workflow.ts:380:12)'), 'services/accounting/workflow.ts:380');
+    // B255: the Prisma middleware of db.ts (Server-Timing) is in every query's stack; the line is still the code that sent the query
+    assert.equal(codeLocation('Error: x\n    at async C:\\app\\apps\\api-server\\src\\db.ts:25:31\n    at async h (/app/apps/api-server/dist/services/accounting/parties.js:44:5)'), 'services/accounting/parties.js:44');
     const secrets = ['eyJhbGciOiJIUzI1NiJ9.SECRET-TOKEN', 'session=SECRET-COOKIE', '0912345678', 'NGUYỄN VĂN A', 'CHUYEN TIEN HOC PHI', 'MatKhau@123', 'postgresql://postgres:pw@db.example:5432/postgres'];
     const req = {
       method: 'POST', baseUrl: '/api/v1/accounting', route: { path: '/entries/:id/payments' },

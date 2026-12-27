@@ -23,7 +23,7 @@ Module.prototype.require = function (id: string) {
   if (id === 'next/dynamic') return { __esModule: true, default: (_loader: any, opts?: any) => () => React.createElement('div', { 'data-dynamic': '1' }, opts?.loading ? opts.loading() : null) };
   if (/(lib\/|\.\/)auth$/.test(id)) return { getUserInfo: () => null, canViewPayroll: (r?: string) => r === 'ACCOUNTANT' || r === 'SUPER_ADMIN', canPreparePayroll: (r?: string) => r === 'ACCOUNTANT' || r === 'SUPER_ADMIN', canManagePayroll: (r?: string) => r === 'SUPER_ADMIN', authFetch: async () => ({ ok: false }) };
   if (id.endsWith('lib/timesheetExporter')) return { downloadTimesheetExcel: async () => {} };
-  if (id.endsWith('lib/payrollApi')) return { getPayrollPeriods: async () => [], createPayrollPeriod: async () => ({}), getPayrollPeriodDetail: async () => ({}), formatPeriodName: (s: string) => s || '', formatVND: (n: number) => String(n), calculateEffectiveWorkDays: () => ({}) };
+  if (id.endsWith('lib/payrollApi')) return { getPayrollPeriods: async () => [], payrollPeriodsUrl: () => 'http://api.test/api/v1/admin/payroll/periods', createPayrollPeriod: async () => ({}), getPayrollPeriodDetail: async () => ({}), formatPeriodName: (s: string) => s || '', formatVND: (n: number) => String(n), calculateEffectiveWorkDays: () => ({}) };
   if (id.endsWith('hooks/useSurfaceMotion')) return { useSurfaceMotion: () => {} };
   if (id.endsWith('lib/motion')) return { useGSAP: () => {}, animateTableRows: () => {}, animateModalEnter: () => null };
   if (id.endsWith('providers/ToastProvider')) return { useToast: () => ({ showToast() {} }) };

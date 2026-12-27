@@ -12,6 +12,7 @@ jest.mock('../src/db', () => ({ prisma: {
   attendance: { findMany: jest.fn(), updateMany: jest.fn() },
   attendanceBreak: { findMany: jest.fn(), updateMany: jest.fn() },
   auditLog: { findMany: jest.fn() }, location: { createMany: jest.fn(), findMany: jest.fn(), groupBy: jest.fn() },
+  role: { findMany: jest.fn() }, department: { findMany: jest.fn() }, team: { findMany: jest.fn() },
   geofence: { findMany: jest.fn() }, checkin: { findMany: jest.fn(), count: jest.fn() },
   $transaction: jest.fn(), $queryRaw: jest.fn(),
 } }));
@@ -124,11 +125,14 @@ describe('REST live views', () => {
   beforeEach(() => {
     db.user.findMany.mockResolvedValue(users);
     db.checkin.findMany.mockResolvedValue([]); db.checkin.count.mockResolvedValue(0);
+    db.role.findMany.mockResolvedValue([]); db.department.findMany.mockResolvedValue([]); db.team.findMany.mockResolvedValue([]);
   });
+  // B255: the database names each user's newest point time (groupBy), then those points are read (findMany)
+  const points = (...rows: any[]) => { db.location.findMany.mockResolvedValue(rows); db.location.groupBy.mockResolvedValue(rows.map((r) => ({ userId: r.userId, _max: { deviceTime: r.deviceTime } }))); };
   async function employees() { const r = res(); await getEmployees({ authUser: { id: 'viewer', organizationId: 'org', role: 'SUPER_ADMIN' }, query: {} } as any, r); return Object.fromEntries(r.json.mock.calls[0][0].map((e: any) => [e.id, e])); }
   test('/admin/employees at 18:30: overtime user visible, ended normal shift hidden', async () => {
     db.attendance.findMany.mockResolvedValue([otShift, endedShift]);
-    db.location.findMany.mockResolvedValue([gps('ot-user', '18:29:50'), gps('normal-user', '17:29:00'), gps('free-user', '17:00:00')]);
+    points(gps('ot-user', '18:29:50'), gps('normal-user', '17:29:00'), gps('free-user', '17:00:00'));
     const rows = await employees();
     expect(rows['ot-user'].lastKnownLocation).toEqual(expect.objectContaining({ latitude: 10.7 }));
     expect(rows['ot-user'].trackingStatus).toBe('LIVE');
@@ -136,13 +140,13 @@ describe('REST live views', () => {
   });
   test('/admin/employees at 10:00: shiftless flagged user is LIVE without a shift; at 12:00 hidden', async () => {
     jest.setSystemTime(at('10:00:20'));
-    db.location.findMany.mockResolvedValue([gps('free-user', '10:00:00')]);
+    points(gps('free-user', '10:00:00'));
     const rows = await employees();
     expect(rows['free-user'].lastKnownLocation).toEqual(expect.objectContaining({ latitude: 10.7 }));
     expect(rows['free-user'].trackingStatus).toBe('LIVE');
     expect(rows['free-user'].shift.attendanceStartTimeMs).toBeNull(); // API shape unchanged: no fake shift
     jest.setSystemTime(at('12:00:20'));
-    db.location.findMany.mockResolvedValue([gps('free-user', '11:29:00')]);
+    points(gps('free-user', '11:29:00'));
     expect((await employees())['free-user'].lastKnownLocation).toBeNull();
   });
   test('/admin/dashboard counts overtime users live after 17:30, and shows none at 22:00 (cached or fresh)', async () => {

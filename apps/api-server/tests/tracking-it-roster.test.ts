@@ -1,7 +1,8 @@
 import { prisma } from '../src/db';
 import { getEmployees } from '../src/controllers/admin/tracking-history.controller';
 import { authService } from '../src/controllers/admin/_shared';
-jest.mock('../src/db', () => ({ prisma: { auditLog: { findMany: jest.fn().mockResolvedValue([]) }, user: { findMany: jest.fn() }, attendance: { findMany: jest.fn() }, location: { findMany: jest.fn() }, checkin: { findMany: jest.fn() } } }));
+jest.mock('../src/db', () => ({ prisma: { auditLog: { findMany: jest.fn().mockResolvedValue([]) }, user: { findMany: jest.fn() }, attendance: { findMany: jest.fn() }, location: { findMany: jest.fn(), groupBy: jest.fn() }, checkin: { findMany: jest.fn() },
+  role: { findMany: jest.fn() }, department: { findMany: jest.fn() }, team: { findMany: jest.fn() } } }));
 jest.mock('../src/controllers/admin/_shared', () => ({ authService: { resolveScope: jest.fn() } }));
 const db = prisma as any;
 const user = { id: 'it-tracker', role: 'IT', username: 'synthetic-it', fullName: 'Synthetic', organizationId: 'org-a' };
@@ -15,6 +16,8 @@ beforeEach(() => {
   db.user.findMany.mockImplementation(({ where }: any) => Promise.resolve(where.AND[0].role.in.includes('IT') ? [user] : []));
   db.attendance.findMany.mockResolvedValue([{ userId: user.id, startTime: start, endTime: null, startLatitude: 1, startLongitude: 2, lastHeartbeatAt: gps, status: 'ACTIVE', breaks: [{ startTime: new Date('2026-10-25T04:30:00Z'), endTime: new Date('2026-10-25T06:00:00Z'), reason: 'PRIVACY_LUNCH|2026-10-25T06:00:00.000Z' }] }]);
   db.location.findMany.mockResolvedValue([{ userId: user.id, latitude: 1, longitude: 2, deviceTime: gps, serverTime: gps }]);
+  db.location.groupBy.mockResolvedValue([{ userId: user.id, _max: { deviceTime: gps } }]); // B255: newest point time per user, then that point
+  db.role.findMany.mockResolvedValue([]); db.department.findMany.mockResolvedValue([]); db.team.findMany.mockResolvedValue([]);
   db.checkin.findMany.mockResolvedValue([]);
 });
 afterEach(() => jest.useRealTimers());
@@ -30,6 +33,8 @@ test('including IT never removes any viewer/tenant authorization scope', async (
   expect(db.user.findMany.mock.calls[0][0].where.AND[1]).toEqual(scopes.User);
   expect(db.location.findMany.mock.calls[0][0].where.AND[0]).toEqual(scopes.Location);
   expect(db.location.findMany.mock.calls[0][0].where.AND[1].user.AND[1]).toEqual(scopes.User);
+  expect(db.location.groupBy.mock.calls[0][0].where.AND[0]).toEqual(scopes.Location);
+  expect(db.location.groupBy.mock.calls[0][0].where.AND[1].user.AND[1]).toEqual(scopes.User);
   expect(db.attendance.findMany.mock.calls[0][0].where.AND[2]).toEqual(scopes.Attendance);
   expect(db.checkin.findMany.mock.calls[0][0].where.AND[2]).toEqual(scopes.Checkin);
 });

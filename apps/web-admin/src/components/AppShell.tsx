@@ -5,6 +5,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { isAuthenticated } from '../lib/auth';
 import { PUNCH_TOKEN_KEY } from '../lib/chamCong';
+import { warmMainSections } from '../lib/routeData';
 
 // Routes that don't need auth or sidebar (/cham-cong, /cong-viec: the staff pages, with their own login in lib/chamCong)
 const PUBLIC_ROUTES = ['/login', '/cham-cong', '/cham-cong/huong-dan', '/cong-viec'];
@@ -52,6 +53,14 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       router.replace(localStorage.getItem(PUNCH_TOKEN_KEY) ? '/cham-cong' : '/login');
     }
   }, [isPublic, isClient, isAuthed, router]);
+
+  // B255: a moment after sign-in, while the first page is on screen, the main sections' first reads start (lib/routeData)
+  const signedIn = !isPublic && isAuthed;
+  useEffect(() => {
+    if (!signedIn) return;
+    const timer = window.setTimeout(() => warmMainSections((href) => router.prefetch(href)), 2500);
+    return () => window.clearTimeout(timer);
+  }, [signedIn, router]);
 
   // Public routes (login page): render without any shell
   if (isPublic) {

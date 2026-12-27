@@ -22,10 +22,15 @@ export const SPEND_APPROVAL_SINCE = "2026-12-15";
 export const needsOwnerApproval = (kind: string, amount: unknown, limit: bigint) =>
   SPEND_KINDS.includes(kind) && BigInt(String(amount)) > limit;
 
+let systemSettingSeen = false;
 export async function spendLimit(db: Pick<DB, "$queryRaw">, org: string): Promise<bigint> {
   // SystemSetting predates the accounting tables; an environment without it (test fixtures) uses the default.
-  const has = await db.$queryRaw<{ ok: boolean }[]>`SELECT to_regclass('public."SystemSetting"') IS NOT NULL AS ok`;
-  if (!has[0]?.ok) return DEFAULT_SPEND_LIMIT;
+  // B255: once seen, the table is not looked up again in this process (one round trip less on every accounting page).
+  if (!systemSettingSeen) {
+    const has = await db.$queryRaw<{ ok: boolean }[]>`SELECT to_regclass('public."SystemSetting"') IS NOT NULL AS ok`;
+    if (!has[0]?.ok) return DEFAULT_SPEND_LIMIT;
+    systemSettingSeen = true;
+  }
   const rows = await db.$queryRaw<{ v: string | null }[]>`SELECT "value" #>> '{}' AS v FROM "SystemSetting" WHERE "organizationId"=${org} AND "key"=${SPEND_LIMIT_KEY}`;
   const v = rows[0]?.v;
   return v && /^[1-9]\d{0,11}$/.test(v) ? BigInt(v) : DEFAULT_SPEND_LIMIT;

@@ -6,6 +6,7 @@ import L from 'leaflet';
 import 'leaflet-draw/dist/leaflet.draw.css';
 import 'leaflet-draw';
 import { authFetch } from '@/lib/auth';
+import { operationalFetch } from '@/lib/operationalCache';
 
 export interface Geofence {
   id: string;
@@ -31,8 +32,9 @@ export default function GeofenceLayer({ initialGeofences }: GeofenceLayerProps) 
       return;
     }
 
-    // Fallback fetch only if initialGeofences was not provided
-    authFetch(`${API_URL}/api/v1/admin/geofences`)
+    // Fallback fetch only if initialGeofences was not provided. B255: shares useRealtimeTracking's read of the same list
+    // (in flight or cached), so the overview page asks the API for it once.
+    operationalFetch(`${API_URL}/api/v1/admin/geofences`)
       .then(res => res.ok ? res.json() : [])
       .then(data => {
         if (Array.isArray(data)) setGeofences(data);

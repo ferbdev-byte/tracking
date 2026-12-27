@@ -132,6 +132,12 @@ export async function authFetch(
     throw new Error('Unauthorized: redirecting to login');
   }
 
+  // B255: a write the server accepted marks the kept reads of the same part of the API as old (lib/operationalCache), so a
+  // page shown from memory is read again instead of keeping figures from before the write
+  if (response.ok && (options.method || 'GET').toUpperCase() !== 'GET' && typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('api-written', { detail: url }));
+  }
+
   return response;
 }
 

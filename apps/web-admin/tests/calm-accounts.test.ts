@@ -252,7 +252,7 @@ assert.ok(editorSrc.includes('Đổi phòng/đội') && editorSrc.includes('titl
 console.log('✓ 13. Đổi phòng/đội: validate đội thuộc phòng, payload department:null không role, Esc như <dialog> hôm nay');
 
 // 14. Hợp đồng runtime của container (page.tsx): SWR, invalidate sau mutation, endpoint, không fp-legacy, ConfirmModal chết vẫn mount
-for (const s of ['peekOperationalCache<Account[]>(ACCOUNTS_URL)', 'operationalFetch(ACCOUNTS_URL)', 'invalidateOperationalCache(ACCOUNTS_URL)', '/tracking-without-shift', "method: 'DELETE'", 'setUserInfo(getUserInfo())', 'res.status === 403', 'requireMatch={confirmConfig.requireMatch}', "getDepartments().catch(() => [])", "getTeams().catch(() => [])"]) assert.ok(pageSrc.includes(s), `page giữ: ${s}`);
+for (const s of ['peekOperationalCache<Account[]>(ACCOUNTS_URL)', 'operationalFetch(ACCOUNTS_URL)', 'invalidateOperationalCache(ACCOUNTS_URL)', '/tracking-without-shift', "method: 'DELETE'", 'setUserInfo(getUserInfo())', 'res.status === 403', 'requireMatch={confirmConfig.requireMatch}', "readKeptList<Department>(DEPARTMENTS_URL)", "readKeptList<Team>(TEAMS_URL)", "(res.ok ? res.json() : [])).catch(() => [])"]) assert.ok(pageSrc.includes(s), `page giữ: ${s}`);
 assert.equal(count(pageSrc, 'invalidateOperationalCache(ACCOUNTS_URL)'), 6);
 assert.ok(!pageSrc.includes('fp-legacy'));
 const orgPage = fs.readFileSync(path.resolve(__dirname, '../src/app/organization/page.tsx'), 'utf-8');

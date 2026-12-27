@@ -7,11 +7,13 @@ import { Plus, Search, Filter, ChevronRight, ChevronDown, AlertCircle, X, FileSp
 import { getUserInfo } from '@/lib/auth';
 import {
   getPayrollPeriods,
+  payrollPeriodsUrl,
   createPayrollPeriod,
   PayrollPeriodSummary,
   PayrollStatus,
   formatPeriodName
 } from '@/lib/payrollApi';
+import { operationalFetch, peekOperationalCache } from '@/lib/operationalCache';
 import { canViewPayroll, canManagePayroll, canPreparePayroll } from '@/lib/auth';
 import { useToast } from '@/components/providers/ToastProvider';
 import { StateBlock } from '@/components/calm/StateBlock';
@@ -24,6 +26,14 @@ import '@/components/calm/payroll/calm-payroll.css';
 const colourStyle = (c: { color: string; tint: string }) => ({ '--step-color': c.color, '--step-tint': c.tint } as React.CSSProperties);
 
 const emptySubscribe = () => () => {};
+
+// B255: danh sách giữ 30 s, dùng chung với lượt đọc trước khi bấm menu (lib/routeData); lệnh ghi lương nào cũng làm nó thành cũ
+const readKept = (url: string) => operationalFetch(url, undefined, 30_000);
+/** Danh sách đã đọc lần trước với cùng bộ lọc (cũ cũng được), hiện ngay trong lúc đọc lại; chưa có thì undefined. */
+function keptPeriods(filter: { year?: number; status?: PayrollStatus | 'ALL' }): PayrollPeriodSummary[] | undefined {
+  const json = peekOperationalCache<{ data?: PayrollPeriodSummary[] } | PayrollPeriodSummary[]>(payrollPeriodsUrl(filter));
+  return json === undefined ? undefined : Array.isArray(json) ? json : json.data;
+}
 
 const STATUS_BADGES: Record<PayrollStatus, { label: string; tone: ChipTone }> = {
   DRAFT: { label: 'Bản nháp', tone: 'warn' },
@@ -49,8 +59,8 @@ export default function PayrollPeriods({ month }: { month: string }) {
 
   const currentYear = new Date().getFullYear();
   const requestGeneration = useRef(0);
-  const [periods, setPeriods] = useState<PayrollPeriodSummary[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [periods, setPeriods] = useState<PayrollPeriodSummary[]>(() => keptPeriods({ year: Number(month.slice(0, 4)) }) ?? []);
+  const [loading, setLoading] = useState(() => keptPeriods({ year: Number(month.slice(0, 4)) }) === undefined);
   const motionScope = useRef<HTMLDivElement>(null);
   useSurfaceMotion(motionScope, !loading, month);
   const [error, setError] = useState<string | null>(null);
@@ -88,14 +98,16 @@ export default function PayrollPeriods({ month }: { month: string }) {
       return;
     }
     const generation = ++requestGeneration.current;
-    setLoading(true);
+    const yearParam = filterYear !== 'ALL' ? parseInt(filterYear, 10) : undefined;
+    // B255: danh sách lần trước của cùng bộ lọc hiện ngay rồi đọc lại ngầm; chưa có thì hiện khung đang tải như cũ
+    const kept = keptPeriods({ year: yearParam, status: filterStatus });
+    if (kept) setPeriods(kept); else setLoading(true);
     setError(null);
     try {
-      const yearParam = filterYear !== 'ALL' ? parseInt(filterYear, 10) : undefined;
       const data = await getPayrollPeriods({
         year: yearParam,
         status: filterStatus
-      });
+      }, readKept);
       if (generation === requestGeneration.current) setPeriods(data);
     } catch (err: any) {
       if (generation === requestGeneration.current) setError(err.message || 'Lỗi khi tải danh sách kỳ lương');

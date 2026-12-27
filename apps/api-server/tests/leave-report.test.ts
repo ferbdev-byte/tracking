@@ -15,7 +15,8 @@ jest.mock('@prisma/client', () => {
     },
     user: { findMany: jest.fn(), findUnique: jest.fn() },
     managerAssignment: { findMany: jest.fn() },
-    auditLog: { create: jest.fn() }
+    auditLog: { create: jest.fn() },
+    $use: jest.fn(), // B255: db.ts registers its Server-Timing query count on the client
   };
   return {
     PrismaClient: jest.fn(() => mPrisma),

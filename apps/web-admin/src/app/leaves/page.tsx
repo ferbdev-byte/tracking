@@ -17,7 +17,7 @@ import { LeaveTable, LeaveTableSkeleton } from '@/components/calm/hr/LeaveTable'
 import { LeaveBulkBar } from '@/components/calm/hr/LeaveBulkBar';
 import { LeaveDetailDrawer } from '@/components/calm/hr/LeaveDetailDrawer';
 import { HrDialog } from '@/components/calm/hr/HrDialog';
-import { forbiddenMessage, isForbiddenMessage, type LeaveRequest } from '@/components/calm/hr/hrShared';
+import { decideLeaves, forbiddenMessage, isForbiddenMessage, undoDecision, type LeaveRequest } from '@/components/calm/hr/hrShared';
 import '@/components/calm/hr/calm-hr.css';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
@@ -133,6 +133,9 @@ export default function LeavesPage() {
       onConfirm: async () => {
         setConfirmModal(prev => ({ ...prev, isOpen: false }));
         setProcessingId(id);
+        // B255: đơn hiện "đã duyệt" ngay; máy chủ không nhận thì đơn trở lại như cũ và có lời báo
+        const before = leaves.filter(l => l.id === id);
+        setLeaves(prev => decideLeaves(prev, [id], 'APPROVED'));
         try {
           const res = await authFetch(`${API_URL}/api/v1/leaves/${id}/status`, {
             method: 'PUT',
@@ -141,7 +144,8 @@ export default function LeavesPage() {
           if (!res.ok) {
             if (res.status === 400 || res.status === 409) {
               showToast('Đơn này đã được xử lý trước đó', 'error');
-              fetchLeaves();
+              setLeaves(prev => undoDecision(prev, before, 'APPROVED'));
+              fetchLeaves(true, 0);
               return;
             }
             const err = await res.json();
@@ -151,6 +155,7 @@ export default function LeavesPage() {
           setLeaves(prev => prev.map(l => l.id === id ? { ...l, status: 'APPROVED' } : l));
           if (typeof window !== 'undefined') window.dispatchEvent(new Event('leaves-updated'));
         } catch (err: any) {
+          setLeaves(prev => undoDecision(prev, before, 'APPROVED'));
           showToast(err.message, 'error');
         } finally {
           setProcessingId(null);
@@ -166,6 +171,10 @@ export default function LeavesPage() {
     }
 
     setProcessingId(rejectModal.leaveId);
+    // B255: hộp đóng và đơn hiện "từ chối" ngay; máy chủ không nhận thì đơn trở lại như cũ, hộp mở lại với lý do đã gõ
+    const before = leaves.filter(l => l.id === rejectModal.leaveId);
+    setLeaves(prev => decideLeaves(prev, [rejectModal.leaveId], 'REJECTED', rejectModal.reason));
+    setRejectModal({ isOpen: false, leaveId: '', reason: '' });
     try {
       const res = await authFetch(`${API_URL}/api/v1/leaves/${rejectModal.leaveId}/status`, {
         method: 'PUT',
@@ -174,18 +183,19 @@ export default function LeavesPage() {
       if (!res.ok) {
         if (res.status === 400 || res.status === 409) {
           showToast('Đơn này đã được xử lý trước đó', 'error');
-          setRejectModal({ isOpen: false, leaveId: '', reason: '' });
-          fetchLeaves();
+          setLeaves(prev => undoDecision(prev, before, 'REJECTED'));
+          fetchLeaves(true, 0);
           return;
         }
         const err = await res.json();
         throw new Error(err.error || 'Failed to reject');
       }
-      setRejectModal({ isOpen: false, leaveId: '', reason: '' });
       showToast('Đã từ chối đơn', 'success');
       setLeaves(prev => prev.map(l => l.id === rejectModal.leaveId ? { ...l, status: 'REJECTED', rejectReason: rejectModal.reason } : l));
       if (typeof window !== 'undefined') window.dispatchEvent(new Event('leaves-updated'));
     } catch (err: any) {
+      setLeaves(prev => undoDecision(prev, before, 'REJECTED'));
+      setRejectModal(rejectModal);
       showToast(err.message, 'error');
     } finally {
       setProcessingId(null);
@@ -262,6 +272,10 @@ export default function LeavesPage() {
     if (idsToProcess.length === 0) return;
 
     setBulkProcessing(true);
+    // B255: các đơn đã chọn hiện quyết định ngay; đơn nào máy chủ không nhận thì trở lại như cũ
+    const before = leaves.filter(l => selectedIds.has(l.id));
+    setLeaves(prev => decideLeaves(prev, idsToProcess, status, reason));
+    if (status === 'REJECTED') setBulkRejectModal({ isOpen: false, reason: '' });
     try {
       const res = await authFetch(`${API_URL}/api/v1/leaves/bulk-decision`, {
         method: 'POST',
@@ -281,10 +295,12 @@ export default function LeavesPage() {
       const result = json.data || {};
       const successIds: string[] = result.successIds || [];
       const errors: Array<{ id: string; reason: string }> = result.errors || [];
+      const successSet = new Set(successIds);
+      const refused = before.filter(l => !successSet.has(l.id));
+      if (refused.length > 0) setLeaves(prev => undoDecision(prev, refused, status));
 
       // Update local state based on actual successIds
       if (successIds.length > 0) {
-        const successSet = new Set(successIds);
         setLeaves(prev =>
           prev.map(l =>
             successSet.has(l.id)
@@ -316,6 +332,8 @@ export default function LeavesPage() {
 
       setBulkRejectModal({ isOpen: false, reason: '' });
     } catch (err: any) {
+      setLeaves(prev => undoDecision(prev, before, status));
+      if (status === 'REJECTED') setBulkRejectModal({ isOpen: true, reason: reason || '' });
       showToast(err.message || 'Lỗi xử lý hàng loạt', 'error');
     } finally {
       setBulkProcessing(false);

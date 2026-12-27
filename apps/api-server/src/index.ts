@@ -56,6 +56,8 @@ const corsOptions: cors.CorsOptions = {
     return callback(new Error(`Origin ${origin} blocked by CORS policy`));
   },
   credentials: true,
+  // B255: the browser keeps a preflight answer 2 h (Chrome caps it at 2 h) instead of sending an OPTIONS (~130 ms) before each call
+  maxAge: 7200,
 };
 
 const { io } = initSocket(httpServer);
@@ -97,6 +99,10 @@ app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 // 3.2. Global Input Sanitization (Anti-Prototype Pollution & Null Bytes)
 import { sanitizeInput, createApiRateLimiter } from './middleware/apiSecurity';
 app.use(sanitizeInput);
+
+// 3.3. Server-Timing (B255): after the body parsers, so the request's database-call count survives their stream events
+import { serverTiming } from './utils/requestTiming';
+app.use(serverTiming);
 
 // 3.5. Simple Request Logger & In-Memory Metrics
 import { metricsMiddleware } from './middleware/metrics';

@@ -28,6 +28,8 @@ jest.mock('../src/db', () => {
           return { id: where.id, username: 'mau', role, roleId: `role-${role}`, rbacRole: { name: rbacName }, organizationId: 'org-a', isActive: true, sessionsRevokedAt: null };
         };
       }
+      // B255: loadAuthContext reads the RBAC role beside the account (same row the account's rbacRole gave)
+      if (name === 'role' && method === 'findFirst') return async ({ where }: any) => ({ name: String(where.users.some.id).split('|')[1] });
       return fail;
     },
   });
