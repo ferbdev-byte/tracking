@@ -18,7 +18,9 @@ test("every row opens the place where that work is done", () => {
   assert.deepEqual(goFor(g("PAYMENT", 1)), { kind: "entry", id: "e1" }, "one record: open it");
   assert.deepEqual(goFor(g("PAYMENT", 4, [item(), item({ id: "i2" })])), { kind: "filter", filter: "PAYMENT" }, "several: the filtered list");
   assert.deepEqual(goFor(g("PAYROLL_ADJUSTMENT_REVIEW", 1, [item({ action: { label: "", target: { type: "PAYROLL_ADJUSTMENT", id: "a", periodId: "p1" } } })])), { kind: "href", href: "/payroll/p1" });
-  for (const id of ["IMPORT_STATEMENT", "FUNDING_CONFIRM", "BANK_UNCLASSIFIED", "BANK_TO_BOOK", "MISSING_DOCUMENT", "PAYMENT", "SETTLEMENT", "DEBT_DUE"]) assert.ok(ACTION[id], id);
+  // B259: employees' asks on the app open Ứng tiền › Ứng lương, where the accountant fills an ask in or refuses it
+  assert.deepEqual(goFor(g("SALARY_ADVANCE_REQUEST", 2, [item({ action: { label: "Ghi ứng", target: { type: "SALARY_ADVANCE_REQUEST", id: "r1" } } })])), { kind: "href", href: "/accounting?muc=ung-tien" });
+  for (const id of ["IMPORT_STATEMENT", "FUNDING_CONFIRM", "BANK_UNCLASSIFIED", "BANK_TO_BOOK", "MISSING_DOCUMENT", "PAYMENT", "SETTLEMENT", "DEBT_DUE", "SALARY_ADVANCE_REQUEST"]) assert.ok(ACTION[id], id);
 });
 test("row details come from the server's items, never invented", () => {
   assert.match(detailFor(g("BANK_UNCLASSIFIED", 3, [item({ direction: "IN", amount: "2000000" }), item({ direction: "OUT", amount: "350000" })])), /^3 dòng · \+2\.000\.000 đ · −350\.000 đ/);

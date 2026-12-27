@@ -501,7 +501,7 @@ export async function taskQueue(me: string, org: string, role: string) {
         const rows = await advanceRequest.waiting(prisma, org, TASK_LIMIT);
         return {
           total: rows.length ? Number(rows[0].groupTotal) : 0,
-          items: rows.map((r) => ({ id: r.id, title: `Xin ứng · ${r.employeeName}`, party: r.employeeName, amount: r.amount, createdAt: new Date(r.createdAt).toISOString(),
+          items: rows.map((r) => ({ id: r.id, title: "Xin ứng lương", party: r.employeeName, amount: r.amount, createdAt: new Date(r.createdAt).toISOString(),
             action: { label: "Ghi ứng", target: { type: "SALARY_ADVANCE_REQUEST", id: r.id, userId: r.userId } } })),
         };
       }));

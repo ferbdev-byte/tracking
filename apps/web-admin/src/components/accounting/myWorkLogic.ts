@@ -3,6 +3,7 @@ import { money, dateLabel } from "./types";
 import type { Metrics } from "./moneyLogic";
 import { NO_BANK_ACCOUNT } from "./paymentAccount";
 import { payVerb } from "./recordPlan";
+import { moduleHref } from "./accountingTabs";
 
 export type TaskItem = { id: string; kind?: string; title: string; party?: string; amount?: string; remaining?: string; advanceBalance?: string; dueDate?: string | null; overdue?: boolean; date?: string | null; direction?: string; lastDate?: string | null; strength?: string; action: { label: string; target: { type: string; id: string; periodId?: string | null } } };
 export type TaskGroup = { id: string; title: string; hint: string; owner?: string; total: number; items: TaskItem[] };
@@ -24,6 +25,8 @@ export function goFor(g: TaskGroup): Go {
     // bước 5 (DAC-TA-WEB-CAP-CAO.md): papers in the document store, contracts on their own page
     case "PAPER_EXPIRING": return { kind: "href", href: "/accounting/data?expiring=1" };
     case "CONTRACT_ENDING": return { kind: "href", href: "/accounting/contracts" };
+    // B259: employees' asks on the app; Ứng tiền opens on Ứng lương, where each ask is filled in or refused
+    case "SALARY_ADVANCE_REQUEST": return { kind: "href", href: moduleHref("advances") };
     case "PAYROLL_ADJUSTMENT_REVIEW":
     case "PAYROLL_ADJUSTMENT_WAITING": {
       const p = g.items[0]?.action.target.periodId;
@@ -40,7 +43,7 @@ export function goFor(g: TaskGroup): Go {
 export const ACTION: Record<string, string> = {
   IMPORT_STATEMENT: "Nhập sao kê", FUNDING_CONFIRM: "Xác nhận", BANK_UNCLASSIFIED: "Phân loại", BANK_TO_BOOK: "Ghi sổ",
   BANK_NOT_ON_STATEMENT: "Xem", MISSING_DOCUMENT: "Bổ sung", PAPER_EXPIRING: "Xem giấy tờ", CONTRACT_ENDING: "Xem hợp đồng", PAYMENT: "Ghi đã trả", SETTLEMENT: "Quyết toán", DEBT_DUE: "Xem nợ",
-  BIG_SPEND: "Xem sao kê", RETURNED: "Sửa", DRAFT: "Tiếp tục", REVIEW: "Xem và duyệt", ENTRY_ADJUSTMENT: "Xem", PAYROLL_ADJUSTMENT_REVIEW: "Xem và duyệt", PAYROLL_ADJUSTMENT_WAITING: "Xem",
+  BIG_SPEND: "Xem sao kê", SALARY_ADVANCE_REQUEST: "Ghi ứng", RETURNED: "Sửa", DRAFT: "Tiếp tục", REVIEW: "Xem và duyệt", ENTRY_ADJUSTMENT: "Xem", PAYROLL_ADJUSTMENT_REVIEW: "Xem và duyệt", PAYROLL_ADJUSTMENT_WAITING: "Xem",
 };
 /** The row's button: "Chờ ghi nhận thu/chi" says the verb of its records (an expense is "Ghi đã chi", not "Ghi đã trả"). */
 export function actionFor(g: TaskGroup): string {
