@@ -18,7 +18,7 @@ import { authService } from './_shared';
 import { LRUCache } from 'lru-cache';
 import { timesheetQuerySchema } from '../../utils/validation';
 import { sanitizeUsersForViewer } from '../../utils/sanitizeUser';
-import { privateDeveloperDashboard } from '../../services/DeveloperGpsProjection';
+import { gpsVisibility, privateDeveloperDashboard } from '../../services/DeveloperGpsProjection';
 import { privateLiveDashboard, canTrackLiveAt, liveSegmentStart } from '../../utils/liveTrackingPrivacy';
 
 const dashboardCache = new LRUCache<string, any>({
@@ -58,19 +58,22 @@ export const getDashboard = async (req: AuthorizedRequest, res: Response) => {
       ]
     };
 
+    // B255: one round trip in all. The names in the recent lists come from `users` (the same people, same filter), not from a
+    // `user` relation read after each list, and the developer GPS states are read alongside instead of after.
     const [
       users,
       attendancesToday,
       checkinsToday,
       recentCheckins,
       recentAttendances,
-      locations
+      locations,
+      gpsStates
     ] = await Promise.all([
       (async () => {
         const s = Date.now();
         const r = await prisma.user.findMany({
           where: userWhere,
-          select: { id: true, allowTrackingWithoutShift: true, attendanceMode: true }
+          select: { id: true, allowTrackingWithoutShift: true, attendanceMode: true, username: true, fullName: true }
         });
         usersMs = Date.now() - s;
         return r;
@@ -121,8 +124,7 @@ export const getDashboard = async (req: AuthorizedRequest, res: Response) => {
           deviceTime: true,
           latitude: true,
           longitude: true,
-          imageUrl: true,
-          user: { select: { username: true, fullName: true } }
+          imageUrl: true
         }
       }),
       prisma.attendance.findMany({
@@ -139,8 +141,7 @@ export const getDashboard = async (req: AuthorizedRequest, res: Response) => {
           id: true,
           userId: true,
           startTime: true,
-          endTime: true,
-          user: { select: { username: true, fullName: true } }
+          endTime: true
         }
       }),
       (async () => {
@@ -157,10 +158,13 @@ export const getDashboard = async (req: AuthorizedRequest, res: Response) => {
         });
         locationMs = Date.now() - s;
         return r;
-      })()
+      })(),
+      gpsVisibility(authUser.organizationId)
     ]);
 
     const totalEmployees = users.length;
+    const userById = new Map(users.map(u => [u.id, u]));
+    const nameOf = (userId: string) => { const u = userById.get(userId); return u ? u.fullName || u.username : ''; };
 
     if (totalEmployees === 0) {
       if (process.env.NODE_ENV === 'production' || process.env.PERF_LOG === '1') {
@@ -190,7 +194,7 @@ export const getDashboard = async (req: AuthorizedRequest, res: Response) => {
       ...recentCheckins.map(c => ({
         id: c.id,
         userId: c.userId,
-        userName: c.user.fullName || c.user.username,
+        userName: nameOf(c.userId),
         type: 'CHECK_IN',
         timestamp: c.deviceTime,
         latitude: c.latitude,
@@ -200,14 +204,14 @@ export const getDashboard = async (req: AuthorizedRequest, res: Response) => {
       ...recentAttendances.map(a => ({
         id: a.id + '_start',
         userId: a.userId,
-        userName: a.user.fullName || a.user.username,
+        userName: nameOf(a.userId),
         type: 'START_SHIFT',
         timestamp: a.startTime
       })),
       ...recentAttendances.filter(a => a.endTime).map(a => ({
         id: a.id + '_end',
         userId: a.userId,
-        userName: a.user.fullName || a.user.username,
+        userName: nameOf(a.userId),
         type: 'END_SHIFT',
         timestamp: a.endTime!
       }))
@@ -310,7 +314,7 @@ export const getDashboard = async (req: AuthorizedRequest, res: Response) => {
     }
 
     dashboardCache.set(cacheKey, { data: responseData, computedAt: now });
-    res.json(await privateDeveloperDashboard(privateLiveDashboard(responseData, now, now), authUser.organizationId));
+    res.json(await privateDeveloperDashboard(privateLiveDashboard(responseData, now, now), authUser.organizationId, gpsStates));
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: 'Internal server error' });

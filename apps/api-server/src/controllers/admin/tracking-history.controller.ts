@@ -1,4 +1,4 @@
-import { privateDeveloperEmployees } from '../../services/DeveloperGpsProjection';
+import { gpsVisibility, privateDeveloperEmployees } from '../../services/DeveloperGpsProjection';
 import { privateLiveEmployees, canTrackLiveAt, liveSegmentStart } from '../../utils/liveTrackingPrivacy';
 import { Response } from 'express';
 import { prisma } from '../../db';
@@ -38,7 +38,9 @@ export const getEmployees = async (req: AuthorizedRequest, res: Response) => {
       ]
     };
 
-    const [employees, attendances, latestLocations, checkinsToday] = await Promise.all([
+    // B255: two round trips to the database in all. Relation names and the newest points are read in the second, by id:
+    // `rbacRole/orgDepartment/team` were read one after another, and distinct: ['userId'] pulled every stored point into the API.
+    const [employees, attendances, latestTimes, checkinsToday, gpsStates] = await Promise.all([
       (async () => {
         const s = Date.now();
         const r = await prisma.user.findMany({
@@ -56,13 +58,11 @@ export const getEmployees = async (req: AuthorizedRequest, res: Response) => {
             teamId: true,
             avatarUrl: true,
             role: true,
+            roleId: true,
             attendanceMode: true,
             attendanceExemptNote: true,
             hideAttendanceMode: true,
-            allowTrackingWithoutShift: true,
-            rbacRole: { select: { id: true, name: true } },
-            orgDepartment: { select: { id: true, name: true } },
-            team: { select: { id: true, name: true } }
+            allowTrackingWithoutShift: true
           }
         });
         usersMs = Date.now() - s;
@@ -99,25 +99,15 @@ export const getEmployees = async (req: AuthorizedRequest, res: Response) => {
       })(),
       (async () => {
         const s = Date.now();
-        const r = await prisma.location.findMany({
+        const r = await prisma.location.groupBy({
+          by: ['userId'],
+          _max: { deviceTime: true },
           where: {
             AND: [
               locationScope,
               { user: userWhere }
             ]
-          },
-          select: {
-            userId: true,
-            latitude: true,
-            longitude: true,
-            accuracy: true,
-            speed: true,
-            heading: true,
-            deviceTime: true,
-            serverTime: true
-          },
-          distinct: ['userId'],
-          orderBy: { deviceTime: 'desc' }
+          }
         });
         locationMs = Date.now() - s;
         return r;
@@ -137,7 +127,8 @@ export const getEmployees = async (req: AuthorizedRequest, res: Response) => {
         });
         checkinMs = Date.now() - s;
         return r;
-      })()
+      })(),
+      gpsVisibility(authUser.organizationId)
     ]);
 
     if (employees.length === 0) {
@@ -147,6 +138,39 @@ export const getEmployees = async (req: AuthorizedRequest, res: Response) => {
       }
       return res.json([]);
     }
+
+    const ids = (key: 'roleId' | 'departmentId' | 'teamId') => [...new Set(employees.map(e => e[key]).filter((v): v is string => !!v))];
+    const [roles, departments, teams, latestLocations] = await Promise.all([
+      prisma.role.findMany({ where: { id: { in: ids('roleId') }, OR: [{ organizationId: authUser.organizationId }, { organizationId: null }] }, select: { id: true, name: true } }),
+      prisma.department.findMany({ where: { id: { in: ids('departmentId') }, organizationId: authUser.organizationId }, select: { id: true, name: true } }),
+      prisma.team.findMany({ where: { id: { in: ids('teamId') }, organizationId: authUser.organizationId }, select: { id: true, name: true, departmentId: true } }),
+      // the newest point of each employee, at the time the database found above (an empty OR matches nothing)
+      prisma.location.findMany({
+        where: {
+          AND: [
+            locationScope,
+            { user: userWhere },
+            { OR: latestTimes.map(g => ({ userId: g.userId, deviceTime: g._max.deviceTime! })) }
+          ]
+        },
+        select: {
+          userId: true,
+          latitude: true,
+          longitude: true,
+          accuracy: true,
+          speed: true,
+          heading: true,
+          deviceTime: true,
+          serverTime: true
+        },
+        orderBy: { deviceTime: 'desc' }
+      })
+    ]);
+    const roleOf = new Map(roles.map(r => [r.id, r.name]));
+    const departmentOf = new Map(departments.map(d => [d.id, d.name]));
+    const teamOf = new Map(teams.map(t => [t.id, t]));
+    // same match as the composite relation (team + organization + department): a team id left from another department shows no name
+    const teamName = (e: typeof employees[0]) => { const t = e.teamId ? teamOf.get(e.teamId) : undefined; return t && t.departmentId === e.departmentId ? t.name : null; };
 
     // Build O(1) lookup maps
     const activeAttendanceMap = new Map<string, typeof attendances[0]>();
@@ -221,12 +245,12 @@ export const getEmployees = async (req: AuthorizedRequest, res: Response) => {
         phone: emp.phone,
         email: emp.email,
         position: emp.position,
-        department: emp.orgDepartment?.name || emp.department || 'Chưa phân ban',
+        department: (emp.departmentId && departmentOf.get(emp.departmentId)) || emp.department || 'Chưa phân ban',
         departmentId: emp.departmentId,
-        team: emp.team?.name || null,
+        team: teamName(emp),
         teamId: emp.teamId,
         role: emp.role,
-        roleName: emp.rbacRole?.name || emp.role,
+        roleName: (emp.roleId && roleOf.get(emp.roleId)) || emp.role,
         avatarUrl: emp.avatarUrl,
         attendanceMode: emp.attendanceMode,
         attendanceExemptNote: emp.attendanceExemptNote,
@@ -297,7 +321,7 @@ export const getEmployees = async (req: AuthorizedRequest, res: Response) => {
       console.log(`[perf] employees: users=${usersMs}ms attendance=${attendanceMs}ms location=${locationMs}ms checkin=${checkinMs}ms total=${totalMs}ms`);
     }
 
-    res.json(await privateDeveloperEmployees(privateLiveEmployees(result, now, employee => liveIds.has(employee.id)), authUser.organizationId));
+    res.json(await privateDeveloperEmployees(privateLiveEmployees(result, now, employee => liveIds.has(employee.id)), authUser.organizationId, gpsStates));
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: 'Internal server error' });

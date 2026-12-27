@@ -24,6 +24,8 @@ jest.mock('../src/db', () => {
         };
       }
       if (name === 'rolePermission' && method === 'count') return async () => 0;
+      // B255: loadAuthContext reads the RBAC role beside the account (same row the account's rbacRole gave)
+      if (name === 'role' && method === 'findFirst') return async ({ where }: any) => ({ name: String(where.users.some.id).split('|')[1] });
       return fail;
     },
   });

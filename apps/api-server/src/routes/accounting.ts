@@ -340,16 +340,17 @@ export async function taskQueue(me: string, org: string, role: string) {
     // Every group is an independent read: start them all, then add them in the fixed order below (one wave of round trips, not ten).
     const pending: Array<[string, string, string, Promise<{ total: number; items: any[] } | null>]> = [];
     const queue = (id: string, title: string, hint: string, g: Promise<{ total: number; items: any[] } | null>) => { pending.push([id, title, hint, g]); };
-    const limit = await spendLimit(prisma, org);
+    // B255: only the groups that compare with the spend limit wait for it (REVIEW, SPEND_ASKED, BIG_SPEND); the rest start now.
+    const limitRead = spendLimit(prisma, org);
     // B116 GĐ1: a "Xin chi" above the limit waits for the owner only; the accountant does not see it as theirs to decide.
-    const ownerDecides = Prisma.sql`"kind" IN (${Prisma.join(SPEND_KINDS)}) AND "amount">${limit}`;
+    const ownerDecides = (limit: bigint) => Prisma.sql`"kind" IN (${Prisma.join(SPEND_KINDS)}) AND "amount">${limit}`;
     if (canApproveNow(role))
       queue("REVIEW", "Chờ duyệt", "Hồ sơ do người khác lập đang chờ quyết định. Duyệt chỉ cho phép chi/thu, không tạo bản ghi tiền.",
-        entryGroup(org, Prisma.sql`"status"='SUBMITTED' AND "createdBy"<>${me}${isAccountingOwner(role) ? Prisma.empty : Prisma.sql` AND NOT (${ownerDecides})`}`, Prisma.sql`"updatedAt" ASC,"id"`, "Xem và duyệt"));
+        limitRead.then((limit) => entryGroup(org, Prisma.sql`"status"='SUBMITTED' AND "createdBy"<>${me}${isAccountingOwner(role) ? Prisma.empty : Prisma.sql` AND NOT (${ownerDecides(limit)})`}`, Prisma.sql`"updatedAt" ASC,"id"`, "Xem và duyệt")));
     // The accountant's own "Xin chi" still waiting: shown so they know it is with the owner, not lost.
     if (!isAccountingOwner(role))
       queue("SPEND_ASKED", "Xin chi đang chờ duyệt", "Khoản chi trên mức bạn đã gửi. Chủ công ty duyệt hoặc từ chối trên web.",
-        entryGroup(org, Prisma.sql`"status"='SUBMITTED' AND "createdBy"=${me} AND ${ownerDecides}`, Prisma.sql`"updatedAt" ASC,"id"`, "Xem"));
+        limitRead.then((limit) => entryGroup(org, Prisma.sql`"status"='SUBMITTED' AND "createdBy"=${me} AND ${ownerDecides(limit)}`, Prisma.sql`"updatedAt" ASC,"id"`, "Xem")));
 
     queue("ENTRY_ADJUSTMENT", "Điều chỉnh sổ chờ duyệt", "Yêu cầu sửa một bản ghi tiền đã ghi nhận. Bản gốc được giữ nguyên.",
       (async () => {
@@ -464,7 +465,7 @@ export async function taskQueue(me: string, org: string, role: string) {
     // B116 GĐ1: money out of ACB above the limit that no owner-approved record explains (red: overdue=true on every item).
     if (owner) queue("BIG_SPEND", "Chi lớn chưa được duyệt", "Dòng tiền ra trên ACB lớn hơn mức phải duyệt mà chưa có khoản Xin chi được duyệt cùng số tiền. Xem lại, rồi duyệt hoặc hỏi kế toán.",
       optionalGroup("BIG_SPEND", async () => {
-        const g = await bigSpends(prisma, org, limit, TASK_LIMIT);
+        const g = await bigSpends(prisma, org, await limitRead, TASK_LIMIT);
         return { total: g.total, items: g.items.map((r) => ({ id: r.id, title: r.description || "Không có nội dung", party: r.account, amount: String(r.amount), date: isoDay(r.date), direction: "OUT", overdue: true, action: { label: "Xem", target: { type: "BANK", id: r.id } } })) };
       }));
 

@@ -7,8 +7,10 @@ export async function gpsVisibility(organizationId: string) {
     select: { actorUserId: true, action: true, timestamp: true } });
   return new Map(rows.map(row => [row.actorUserId, row]));
 }
-export async function privateDeveloperEmployees(data: any[], organizationId: string) {
-  const states = await gpsVisibility(organizationId);
+type GpsStates = Awaited<ReturnType<typeof gpsVisibility>>;
+// `known`: the states the caller already read alongside its own queries (B255: one round trip less); read here otherwise.
+export async function privateDeveloperEmployees(data: any[], organizationId: string, known?: GpsStates) {
+  const states = known ?? await gpsVisibility(organizationId);
   return data.map(employee => {
     const state = states.get(employee.id);
     if (!state) return employee;
@@ -18,8 +20,8 @@ export async function privateDeveloperEmployees(data: any[], organizationId: str
       trackingStatus: 'PRIVACY_PAUSED', trackingStatusLabel: 'Tạm dừng để bảo vệ riêng tư', isLocationStale: false };
   });
 }
-export async function privateDeveloperDashboard(data: any, organizationId: string) {
-  const states = await gpsVisibility(organizationId);
+export async function privateDeveloperDashboard(data: any, organizationId: string, known?: GpsStates) {
+  const states = known ?? await gpsVisibility(organizationId);
   const hidden = (item: any) => {
     const state = states.get(item.userId || item.user?.id);
     return state && (state.action === 'DEV_GPS_PAUSE' || new Date(item.deviceTime || item.timestamp || 0).getTime() <= state.timestamp.getTime());

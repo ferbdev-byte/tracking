@@ -2,7 +2,8 @@ jest.mock('../src/services/AuthSessions', () => ({ resolveAuthSession: jest.fn()
 jest.mock('../src/controllers/pushTokens', () => ({ savePushToken: jest.fn() }));
 import { login, getMe } from '../src/controllers/auth';
 import { prisma } from '../src/db';
-jest.mock('../src/db', () => ({ prisma: { $queryRaw: jest.fn(), auditLog: { findMany: jest.fn().mockResolvedValue([]) }, user: { findUnique: jest.fn() } } }));
+jest.mock('../src/db', () => ({ prisma: { $queryRaw: jest.fn(), auditLog: { findMany: jest.fn().mockResolvedValue([]) }, user: { findUnique: jest.fn() },
+  role: { findFirst: jest.fn() }, department: { findFirst: jest.fn() }, team: { findFirst: jest.fn() }, organization: { findFirst: jest.fn() } } }));
 jest.mock('bcryptjs', () => ({ compare: jest.fn().mockResolvedValue(true) }));
 jest.mock('../src/utils/storage', () => ({ uploadAvatarToStorage: jest.fn() }));
 const db = prisma as any;

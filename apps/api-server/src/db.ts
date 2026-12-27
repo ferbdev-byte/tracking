@@ -16,10 +16,11 @@ const databaseUrl = process.env.DATABASE_URL;
 // ~10 s. Prisma's default 5 s limit rolled such writes back (P2028, answered 503). Routes that need more pass their own.
 export const prisma = new PrismaClient({ ...(databaseUrl ? { datasourceUrl: withPoolParams(databaseUrl) } : {}), transactionOptions: { maxWait: 10000, timeout: 30000 } });
 
-// B255: each Prisma call (raw SQL included) adds its count and time to the request's Server-Timing header (utils/requestTiming.ts).
+// B255: each Prisma call (raw SQL included) is counted in the request's Server-Timing header (utils/requestTiming.ts), and the
+// time any of them was open is added there once.
 prisma.$use(async (params, next) => {
   const store = dbTiming.getStore();
   if (!store) return next(params);
-  const start = performance.now();
-  try { return await next(params); } finally { store.calls++; store.ms += performance.now() - start; }
+  if (store.open++ === 0) store.since = performance.now();
+  try { return await next(params); } finally { store.calls++; if (--store.open === 0) store.ms += performance.now() - store.since; }
 });

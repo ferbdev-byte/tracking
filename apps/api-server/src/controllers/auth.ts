@@ -136,21 +136,23 @@ export const getMe = async (req: AuthorizedRequest, res: Response) => {
       return res.status(401).json({ error: 'Unauthorized' });
     }
 
-    const user = await prisma.user.findUnique({
-      where: { id: authUser.id },
-      include: {
-        rbacRole: true,
-        orgDepartment: true,
-        team: true,
-        organization: true
-      }
-    });
+    // B255: the account, the names of its role, department, team and company, and its GPS pause state are read at once (one
+    // round trip; `include` read the four relations one after another). Each name comes from the relation the account points to.
+    const ofThisUser = { users: { some: { id: authUser.id } } };
+    const [user, rbacRole, orgDepartment, team, organization, paused] = await Promise.all([
+      prisma.user.findUnique({ where: { id: authUser.id } }),
+      prisma.role.findFirst({ where: ofThisUser, select: { name: true } }),
+      prisma.department.findFirst({ where: ofThisUser, select: { name: true } }),
+      prisma.team.findFirst({ where: ofThisUser, select: { name: true } }),
+      prisma.organization.findFirst({ where: ofThisUser, select: { name: true } }),
+      gpsCollectionPaused(authUser.organizationId, authUser.id),
+    ]);
 
     if (!user) {
       return res.status(401).json({ error: 'Unauthorized: User not found' });
     }
 
-    const effectiveRole = roleCode(user);
+    const effectiveRole = roleCode({ role: user.role, rbacRole });
 
     const userPayload = sanitizeUserForViewer({
       id: user.id,
@@ -161,15 +163,15 @@ export const getMe = async (req: AuthorizedRequest, res: Response) => {
       avatarUrl: user.avatarUrl,
       role: effectiveRole,
       isDeveloper: isDeveloper({ id: user.id, role: effectiveRole, username: user.username }),
-      gpsCollectionPaused: await gpsCollectionPaused(user.organizationId, user.id),
+      gpsCollectionPaused: paused,
       position: user.position,
       employeeCode: user.employeeCode,
       organizationId: user.organizationId,
-      organizationName: user.organization?.name || null,
+      organizationName: organization?.name || null,
       departmentId: user.departmentId,
-      departmentName: user.orgDepartment?.name || user.department || null,
+      departmentName: orgDepartment?.name || user.department || null,
       teamId: user.teamId,
-      teamName: user.team?.name || null,
+      teamName: team?.name || null,
       attendanceMode: user.attendanceMode || 'NORMAL',
       attendanceExemptNote: user.attendanceExemptNote || null,
       hideAttendanceMode: user.hideAttendanceMode,

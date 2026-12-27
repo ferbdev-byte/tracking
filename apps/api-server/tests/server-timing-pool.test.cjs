@@ -46,6 +46,9 @@ const call = (client, ms) => client.middleware.reduceRight((next, mw) => (params
   try {
     let r = await fetch(`${base}/page`, { headers: auth });
     assert.match(r.headers.get('server-timing'), /^total;dur=\d+\.\d, db;dur=\d+\.\d;desc="queries=3"$/);
+    const [, total, dbMs] = /^total;dur=(\d+\.\d), db;dur=(\d+\.\d)/.exec(r.headers.get('server-timing')).map(Number);
+    // two 5 ms calls side by side, then one more: about 10 ms with a call open (the sum, 15 ms, exceeded the request's own total)
+    assert.ok(dbMs >= 9 && dbMs <= total, `db is the time with a call open, at most the total: ${r.headers.get('server-timing')}`);
     r = await fetch(`${base}/page`);
     assert.equal(r.headers.get('server-timing'), null, 'no header on an anonymous answer');
     r = await fetch(`${base}/big`, { headers: { ...auth, 'accept-encoding': 'gzip' } });
