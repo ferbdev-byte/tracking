@@ -7,13 +7,17 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { authFetch } from '../src/lib/auth';
+import { getTodayDateStringGMT7 } from '../src/lib/dateUtils';
+import * as cache from '../src/lib/operationalCache';
+import { routeReads, warmRouteData } from '../src/lib/routeData';
 
 const src = (p: string) => readFileSync(join(__dirname, '../src', p), 'utf8');
 let passed = 0;
 async function test(name: string, fn: () => void | Promise<void>) { await fn(); passed++; console.log(`✅ PASS: ${name}`); }
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-// a browser-like global before the modules load: events, storage with a token of the chosen role
+// a browser-like global: events, storage with a token of the chosen role
 const win = new EventTarget() as unknown as Window & typeof globalThis;
 const store = new Map<string, string>();
 const storage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k), clear: () => store.clear(), key: () => null, length: 0 } as Storage;
@@ -26,10 +30,7 @@ let answer = (url: string, init?: RequestInit) => json({ url, n: calls.length, m
 let delay: (url: string) => number = () => 20;
 globalThis.fetch = (async (url: string, init?: RequestInit) => { calls.push(`${init?.method || 'GET'} ${url}`); await wait(delay(url)); return answer(url, init); }) as typeof fetch;
 
-const { routeReads, warmRouteData } = require('../src/lib/routeData');
-const cache = require('../src/lib/operationalCache');
-const { authFetch } = require('../src/lib/auth');
-const { getTodayDateStringGMT7 } = require('../src/lib/dateUtils');
+cache.registerOperationalCacheWindowListeners(); // the module loaded before this window existed
 
 const API = 'http://localhost:4000';
 const acct = (p: string) => `${API}/api/v1/accounting${p}`;
