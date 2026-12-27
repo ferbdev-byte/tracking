@@ -17,6 +17,10 @@ export const GOODS_KINDS = ["INCOME", "EXPENSE", "RECEIVABLE", "PAYABLE"];
 export const GOODS_UNITS = ["kg", "cái", "lít", "bộ", "chuyến"];
 export const MAX_GOODS_LINES = 20;
 
+// lower() in a database with the C locale leaves "Ắ" and "Đ" as they are; translate() lowers them too. Constants, so the same text twice is the same expression for DISTINCT ON / ORDER BY.
+const VN_LOWER = "àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ";
+const lowerName = Prisma.raw(`translate(lower(i."name"),'${VN_LOWER.toUpperCase()}','${VN_LOWER}')`);
+
 export type GoodsLine = { name: string; unit: string; quantity: string; unitPrice: bigint; amount: bigint };
 
 /** "1234.5" → 1234500 thousandths; refuses anything but a positive number with up to 3 decimals. */
@@ -85,12 +89,12 @@ export async function goodsOf(db: DB, org: string, entryId: string) {
  */
 export async function recentGoods(db: DB, org: string) {
   const rows = await db.$queryRaw<any[]>`
-    SELECT DISTINCT ON (lower(i."name"), CASE WHEN e."kind" IN ('INCOME','RECEIVABLE') THEN 'SELL' ELSE 'BUY' END)
+    SELECT DISTINCT ON (${lowerName}, CASE WHEN e."kind" IN ('INCOME','RECEIVABLE') THEN 'SELL' ELSE 'BUY' END)
       i."name", i."unit", i."unitPrice"::text AS "unitPrice", e."date"::text AS date,
       CASE WHEN e."kind" IN ('INCOME','RECEIVABLE') THEN 'SELL' ELSE 'BUY' END AS side
     FROM "AccountingEntryItem" i JOIN "AccountingEntry" e ON e."id"=i."entryId" AND e."organizationId"=i."organizationId"
     WHERE i."organizationId"=${org} AND e."status"<>'CANCELLED'
-    ORDER BY lower(i."name"), side, e."date" DESC, e."createdAt" DESC, i."position"
+    ORDER BY ${lowerName}, side, e."date" DESC, e."createdAt" DESC, i."position"
     LIMIT 400`;
   const byName = new Map<string, { name: string; unit: string; sell: { price: string; date: string } | null; buy: { price: string; date: string } | null; last: string }>();
   for (const r of rows) {
@@ -111,6 +115,6 @@ export async function priceHistory(db: DB, org: string, name: unknown) {
     SELECT e."id" AS "entryId", e."date"::text AS date, CASE WHEN e."kind" IN ('INCOME','RECEIVABLE') THEN 'SELL' ELSE 'BUY' END AS side,
       i."quantity"::text AS quantity, i."unit", i."unitPrice"::text AS "unitPrice", i."amount"::text AS amount, e."party"
     FROM "AccountingEntryItem" i JOIN "AccountingEntry" e ON e."id"=i."entryId" AND e."organizationId"=i."organizationId"
-    WHERE i."organizationId"=${org} AND lower(i."name")=lower(${n}) AND e."status"<>'CANCELLED'
+    WHERE i."organizationId"=${org} AND ${lowerName}=${n.toLowerCase()} AND e."status"<>'CANCELLED'
     ORDER BY e."date" DESC, e."createdAt" DESC LIMIT 60`;
 }
