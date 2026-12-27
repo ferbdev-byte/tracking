@@ -10,7 +10,7 @@ import { recordSteps, validatePay, documentProblem, fileProblem, whatHappens, pa
 import { NO_BANK_ACCOUNT, type AccountChoice } from "../src/components/accounting/paymentAccount";
 import { QUICK_GUIDE } from "../src/components/accounting/quickGuide";
 import { quickProblems, quickModeOf, autoPaymentReference, moneyLineKind, MISSING_DOCUMENT_LATER } from "../src/components/accounting/quickEntry";
-import { filterEmployees, selectionTotal, selectionProblems, autoReference, ADVANCE_STATE, batchItems } from "../src/components/accounting/salaryAdvanceLogic";
+import { filterEmployees, selectionTotal, selectionProblems, autoReference, ADVANCE_STATE } from "../src/components/accounting/salaryAdvanceLogic";
 import { today, filters, type Entry, type Summary } from "../src/components/accounting/types";
 import type { Metrics } from "../src/components/accounting/moneyLogic";
 
@@ -204,9 +204,6 @@ test("Ứng lương screen rules: accent-free search, total of valid amounts, no
   assert.ok(selectionProblems([]).length);
   assert.ok(selectionProblems([{ userId: "1", amount: "0" }]).length);
   assert.deepEqual(selectionProblems([{ userId: "1", amount: "1500000" }, { userId: "2", amount: "2000000" }]), []);
-  // B259: a line filled from an employee's ask on the app carries that ask (the server answers it with this advance); the others do not
-  assert.deepEqual(batchItems([{ userId: "1", amount: "1000000" }, { userId: "2", amount: "500000" }], { "1": "r1" }, ""), [{ userId: "1", amount: "1000000", requestId: "r1" }, { userId: "2", amount: "500000" }]);
-  assert.deepEqual(batchItems([{ userId: "2", amount: "500000" }], { "1": "r1" }, " giữa tháng "), [{ userId: "2", amount: "500000", note: "giữa tháng" }]);
   assert.deepEqual(Object.keys(ADVANCE_STATE), ["WAITING_TRANSFER", "TRANSFERRED", "RECONCILED", "PAYROLL_DONE"]);
   assert.doesNotMatch(JSON.stringify(ADVANCE_STATE), /đã nhận tiền/i);
 });
@@ -216,8 +213,12 @@ test("source contract: the everyday buttons open the one-screen form; Ứng ti�
   assert.ok(ws.includes(">Ứng lương</button>") && ws.includes(">Ứng tiền công việc</button>"));
   const panel = readFileSync(join(__dirname, "../src/components/accounting/SalaryAdvancePanel.tsx"), "utf8");
   assert.ok(panel.includes('"/salary-advances/batch"') && panel.includes("batchId"), "one confirmation, one batch id (a retry never duplicates)");
-  assert.ok(panel.includes("batchItems(selection, askOf, note)") && panel.includes("Ghi chú: {r.note}") && panel.includes("nhân viên không thấy"), "an optional note goes with the confirmation, shows in the office list, and says the employee never sees it");
+  assert.ok(panel.includes("note: note.trim()") && panel.includes("Ghi chú: {r.note}") && panel.includes("nhân viên không thấy"), "an optional note goes with the confirmation, shows in the office list, and says the employee never sees it");
   assert.ok(!/sếp|co-founder/i.test(panel));
+  // B259 (the owner, 27/12 16:05): an employee's request on the app is answered here: Duyệt in one press, Từ chối only with a reason
+  assert.ok(panel.includes("/approve`") && panel.includes("/refuse`") && panel.includes("JSON.stringify({ reason: refusing.reason.trim() })") && panel.includes("!refusing.reason.trim()"),
+    "Duyệt in one press; Từ chối sends the reason and stays off while it is empty");
+  assert.ok(!/requestId|askOf|hạn mức|request-limit/i.test(panel), "no limit and no fill-in step");
 });
 
 test("words an accountant reads (review 4.3): no role code, no version or server talk, no raw history codes, no always-on 'chưa đối chiếu'", () => {

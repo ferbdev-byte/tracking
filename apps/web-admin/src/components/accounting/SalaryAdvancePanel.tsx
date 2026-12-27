@@ -8,7 +8,7 @@ import { errorWithFix } from "../guide/errorCatalog";
 import { money, dateLabel, today, inputStyle, buttonStyle, primaryStyle } from "./types";
 import { digitsOnly, groupDigits } from "./entryForm";
 import { CatalogAccount, accountChoice, accountLabel, NO_BANK_ACCOUNT } from "./paymentAccount";
-import { ADVANCE_STATE, filterEmployees, selectionTotal, selectionProblems, autoReference, batchItems, type AdvanceRow, type Employee } from "./salaryAdvanceLogic";
+import { ADVANCE_STATE, filterEmployees, selectionTotal, selectionProblems, autoReference, type AdvanceRow, type Employee } from "./salaryAdvanceLogic";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 /** A server timestamp as the Vietnamese calendar day (UTC+7), e.g. a transfer at 01:00 on the 6th is the 6th, not the 5th. */
@@ -22,6 +22,8 @@ async function call(path: string, init?: RequestInit) {
   if (!res.ok) throw Object.assign(Error(body.error || "Chưa xử lý được. Tải lại để kiểm tra."), { code: body.code });
   return body;
 }
+/** B259: the employees' requests on the app still waiting (none while the server is older). */
+const waitingAsks = () => call("/salary-advances/requests").then((d) => (Array.isArray(d.data) ? d.data : [])).catch(() => []);
 
 /**
  * Ứng lương — one screen, as the accountant works: tick employees, type each amount, see the total, confirm ONCE.
@@ -45,9 +47,9 @@ export default function SalaryAdvancePanel({ canAct = true }: { canAct?: boolean
   const [notice, setNotice] = useState("");
   const [showErrors, setShowErrors] = useState(false);
   const [paying, setPaying] = useState<{ id: string; method: "BANK" | "CASH"; reference: string; accountId: string } | null>(null);
-  // B259: the employees' asks on the app still waiting, and which ask each filled line answers (userId → ask id)
-  const [asks, setAsks] = useState<{ id: string; userId: string; amount: string; createdAt: string; employeeName: string }[]>([]);
-  const [askOf, setAskOf] = useState<Record<string, string>>({});
+  // B259 (the owner, 27/12 16:05): the employees' requests on the app still waiting; Duyệt, or Từ chối with the reason typed here
+  const [asks, setAsks] = useState<{ id: string; userId: string; amount: string; note: string; createdAt: string; employeeName: string }[]>([]);
+  const [refusing, setRefusing] = useState<{ id: string; reason: string } | null>(null);
 
   const loadList = useCallback(async () => {
     try { setRows((await call(`/salary-advances?month=${month}`)).data); } catch (e) { setError(errorWithFix(e)); }
@@ -57,8 +59,7 @@ export default function SalaryAdvancePanel({ canAct = true }: { canAct?: boolean
     call("/accounts").then((d) => setAccounts(Array.isArray(d.data) ? d.data : [])).catch(() => setAccounts([]));
   }, []);
   useEffect(() => { void loadList(); }, [loadList]);
-  const loadAsks = useCallback(() => call("/salary-advances/requests").then((d) => setAsks(Array.isArray(d.data) ? d.data : [])).catch(() => setAsks([])), []);
-  useEffect(() => { if (canAct) void loadAsks(); }, [canAct, loadAsks]);
+  useEffect(() => { if (canAct) void waitingAsks().then(setAsks); }, [canAct]);
 
   const visible = useMemo(() => filterEmployees(people ?? [], q), [people, q]);
   const selection = Object.keys(picked).filter((id) => picked[id]).map((id) => ({ userId: id, amount: amounts[id] ?? "" }));
@@ -71,47 +72,44 @@ export default function SalaryAdvancePanel({ canAct = true }: { canAct?: boolean
     if (problems.length || !selection.length) { setShowErrors(true); return; }
     setBusy(true); setError(""); setNotice("");
     try {
-      // one note for this confirmation, stored on each advance's money record (office-only); a line filled from an ask carries it
-      const items = batchItems(selection, askOf, note);
+      // one note for this confirmation, stored on each advance's money record (office-only)
+      const items = note.trim() ? selection.map((s) => ({ ...s, note: note.trim() })) : selection;
       const r = await call("/salary-advances/batch", { method: "POST", body: JSON.stringify({ batchId, items }) });
       const count = r.created.length + r.existing.length;
       setNotice(`Đã ghi nhận ${count} khoản ứng lương, tổng ${money(total.toString())}. ${r.created.length ? "Mỗi nhân viên đã có thông báo trong ứng dụng." : "Lần xác nhận này đã được lưu trước đó, không tạo thêm."} Bước tiếp: chuyển khoản, rồi bấm “Đã chuyển khoản” ở danh sách bên dưới.`);
-      setPicked({}); setAmounts({}); setAskOf({}); setNote(""); setShowErrors(false); setBatchId(crypto.randomUUID());
+      setPicked({}); setAmounts({}); setNote(""); setShowErrors(false); setBatchId(crypto.randomUUID());
       setMonth(today().slice(0, 7));
       await loadList();
-      void loadAsks();
       call("/salary-advances/employees").then((d) => setPeople(d.data)).catch(() => undefined);
     } catch (e) {
       setError(errorWithFix(e));
-      // another accountant answered one of these asks meanwhile (nothing was saved): untick the lines filled from asks so a retry cannot advance twice
-      if ((e as { code?: string }).code === "REQUEST_HANDLED") {
-        setPicked((s) => Object.fromEntries(Object.entries(s).filter(([id]) => !askOf[id])));
-        setAskOf({});
-        void loadAsks(); void loadList();
-      }
     } finally { setBusy(false); }
   };
 
   type Ask = (typeof asks)[number];
-  const fillAsk = (a: Ask) => {
-    setPicked((s) => ({ ...s, [a.userId]: true }));
-    setAmounts((s) => ({ ...s, [a.userId]: a.amount }));
-    setAskOf((s) => ({ ...s, [a.userId]: a.id }));
-    setQ(""); setError("");
-    setNotice(`Đã điền ${money(a.amount)} cho ${a.employeeName}. Xem lại rồi bấm Xác nhận ứng lương.`);
-  };
-  const refuseAsk = async (a: Ask) => {
+  const approveAsk = async (a: Ask) => {
     setBusy(true); setError(""); setNotice("");
     try {
-      const r = await call(`/salary-advances/requests/${a.id}/refuse`, { method: "POST" });
-      setNotice(r.already ? "Khoản xin ứng này đã được ghi là không duyệt trước đó. Không có gì thay đổi." : `Đã không duyệt khoản xin ứng ${money(a.amount)} của ${a.employeeName}. Nhân viên đã có thông báo trong ứng dụng.`);
-      if (askOf[a.userId] === a.id) {
-        setPicked((s) => ({ ...s, [a.userId]: false }));
-        setAskOf((s) => Object.fromEntries(Object.entries(s).filter(([id]) => id !== a.userId)));
-      }
+      const r = await call(`/salary-advances/requests/${a.id}/approve`, { method: "POST" });
+      setNotice(r.already ? "Đề nghị này đã được duyệt trước đó. Không có gì thay đổi." : `Đã duyệt ${money(a.amount)} cho ${a.employeeName}. Nhân viên đã có thông báo. Bước tiếp: chuyển khoản, rồi bấm “Đã chuyển khoản” ở danh sách bên dưới.`);
+      setMonth(today().slice(0, 7));
+      await loadList();
+      call("/salary-advances/employees").then((d) => setPeople(d.data)).catch(() => undefined);
     } catch (e) {
       setError(errorWithFix(e));
-    } finally { setBusy(false); void loadAsks(); }
+    } finally { setBusy(false); void waitingAsks().then(setAsks); }
+  };
+  const refuseAsk = async () => {
+    if (!refusing || !refusing.reason.trim()) return;
+    const a = asks.find((x) => x.id === refusing.id);
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const r = await call(`/salary-advances/requests/${refusing.id}/refuse`, { method: "POST", body: JSON.stringify({ reason: refusing.reason.trim() }) });
+      setNotice(r.already ? "Đề nghị này đã bị từ chối trước đó. Không có gì thay đổi." : `Đã từ chối đề nghị ${a ? money(a.amount) : ""} của ${a?.employeeName ?? "nhân viên"}. Nhân viên đã có thông báo kèm lý do.`);
+      setRefusing(null);
+    } catch (e) {
+      setError(errorWithFix(e));
+    } finally { setBusy(false); void waitingAsks().then(setAsks); }
   };
 
   const markTransferred = async () => {
@@ -147,31 +145,37 @@ export default function SalaryAdvancePanel({ canAct = true }: { canAct?: boolean
         <section className="acct-card acct-card--flat" aria-labelledby="sa-asks">
           <div className="acct-grph">
             <div className="mr-auto min-w-0">
-              <h2 id="sa-asks" className="acct-h2">Nhân viên xin ứng trên app</h2>
-              <p className="acct-caption">Bấm Điền vào danh sách, xem lại số tiền rồi bấm Xác nhận như thường. Không đồng ý thì bấm Không duyệt, nhân viên sẽ thấy trong app.</p>
+              <h2 id="sa-asks" className="acct-h2">Đề nghị ứng của nhân viên</h2>
+              <p className="acct-caption">Nhân viên gửi trên app. Duyệt thì khoản ứng chờ chuyển khoản như thường. Từ chối thì ghi lý do, nhân viên sẽ thấy.</p>
             </div>
           </div>
           <div className="acct-table-wrap">
             <table className="acct-table">
-              <thead><tr><th scope="col">Nhân viên</th><th scope="col" className="acct-td-num">Xin ứng</th><th scope="col">Ngày xin</th><th scope="col"><span className="sr-only">Thao tác</span></th></tr></thead>
+              <thead><tr><th scope="col">Nhân viên</th><th scope="col" className="acct-td-num">Số tiền</th><th scope="col">Ghi chú</th><th scope="col">Ngày gửi</th><th scope="col"><span className="sr-only">Thao tác</span></th></tr></thead>
               <tbody>
-                {asks.map((a) => {
-                  const filled = askOf[a.userId] === a.id && !!picked[a.userId];
-                  return (
-                    <tr key={a.id}>
-                      <td className="acct-strong">{a.employeeName}</td>
-                      <td className="acct-td-num acct-num acct-strong">{money(a.amount)}</td>
-                      <td>{dateLabel(vnDay(a.createdAt))}</td>
-                      <td>
-                        <div className="flex flex-wrap gap-2">
-                          {/* only people in the list above can be filled (an account turned off since the ask can still be refused) */}
-                          <button type="button" className={`${primaryStyle} acct-btn--sm`} disabled={busy || filled || !nameOf(a.userId)} aria-label={`Điền vào danh sách khoản xin ứng của ${a.employeeName}`} onClick={() => fillAsk(a)}>{filled ? "Đã điền" : "Điền vào danh sách"}</button>
-                          <button type="button" className={`${buttonStyle} acct-btn--sm`} disabled={busy} aria-label={`Không duyệt khoản xin ứng của ${a.employeeName}`} onClick={() => void refuseAsk(a)}>Không duyệt</button>
+                {asks.map((a) => (
+                  <tr key={a.id}>
+                    <td className="acct-strong">{a.employeeName}</td>
+                    <td className="acct-td-num acct-num acct-strong">{money(a.amount)}</td>
+                    <td>{a.note}</td>
+                    <td>{dateLabel(vnDay(a.createdAt))}</td>
+                    <td>
+                      {refusing?.id === a.id ? (
+                        <div className="flex flex-wrap items-center gap-2">
+                          <input aria-label={`Lý do từ chối đề nghị của ${a.employeeName}`} className={inputStyle} value={refusing.reason} maxLength={500} placeholder="Lý do từ chối"
+                            onChange={(e) => setRefusing({ id: a.id, reason: e.target.value })} autoFocus />
+                          <button type="button" className={`${primaryStyle} acct-btn--sm`} disabled={busy || !refusing.reason.trim()} onClick={() => void refuseAsk()}>Gửi từ chối</button>
+                          <button type="button" className={`${buttonStyle} acct-btn--sm`} disabled={busy} onClick={() => setRefusing(null)}>Thôi</button>
                         </div>
-                      </td>
-                    </tr>
-                  );
-                })}
+                      ) : (
+                        <div className="flex flex-wrap gap-2">
+                          <button type="button" className={`${primaryStyle} acct-btn--sm`} disabled={busy} aria-label={`Duyệt đề nghị ứng ${money(a.amount)} của ${a.employeeName}`} onClick={() => void approveAsk(a)}>Duyệt</button>
+                          <button type="button" className={`${buttonStyle} acct-btn--sm`} disabled={busy} aria-label={`Từ chối đề nghị ứng của ${a.employeeName}`} onClick={() => setRefusing({ id: a.id, reason: "" })}>Từ chối</button>
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>

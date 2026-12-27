@@ -37,9 +37,5 @@ export function selectionProblems(sel: { userId: string; amount: string }[]): st
   return bad.length ? [`Còn ${bad.length} người đã chọn chưa có số tiền hợp lệ (lớn hơn 0).`] : [];
 }
 
-/** B259: the confirmation's lines; one filled from an employee's ask on the app carries that ask, so the server answers it with this advance. */
-export const batchItems = (sel: { userId: string; amount: string }[], askOf: Record<string, string>, note: string) =>
-  sel.map((s) => ({ ...s, ...(note.trim() ? { note: note.trim() } : {}), ...(askOf[s.userId] ? { requestId: askOf[s.userId] } : {}) }));
-
 /** A reference when the accountant leaves it empty: the server needs one to keep each transfer distinct; it is never invented as a bank code. */
 export const autoReference = (advanceId: string, method: "BANK" | "CASH") => `${method === "BANK" ? "CK" : "TM"}-UL-${advanceId.replace(/-/g, "").slice(0, 8).toUpperCase()}`;
