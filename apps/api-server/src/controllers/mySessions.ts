@@ -1,7 +1,7 @@
 import { Response } from 'express';
 import { prisma } from '../db';
 import { SessionRequest } from '../middleware/authSession';
-import { sessionsEnabled } from '../services/AuthSessions';
+import { forgetAuthSessions, sessionsEnabled } from '../services/AuthSessions';
 import { getIO } from '../services/SocketService';
 import { logAuditEvent } from '../utils/auditLogger';
 
@@ -26,6 +26,7 @@ export async function revokeMySession(req: SessionRequest, res: Response) {
   try {
     const result = await prisma.authSession.updateMany({ where: { id, userId: user.id, organizationId: user.organizationId, revokedAt: null }, data: { revokedAt: new Date() } });
     if (!result.count) return res.status(404).json({ error: 'Không tìm thấy phiên' });
+    forgetAuthSessions(); // the revoked token is refused on its very next request, not after the 30 s session cache
     try {
       const sockets = getIO().in(`auth-session:${id}`);
       sockets.emit('force_logout', { userId: user.id });
