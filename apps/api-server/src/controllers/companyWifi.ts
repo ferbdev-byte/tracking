@@ -16,7 +16,7 @@ function run(fn: (req: AuthorizedRequest) => Promise<unknown>) {
   };
 }
 
-const actor = (req: AuthorizedRequest) => ({ id: req.authUser!.id, organizationId: req.authUser!.organizationId, role: req.authUser!.role });
+const actor = (req: AuthorizedRequest) => ({ id: req.authUser!.id, organizationId: req.authUser!.organizationId, role: wifi.roleCode(req) });
 
 export const listCompanyWifi = run((req) => wifi.listWifi(prisma, actor(req)));
 export const saveCompanyWifi = run((req) => prisma.$transaction((tx) => wifi.saveWifi(tx, actor(req), req.body)));

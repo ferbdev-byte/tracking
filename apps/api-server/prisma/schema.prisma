@@ -44,6 +44,7 @@ model Organization {
   shiftPlanAssignments ShiftPlanAssignment[]
   siteAssignments      SiteAssignment[]
   attendanceSiteChecks AttendanceSiteCheck[]
+  companyWifis         CompanyWifi[]
   exemptDaysOff        ExemptDayOff[]
   payrollPeriods       PayrollPeriod[]
   payrollSlips         PayrollSlip[]
@@ -633,6 +634,22 @@ model AttendanceSiteCheck {
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@index([organizationId, status, reviewedAt], map: "AttendanceSiteCheck_review")
+}
+
+// B254: the company's Wi-Fi access points, matched by BSSID at shift start. Read and written with raw SQL (services/companyWifi.ts).
+model CompanyWifi {
+  id             String   @id
+  organizationId String
+  ssid           String
+  bssid          String
+  name           String
+  forRole        String   @default("ALL") // ALL, OFFICE, ACCOUNTANT (CHECK in the migration)
+  createdBy      String?
+  createdAt      DateTime @default(now())
+
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, bssid], map: "CompanyWifi_org_bssid")
 }
 
 // [NEW] Chế độ miễn chấm công - Ngày nghỉ linh hoạt theo tháng (Tối đa 2 ngày/tháng)

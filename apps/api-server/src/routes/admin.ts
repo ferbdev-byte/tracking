@@ -65,11 +65,6 @@ router.get('/employees', requirePermission('users.view'), getEmployees);
 router.get('/employees/:id/history', requirePermission('tracking.history'), getEmployeeHistory);
 router.get('/timesheet-range', requirePermission('reports.view'), getTimesheetRange);
 
-// B254: company Wi-Fi. The phone saves it from Tôi > Cài đặt & tài khoản, so it sits above the web-only line; the service allows SUPER_ADMIN, IT and ADMIN only.
-router.get('/company-wifi', listCompanyWifi);
-router.post('/company-wifi', saveCompanyWifi);
-router.delete('/company-wifi/:id', removeCompanyWifi);
-
 // Every route below is used by the web admin only: the server, not only the browser, keeps other roles out (B116).
 // A new route the app needs goes above this line.
 router.use(requireWebAdmin);
@@ -168,6 +163,12 @@ router.get('/site-checks', requirePermission('schedule.manage'), listSiteChecks)
 router.put('/site-checks/:attendanceId/review', requirePermission('schedule.manage'), reviewSiteCheck);
 router.get('/site-assignments', requirePermission('schedule.manage'), listSiteAssignments);
 router.put('/site-assignments', requirePermission('schedule.manage'), assignSite);
+
+// B254: company Wi-Fi. Below the web-only line: SUPER_ADMIN, IT and ADMIN pass it from the phone too (the web gate lets them in);
+// the service then allows exactly those three roles, read from the token like the gate does.
+router.get('/company-wifi', listCompanyWifi);
+router.post('/company-wifi', saveCompanyWifi);
+router.delete('/company-wifi/:id', removeCompanyWifi);
 
 export default router;
 

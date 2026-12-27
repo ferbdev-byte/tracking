@@ -33,6 +33,11 @@ export function cleanSsid(value: unknown): string | null {
   return !s || ['<unknown ssid>', 'unknown', '0x'].includes(s.toLowerCase()) ? null : s.slice(0, 64);
 }
 
+/** The account's role code (SUPER_ADMIN, IT, ADMIN, OFFICE...): from the token, as the web-admin gate reads it; authUser.role may be a display name. */
+export function roleCode(req: { user?: { role?: string }; authUser?: { role?: string | null } }): string {
+  return String(req.user?.role || req.authUser?.role || '').toUpperCase();
+}
+
 function mustManage(actor: Actor) {
   if (!WIFI_MANAGER_ROLES.includes(String(actor.role || ''))) throw new WifiError('Chỉ quản trị mới lưu được Wi-Fi công ty.', 403, 'FORBIDDEN');
 }

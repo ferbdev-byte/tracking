@@ -119,10 +119,14 @@ const fs = require('node:fs'), path = require('node:path');
     assert.ok(/wifi:\s*z\.object/.test(validation) && /\.catch\(undefined\)/.test(validation), 'a bad wifi field is dropped, not refused');
   });
 
-  await check('the routes sit above the web-only line, so the phone can save', () => {
+  await check('the routes sit below the web-admin gate (so the gate test keeps its four app routes), and the role comes from the token', () => {
     const src = fs.readFileSync(path.join(root, 'src/routes/admin.ts'), 'utf8');
     const line = src.indexOf('router.use(requireWebAdmin)');
-    for (const r of ["router.get('/company-wifi'", "router.post('/company-wifi'", "router.delete('/company-wifi/:id'"]) { const i = src.indexOf(r); assert.ok(i > 0 && i < line, r); }
+    for (const r of ["router.get('/company-wifi'", "router.post('/company-wifi'", "router.delete('/company-wifi/:id'"]) { const i = src.indexOf(r); assert.ok(i > line && line > 0, r); }
+    assert.equal(wifi.roleCode({ user: { role: 'it' }, authUser: { role: 'Quản trị viên' } }), 'IT', 'the token code wins over a display name');
+    assert.equal(wifi.roleCode({ authUser: { role: 'office' } }), 'OFFICE');
+    assert.equal(wifi.roleCode({}), '');
+    assert.ok(fs.readFileSync(path.join(root, 'src/controllers/attendance.ts'), 'utf8').includes('role: roleCode(req), bssid: wifiInput?.bssid'), 'shift start reads the role the same way');
   });
 
   if (failed) { console.log(failed + ' check(s) failed'); process.exitCode = 1; }
