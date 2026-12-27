@@ -242,6 +242,18 @@ async function main() {
     assert.equal((await http(null, 'GET', '/places')).status, 401);
   });
 
+  await test('NV1 (B258): kế toán không nhận việc: the admin (whole company) gets 400 with the reason, nothing is created, no notice', async () => {
+    const acct = await mk('KeToan', 'ACCOUNTANT', (await roleWith('ACCOUNTANT', [])).id, null);
+    const before = await db.task.count({ where: { organizationId: org.id } });
+    const r = await http('admin', 'POST', '/tasks', { name: 'Đối chiếu sổ', assigneeIds: [emp.id, acct.id] });
+    assert.equal(r.status, 400, JSON.stringify(r.json));
+    assert.match(r.json.error, /Kế toán không nhận việc/);
+    assert.equal(await db.task.count({ where: { organizationId: org.id } }), before, 'all-or-nothing');
+    assert.equal((await http('mgr', 'POST', '/tasks', { name: 'X', assigneeIds: [acct.id] })).status, 403, "outside the manager's scope stays 403");
+    await settle();
+    assert.equal((await notes(acct.id, 'TASK_ASSIGNED')).length, 0);
+  });
+
   server.close();
   await db.$disconnect();
   const failed = results.filter(([, ok]) => !ok);

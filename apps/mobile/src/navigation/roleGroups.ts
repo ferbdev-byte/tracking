@@ -21,6 +21,12 @@ export function roleGroups(role?: string | null): RoleGroup[] {
   return groups.length ? groups : ['field'];
 }
 
+/** NV1 (B258): Kế toán takes no tasks (B240f: no Việc tab; the server gives the role no task scope). The owner still does. */
+export function takesTasks(role?: string | null): boolean {
+  const g = roleGroups(role);
+  return !g.includes('accounting') || g.includes('boss');
+}
+
 /** Where "Mở Đội" goes: the Đội tab for quản lý, the stack route Team when Kế toán took the tab (the owner). */
 export function teamRoute(role?: string | null): 'ManagerDashboardTab' | 'Team' {
   const g = roleGroups(role);

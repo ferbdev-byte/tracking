@@ -130,7 +130,7 @@ export default function AssignTaskScreen({ navigation, route }: any) {
             : loadError ? <StateView kind={errorStatus(loadError) === 403 ? 'noPermission' : 'error'} error={loadError} title="Không tải được danh sách đội" onRetry={load} />
             : shown.length === 0 ? <Text style={s.hint}>{query.trim() ? `Không có ai khớp "${query.trim()}".` : 'Chưa có ai trong phạm vi bạn quản lý.'}</Text>
             : shown.map(e => <PersonPick key={e.id} emp={e} on={picked.has(e.id)} onToggle={() => toggle(e.id)} />)}
-          <Text style={s.hint}>Chọn nhiều người: mỗi người nhận một việc riêng.</Text>
+          <Text style={s.hint}>Chọn nhiều người: mỗi người nhận một việc riêng. Kế toán không nhận việc trên app.</Text>
         </Card>
 
         <Card style={s.gap}>

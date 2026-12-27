@@ -37,9 +37,9 @@ export default function HomeGon(p: HomeGonProps) {
   const first = p.name.trim().split(' ').at(-1) || p.name;
   const state = `${STATUS[p.status] || 'Chưa vào ca'}${STATUS[p.status] && p.status !== 'ENDED' ? ` · ${p.elapsed}` : ''}`;
   const gpsCard = gpsCardOf(p.status, p.gpsProblem);
-  // pending leave is not news (B247 records it at once); the accountant has no Việc tab, so open tasks stay in Cần làm;
+  // pending leave is not news (B247 records it at once); open tasks are on the Việc tab (the accountant takes none, NV1);
   // the daily report: field-only staff get only the written report after the shift, office keeps the reminder until then
-  const todos = (p.todos || []).filter(x => x.key !== 'leave' && (x.key !== 'tasks' || accountant) && (x.key !== 'report' || (g.some(r => r !== 'field') && (accountant || !p.report))));
+  const todos = (p.todos || []).filter(x => x.key !== 'leave' && x.key !== 'tasks' &&(x.key !== 'report' || (g.some(r => r !== 'field') && (accountant || !p.report))));
   const todoRows = todos.map(x => <Row key={x.key} title={x.title} sub={x.sub} button="Mở" onPress={() => p.onNavigate(x.route)} />);
   return (
     <View style={s.page}>

@@ -145,6 +145,23 @@ const nav = { navigate() {}, goBack() {} };
   assert.deepEqual([load.tasks, load.fromCache, load.offline], [[], false, true], 'offline without cache is not "empty"');
   net.connected = true;
 
+  // ================= NV1 (B258): Kế toán takes no tasks (B240f: no Việc tab), so the app does not ask the server =================
+  const sent = http.calls.length;
+  http.handler = async () => { throw err(403, 'Forbidden: Outside of allowed scope or missing permission'); };
+  store.set('user', JSON.stringify({ id: 'k1', role: 'ACCOUNTANT' }));
+  load = await Q.loadTasks('k1');
+  assert.deepEqual([load.tasks, load.fromCache, load.offline, load.error], [[], false, false, undefined], 'the accountant: no tasks, no error, no cached list');
+  assert.equal(http.calls.slice(sent).filter(c => /\/api\/v1\/tasks\//.test(c.url)).length, 0, 'GET /tasks/<id> always answered 403 for the accountant');
+  http.handler = async () => ({ data: [] });
+  store.set('user', JSON.stringify({ id: 'o1', role: 'SUPER_ADMIN' }));
+  await Q.loadTasks('o1');
+  assert.equal(http.calls.slice(sent).filter(c => /\/api\/v1\/tasks\/o1$/.test(c.url)).length, 1, 'the owner (also kế toán) still reads their tasks');
+  store.delete('user');
+  const G = require(src('navigation/roleGroups.ts'));
+  assert.deepEqual(['ACCOUNTANT', 'accountant', 'SUPER_ADMIN', 'MANAGER', 'OFFICE', 'USER', null].map(G.takesTasks), [false, false, true, true, true, true, true]);
+  assert.match(fs.readFileSync(src('screens/AssignTaskScreen.tsx'), 'utf8'), /Kế toán không nhận việc trên app/, 'the assign form says why the accountant is not in the list');
+  assert.doesNotMatch(fs.readFileSync(src('screens/ProfileScreen.tsx'), 'utf8'), /go\('TasksTab'\)/, 'Tôi has no Công việc row for the accountant');
+
   // ================= Task presentation =================
   const task = { id: 't1', name: 'Khảo sát tuyến', description: 'Mô tả', status: 'PENDING', createdAt: '2026-11-02T03:00:00Z',
     points: [{ id: 'p1', name: 'Điểm A', latitude: 10.1234567, longitude: 106.7, order: 1, status: 'PENDING' }, { id: 'p2', name: 'Điểm B', latitude: null, longitude: null, order: 2, status: 'COMPLETED' }] };

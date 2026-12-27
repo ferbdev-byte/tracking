@@ -15,7 +15,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, TextInput, Image, Linking, AppState } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CommonActions, useFocusEffect } from '@react-navigation/native';
-import { CalendarClock, Landmark, CalendarDays, FileText, History, Contact, Banknote, FileSpreadsheet, UserCog, Lock, Smartphone, Bell, ShieldCheck, LifeBuoy, Wrench, Calendar, ChevronRight, ALargeSmall, BookOpen, ClipboardList, Settings, Wifi } from 'lucide-react-native';
+import { CalendarClock, Landmark, CalendarDays, FileText, History, Contact, Banknote, FileSpreadsheet, UserCog, Lock, Smartphone, Bell, ShieldCheck, LifeBuoy, Wrench, Calendar, ChevronRight, ALargeSmall, BookOpen, Settings, Wifi } from 'lucide-react-native';
 import { saveThisWifi, WifiFor } from '../services/CompanyWifi';
 import { TEXT_SIZE, TEXT_SIZES, TextSizeKey } from '../theme/textScale';
 import { applyTextSize } from '../services/TextSizeService';
@@ -298,7 +298,6 @@ export default function ProfileScreen({ navigation, route }: any) {
             </View>
             <Group>
               <Row icon={Bell} title="Thông báo" onPress={() => go('Notifications')} />
-              {!gonTabs(role)?.includes('tasks') ? <Row icon={ClipboardList} title="Công việc" onPress={() => go('TasksTab')} /> : null}
               <Row icon={Settings} title="Cài đặt & tài khoản" onPress={() => go('ProfileSettings', { settings: true })} />
             </Group>
           </> : settings ? <Group title="Ngày công và báo cáo">
