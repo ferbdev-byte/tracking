@@ -2,9 +2,12 @@ import NetInfo from '@react-native-community/netinfo';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppState, DeviceEventEmitter } from 'react-native';
 import { listPendingTaskUpdates, syncTaskUpdates } from './TaskQueue';
+import { keptCountFor as keptPapers, sendKeptPapers } from '../api/papers';
+import { keptCount as keptReceipts, sendKept as sendKeptReceipts } from '../accounting/receiptFlow';
 
-// B260: task updates queued while offline used to leave only through syncAll, which runs only during a shift. This drain
-// is app-wide and shift-free. It sends task updates only: no location, attendance or check-in code is imported here.
+// B260: task updates, scanned papers and receipt photos queued while offline left only when the app opened Hôm nay or through
+// syncAll (shift only). This drain is app-wide and shift-free. It sends those three queues and nothing else:
+// no location, attendance or check-in code is imported here.
 export const TASK_QUEUE_DRAINED = 'task_queue_drained';
 
 const IDLE_MS = 30000; // cheap look at the local queue while nothing is waiting or the phone is offline
@@ -29,7 +32,14 @@ export function startTaskQueueDrain(opts: { idleMs?: number; backoffMs?: number[
     if (timer) clearTimeout(timer);
     timer = setTimeout(() => { void run(); }, ms);
   };
-  const retryPause = () => backoff[Math.min(failures++, backoff.length - 1)];
+  // after the pauses are used up (and two more at the longest), look only every 10 minutes: a refused paper stays on the phone
+  const retryPause = () => { const i = failures++; return i >= backoff.length + 2 ? 600000 : backoff[Math.min(i, backoff.length - 1)]; };
+  const waiting = async (uid: string) => (await listPendingTaskUpdates(uid)).length + (await keptPapers(uid)) + (await keptReceipts(uid));
+  const sendAll = async (uid: string) => {
+    await syncTaskUpdates(uid);
+    await sendKeptPapers().catch(() => {});
+    await sendKeptReceipts(uid).catch(() => {});
+  };
 
   const run = async () => {
     if (stopped) return;
@@ -39,13 +49,13 @@ export function startTaskQueueDrain(opts: { idleMs?: number; backoffMs?: number[
     try {
       const uid = await userId();
       if (!uid) { failures = 0; lastCount = 0; return; }
-      const before = (await listPendingTaskUpdates(uid)).length;
+      const before = await waiting(uid);
       settle(before);
       if (before === 0) { failures = 0; return; }
       const net = await NetInfo.fetch().catch(() => ({ isConnected: true }));
       if (net.isConnected === false) return; // the NetInfo listener wakes us when it comes back
-      await syncTaskUpdates(uid);
-      const after = (await listPendingTaskUpdates(uid)).length;
+      await sendAll(uid);
+      const after = await waiting(uid);
       settle(after);
       if (after > 0) next = after < before ? backoff[0] : retryPause();
       else failures = 0;

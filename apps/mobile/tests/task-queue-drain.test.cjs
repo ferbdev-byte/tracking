@@ -28,7 +28,13 @@ const AppState = {
 };
 const setApp = state => { app.state = state; for (const fn of [...app.listeners]) fn(state); };
 const http = { calls: [], handler: async () => ({ data: {} }) };
-const axios = { get: async () => ({ data: {} }), post: async () => ({ data: {} }), put: async (url, body) => {
+const axios = { get: async () => ({ data: {} }), post: async (url, body) => {
+  if (!net.connected) throw new Error('Network Error');
+  http.calls.push({ method: 'post', url, body });
+  if (/\/api\/v1\/papers$/.test(url)) return { data: { id: 'p-sent', status: 'READ', kind: 'INVOICE', pages: [], fields: {}, unsure: [] } };
+  if (/\/accounting\/files$/.test(url)) return { data: { id: 'file-1', already: false } };
+  return { data: {} };
+}, put: async (url, body) => {
   if (!net.connected) { const e = new Error('Network Error'); throw e; } // offline: nothing reaches the server, nothing counts as a PUT
   http.calls.push({ method: 'put', url, body });
   return http.handler(url, body);
@@ -41,6 +47,7 @@ const fakeSqlite = { openDatabaseAsync: async () => {
 Module._load = function (id, parent, main) {
   if (id === 'react-native') return { ...RN, AppState };
   if (id === 'expo-sqlite') return fakeSqlite;
+  if (id === 'expo-file-system/legacy' || id === 'expo-file-system') return { documentDirectory: 'file:///docs/', makeDirectoryAsync: async () => {}, copyAsync: async () => {}, deleteAsync: async () => {} };
   if (id === 'axios') return { __esModule: true, default: axios };
   if (id === '@react-native-community/netinfo') return { __esModule: true, default: NetInfo };
   if (id === '@react-native-async-storage/async-storage') return { __esModule: true, default: AsyncStorage };
@@ -146,6 +153,25 @@ test('a task the server refuses (403) leaves the queue and is not retried foreve
   assert.equal(puts().length, 1);
   assert.equal((await Q.getRejectedTaskUpdates('u1')).length, 1, 'kept in the rejected list with the reason');
   stop();
+});
+
+test('papers and receipts kept on the phone also go out by themselves outside a shift, only the signed-in person\'s', async () => {
+  await reset();
+  store.set('papers_kept_v1', JSON.stringify([{ id: 'paper-1', pages: ['file:///docs/a.jpg'], userId: 'u1' }, { id: 'paper-2', pages: ['file:///docs/b.jpg'], userId: 'u2' }]));
+  store.set('acct_receipt_queue_v1', JSON.stringify([{ id: 'rc-1', userId: 'u1', pages: ['file:///docs/r1-1.jpg'], sent: [], lineId: null, savedAt: 1 }, { id: 'rc-2', userId: 'u2', pages: ['file:///docs/r2-1.jpg'], sent: [], lineId: null, savedAt: 2 }]));
+  setNet(false);
+  const stop = D.startTaskQueueDrain(FAST);
+  await sleep(150);
+  assert.equal(http.calls.length, 0, 'offline: nothing is sent');
+  setNet(true);
+  assert.ok(await until(async () => JSON.parse(store.get('papers_kept_v1')).length === 1 && JSON.parse(store.get('acct_receipt_queue_v1')).length === 1), 'u1 papers and receipts leave the phone');
+  await sleep(150);
+  assert.equal(http.calls.filter(c => /\/api\/v1\/papers$/.test(c.url)).length, 1, 'one paper POST');
+  assert.equal(http.calls.filter(c => /\/accounting\/files$/.test(c.url)).length, 1, 'one receipt page POST');
+  assert.equal(JSON.parse(store.get('papers_kept_v1'))[0].userId, 'u2', "another account's paper stays on the phone");
+  assert.equal(JSON.parse(store.get('acct_receipt_queue_v1'))[0].userId, 'u2', "another account's receipt stays");
+  stop();
+  store.delete('papers_kept_v1'); store.delete('acct_receipt_queue_v1');
 });
 
 test('GPS rules untouched: the drain sends no location and does not import the location or shift sync code', async () => {
