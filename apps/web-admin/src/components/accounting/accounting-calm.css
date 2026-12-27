@@ -1062,3 +1062,7 @@ select.acct-input { padding-right: 28px; }
 .acct-dt-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .acct-dt-tag { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .acct-dt-tag .acct-seg > button[aria-disabled="true"] { opacity: 0.6; cursor: wait; }
+/* B257: một danh sách cho một ngày, tuần này hoặc tháng này; lọc theo nguồn tiền và nhãn; mỗi ngày một tiêu đề có tổng. */
+.acct-dt-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.acct-dt-group-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; padding-top: 10px; border-top: 1px solid var(--calm-line); }
+.acct-dt-group-head > * { margin: 0; }
