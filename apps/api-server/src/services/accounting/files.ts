@@ -198,8 +198,11 @@ export async function describe(tx: DB, actor: Actor, id: string, input: any) {
 }
 
 // Accent-insensitive search without a database extension: fold Vietnamese letters to ASCII on both sides.
-const FOLD_FROM = "àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ";
-const FOLD_TO = "aaaaaaaaaaaaaaaaaeeeeeeeeeeeiiiiiooooooooooooooooouuuuuuuuuuuyyyyyd";
+// Upper-case letters are listed too: lower() in a database with the C locale leaves "Đ" and "Ố" as they are.
+const FOLD_LOWER = "àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ";
+const FOLD_TO_LOWER = "aaaaaaaaaaaaaaaaaeeeeeeeeeeeiiiiiooooooooooooooooouuuuuuuuuuuyyyyyd";
+const FOLD_FROM = FOLD_LOWER + FOLD_LOWER.toUpperCase();
+const FOLD_TO = FOLD_TO_LOWER + FOLD_TO_LOWER;
 export const fold = (column: Prisma.Sql) => Prisma.sql`translate(lower(${column}),${FOLD_FROM},${FOLD_TO})`;
 export const LIBRARY_PAGE = 50;
 
