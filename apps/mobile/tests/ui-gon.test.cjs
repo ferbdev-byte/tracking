@@ -67,6 +67,10 @@ assert.equal(flow.untaggedDay({ tags: { untaggedDays: ['26/12', '2026-12-20'] } 
   assert.match(screen, /const asked = route\?\.params\?\.day;/, 'Dòng tiền opens the day it is sent');
   assert.match(screen, /const next = filter === 'untagged' \? untaggedDay\(flow, day\) : null;/);
   assert.match(screen, /title=\{`Mở ngày \$\{dayWords\(next, today\)\}`\}/, 'a sorted day offers the next day with a line to sort');
+  // B259: Cần làm of kế toán has the employees' advance requests (Duyệt opens Ứng lương), not counted again as "việc kế toán khác"
+  assert.match(read('screens/HomeScreen.tsx'), /const asks = Number\(groups\.find\(g => g\.id === 'SALARY_ADVANCE_REQUEST'\)\?\.total\) \|\| 0;/);
+  assert.match(read('screens/HomeScreen.tsx'), /asks, advances: [^\n]*tasks: openTaskCount\(groups\) - asks \}/);
+  assert.match(read('components/home/HomeGon.tsx'), /\{p\.needs\.asks \? <Row title=\{`\$\{p\.needs\.asks\} đề nghị ứng lương chờ duyệt`\} button="Duyệt" main onPress=\{\(\) => p\.onNavigate\('AdvancePay'\)\} \/> : null\}/);
 }
 assert.deepEqual(flow.FLOW_TAGS.map((x) => x.tag), ['SALARY', 'OPERATIONS', 'PAYMENT', 'OTHER'], 'the four B242 tags');
 

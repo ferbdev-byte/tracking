@@ -391,7 +391,9 @@ export default function HomeScreen({ navigation }: any) {
         const [flow, advances, papers] = await Promise.all([getCashFlow().catch(() => null), getAdvances(month).catch(() => []), listPapers().catch(() => [])]);
         if (!isMounted.current) return;
         setGonMoney(flow ? { in: Number(flow.periods?.today?.in || 0), out: Number(flow.periods?.today?.out || 0), cash: flow.balance?.cash ? Number(flow.balance.cash.amount) : null } : null);
-        setGonNeeds({ untagged: flow?.tags?.untagged || 0, untaggedDay: untaggedDay(flow), advances: advances.filter(a => a.state === 'WAITING_TRANSFER').length, papers: papers.length, missing: missing.length, tasks: openTaskCount(groups) });
+        // B259: the employees' advance requests get their own row (Duyệt), so "việc kế toán khác" does not count them again
+        const asks = Number(groups.find(g => g.id === 'SALARY_ADVANCE_REQUEST')?.total) || 0;
+        setGonNeeds({ untagged: flow?.tags?.untagged || 0, untaggedDay: untaggedDay(flow), asks, advances: advances.filter(a => a.state === 'WAITING_TRANSFER').length, papers: papers.length, missing: missing.length, tasks: openTaskCount(groups) - asks });
       }
       prefetchHub(user?.id, role);
     } catch (e: any) {

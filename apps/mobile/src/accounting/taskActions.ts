@@ -15,6 +15,8 @@ export const DESK_ONLY = 'Việc này làm trên máy tính (web Kế toán).';
 export function taskAction(groupId: string, item: TaskItem): TaskAction | null {
   if (groupId === 'BANK_UNCLASSIFIED') return { label: 'Chọn khoản này là gì', route: 'BankFeed' };
   if (groupId === 'BANK_TO_BOOK') return { label: 'Ghi sổ', route: 'BankFeed' };
+  // B259: Ứng lương lists the employees' requests with Duyệt and Từ chối
+  if (groupId === 'SALARY_ADVANCE_REQUEST') return { label: 'Duyệt', route: 'AdvancePay' };
   const t = item.action?.target;
   if (!ENTRY_GROUPS.includes(groupId) || t?.type !== 'ENTRY' || !t.id) return null;
   return { label: groupId === 'MISSING_DOCUMENT' ? 'Chụp hóa đơn' : 'Xem hồ sơ', route: 'EntryDetail', params: { id: t.id } };

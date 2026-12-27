@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TextInput, RefreshControl } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -10,9 +10,10 @@ import { hapticFeedback } from '../utils/haptics';
 import { sendError } from '../utils/receiptPhoto';
 import { FINANCE_ROLES, monthKey } from '../api/finance';
 import { digitsOf, groupDigits } from '../api/accountingEntry';
+import { formatVnDate } from '../components/DatePickerModal';
 import {
-  AdvanceEmployee, AdvanceRow, advanceItems, advanceStateText, advanceTotal, confirmAdvances, dayLabel, formatDong, getAdvanceEmployees, getAdvances,
-  markAdvanceTransferred,
+  AdvanceAsk, AdvanceEmployee, AdvanceRow, advanceItems, advanceStateText, advanceTotal, approveAdvanceAsk, confirmAdvances, dayLabel, formatDong,
+  getAdvanceAsks, getAdvanceEmployees, getAdvances, markAdvanceTransferred, refuseAdvanceAsk,
 } from '../api/salaryAdvance';
 
 const c = theme.colors, t = theme.typography, sp = theme.spacing;
@@ -54,6 +55,43 @@ export function WaitingRow({ a, onDone }: { a: AdvanceRow; onDone: (msg: string)
   );
 }
 
+/** B259: one employee's request. Duyệt makes the usual advance waiting for the transfer; Từ chối asks the reason first. */
+export function AskRow({ a, onDone }: { a: AdvanceAsk; onDone: (msg: string) => void }) {
+  const [reason, setReason] = useState<string | null>(null); // null: the reason box is closed
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const sending = useRef(false);
+  const act = async (job: () => Promise<string>, failed: string) => {
+    if (sending.current) return;
+    sending.current = true; setBusy(true); setError(null);
+    try { const msg = await job(); hapticFeedback.success(); onDone(msg); }
+    catch (e) { setError(sendError(e, failed)); }
+    finally { sending.current = false; setBusy(false); }
+  };
+  const approve = () => act(async () => ((await approveAdvanceAsk(a.id)).already
+    ? `Đề nghị của ${a.employeeName} đã được duyệt trước đó.`
+    : `Đã duyệt ${formatDong(a.amount)} cho ${a.employeeName}. Nhân viên đã có thông báo. Chuyển khoản xong thì bấm “Đã chuyển khoản” bên dưới.`), 'Chưa duyệt được');
+  const refuse = () => act(async () => { await refuseAdvanceAsk(a.id, reason || ''); return `Đã từ chối đề nghị của ${a.employeeName}. Nhân viên đã có thông báo kèm lý do.`; }, 'Chưa từ chối được');
+  return (
+    <Card style={s.gap} accessibilityLabel={`Đề nghị của ${a.employeeName}, ${formatDong(a.amount)}, gửi ngày ${formatVnDate(a.createdAt)}`}>
+      <Text style={s.strong}>{`${a.employeeName} · ${formatDong(a.amount)}`}</Text>
+      <Text style={s.hint}>{`Gửi ngày ${formatVnDate(a.createdAt)}${a.note ? ` · ${a.note}` : ''}`}</Text>
+      {reason === null ? <View style={s.row}>
+        <Button title="Duyệt" style={{ flex: 1 }} onPress={() => void approve()} loading={busy} disabled={busy} accessibilityLabel={`Duyệt đề nghị của ${a.employeeName}`} />
+        <Button title="Từ chối" variant="secondary" style={{ flex: 1 }} onPress={() => setReason('')} disabled={busy} accessibilityLabel={`Từ chối đề nghị của ${a.employeeName}`} />
+      </View> : <>
+        <TextInput style={s.input} value={reason} onChangeText={setReason} maxLength={500} editable={!busy} placeholder="Lý do từ chối, nhân viên sẽ thấy"
+          placeholderTextColor={c.inkSubtle} accessibilityLabel={`Lý do từ chối đề nghị của ${a.employeeName}`} />
+        <View style={s.row}>
+          <Button title="Thôi" variant="ghost" style={{ flex: 1 }} onPress={() => setReason(null)} disabled={busy} />
+          <Button title="Gửi từ chối" style={{ flex: 2 }} onPress={() => void refuse()} loading={busy} disabled={busy || !reason.trim()} />
+        </View>
+      </>}
+      {error ? <Text style={s.error} accessibilityRole="alert">{error}</Text> : null}
+    </Card>
+  );
+}
+
 /**
  * Ứng lương on the phone (Giai đoạn 3), the same job as the web screen: type an amount next to each person, confirm once.
  * Each employee gets one in-app notification (and push); the list below shows what still waits for the transfer.
@@ -63,6 +101,7 @@ export default function AdvancePayScreen({ navigation }: any) {
   const [people, setPeople] = useState<AdvanceEmployee[] | null>(null);
   const [peopleError, setPeopleError] = useState<unknown>(null);
   const [rows, setRows] = useState<AdvanceRow[] | null>(null);
+  const [asks, setAsks] = useState<AdvanceAsk[]>([]);
   const [amounts, setAmounts] = useState<Record<string, string>>({});
   const [note, setNote] = useState('');
   const [search, setSearch] = useState('');
@@ -74,9 +113,10 @@ export default function AdvancePayScreen({ navigation }: any) {
 
   const load = useCallback(async () => {
     try { setRole(String(JSON.parse((await AsyncStorage.getItem('user')) || 'null')?.role || '').toUpperCase()); } catch { setRole(''); }
-    const [p, r] = await Promise.allSettled([getAdvanceEmployees(), getAdvances(monthKey())]);
+    const [p, r, q] = await Promise.allSettled([getAdvanceEmployees(), getAdvances(monthKey()), getAdvanceAsks()]);
     if (p.status === 'fulfilled') { setPeople(p.value); setPeopleError(null); } else { setPeople(prev => prev || []); setPeopleError(p.reason); }
     setRows(r.status === 'fulfilled' ? r.value : []);
+    setAsks(q.status === 'fulfilled' ? q.value : []);
     setRefreshing(false);
   }, []);
   useEffect(() => { void load(); }, [load]);
@@ -114,6 +154,11 @@ export default function AdvancePayScreen({ navigation }: any) {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void load(); }} tintColor={c.navy} />}>
         <Text style={s.hint}>Sau khi xác nhận, nhân viên nhận thông báo. Chuyển khoản xong thì bấm “Đã chuyển khoản” ở danh sách bên dưới.</Text>
         {notice ? <Text style={[s.strong, { color: c.successText }]} accessibilityRole="alert">{notice}</Text> : null}
+        {asks.length ? <>
+          <Text style={s.section} accessibilityRole="header">Đề nghị của nhân viên ({asks.length})</Text>
+          <Text style={s.hint}>Duyệt thì khoản ứng chờ chuyển khoản như thường. Từ chối thì ghi lý do, nhân viên sẽ thấy.</Text>
+          {asks.map(a => <AskRow key={a.id} a={a} onDone={msg => { setNotice(msg); void load(); }} />)}
+        </> : null}
 
         <TextInput style={s.input} value={search} onChangeText={setSearch} placeholder="Tìm theo tên hoặc mã nhân viên" placeholderTextColor={c.inkSubtle} accessibilityLabel="Tìm nhân viên" />
         {people === null ? <StateView kind="loading" title="Đang tải danh sách nhân viên…" skeletonRows={3} />

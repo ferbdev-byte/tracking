@@ -75,6 +75,22 @@ export async function markAdvanceTransferred(advanceId: string) {
 export const advanceItems = (amounts: Record<string, string>) =>
   Object.entries(amounts).filter(([, v]) => /^[1-9]\d{0,11}$/.test(v)).map(([userId, amount]) => ({ userId, amount }));
 export const advanceTotal = (amounts: Record<string, string>) => advanceItems(amounts).reduce((n, i) => n + Number(i.amount), 0);
+/** B259: the employees' requests waiting for Duyệt or Từ chối, oldest first (the web's list). */
+export interface AdvanceAsk { id: string; userId: string; employeeName: string; employeeCode: string | null; amount: string; note: string; createdAt: string }
+export async function getAdvanceAsks(): Promise<AdvanceAsk[]> {
+  const res = await axios.get(`${API_URL}/api/v1/accounting/salary-advances/requests`, { headers: await auth(), timeout: 30000 });
+  return res.data?.data || [];
+}
+/** Duyệt: the usual advance waiting for the transfer, and the employee's notification; pressing twice approves once. */
+export async function approveAdvanceAsk(id: string) {
+  const res = await axios.post(`${API_URL}/api/v1/accounting/salary-advances/requests/${encodeURIComponent(id)}/approve`, {}, { headers: await auth(), timeout: 60000 });
+  return res.data as { id: string; advanceId: string; already: boolean };
+}
+/** Từ chối with the reason the employee will read. */
+export async function refuseAdvanceAsk(id: string, reason: string) {
+  const res = await axios.post(`${API_URL}/api/v1/accounting/salary-advances/requests/${encodeURIComponent(id)}/refuse`, { reason: reason.trim() }, { headers: await auth(), timeout: 30000 });
+  return res.data as { id: string; already: boolean };
+}
 
 // ---------- B259 (the owner, 27/12 16:05): the employee asks for an advance on the phone ----------
 // The employee types the amount (whole đồng) and an optional note; there is no limit and no preset amount. The request waits

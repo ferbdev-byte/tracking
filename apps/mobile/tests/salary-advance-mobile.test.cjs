@@ -166,5 +166,25 @@ const ok = (name) => { passed++; console.log(`✓ ${name}`); };
   assert.equal(loads, 3, 'no network: the list stays as it was');
   ok('sheet (B258 D2, B259): a double tap sends one request; a waiting one says how to change it; a cancel gives the next send a new id');
 
+  // B259 (the owner, 27/12 16:05): kế toán answers the requests on the phone too, with the calls the web uses
+  http.calls.length = 0;
+  http.handler = async (method) => (method === 'get'
+    ? { data: { data: [{ id: ID, userId: 'u1', employeeName: 'Nhân viên A', employeeCode: null, amount: '1500000', note: '', createdAt: '2026-12-27T02:00:00.000Z' }] } }
+    : { data: { id: ID, already: false } });
+  assert.deepEqual((await A.getAdvanceAsks()).map((r) => [r.id, r.amount, r.employeeName]), [[ID, '1500000', 'Nhân viên A']]);
+  assert.match(http.calls[0].url, /\/api\/v1\/accounting\/salary-advances\/requests$/);
+  await A.approveAdvanceAsk(ID);
+  assert.match(http.calls[1].url, new RegExp(`/api/v1/accounting/salary-advances/requests/${ID}/approve$`));
+  await A.refuseAdvanceAsk(ID, '  Tháng này đã ứng đủ ');
+  assert.match(http.calls[2].url, new RegExp(`/api/v1/accounting/salary-advances/requests/${ID}/refuse$`));
+  assert.deepEqual(http.calls[2].body, { reason: 'Tháng này đã ứng đủ' });
+  assert.ok(http.calls.every((c) => c.config.headers.Authorization === 'Bearer tok'));
+  const acctRoutes = fs.readFileSync(path.join(__dirname, '../../api-server/src/routes/accounting.ts'), 'utf8');
+  for (const r of [/router\.get\("\/salary-advances\/requests"/, /router\.post\("\/salary-advances\/requests\/:id\/approve"/, /router\.post\("\/salary-advances\/requests\/:id\/refuse"/]) assert.match(acctRoutes, r);
+  const T = require(src('accounting/taskActions.ts'));
+  const askJob = { id: ID, title: 'Đề nghị ứng lương', action: { label: 'Duyệt', target: { type: 'SALARY_ADVANCE_REQUEST', id: ID } } };
+  assert.deepEqual(T.taskAction('SALARY_ADVANCE_REQUEST', askJob), { label: 'Duyệt', route: 'AdvancePay' }, 'Việc cần làm opens Ứng lương instead of "làm trên máy tính"');
+  ok('kế toán (B259): the waiting requests, Duyệt and Từ chối call the routes the web uses; Việc cần làm opens Ứng lương');
+
   console.log(`\n${passed} passed (salary advance on mobile)`);
 })().catch((e) => { console.error(e); process.exit(1); });
