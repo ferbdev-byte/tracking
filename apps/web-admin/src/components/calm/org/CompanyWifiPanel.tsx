@@ -40,7 +40,7 @@ export function CompanyWifiPanel() {
     <section className="calm-org-card calm-org-card--pad calm-org-stack" aria-labelledby="wifi-cty-title">
       <div>
         <h3 id="wifi-cty-title" className="calm-org-h3">Wi-Fi công ty</h3>
-        <p className="calm-org-note">Ai bấm Vào ca khi nối Wi-Fi này được tính là có mặt ở công ty, dù GPS yếu. Để thêm, mở app khi đang ở công ty. Vào Tôi, Cài đặt &amp; tài khoản, rồi chọn "Lưu Wi-Fi này là Wi-Fi công ty".</p>
+        <p className="calm-org-note">Ai bấm Vào ca khi nối Wi-Fi này được tính là có mặt ở công ty, dù GPS yếu. Để thêm, mở app khi đang ở công ty. Vào Tôi, Cài đặt &amp; tài khoản, rồi chọn &quot;Lưu Wi-Fi này là Wi-Fi công ty&quot;.</p>
       </div>
       {message && <p role="status" className={`calm-org-alert ${message.ok ? 'calm-org-alert--ok' : 'calm-org-alert--danger'}`}>{message.text}</p>}
       {rows.length === 0 && !message && <p className="calm-org-note">Chưa lưu Wi-Fi nào.</p>}
