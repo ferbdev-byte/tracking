@@ -135,7 +135,11 @@ assert.match(renderToStaticMarkup(h(RouteSheet, { points: [], live: true, paused
 const login = renderToStaticMarkup(h(LoginHeader));
 assert.match(login, /Chào ngày mới/);
 assert.doesNotMatch(login, /data-testid="orbit-motion"/, 'login must not put a location illustration over its title');
+// The card shows the clock. Render it at a fixed time of day: at 08:00 sharp the clock's own text holds "08:00" and the check below failed.
+const realNow = Date.now;
+Date.now = () => Date.parse('2026-11-03T09:00:00+07:00');
 const idle = renderToStaticMarkup(h(ShiftStart, { loading: false, loadingStep: '', allowTrackingWithoutShift: false, motion: false, bottomInset: 0, onStart() {} }));
+Date.now = realNow;
 assert.match(idle, /Bắt đầu ca làm/);
 assert.match(idle, /Hệ thống định vị hiện đang tắt/);
 assert.doesNotMatch(idle, /08:00/, 'privacy card uses the real hours');
