@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, Image, Pressable, TextInput } from 'react-native';
 import { Button } from './ui';
 import { theme } from '../theme';
 import { FIELDS, KIND_LABEL, Paper, PaperField, PaperKind } from '../api/papers';
+import { getAuthToken } from '../services/TokenStorage';
 
 const c = theme.colors, t = theme.typography, sp = theme.spacing;
 const KINDS = Object.keys(KIND_LABEL) as PaperKind[];
@@ -18,10 +19,17 @@ export default function PaperCheck({ paper, accountant, busy, onSave }: { paper:
   const unsure = (k: PaperField) => draft.unsure.includes(k);
   const set = (k: PaperField, v: string) => setDraft(d => ({ ...d, fields: { ...d.fields, [k]: v }, unsure: d.unsure.filter(x => x !== k) }));
   const amount = draft.fields.amount;
+  // a page kept on the server (kế toán's list) opens with the person's sign-in; a picture just taken is on the phone
+  const page = draft.pages[0] || '';
+  const remote = /^https?:/.test(page);
+  const [token, setToken] = useState<string | null>(null);
+  useEffect(() => { if (remote) getAuthToken().then(setToken).catch(() => {}); }, [remote]);
   return (
     <View style={s.wrap}>
       <View style={s.top}>
-        <Image source={{ uri: draft.pages[0] }} style={s.image} resizeMode="contain" accessibilityLabel="Ảnh giấy tờ vừa chụp" />
+        {remote && !token ? <View style={s.image} /> : (
+          <Image source={remote ? { uri: page, headers: { Authorization: `Bearer ${token}` } } : { uri: page }} style={s.image} resizeMode="contain" accessibilityLabel="Ảnh giấy tờ" />
+        )}
         <View style={s.side}>
           <Pressable onPress={() => setEditing(editing === 'kind' ? null : 'kind')} accessibilityRole="button" accessibilityLabel={`Loại giấy: ${KIND_LABEL[draft.kind]}. Chạm để đổi`} style={s.kind}>
             <Text style={s.label}>Loại giấy</Text>
