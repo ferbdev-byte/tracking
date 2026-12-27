@@ -54,6 +54,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import NetInfo from "@react-native-community/netinfo";
 import axios from "axios";
 import { getAuthToken } from "../services/TokenStorage";
+import { readWifi, wifiBody, wifiHint } from "../services/CompanyWifi";
 import { outsideSiteMessage } from "../utils/siteMessage";
 import { CameraView, useCameraPermissions } from "expo-camera";
 
@@ -929,8 +930,10 @@ export default function TrackingScreen({ navigation, route }: any) {
         NetInfo.fetch(),
         getAuthToken(),
       ]);
+      // B254: the company Wi-Fi counts as a valid start even when the GPS inside the building is weak.
+      const wifiNow = await readWifi(netState);
 
-      if (locIsValid && netState.isConnected && API_URL && token) {
+      if ((locIsValid || wifiNow.bssid) && netState.isConnected && API_URL && token) {
         try {
           const locLat = loc?.latitude ?? 0;
           const locLng = loc?.longitude ?? 0;
@@ -944,6 +947,7 @@ export default function TrackingScreen({ navigation, route }: any) {
               latitude: locLat,
               longitude: locLng,
               accuracy: locAcc,
+              ...wifiBody(wifiNow),
             },
             { headers: { Authorization: `Bearer ${token}` }, timeout: 15000 },
           );
@@ -970,6 +974,9 @@ export default function TrackingScreen({ navigation, route }: any) {
           isSynced = 0;
         }
       }
+
+      const wifiNote = locIsValid ? null : wifiHint(wifiNow); // no GPS fix and Android hides the Wi-Fi: one line, the start goes on
+      if (wifiNote) Alert.alert('Wi-Fi công ty', wifiNote);
 
       setShiftLoadingStep("Lưu dữ liệu ca làm...");
       const tDb = Date.now();

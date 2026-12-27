@@ -25,11 +25,14 @@ export function siteStatus(latitude: number, longitude: number, fence: { polygon
 }
 
 /** Called right after a shift row is created. Returns what the app shows, or null when the person has no site. */
-export async function recordStartSite(db: DB, p: { organizationId: string; userId: string; attendanceId: string; latitude: number; longitude: number }) {
+export async function recordStartSite(db: DB, p: { organizationId: string; userId: string; attendanceId: string; latitude: number; longitude: number; viaWifi?: boolean }) {
   const fences = await db.$queryRaw<any[]>`SELECT g."id",g."name",g."polygon",g."centerLat",g."centerLng",g."radius" FROM "SiteAssignment" a JOIN "Geofence" g ON g."id"=a."geofenceId" AND g."organizationId"=a."organizationId" WHERE a."organizationId"=${p.organizationId} AND a."userId"=${p.userId} AND g."isActive"`;
   const fence = fences[0];
   if (!fence) return null;
-  const { status, distanceMeters: distance } = siteStatus(p.latitude, p.longitude, fence);
+  const gps = siteStatus(p.latitude, p.longitude, fence);
+  // B254: a start on the company Wi-Fi counts as inside, even when the GPS is weak or points elsewhere. The GPS distance is still kept.
+  const status: SiteStatus = p.viaWifi ? 'INSIDE' : gps.status;
+  const distance = gps.distanceMeters;
   await db.$executeRaw`INSERT INTO "AttendanceSiteCheck" ("attendanceId","organizationId","userId","geofenceId","status","distanceMeters") VALUES (${p.attendanceId},${p.organizationId},${p.userId},${fence.id},${status},${distance}) ON CONFLICT ("attendanceId") DO NOTHING`;
   return { siteId: fence.id as string, name: fence.name as string, status, distanceMeters: distance, radius: fence.radius == null ? null : Number(fence.radius) };
 }

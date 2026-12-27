@@ -15,7 +15,8 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, TextInput, Image, Linking, AppState } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CommonActions, useFocusEffect } from '@react-navigation/native';
-import { CalendarClock, Landmark, CalendarDays, FileText, History, Contact, Banknote, FileSpreadsheet, UserCog, Lock, Smartphone, Bell, ShieldCheck, LifeBuoy, Wrench, Calendar, ChevronRight, ALargeSmall, BookOpen, ClipboardList, Settings } from 'lucide-react-native';
+import { CalendarClock, Landmark, CalendarDays, FileText, History, Contact, Banknote, FileSpreadsheet, UserCog, Lock, Smartphone, Bell, ShieldCheck, LifeBuoy, Wrench, Calendar, ChevronRight, ALargeSmall, BookOpen, ClipboardList, Settings, Wifi } from 'lucide-react-native';
+import { saveThisWifi, WifiFor } from '../services/CompanyWifi';
 import { TEXT_SIZE, TEXT_SIZES, TextSizeKey } from '../theme/textScale';
 import { applyTextSize } from '../services/TextSizeService';
 import { openFirstRunGuide } from '../components/FirstRunGuide';
@@ -158,6 +159,17 @@ export default function ProfileScreen({ navigation, route }: any) {
     const sub = AppState.addEventListener('change', state => { if (state === 'active') refreshPush(); });
     return () => sub.remove();
   }, [refreshPush]);
+
+  // B254: an admin at the company saves the Wi-Fi this phone is on; people on it later start a shift as "at the company".
+  const runSaveWifi = async (forRole: WifiFor) => {
+    const r = await saveThisWifi(forRole);
+    Alert.alert(r.ok ? 'Đã lưu' : 'Chưa lưu được', r.message);
+  };
+  const askSaveWifi = () => Alert.alert('Lưu Wi-Fi này là Wi-Fi công ty', 'Dùng cho ai?', [
+    { text: 'Tất cả', onPress: () => void runSaveWifi('ALL') },
+    { text: 'Văn phòng', onPress: () => void runSaveWifi('OFFICE') },
+    { text: 'Kế toán', onPress: () => void runSaveWifi('ACCOUNTANT') },
+  ], { cancelable: true });
 
   const handleChangePassword = async () => {
     if (!currentPassword || !newPassword || !confirmPassword) {
@@ -345,6 +357,7 @@ export default function ProfileScreen({ navigation, route }: any) {
             <Row icon={Lock} title="Đổi mật khẩu" subtitle="Tăng cường bảo mật" onPress={() => setSheet('password')} />
             <Row icon={Smartphone} title="Thiết bị & phiên đăng nhập" subtitle="Xem và đăng xuất riêng từng phiên" onPress={() => setSheet('sessions')} />
             <AppLockSetting />
+            {['SUPER_ADMIN', 'IT', 'ADMIN'].includes(role) ? <Row icon={Wifi} title="Lưu Wi-Fi này là Wi-Fi công ty" subtitle="Làm khi đang ở công ty và nối Wi-Fi công ty" onPress={askSaveWifi} /> : null}
           </Group>
 
           <Group title="Cài đặt ứng dụng">

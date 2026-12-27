@@ -11,6 +11,7 @@ import { getDepartments, getDepartment, createDepartment, updateDepartment, dele
 import { getTeams, getTeam, createTeam, updateTeam, deleteTeam } from '../controllers/teams';
 import { getManagerAssignments, createManagerAssignment, deleteManagerAssignment } from '../controllers/managers';
 import { getGeofences, createGeofence, updateGeofence, deleteGeofence } from '../controllers/geofences';
+import { listCompanyWifi, saveCompanyWifi, removeCompanyWifi } from '../controllers/companyWifi';
 
 import multer from 'multer';
 import path from 'path';
@@ -162,6 +163,12 @@ router.get('/site-checks', requirePermission('schedule.manage'), listSiteChecks)
 router.put('/site-checks/:attendanceId/review', requirePermission('schedule.manage'), reviewSiteCheck);
 router.get('/site-assignments', requirePermission('schedule.manage'), listSiteAssignments);
 router.put('/site-assignments', requirePermission('schedule.manage'), assignSite);
+
+// B254: company Wi-Fi. Below the web-only line: SUPER_ADMIN, IT and ADMIN pass it from the phone too (the web gate lets them in);
+// the service then allows exactly those three roles, read from the token like the gate does.
+router.get('/company-wifi', listCompanyWifi);
+router.post('/company-wifi', saveCompanyWifi);
+router.delete('/company-wifi/:id', removeCompanyWifi);
 
 export default router;
 

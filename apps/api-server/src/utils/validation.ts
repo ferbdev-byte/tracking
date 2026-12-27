@@ -58,6 +58,8 @@ export const attendanceSchema = gpsSchema.extend({
   eventId: z.string().max(255).optional().nullable(),
   userId: z.string().max(255),
   deviceTime: timeSchema.optional(), // Can default to Date.now() if missing
+  // B254: the Wi-Fi the phone is on. Lenient: a bad value is dropped, it never refuses the shift.
+  wifi: z.object({ bssid: z.string().max(64).optional().nullable(), ssid: z.string().max(80).optional().nullable() }).optional().nullable().catch(undefined),
 });
 
 export const breakStartSchema = z.object({

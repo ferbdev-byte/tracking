@@ -73,6 +73,7 @@ async function profileScenario({ stored, server, serverError, push, developer = 
     // B116 app cho người mới: Cỡ chữ (A+) and Xem lại hướng dẫn
     '../theme/textScale': { TEXT_SIZE: 'md', TEXT_SIZES: [{ key: 'md', title: 'Chữ vừa' }, { key: 'lg', title: 'Chữ lớn (A+)' }, { key: 'xl', title: 'Chữ rất lớn (A++)' }] },
     '../services/TextSizeService': { applyTextSize: async key => { calls.textSize = key; return 'reopen'; } },
+    '../services/CompanyWifi': { saveThisWifi: async () => ({ ok: true, message: '' }) }, // B254: the Wi-Fi row for admins; not under test here
     '../components/FirstRunGuide': { openFirstRunGuide: () => { calls.guide = (calls.guide || 0) + 1; } },
   }, { navigation: { navigate: route => calls.navigate.push(route), dispatch: () => { calls.dispatch++; } } });
   storage.map.set('last_seen_salary_slip_id', 's1');
