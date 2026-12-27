@@ -2,6 +2,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 const ts = require('typescript');
 for (const ext of ['.ts', '.tsx']) require.extensions[ext] = (mod, file) => mod._compile(ts.transpileModule(fs.readFileSync(file, 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022 },
@@ -94,6 +95,50 @@ const ok = (name) => { passed++; console.log(`✓ ${name}`); };
   const inbox = fs.readFileSync(src('screens/NotificationsScreen.tsx'), 'utf8');
   assert.match(inbox, /inboxDestination\(n\.type, \(n as any\)\.resourceId\)/);
   ok('screens: Lương has an "Ứng lương" tab; the inbox passes the notice\'s record id');
+
+  // B259 (B258 D1): the two calls of Ứng lương 1 chạm reach routes the server has, in the shape the phone reads
+  http.calls.length = 0;
+  http.handler = async (method, url) => (url.endsWith('/mine/limit') ? { data: { max: '1500000' } } : { data: { id: ID, amount: '1000000' } });
+  const max = await A.getMyAdvanceLimit();
+  assert.equal(max, 1500000, 'the server sends the limit as text; the phone reads a number');
+  assert.deepEqual(A.advancePicks(max), [500000, 1000000], 'only the amounts within what is left');
+  assert.match(http.calls[0].url, /\/api\/v1\/salary-advances\/mine\/limit$/);
+  assert.equal(http.calls[0].config.headers.Authorization, 'Bearer tok');
+  const kept = await A.askAdvance(ID, 1000000);
+  assert.match(http.calls[1].url, /\/api\/v1\/salary-advances\/mine\/requests$/);
+  assert.deepEqual(http.calls[1].body, { id: ID, amount: '1000000' }, 'the id and the amount only: the server takes the person from the sign-in');
+  assert.equal(http.calls[1].config.headers.Authorization, 'Bearer tok');
+  assert.deepEqual(kept, { id: ID, amount: '1000000' });
+  const routes = fs.readFileSync(path.join(__dirname, '../../api-server/src/routes/index.ts'), 'utf8');
+  assert.match(routes, /router\.get\('\/salary-advances\/mine\/limit'[\s\S]*?res\.json\(\{ max: /, 'the server answers the limit as { max }');
+  assert.match(routes, /router\.post\('\/salary-advances\/mine\/requests'[\s\S]*?\.json\(\{ id: kept\.id, amount: kept\.amount \}\)/, 'the server answers the ask as { id, amount }');
+  ok('api (B259): the limit and the ask call routes the server has, with the token; the limit text reads as a number');
+
+  // B258 D2: the sheet's own send step (run in a vm with fake calls): a double tap while the first is on its way sends one ask,
+  // with the id made when the sheet opened; over the limit (422) says so and claims nothing
+  const sheet = fs.readFileSync(src('components/QuickAdvanceSheet.tsx'), 'utf8');
+  const step = sheet.match(/const send = async \(amount: number\) => \{[\s\S]*?\n  \};/);
+  assert.ok(step, 'QuickAdvanceSheet keeps its send step');
+  const sent = [];
+  const answers = [];
+  let release = () => {};
+  const ctx = {
+    sending: { current: false }, idRef: { current: ID }, setBusy() {}, setAnswer: (a) => answers.push(a),
+    hapticFeedback: { success() {}, error() {} }, formatDong: A.formatDong,
+    askAdvance: (id, amount) => { sent.push([id, amount]); return new Promise((done) => { release = () => done({ id, amount: String(amount) }); }); },
+  };
+  const send = vm.runInNewContext(`${ts.transpile(step[0])}\nsend`, ctx);
+  const first = send(1000000);
+  const second = send(1000000);
+  release();
+  await Promise.all([first, second]);
+  assert.deepEqual(sent, [[ID, 1000000]], 'one ask for a double tap');
+  // the answers are made inside the vm: copy them out before comparing (another realm's Object is not this one's)
+  assert.deepEqual({ ...answers.at(-1) }, { text: `Đã gửi xin ứng ${A.formatDong('1000000')}. Kế toán sẽ xem và chuyển khoản.`, ok: true });
+  ctx.askAdvance = async () => { throw Object.assign(new Error('HTTP 422'), { response: { status: 422 } }); };
+  await send(2000000);
+  assert.deepEqual({ ...answers.at(-1) }, { text: 'Số này vượt hạn mức. Chọn số nhỏ hơn.', ok: false });
+  ok('sheet (B258 D2): a double tap sends one ask with the id made on open; over the limit says so, nothing claimed');
 
   console.log(`\n${passed} passed (salary advance on mobile)`);
 })().catch((e) => { console.error(e); process.exit(1); });

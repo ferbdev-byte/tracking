@@ -77,9 +77,11 @@ export const advanceItems = (amounts: Record<string, string>) =>
 export const advanceTotal = (amounts: Record<string, string>) => advanceItems(amounts).reduce((n, i) => n + Number(i.amount), 0);
 
 // ---------- Đề xuất B240f vòng 2 (C6): the employee asks for an advance on the phone ----------
-// Proposed API, not on the server yet (only the web demo answers it): GET /salary-advances/mine/limit → { max }, the most
-// the employee may ask now; POST /salary-advances/mine/requests { id, amount } keeps one request per id (the same id sent
-// again answers the first one). Asking moves no money: the accountant still confirms it and records the transfer.
+// The server has these since B259 (apps/api-server/src/routes/index.ts): GET /salary-advances/mine/limit → { max } (text),
+// the most the employee may still ask this month; POST /salary-advances/mine/requests { id, amount } keeps one request per id
+// (the same id sent again answers the first one). Until the owner sets the limit (web Thiết lập › Hạn mức xin ứng trên app)
+// the limit call answers 409 and the sheet shows its error line. Asking moves no money: the accountant still confirms it
+// in Ứng và lương and records the transfer.
 export const ADVANCE_PICKS = [500000, 1000000, 2000000];
 export const advancePicks = (max: number) => ADVANCE_PICKS.filter(a => a <= max);
 export async function getMyAdvanceLimit(): Promise<number> {
