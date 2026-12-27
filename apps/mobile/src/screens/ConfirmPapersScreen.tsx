@@ -40,9 +40,9 @@ export default function ConfirmPapersScreen({ navigation }: any) {
           : !first ? <View style={s.gap}><Text style={s.big}>Hết giấy tờ chờ xác nhận.</Text><Button title="Xong" size="lg" onPress={() => navigation.goBack()} /></View>
           : <>
             <PaperCheck key={first.id} paper={first} accountant busy={busy} onSave={p => run(async () => savedText(await confirmPaper(p), true))} />
-            {sureOnes.length > 1 ? <Button title={`Lưu luôn ${sureOnes.length} tờ máy đọc chắc chắn`} variant="secondary" size="lg" disabled={busy}
+            {sureOnes.length > 1 ? <Button title={`Đúng hết (${sureOnes.length} tờ)`} variant="secondary" size="lg" disabled={busy}
               onPress={() => run(async () => `Đã lưu ${(await confirmPapers(sureOnes.map(p => p.id))).saved} tờ vào hồ sơ.`)}
-              accessibilityHint="Tờ có ô màu vàng không lưu theo cách này" /> : null}
+              accessibilityLabel={`Đúng hết, lưu ${sureOnes.length} tờ máy đọc chắc chắn`} accessibilityHint="Tờ có ô màu vàng không lưu theo cách này" /> : null}
           </>}
       </ScrollView>
     </SafeAreaView></ScreenReveal>

@@ -1,7 +1,7 @@
-// B240f in the real app: the server has no /papers and no advance request routes yet (order line 39: the server part comes
-// after the demo). What the phone says then, and the scanner wrapper of the /papers Chụp giấy tờ screen (B252a sends to the old
-// inbox until B252b, so the screen is kept for then). B240e's ML Kit scanner runs only on
-// a phone, so its wrapper is checked here; the scanner itself is tried on a phone after the deploy.
+// What the phone says when a server part is missing or says no: an older server without /papers (B252b: the pages go to the
+// old paper inbox instead), a paper the machine could not read, no advance request routes. And the scanner wrapper of Chụp
+// giấy tờ: B240e's ML Kit scanner runs only on a phone, so its wrapper is checked here; the scanner itself is tried on a
+// phone after the deploy.
 // The screens' own callbacks run in a vm with fake calls (like ui-gon's backHome), so the real code is what is checked.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -47,22 +47,35 @@ const plain = (v) => JSON.parse(JSON.stringify(v));
   assert.ok(shrunk.every(([, o]) => o === DOCUMENT_PHOTO), 'at the receipt size, like Chụp hóa đơn');
   console.log('✓ 1. scanPaper: closed and refused scans pass through, each page shrinks to the receipt size');
 
-  // 2. Chụp giấy tờ's scan step: a 404 says the app cannot keep papers yet; a lost network keeps the paper on the phone
+  // 2. Chụp giấy tờ's scan step (B252b): the machine reads the paper; an older server (deliverPaper answers null) or a paper
+  // it could not read still reaches kế toán; a lost network keeps the paper on the phone; a refusal says why and keeps nothing
   const scanStep = grab('screens/ScanPaperScreen.tsx', /const scan = useCallback\(async \(\) => \{[\s\S]*?\n  \}, \[\]\);/, 'its scan step');
-  const run = async (scan, send) => {
+  const notRead = grab('api/papers.ts', /const notRead = [^\n]*;/, 'notRead');
+  const run = async (scan, deliver) => {
     const steps = [], kept = [];
-    const go = vm.runInNewContext(`${scanStep}\nscan`, {
-      useCallback: (f) => f, setStep: (x) => steps.push(x), scanPaper: async () => scan, sendPaper: send, sendError, String,
+    const go = vm.runInNewContext(`${notRead}\n${scanStep}\nscan`, {
+      useCallback: (f) => f, setStep: (x) => steps.push(x), scanPaper: async () => scan, deliverPaper: deliver, sendError, String,
       keepPaper: async (k) => { kept.push(k); }, uuid: { v4: () => 'paper-1' }, idRef: { current: '' },
     });
     await go();
     return plain({ steps: steps.map((x) => x.at), last: steps[steps.length - 1], kept }); // objects made in the vm have its prototypes
   };
   const pages = { pages: ['a-small', 'b-small'] };
-  let r = await run(pages, async () => { throw err(404); });
-  assert.deepEqual(r.steps, ['scan', 'read', 'idle']);
-  assert.equal(r.last.error, 'Chưa lưu giấy tờ trên app được. Tạm thời làm như cũ.', 'a 404 is the missing server part, not a paper the machine cannot read');
-  assert.deepEqual(r.kept, [], 'a 404 keeps nothing to send again');
+  let r = await run(pages, async (id, p) => ({ id, pages: p }));
+  assert.deepEqual(r.steps, ['scan', 'read', 'check']);
+  assert.deepEqual(r.last, { at: 'check', paper: { id: 'paper-1', pages: ['a-small', 'b-small'] } }, 'read: the boxes to check');
+  r = await run(pages, async () => null);
+  assert.deepEqual(r.last, { at: 'saved', text: 'Đã gửi cho kế toán.' }, 'an older server took the pages into the old paper inbox');
+  assert.deepEqual(r.kept, [], 'and nothing waits to be sent again');
+  const notReadText = 'Máy chưa đọc được giấy này. Ảnh đã vào hộp giấy tờ, kế toán sẽ xem.';
+  r = await run(pages, async () => { throw err(502, { error: notReadText, code: 'NOT_READ' }); });
+  assert.deepEqual(r.last, { at: 'saved', text: notReadText }, "not read, but the pages are with kế toán: the server's words, no retry");
+  assert.deepEqual(r.kept, []);
+  r = await run(pages, async () => { throw err(503, { error: 'Chưa bật máy đọc giấy. Ảnh đã vào hộp giấy tờ, kế toán sẽ xem.', code: 'NOT_READ' }); });
+  assert.equal(r.last.at, 'saved', 'the reader switched off is the same: the pages are kept on the server');
+  r = await run(pages, async () => { throw err(403, { error: 'Chỉ văn phòng và kế toán gửi giấy tờ.' }); });
+  assert.deepEqual(r.last, { at: 'idle', error: 'Chỉ văn phòng và kế toán gửi giấy tờ.' }, 'a refusal says why');
+  assert.deepEqual(r.kept, [], 'and keeps nothing to send again');
   r = await run(pages, async () => { throw err(500, { error: 'Máy chủ đang bận, thử lại sau.' }); });
   assert.equal(r.last.error, 'Máy chủ đang bận, thử lại sau.', "another server answer says the server's own words");
   r = await run(pages, async () => { throw err(500); });
@@ -70,13 +83,11 @@ const plain = (v) => JSON.parse(JSON.stringify(v));
   r = await run(pages, async () => { throw new Error('Network Error'); });
   assert.deepEqual(r.kept, [{ id: 'paper-1', pages: ['a-small', 'b-small'] }], 'no network: the paper waits on the phone');
   assert.equal(r.last.at, 'kept');
-  r = await run(pages, async (id, p) => ({ id, pages: p }));
-  assert.deepEqual(r.last, { at: 'check', paper: { id: 'paper-1', pages: ['a-small', 'b-small'] } }, 'read: the boxes to check');
   r = await run(null, async () => { throw new Error('not called'); });
   assert.deepEqual(r.steps, ['scan', 'idle'], 'closed scanner: back to the start, no message');
   r = await run({ error: 'Cần cài app mới để dùng máy quét giấy.' }, async () => { throw new Error('not called'); });
   assert.equal(r.last.error, 'Cần cài app mới để dùng máy quét giấy.');
-  console.log('✓ 2. Chụp giấy tờ: 404 says it plainly and keeps nothing, a lost network keeps the paper, other answers say why');
+  console.log('✓ 2. Chụp giấy tờ: read, older server and not-read papers reach kế toán, a lost network keeps the paper, a refusal says why');
 
   // 3. Xác nhận giấy tờ: a 404 while loading says so and shows an empty list
   const load = grab('screens/ConfirmPapersScreen.tsx', /const load = useCallback\(\(\) => \{[^\n]*\}, \[\]\);/, 'its load');
@@ -103,5 +114,5 @@ const plain = (v) => JSON.parse(JSON.stringify(v));
   assert.doesNotMatch(api, /catch/, 'the limit call does not hide a 404');
   console.log('✓ 4. Ứng lương: a 404 on the limit shows "Chưa xin ứng trên app được", no amount buttons');
 
-  console.log('\nPASS server-parts-missing: what the phone says while the server has no /papers and no advance routes');
+  console.log('\nPASS server-parts-missing: what the phone says when a server part is missing or says no');
 })().catch((e) => { console.error(e); process.exit(1); });

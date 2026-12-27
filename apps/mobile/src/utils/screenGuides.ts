@@ -163,8 +163,8 @@ export const SCREEN_GUIDES = {
     'Chạm một dòng rồi chọn loại khoản.',
     'Bấm “Thu” hoặc “Chi” để chỉ xem tiền vào hoặc tiền ra.',
   ] },
-  Write: { title: 'Ghi', purpose: 'ghi một khoản tiền hoặc gửi ảnh vào hộp giấy tờ', steps: [
-    'Có giấy tờ thì bấm “Chụp giấy tờ”, chụp rồi gửi vào hộp giấy tờ.',
+  Write: { title: 'Ghi', purpose: 'ghi một khoản tiền hoặc chụp giấy tờ cho máy đọc', steps: [
+    'Có giấy tờ thì bấm “Chụp giấy tờ”. Máy đọc và điền sẵn.',
     'Khoản không có giấy thì bấm “Ghi nhanh 1 dòng”.',
   ] },
   ScanPaper: { title: 'Chụp giấy tờ', purpose: 'chụp giấy tờ để máy đọc và xếp vào hồ sơ', steps: [
@@ -175,7 +175,7 @@ export const SCREEN_GUIDES = {
   ConfirmPapers: { title: 'Xác nhận giấy tờ', purpose: 'xem lại giấy tờ máy đã đọc rồi lưu', steps: [
     'Xem ảnh và các ô bên cạnh. Ô vàng là máy chưa chắc.',
     'Đúng thì bấm “Đúng, lưu”. Sai ô nào thì chạm ô đó để sửa.',
-    'Nhiều tờ máy đọc chắc chắn thì bấm “Lưu luôn” một lần.',
+    'Nhiều tờ máy đọc chắc chắn thì bấm “Đúng hết” một lần.',
   ] },
 } satisfies Record<string, ScreenGuide>;
 export type GuideKey = keyof typeof SCREEN_GUIDES;
@@ -195,7 +195,7 @@ export function guidePages(role?: string | null): GuidePage[] {
     { title: 'Việc của bạn', lines: [
       ...(g.includes('accounting') ? ['Tab Dòng tiền: tiền vào ra, phân loại từng dòng.', 'Tab Ghi: chụp giấy tờ hoặc ghi nhanh 1 dòng.']
         : ['Tab Việc: việc được giao cho bạn.']),
-      ...(g.includes('office') ? ['Giấy tờ: bấm “Chụp giấy tờ” trên Hôm nay, chụp rồi gửi cho kế toán.'] : []),
+      ...(g.includes('office') ? ['Giấy tờ: bấm “Chụp giấy tờ” trên Hôm nay. Máy đọc và xếp vào hồ sơ.'] : []),
       'Tab Tôi: lương, xin nghỉ, ứng lương, thông báo.',
     ] },
     help,
