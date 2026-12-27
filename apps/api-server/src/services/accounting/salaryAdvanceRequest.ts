@@ -1,120 +1,119 @@
 /**
- * B259, xin ứng lương trên app. The employee asks from the phone with an id made once there; an ask records no money and never
- * reaches payroll. It waits in the accountant's Cần làm until the accountant confirms the advance the usual way (confirmBatch with
- * the ask's requestId: the ask becomes DONE in the same transaction) or presses Không duyệt (REFUSED, the employee is told in the app).
- *
- * The limit is the owner's number, per person per month, kept per organisation in SystemSetting. The code has no rule of its own:
- * while nothing is saved the phone cannot ask (ADVANCE_LIMIT_NOT_SET). Left = the limit − this month's advances − every waiting ask.
+ * B259, đề nghị ứng lương trên app (the owner's rules, 27/12 16:05). The employee types the amount (whole VND above 0) and an
+ * optional note, with an id made once on the phone; a request records no money and never reaches payroll. No limit and no preset
+ * amounts: people also see the accountant in person, the app only carries the ask. One request waits per person at a time; to
+ * change the amount the employee cancels it first. The accountant or the owner presses Duyệt (the usual advance via confirmBatch:
+ * an expense in the books waiting for the transfer, the employee told, then "Đã chuyển khoản" as before) or Từ chối with a reason
+ * the employee sees. The system never moves money.
  */
 import { randomUUID } from "crypto";
 import { Prisma } from "@prisma/client";
-import { AccountingError, amount as parseAmount, isAccountingOwner, uuid } from "./rules";
+import { AccountingError, amount as parseAmount, text, uuid } from "./rules";
 import type { Actor } from "./workflow";
 import { stableId, vnd } from "./salaryAdvanceHook";
+import { confirmBatch } from "./salaryAdvance";
 
-type DB = Pick<Prisma.TransactionClient, "$queryRaw" | "$executeRaw">;
+type DB = Prisma.TransactionClient;
 type Person = { id: string; organizationId: string };
 
-export const REQUEST_LIMIT_KEY = "salaryAdvance.requestLimit";
-const notSet = () => new AccountingError("Công ty chưa đặt hạn mức xin ứng trên app. Báo kế toán giúp bạn.", 409, { code: "ADVANCE_LIMIT_NOT_SET" });
-
-/** The owner's limit per person per month, or null while the owner has not set one. */
-export async function requestLimit(db: Pick<DB, "$queryRaw">, org: string): Promise<bigint | null> {
-  const rows = await db.$queryRaw<{ v: string | null }[]>`SELECT "value" #>> '{}' AS v FROM "SystemSetting" WHERE "organizationId"=${org} AND "key"=${REQUEST_LIMIT_KEY}`;
-  const v = rows[0]?.v;
-  return v && /^[1-9]\d{0,11}$/.test(v) ? BigInt(v) : null;
-}
-
-/** Owner only. Plain digits or digits grouped by dots ("2.000.000"); anything else (a sign, decimals, text) is refused. */
-export async function setRequestLimit(tx: DB, actor: Actor, input: any) {
-  if (!isAccountingOwner(actor.role)) throw new AccountingError("Chỉ chủ công ty đặt hạn mức xin ứng.", 403, { code: "OWNER_ONLY" });
-  const typed = String(input?.amount ?? "").trim();
-  const raw = /^(\d{1,3}(\.\d{3})+|\d+)$/.test(typed) ? typed.replace(/\D/g, "").replace(/^0+(?=\d)/, "") : "";
-  if (!/^[1-9]\d{0,11}$/.test(raw)) throw new AccountingError("Nhập hạn mức là số tiền lớn hơn 0, ví dụ 2.000.000.", 400);
-  const before = await requestLimit(tx, actor.organizationId);
-  await tx.$executeRaw`INSERT INTO "SystemSetting" ("id","organizationId","key","value","updatedAt") VALUES (${randomUUID()},${actor.organizationId},${REQUEST_LIMIT_KEY},to_jsonb(${raw}::text),NOW())
-    ON CONFLICT ("organizationId","key") DO UPDATE SET "value"=EXCLUDED."value","updatedAt"=NOW()`;
-  await tx.$executeRaw`INSERT INTO "AuditLog" ("id","organizationId","actorUserId","action","resourceType","resourceId","metadata") VALUES (${randomUUID()},${actor.organizationId},${actor.id},'SALARY_ADVANCE_REQUEST_LIMIT','SystemSetting',${REQUEST_LIMIT_KEY},${JSON.stringify({ role: actor.role, result: "SUCCESS", before: before?.toString() ?? null, after: raw })})`;
-  return raw;
-}
-
-/** What the person may still ask: the limit − their advances dated this month (Vietnam time) − their asks still waiting, never below 0. */
-async function left(db: Pick<DB, "$queryRaw">, who: Person, limit: bigint) {
-  const rows = await db.$queryRaw<{ used: string }[]>`SELECT (
-      COALESCE((SELECT SUM("amount") FROM "SalaryAdvance" WHERE "organizationId"=${who.organizationId} AND "userId"=${who.id}
-        AND "advanceDate">=date_trunc('month',NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date AND "advanceDate"<(date_trunc('month',NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh')+INTERVAL '1 month')::date),0)
-      + COALESCE((SELECT SUM("amount") FROM "SalaryAdvanceRequest" WHERE "organizationId"=${who.organizationId} AND "userId"=${who.id} AND "status"='WAITING'),0))::text AS used`;
-  const rest = limit - BigInt(rows[0].used);
-  return rest > BigInt(0) ? rest : BigInt(0);
-}
-
-/** GET /salary-advances/mine/limit: what the signed-in employee may still ask this month. */
-export async function myLimit(db: Pick<DB, "$queryRaw">, who: Person) {
-  const limit = await requestLimit(db, who.organizationId);
-  if (limit === null) throw notSet();
-  return left(db, who, limit);
-}
+const audit = (tx: DB, org: string, by: string, action: string, id: string, meta: Record<string, unknown>) =>
+  tx.$executeRaw`INSERT INTO "AuditLog" ("id","organizationId","actorUserId","action","resourceType","resourceId","metadata") VALUES (${randomUUID()},${org},${by},${action},'SalaryAdvanceRequest',${id},${JSON.stringify({ result: "SUCCESS", ...meta })})`;
 
 /**
- * POST /salary-advances/mine/requests: the signed-in employee's own ask (the person comes from the sign-in, never from the body).
- * One person's sends are taken one at a time (lock per person, released at commit): a double tap or sends at the same moment
- * cannot pass the limit together, and the same id sent again answers the first ask.
+ * POST /salary-advances/mine/requests: the signed-in employee's own request (the person comes from the sign-in, never from the
+ * body). One person's sends are taken one at a time (lock per person, released at commit): the same id sent again (a double tap,
+ * a resend after a lost answer) answers the first request, and a second request while one waits is refused with the waiting one.
  */
 export async function ask(tx: DB, who: Person, input: any) {
   const id = uuid(input?.id);
   const value = parseAmount(String(input?.amount ?? ""));
+  const note = text(input?.note ?? "", 500, false);
   await tx.$queryRaw`SELECT 1 AS locked FROM (SELECT pg_advisory_xact_lock(hashtext(${"salary-advance-request:" + who.organizationId + ":" + who.id}))) l`;
   const kept = async () => {
-    const rows = await tx.$queryRaw<any[]>`SELECT "organizationId","userId","amount"::text AS amount FROM "SalaryAdvanceRequest" WHERE "id"=${id}`;
+    const rows = await tx.$queryRaw<any[]>`SELECT "organizationId","userId","amount"::text AS amount,"status" FROM "SalaryAdvanceRequest" WHERE "id"=${id}`;
     if (!rows.length) return null;
     // an id that is not this person's: say so without telling anything about it
     if (rows[0].organizationId !== who.organizationId || rows[0].userId !== who.id)
-      throw new AccountingError("Mã yêu cầu này đã được dùng. Đóng rồi mở lại Ứng lương.", 409, { code: "REQUEST_ID_TAKEN" });
-    return { id, amount: rows[0].amount as string, created: false };
+      throw new AccountingError("Mã đề nghị này đã được dùng. Đóng rồi mở lại Ứng lương.", 409, { code: "REQUEST_ID_TAKEN" });
+    return { id, amount: rows[0].amount as string, status: rows[0].status as string, created: false };
   };
   const first = await kept();
   if (first) return first;
-  const limit = await requestLimit(tx, who.organizationId);
-  if (limit === null) throw notSet();
-  const rest = await left(tx, who, limit);
-  if (value > rest) throw new AccountingError("Số này vượt hạn mức còn lại tháng này. Chọn số nhỏ hơn.", 422, { code: "OVER_ADVANCE_LIMIT", max: rest.toString() });
-  const n = await tx.$executeRaw`INSERT INTO "SalaryAdvanceRequest" ("id","organizationId","userId","amount") VALUES (${id},${who.organizationId},${who.id},${value}) ON CONFLICT ("id") DO NOTHING`;
+  const open = await tx.$queryRaw<any[]>`SELECT "id","amount"::text AS amount FROM "SalaryAdvanceRequest" WHERE "organizationId"=${who.organizationId} AND "userId"=${who.id} AND "status"='WAITING'`;
+  if (open.length)
+    throw new AccountingError(`Bạn đang có đề nghị ứng ${vnd(open[0].amount)} chờ duyệt. Muốn đổi số tiền thì hủy đề nghị đó trước.`, 409, { code: "REQUEST_WAITING", waiting: { id: open[0].id, amount: open[0].amount } });
+  const n = await tx.$executeRaw`INSERT INTO "SalaryAdvanceRequest" ("id","organizationId","userId","amount","note") VALUES (${id},${who.organizationId},${who.id},${value},${note || null}) ON CONFLICT ("id") DO NOTHING`;
   // another person sent the same id at the same moment (they hold their own lock): kept() answers it as taken
   if (!n) return (await kept())!;
-  return { id, amount: value.toString(), created: true };
+  return { id, amount: value.toString(), status: "WAITING", created: true };
 }
 
-/** The organisation's waiting asks, oldest first (Kế toán › Ứng và lương, and Cần làm with `take` 5). */
+/** GET /salary-advances/mine/requests: the signed-in employee's own requests, newest first, and where an approved one is now. */
+export function mine(db: Pick<DB, "$queryRaw">, who: Person) {
+  return db.$queryRaw<any[]>`SELECT r."id",r."amount"::text AS amount,COALESCE(r."note",'') AS note,r."status",r."createdAt",r."decidedAt",r."refuseReason",sa."status" AS "advanceState"
+    FROM "SalaryAdvanceRequest" r LEFT JOIN "SalaryAdvance" sa ON sa."id"=r."advanceId" AND sa."organizationId"=r."organizationId"
+    WHERE r."organizationId"=${who.organizationId} AND r."userId"=${who.id} ORDER BY r."createdAt" DESC,r."id" LIMIT 20`;
+}
+
+/** The employee takes back their own request while it still waits. Pressing again answers the first; a decided one stays. */
+export async function cancel(tx: DB, who: Person, requestId: unknown) {
+  const id = uuid(requestId);
+  const r = (await tx.$queryRaw<any[]>`SELECT "status" FROM "SalaryAdvanceRequest" WHERE "id"=${id} AND "organizationId"=${who.organizationId} AND "userId"=${who.id} FOR UPDATE`)[0];
+  if (!r) throw new AccountingError("Không tìm thấy đề nghị này.", 404);
+  if (r.status === "CANCELLED") return { id, status: "CANCELLED", already: true };
+  if (r.status !== "WAITING") throw new AccountingError("Kế toán đã xử lý đề nghị này, không hủy được nữa.", 409, { code: "REQUEST_HANDLED", status: r.status });
+  await tx.$executeRaw`UPDATE "SalaryAdvanceRequest" SET "status"='CANCELLED',"decidedAt"=NOW(),"decidedBy"=${who.id} WHERE "id"=${id} AND "status"='WAITING'`;
+  await audit(tx, who.organizationId, who.id, "SALARY_ADVANCE_REQUEST_CANCELLED", id, {});
+  return { id, status: "CANCELLED", already: false };
+}
+
+/** The organisation's waiting requests, oldest first (Kế toán › Ứng lương, and Cần làm with `take` 5). */
 export function waiting(db: Pick<DB, "$queryRaw">, org: string, take = 200) {
-  return db.$queryRaw<any[]>`SELECT r."id",r."userId",r."amount"::text AS amount,r."createdAt",COALESCE(NULLIF(TRIM(u."fullName"),''),u."username") AS "employeeName",u."employeeCode",COUNT(*) OVER()::int AS "groupTotal"
+  return db.$queryRaw<any[]>`SELECT r."id",r."userId",r."amount"::text AS amount,COALESCE(r."note",'') AS note,r."createdAt",COALESCE(NULLIF(TRIM(u."fullName"),''),u."username") AS "employeeName",u."employeeCode",COUNT(*) OVER()::int AS "groupTotal"
     FROM "SalaryAdvanceRequest" r JOIN "User" u ON u."id"=r."userId" AND u."organizationId"=r."organizationId"
     WHERE r."organizationId"=${org} AND r."status"='WAITING' ORDER BY r."createdAt" ASC,r."id" LIMIT ${take}`;
 }
 
-/**
- * confirmBatch, before it writes the advance for an ask: locks the ask, so when two accountants press Ghi ứng at the same moment
- * the second waits, then finds it handled (409). Only a waiting ask of this employee in this organisation can be used.
- */
-export async function takeRequest(tx: DB, org: string, requestId: string, userId: string) {
-  const rows = await tx.$queryRaw<any[]>`SELECT "userId","status" FROM "SalaryAdvanceRequest" WHERE "id"=${requestId} AND "organizationId"=${org} FOR UPDATE`;
-  if (!rows.length || rows[0].userId !== userId) throw new AccountingError("Không tìm thấy yêu cầu xin ứng này của nhân viên. Tải lại trang.", 404);
-  if (rows[0].status !== "WAITING") throw new AccountingError("Yêu cầu xin ứng này đã được xử lý. Tải lại trang để xem.", 409, { code: "REQUEST_HANDLED" });
+/** A request of this organisation, locked until commit: two presses (or two accountants) are answered one after the other. */
+async function take(tx: DB, org: string, id: string) {
+  const r = (await tx.$queryRaw<any[]>`SELECT "userId","amount"::text AS amount,COALESCE("note",'') AS note,"status","advanceId" FROM "SalaryAdvanceRequest" WHERE "id"=${id} AND "organizationId"=${org} FOR UPDATE`)[0];
+  if (!r) throw new AccountingError("Không tìm thấy đề nghị ứng này. Tải lại trang.", 404);
+  return r;
 }
-export async function markDone(tx: DB, actor: Actor, requestId: string, advanceId: string) {
-  await tx.$executeRaw`UPDATE "SalaryAdvanceRequest" SET "status"='DONE',"decidedAt"=NOW(),"decidedBy"=${actor.id},"advanceId"=${advanceId}
-    WHERE "id"=${requestId} AND "organizationId"=${actor.organizationId} AND "status"='WAITING'`;
+const handled = (status: string) =>
+  new AccountingError(status === "CANCELLED" ? "Nhân viên đã hủy đề nghị này." : status === "APPROVED" ? "Đề nghị này đã được duyệt." : "Đề nghị này đã bị từ chối.", 409, { code: "REQUEST_HANDLED", status });
+
+/**
+ * Duyệt: the usual advance for the request's employee and amount (confirmBatch, one batch per request: an expense in the books,
+ * waiting for the transfer, the employee told in the app) and the request APPROVED, in one transaction. Pressing again answers
+ * the first advance.
+ */
+export async function approve(tx: DB, actor: Actor, requestId: unknown) {
+  const id = uuid(requestId);
+  const r = await take(tx, actor.organizationId, id);
+  if (r.status === "APPROVED") return { id, advanceId: r.advanceId as string, notified: [] as string[], already: true };
+  if (r.status !== "WAITING") throw handled(r.status);
+  const note = `Đề nghị ứng trên app${r.note ? `: ${r.note}` : ""}`.slice(0, 500);
+  const batch = await confirmBatch(tx, actor, { batchId: stableId("salary-advance-request", actor.organizationId, id), items: [{ userId: r.userId, amount: r.amount, note }] });
+  const advanceId = batch.created[0] ?? batch.existing[0];
+  await tx.$executeRaw`UPDATE "SalaryAdvanceRequest" SET "status"='APPROVED',"decidedAt"=NOW(),"decidedBy"=${actor.id},"advanceId"=${advanceId} WHERE "id"=${id} AND "organizationId"=${actor.organizationId} AND "status"='WAITING'`;
+  await audit(tx, actor.organizationId, actor.id, "SALARY_ADVANCE_REQUEST_APPROVED", id, { role: actor.role, advanceId });
+  return { id, advanceId, notified: batch.notified, already: false };
 }
 
-/** Không duyệt: the ask is closed and the employee is told in the app (their amount only). Pressing again changes nothing. */
-export async function refuse(tx: DB, actor: Actor, requestId: string) {
-  const r = (await tx.$queryRaw<any[]>`SELECT "userId","amount"::text AS amount,"status" FROM "SalaryAdvanceRequest" WHERE "id"=${requestId} AND "organizationId"=${actor.organizationId} FOR UPDATE`)[0];
-  if (!r) throw new AccountingError("Không tìm thấy yêu cầu xin ứng này.", 404);
-  if (r.status === "REFUSED") return { id: requestId, already: true };
-  if (r.status !== "WAITING") throw new AccountingError("Yêu cầu này đã được ghi ứng, không bấm Không duyệt được nữa.", 409, { code: "REQUEST_HANDLED" });
-  await tx.$executeRaw`UPDATE "SalaryAdvanceRequest" SET "status"='REFUSED',"decidedAt"=NOW(),"decidedBy"=${actor.id} WHERE "id"=${requestId} AND "organizationId"=${actor.organizationId} AND "status"='WAITING'`;
+/** Từ chối with the reason (required); the employee sees it in the app and is told once. Pressing again changes nothing. */
+export async function refuse(tx: DB, actor: Actor, requestId: unknown, input: any) {
+  const id = uuid(requestId);
+  const reason = text(input?.reason ?? "", 500, false);
+  if (!reason) throw new AccountingError("Nhập lý do từ chối để nhân viên biết.", 400, { code: "REASON_REQUIRED" });
+  const r = await take(tx, actor.organizationId, id);
+  if (r.status === "REFUSED") return { id, already: true, told: null };
+  if (r.status !== "WAITING") throw handled(r.status);
+  await tx.$executeRaw`UPDATE "SalaryAdvanceRequest" SET "status"='REFUSED',"refuseReason"=${reason},"decidedAt"=NOW(),"decidedBy"=${actor.id} WHERE "id"=${id} AND "organizationId"=${actor.organizationId} AND "status"='WAITING'`;
+  const told = { userId: r.userId as string, title: "Ứng lương", body: `Kế toán không duyệt đề nghị ứng ${vnd(r.amount)} của bạn. Lý do: ${reason}` };
   await tx.$executeRaw`INSERT INTO "Notification" ("id","organizationId","userId","type","title","body","isRead","timestamp","resourceType","resourceId")
-    VALUES (${stableId("salary-advance-request", requestId, "REFUSED")},${actor.organizationId},${r.userId},'SALARY_ADVANCE','Ứng lương',${`Kế toán chưa duyệt khoản xin ứng ${vnd(r.amount)} của bạn. Hỏi kế toán nếu cần.`},FALSE,NOW(),'SalaryAdvanceRequest',${requestId})
+    VALUES (${stableId("salary-advance-request", id, "REFUSED")},${actor.organizationId},${told.userId},'SALARY_ADVANCE',${told.title},${told.body},FALSE,NOW(),'SalaryAdvanceRequest',${id})
     ON CONFLICT ("id") DO NOTHING`;
-  await tx.$executeRaw`INSERT INTO "AuditLog" ("id","organizationId","actorUserId","action","resourceType","resourceId","metadata") VALUES (${randomUUID()},${actor.organizationId},${actor.id},'SALARY_ADVANCE_REQUEST_REFUSED','SalaryAdvanceRequest',${requestId},${JSON.stringify({ role: actor.role, result: "SUCCESS" })})`;
-  return { id: requestId, already: false };
+  await audit(tx, actor.organizationId, actor.id, "SALARY_ADVANCE_REQUEST_REFUSED", id, { role: actor.role });
+  return { id, already: false, told };
 }

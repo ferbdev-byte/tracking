@@ -15,7 +15,6 @@ import { AccountingError, amount as parseAmount, text, actualDate, method as par
 import * as workflow from "./workflow";
 import type { Actor } from "./workflow";
 import { stableId, notifyAdvance, hasSalaryAdvances, applySalaryAdvancesToSlip } from "./salaryAdvanceHook";
-import { markDone, takeRequest } from "./salaryAdvanceRequest";
 
 type DB = Prisma.TransactionClient;
 export const SALARY_ADVANCE_CATEGORY = "Ứng lương";
@@ -95,8 +94,7 @@ export async function confirmBatch(tx: DB, actor: Actor, input: any) {
   if (items.length > MAX_PER_BATCH) throw new AccountingError(`Mỗi lần xác nhận tối đa ${MAX_PER_BATCH} nhân viên.`, 400);
   const date = input?.date ? actualDate(input.date) : today();
   // the note (optional) is the money record's own note: office-only, never in the employee's notification or app
-  // B259: `requestId` (optional) = the employee's ask on the app this advance answers; it becomes DONE with this advance
-  const wanted = items.map((i) => ({ userId: text(i?.userId, 100), amount: parseAmount(String(i?.amount ?? "")), note: text(i?.note ?? "", 500, false), requestId: i?.requestId ? uuid(i.requestId) : null }));
+  const wanted = items.map((i) => ({ userId: text(i?.userId, 100), amount: parseAmount(String(i?.amount ?? "")), note: text(i?.note ?? "", 500, false) }));
   if (new Set(wanted.map((w) => w.userId)).size !== wanted.length) throw new AccountingError("Một nhân viên chỉ được nhập một lần trong mỗi lần xác nhận.", 400);
   const people = await tx.$queryRaw<any[]>`SELECT "id",COALESCE(NULLIF(TRIM("fullName"),''),"username") AS name FROM "User"
     WHERE "organizationId"=${actor.organizationId} AND "isActive"=TRUE AND "id" IN (${Prisma.join(wanted.map((w) => w.userId))})`;
@@ -118,8 +116,6 @@ export async function confirmBatch(tx: DB, actor: Actor, input: any) {
       existing.push(prior[0].id);
       continue;
     }
-    // B259: an advance for an ask on the app: the ask must still be waiting (locked until commit, so it is answered once)
-    if (w.requestId) await takeRequest(tx, actor.organizationId, w.requestId, w.userId);
     const name = nameOf.get(w.userId)!;
     const entryId = stableId("salary-advance-entry", actor.organizationId, batchId, w.userId);
     // the money record: an ordinary expense recorded directly by the accountant (same rules, history and checks as any expense)
@@ -132,7 +128,6 @@ export async function confirmBatch(tx: DB, actor: Actor, input: any) {
     await workflow.transition(tx, actor, entryId, { action: "POST", version: v[0].version, note: "Ứng lương đã xác nhận" }, { skipSpendLimit: true });
     await tx.$executeRaw`INSERT INTO "SalaryAdvance" ("id","organizationId","userId","batchId","entryId","amount","advanceDate","status","createdBy")
       VALUES (${id},${actor.organizationId},${w.userId},${batchId},${entryId},${w.amount},${date}::date,'WAITING_TRANSFER',${actor.id})`;
-    if (w.requestId) await markDone(tx, actor, w.requestId, id);
     if (await notifyAdvance(tx, actor.organizationId, { id, userId: w.userId, amount: w.amount.toString() }, "CONFIRMED")) notified.push(id);
     created.push(id);
   }

@@ -172,21 +172,28 @@ router.post('/notifications/read-all', markAllNotificationsAsRead);
 // Ứng lương: an employee reads only their own salary advances (the app opens these from the notification)
 import { mine as mySalaryAdvances } from '../services/accounting/salaryAdvance';
 import { prisma as salaryDb } from '../db';
-// B259: the employee asks for an advance on the app (the app's calls in apps/mobile/src/api/salaryAdvance.ts): what is left this
-// month, and the ask itself. Only the signed-in person's own; an ask records no money (services/accounting/salaryAdvanceRequest.ts).
+// B259: the employee's salary advance requests on the app (the app's calls in apps/mobile/src/api/salaryAdvance.ts): send one
+// with the amount typed and a note, read one's own, cancel one still waiting. Only the signed-in person's own; a request records
+// no money (services/accounting/salaryAdvanceRequest.ts); the accountant answers it in Kế toán.
 import * as advanceRequest from '../services/accounting/salaryAdvanceRequest';
 import { safe as answerSafely } from './accounting';
-router.get('/salary-advances/mine/limit', answerSafely(async (req, res) => {
+router.get('/salary-advances/mine/requests', answerSafely(async (req, res) => {
   const user = (req as any).authUser;
   if (!user) return res.status(401).json({ error: 'Unauthorized' });
   res.setHeader('Cache-Control', 'private, no-store');
-  return res.json({ max: (await advanceRequest.myLimit(salaryDb, user)).toString() });
+  const rows = await advanceRequest.mine(salaryDb, user);
+  return res.json({ data: rows.map((r) => ({ ...r, createdAt: new Date(r.createdAt).toISOString(), decidedAt: r.decidedAt ? new Date(r.decidedAt).toISOString() : null })) });
 }));
 router.post('/salary-advances/mine/requests', answerSafely(async (req, res) => {
   const user = (req as any).authUser;
   if (!user) return res.status(401).json({ error: 'Unauthorized' });
   const kept = await salaryDb.$transaction((tx) => advanceRequest.ask(tx, user, req.body));
-  return res.status(kept.created ? 201 : 200).json({ id: kept.id, amount: kept.amount });
+  return res.status(kept.created ? 201 : 200).json({ id: kept.id, amount: kept.amount, status: kept.status });
+}));
+router.post('/salary-advances/mine/requests/:id/cancel', answerSafely(async (req, res) => {
+  const user = (req as any).authUser;
+  if (!user) return res.status(401).json({ error: 'Unauthorized' });
+  return res.json(await salaryDb.$transaction((tx) => advanceRequest.cancel(tx, user, req.params.id)));
 }));
 router.get('/salary-advances/mine', async (req, res) => {
   const user = (req as any).authUser;

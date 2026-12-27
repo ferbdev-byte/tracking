@@ -495,14 +495,14 @@ export async function taskQueue(me: string, org: string, role: string) {
     queue("DRAFT", "Bản nháp chưa ghi nhận", "Hồ sơ bạn đã lưu nháp, chưa đưa vào sổ (hồ sơ lương: chưa gửi duyệt).",
       entryGroup(org, Prisma.sql`"status"='DRAFT' AND "createdBy"=${me}`, Prisma.sql`"updatedAt" DESC,"id"`, "Tiếp tục"));
 
-    // B259: the employees' asks on the app, oldest first. Answered with Ghi ứng (Ứng và lương) or Không duyệt; nothing moves money.
-    queue("SALARY_ADVANCE_REQUEST", "Nhân viên xin ứng lương", "Nhân viên xin ứng trên app. Ghi ứng ở Ứng và lương như thường, hoặc bấm Không duyệt. Hệ thống không chuyển tiền.",
+    // B259: the employees' requests on the app, oldest first. Duyệt (an advance waiting for the transfer) or Từ chối with a reason.
+    queue("SALARY_ADVANCE_REQUEST", "Đề nghị ứng lương", "Nhân viên gửi đề nghị trên app. Duyệt để ghi khoản ứng chờ chuyển khoản, hoặc Từ chối kèm lý do. Hệ thống không chuyển tiền.",
       optionalGroup("SALARY_ADVANCE_REQUEST", async () => {
         const rows = await advanceRequest.waiting(prisma, org, TASK_LIMIT);
         return {
           total: rows.length ? Number(rows[0].groupTotal) : 0,
-          items: rows.map((r) => ({ id: r.id, title: "Xin ứng lương", party: r.employeeName, amount: r.amount, createdAt: new Date(r.createdAt).toISOString(),
-            action: { label: "Ghi ứng", target: { type: "SALARY_ADVANCE_REQUEST", id: r.id, userId: r.userId } } })),
+          items: rows.map((r) => ({ id: r.id, title: "Đề nghị ứng lương", party: r.employeeName, amount: r.amount, createdAt: new Date(r.createdAt).toISOString(),
+            action: { label: "Duyệt", target: { type: "SALARY_ADVANCE_REQUEST", id: r.id, userId: r.userId } } })),
         };
       }));
 
@@ -797,12 +797,21 @@ router.post("/salary-advances/:id/transfer", safe(async (req, res) => {
   if (!result.already) void salaryAdvance.freshNotifications(prisma, actor(req).organizationId, [result.id], since).then(pushSalaryAdvance).catch(() => undefined);
   return res.json(result);
 }));
-// B259: the employees' asks on the app. The owner's limit per person per month (only the owner changes it), the waiting asks, Không duyệt.
-router.get("/salary-advances/request-limit", safe(async (req, res) => res.json({ amount: (await advanceRequest.requestLimit(prisma, actor(req).organizationId))?.toString() ?? null })));
-router.put("/salary-advances/request-limit", safe(async (req, res) => res.json({ amount: await prisma.$transaction((tx) => advanceRequest.setRequestLimit(tx, actor(req), req.body)) })));
+// B259: the employees' requests on the app (the owner's rules 27/12 16:05): the waiting list, Duyệt (the usual advance, waiting
+// for the transfer, pushed like any confirmed advance) and Từ chối (the reason is required; the employee is told).
 router.get("/salary-advances/requests", safe(async (req, res) =>
   res.json({ data: (await advanceRequest.waiting(prisma, actor(req).organizationId)).map(({ groupTotal: _total, ...r }) => ({ ...r, createdAt: new Date(r.createdAt).toISOString() })) })));
-router.post("/salary-advances/requests/:id/refuse", safe(async (req, res) => res.json(await prisma.$transaction((tx) => advanceRequest.refuse(tx, actor(req), uuid(req.params.id))))));
+router.post("/salary-advances/requests/:id/approve", safe(async (req, res) => {
+  const since = await dbNow();
+  const result = await prisma.$transaction((tx) => advanceRequest.approve(tx, actor(req), req.params.id), { timeout: 30000 });
+  void salaryAdvance.freshNotifications(prisma, actor(req).organizationId, result.notified, since).then(pushSalaryAdvance).catch(() => undefined);
+  return res.json(result);
+}));
+router.post("/salary-advances/requests/:id/refuse", safe(async (req, res) => {
+  const { told, ...result } = await prisma.$transaction((tx) => advanceRequest.refuse(tx, actor(req), req.params.id, req.body));
+  if (told) void deliverPushNotification(told.userId, told.title, told.body, { type: "SALARY_ADVANCE" }).catch(() => undefined);
+  return res.json(result);
+}));
 // Mobile › Chứng từ còn thiếu: records that need a receipt (the same kinds the server asks a document for) and have none yet,
 // newest first, so the accountant can photograph and attach it. Salary advances never need an invoice.
 router.get("/documents/missing", safe(async (req, res) => {

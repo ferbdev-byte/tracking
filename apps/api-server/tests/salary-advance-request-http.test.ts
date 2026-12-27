@@ -1,10 +1,10 @@
 /**
- * B259 (B258 found it, D1 and D2): the employee asks for a salary advance on the phone, end to end on the real Express app and
- * real PostgreSQL. The app's calls (apps/mobile/src/api/salaryAdvance.ts): GET /salary-advances/mine/limit → { max } and
- * POST /salary-advances/mine/requests { id, amount } → { id, amount }. An ask records no money: the accountant confirms the
- * advance from Cần làm as usual (the ask becomes DONE in the same step) or presses Không duyệt.
- * The limit is the owner's number (per person per month); until the owner sets it the phone cannot ask.
- * Right person, wrong person (403), another company (404 or nothing leaks), double send, sends at the same moment.
+ * B259 (B258 found it, D1 and D2), the owner's rules of 27/12 16:05: the employee sends a salary advance request from the phone
+ * with the amount they type (whole VND above 0) and an optional note. No limit, no preset amounts. One request waits per person;
+ * to change the amount they cancel it first. The accountant or the owner presses Duyệt (the usual advance, waiting for the
+ * transfer, then "Đã chuyển khoản" as before) or Từ chối with a reason the employee sees. The system never moves money.
+ * End to end on the real Express app and real PostgreSQL: right person, wrong person (403), another company (404), pressing
+ * twice, sends and presses at the same moment.
  *
  * SAFETY: only runs against a LOCAL throwaway database whose name contains "p0test", built by `prisma migrate deploy`.
  *   P0_REALDB_URL=postgresql://postgres:<pw>@127.0.0.1:<port>/p0test_x npx tsx tests/salary-advance-request-http.test.ts
@@ -62,16 +62,20 @@ async function call(token: string, method: string, path: string, body?: unknown)
 const systemRole = async (name: string) =>
   (await db.role.findFirst({ where: { name, organizationId: null, isSystem: true } })) ?? (await db.role.create({ data: { name, isSystem: true } }));
 // what the phone calls (apps/mobile/src/api/salaryAdvance.ts)
-const limitOf = (token: string) => call(token, 'GET', '/salary-advances/mine/limit');
-const ask = (token: string, id: string, amount: number, extra: Record<string, unknown> = {}) => call(token, 'POST', '/salary-advances/mine/requests', { id, amount: String(amount), ...extra });
-const asksOf = (org: string) => db.$queryRawUnsafe(`SELECT "id","userId","amount"::text AS amount,"status","decidedBy","advanceId" FROM "SalaryAdvanceRequest" WHERE "organizationId"=$1 ORDER BY "createdAt","id"`, org) as Promise<any[]>;
+const send = (token: string, id: string, amount: string, note?: string, extra: Record<string, unknown> = {}) =>
+  call(token, 'POST', '/salary-advances/mine/requests', { id, amount, ...(note === undefined ? {} : { note }), ...extra });
+const mine = (token: string) => call(token, 'GET', '/salary-advances/mine/requests');
+const cancel = (token: string, id: string) => call(token, 'POST', `/salary-advances/mine/requests/${id}/cancel`);
+// what the accountant presses (web Kế toán › Ứng lương, and Cần làm)
+const approve = (token: string, id: string) => call(token, 'POST', `/accounting/salary-advances/requests/${id}/approve`);
+const refuse = (token: string, id: string, reason?: unknown) => call(token, 'POST', `/accounting/salary-advances/requests/${id}/refuse`, reason === undefined ? {} : { reason });
+const requestsOf = (org: string) => db.$queryRawUnsafe(`SELECT "id","userId","amount"::text AS amount,COALESCE("note",'') AS note,"status","decidedBy","advanceId","refuseReason" FROM "SalaryAdvanceRequest" WHERE "organizationId"=$1 ORDER BY "createdAt","id"`, org) as Promise<any[]>;
 const advancesOf = (org: string) => db.$queryRawUnsafe(`SELECT "id","userId","amount"::text AS amount,"status" FROM "SalaryAdvance" WHERE "organizationId"=$1 ORDER BY "createdAt","id"`, org) as Promise<any[]>;
-const askGroup = async (token: string) => {
+const group = async (token: string) => {
   const r = await call(token, 'GET', '/accounting/tasks');
   assert.equal(r.status, 200, r.text);
   return (r.json.groups as any[]).find((g) => g.id === 'SALARY_ADVANCE_REQUEST') ?? { total: 0, items: [] };
 };
-const confirm = (token: string, items: unknown[], batchId = randomUUID()) => call(token, 'POST', '/accounting/salary-advances/batch', { batchId, items });
 
 async function main() {
   await new Promise((r) => (server.listening ? r(null) : server.once('listening', r)));
@@ -87,192 +91,165 @@ async function main() {
   const u = {
     kt: await mk('kt', orgA, 'ACCOUNTANT', accRole.id), kt2: await mk('kt2', orgA, 'ACCOUNTANT', accRole.id), sa: await mk('sa', orgA, 'SUPER_ADMIN', null),
     it: await mk('it', orgA, 'IT', itRole.id), e1: await mk('e1', orgA, 'USER', empRole.id), e2: await mk('e2', orgA, 'USER', empRole.id),
-    e3: await mk('e3', orgA, 'USER', empRole.id), e4: await mk('e4', orgA, 'USER', empRole.id),
+    e3: await mk('e3', orgA, 'USER', empRole.id),
     x: await mk('x', orgB, 'USER', empRole.id), ktB: await mk('ktb', orgB, 'ACCOUNTANT', accRole.id), saB: await mk('sab', orgB, 'SUPER_ADMIN', null),
   };
   const t = Object.fromEntries(await Promise.all(Object.entries(u).map(async ([k, v]) => [k, await login(v.username)]))) as Record<keyof typeof u, string>;
 
-  await test('no limit set yet: the phone is told it cannot ask (409 ADVANCE_LIMIT_NOT_SET) and a send stores nothing', async () => {
-    const l = await limitOf(t.e1);
-    assert.equal(l.status, 409, l.text);
-    assert.equal(l.json.code, 'ADVANCE_LIMIT_NOT_SET');
-    const a = await ask(t.e1, randomUUID(), 500000);
-    assert.equal(a.status, 409, a.text);
-    assert.equal(a.json.code, 'ADVANCE_LIMIT_NOT_SET');
-    assert.equal((await asksOf(orgA)).length, 0);
-  });
-
-  await test('only the owner sets the monthly limit: the accountant, IT and an employee cannot (403); bad numbers 400; one audit line', async () => {
-    for (const who of [t.kt, t.it, t.e1]) assert.equal((await call(who, 'PUT', '/accounting/salary-advances/request-limit', { amount: '2000000' })).status, 403);
-    for (const amount of ['0', '-1', 'abc', '1500.5', '']) assert.equal((await call(t.sa, 'PUT', '/accounting/salary-advances/request-limit', { amount })).status, 400, amount);
-    const r = await call(t.sa, 'PUT', '/accounting/salary-advances/request-limit', { amount: '2.000.000' });
-    assert.equal(r.status, 200, r.text);
-    assert.equal(r.json.amount, '2000000');
-    const seen = await call(t.kt, 'GET', '/accounting/salary-advances/request-limit');
-    assert.equal(seen.status, 200, seen.text);
-    assert.equal(seen.json.amount, '2000000');
-    assert.equal((await call(t.ktB, 'GET', '/accounting/salary-advances/request-limit')).json.amount, null, 'the limit is per company');
-    const audit = await db.auditLog.findMany({ where: { organizationId: orgA, action: 'SALARY_ADVANCE_REQUEST_LIMIT' } });
-    assert.equal(audit.length, 1);
-    assert.equal(audit[0].actorUserId, u.sa.id);
-  });
-
-  await test('the phone reads what is left this month: all 2.000.000 at first, private and not cached', async () => {
-    const l = await limitOf(t.e1);
-    assert.equal(l.status, 200, l.text);
-    assert.equal(l.json.max, '2000000');
-    assert.match(String(l.headers.get('cache-control')), /no-store/);
-  });
-
-  const id1 = randomUUID();
-  await test('asking: 201 { id, amount }; what is left goes down; above it is 422 with the new max; no money is recorded', async () => {
-    const a = await ask(t.e1, id1, 500000);
-    assert.equal(a.status, 201, a.text);
-    assert.deepEqual([a.json.id, a.json.amount], [id1, '500000']);
-    assert.equal((await limitOf(t.e1)).json.max, '1500000');
-    const over = await ask(t.e1, randomUUID(), 2000000);
-    assert.equal(over.status, 422, over.text);
-    assert.equal(over.json.code, 'OVER_ADVANCE_LIMIT');
-    assert.equal(over.json.max, '1500000');
-    assert.equal((await ask(t.e1, randomUUID(), 1000000)).status, 201);
-    assert.equal((await limitOf(t.e1)).json.max, '500000');
-    const rows = await asksOf(orgA);
-    assert.deepEqual(rows.map((r) => [r.userId, r.amount, r.status]), [[u.e1.id, '500000', 'WAITING'], [u.e1.id, '1000000', 'WAITING']]);
-    assert.equal((await advancesOf(orgA)).length, 0, 'an ask is not an advance');
-    assert.equal(await db.accountingEntry.count({ where: { organizationId: orgA } }), 0, 'an ask records no money');
-  });
-
-  await test('bad sends are 400 and store nothing: no id, a made-up id, zero, decimals, text', async () => {
-    const before = (await asksOf(orgA)).length;
-    for (const body of [{ amount: '500000' }, { id: 'abc', amount: '500000' }, { id: randomUUID(), amount: '0' }, { id: randomUUID(), amount: '1500.5' }, { id: randomUUID(), amount: 'nhiều' }]) {
-      const r = await call(t.e1, 'POST', '/salary-advances/mine/requests', body);
-      assert.equal(r.status, 400, `${JSON.stringify(body)} → ${r.status} ${r.text}`);
+  const r1 = randomUUID();
+  await test('send: the amount the employee typed and a note; 201; no money is recorded; bad amounts and notes are 400', async () => {
+    const r = await send(t.e1, r1, '1500000', 'Sửa xe');
+    assert.equal(r.status, 201, r.text);
+    assert.deepEqual([r.json.id, r.json.amount, r.json.status], [r1, '1500000', 'WAITING']);
+    for (const [amount, note] of [['0', ''], ['-5', ''], ['1500.5', ''], ['1.500.000', ''], ['nhiều', ''], ['', ''], ['500000', 'x'.repeat(501)]]) {
+      const bad = await send(t.e2, randomUUID(), amount, note);
+      assert.equal(bad.status, 400, `${amount} / ${note.length} → ${bad.status} ${bad.text}`);
     }
-    assert.equal((await asksOf(orgA)).length, before);
+    assert.equal((await send(t.e2, 'abc', '500000')).status, 400, 'a made-up id');
+    const rows = await requestsOf(orgA);
+    assert.deepEqual(rows.map((x) => [x.userId, x.amount, x.note, x.status]), [[u.e1.id, '1500000', 'Sửa xe', 'WAITING']]);
+    assert.equal((await advancesOf(orgA)).length, 0, 'a request is not an advance');
+    assert.equal(await db.accountingEntry.count({ where: { organizationId: orgA } }), 0, 'a request records no money');
   });
 
-  const idA = randomUUID(), idB = randomUUID();
-  await test('D2: the same ask sent twice in a row, then twice at the same moment, is kept once and answers the first one', async () => {
-    assert.equal((await ask(t.e2, idA, 1000000)).status, 201);
-    const again = await ask(t.e2, idA, 1000000);
+  await test('D2: the same id sent again answers the first request; another request while one waits is 409 with the waiting one', async () => {
+    const again = await send(t.e1, r1, '9000000', 'khác');
     assert.equal(again.status, 200, again.text);
-    assert.deepEqual([again.json.id, again.json.amount], [idA, '1000000']);
-    const changed = await ask(t.e2, idA, 2000000);
-    assert.equal(changed.status, 200, changed.text);
-    assert.equal(changed.json.amount, '1000000', 'the first amount is kept');
-    const both = await Promise.all([ask(t.e2, idB, 500000), ask(t.e2, idB, 500000)]);
-    assert.deepEqual(both.map((r) => r.status).sort(), [200, 201], JSON.stringify(both.map((r) => r.json)));
-    const mine = (await asksOf(orgA)).filter((r) => r.userId === u.e2.id);
-    assert.deepEqual(mine.map((r) => [r.id, r.amount]).sort(), [[idA, '1000000'], [idB, '500000']].sort());
-    assert.equal((await limitOf(t.e2)).json.max, '500000');
+    assert.deepEqual([again.json.id, again.json.amount, again.json.status], [r1, '1500000', 'WAITING'], 'the first amount is kept');
+    const second = await send(t.e1, randomUUID(), '500000');
+    assert.equal(second.status, 409, second.text);
+    assert.equal(second.json.code, 'REQUEST_WAITING');
+    assert.deepEqual([second.json.waiting.id, second.json.waiting.amount], [r1, '1500000']);
+    assert.match(second.json.error, /hủy/i, 'says how to change the amount');
+    assert.equal((await requestsOf(orgA)).length, 1);
   });
 
-  await test('three asks at the same moment cannot pass the limit together: 2.000.000 left, three of 1.000.000 → two kept, one 422', async () => {
-    const r = await Promise.all([1, 2, 3].map(() => ask(t.e3, randomUUID(), 1000000)));
-    assert.deepEqual(r.map((x) => x.status).sort(), [201, 201, 422], JSON.stringify(r.map((x) => x.json)));
-    const mine = (await asksOf(orgA)).filter((x) => x.userId === u.e3.id);
-    assert.equal(mine.length, 2);
-    assert.equal((await limitOf(t.e3)).json.max, '0');
+  await test('a double tap and sends at the same moment: 10 with one id and 10 with new ids each keep one waiting request', async () => {
+    const one = randomUUID();
+    const same = await Promise.all(Array.from({ length: 10 }, () => send(t.e2, one, '700000')));
+    assert.deepEqual(same.map((r) => r.status).sort(), [200, 200, 200, 200, 200, 200, 200, 200, 200, 201], JSON.stringify(same.map((r) => r.json)));
+    const many = await Promise.all(Array.from({ length: 10 }, () => send(t.e3, randomUUID(), '1000000')));
+    assert.deepEqual(many.map((r) => r.status).sort(), [201, 409, 409, 409, 409, 409, 409, 409, 409, 409], JSON.stringify(many.map((r) => r.json)));
+    const rows = await requestsOf(orgA);
+    assert.equal(rows.filter((x) => x.userId === u.e2.id).length, 1);
+    assert.equal(rows.filter((x) => x.userId === u.e3.id).length, 1);
   });
 
-  await test('an employee asks only for themselves; an id someone else used answers 409 without their data', async () => {
-    const own = await ask(t.e4, randomUUID(), 500000, { userId: u.e1.id, organizationId: orgB });
+  await test('an employee sends only for themselves: a userId or company in the body is ignored; an id someone else used is 409', async () => {
+    const r = await send(t.x, r1, '500000', undefined);
+    assert.equal(r.status, 409, r.text);
+    assert.equal(r.json.code, 'REQUEST_ID_TAKEN');
+    assert.ok(!r.text.includes(u.e1.id) && !r.text.includes('1500000'), 'nothing about the other request leaks');
+    const own = await send(t.x, randomUUID(), '200000', undefined, { userId: u.e1.id, organizationId: orgA });
     assert.equal(own.status, 201, own.text);
-    const row = (await asksOf(orgA)).find((r) => r.id === own.json.id);
-    assert.equal(row.userId, u.e4.id);
-    assert.equal((await call(t.saB, 'PUT', '/accounting/salary-advances/request-limit', { amount: '1000000' })).status, 200);
-    for (const [who, label] of [[t.e2, 'same company'], [t.x, 'another company']] as const) {
-      const r = await ask(who, id1, 500000);
-      assert.equal(r.status, 409, `${label}: ${r.text}`);
-      assert.equal(r.json.code, 'REQUEST_ID_TAKEN');
-      assert.ok(!('amount' in r.json) && !('id' in r.json), `${label}: ${r.text}`);
-    }
-    assert.equal((await asksOf(orgB)).length, 0);
-    assert.deepEqual((await asksOf(orgA)).filter((r) => r.id === id1).map((r) => [r.userId, r.amount]), [[u.e1.id, '500000']]);
+    assert.deepEqual((await requestsOf(orgB)).map((x) => x.userId), [u.x.id]);
+    assert.equal((await requestsOf(orgA)).filter((x) => x.userId === u.e1.id).length, 1);
   });
 
-  await test('Cần làm: the accountant and the owner see the waiting asks of their own company; employees and IT get 403', async () => {
-    const waiting = (await asksOf(orgA)).filter((r) => r.status === 'WAITING');
+  await test('the employee sees only their own requests, private and not cached; cancels their own waiting one; others get 404', async () => {
+    const r = await mine(t.e1);
+    assert.equal(r.status, 200, r.text);
+    assert.match(String(r.headers.get('cache-control')), /no-store/);
+    assert.deepEqual(r.json.data.map((x: any) => [x.id, x.amount, x.note, x.status]), [[r1, '1500000', 'Sửa xe', 'WAITING']]);
+    assert.ok(!(await mine(t.e2)).json.data.some((x: any) => x.id === r1));
+    assert.equal((await cancel(t.e2, r1)).status, 404, 'another employee');
+    assert.equal((await cancel(t.x, r1)).status, 404, 'another company');
+    assert.equal((await cancel(t.e1, 'abc')).status, 400);
+    const c = await cancel(t.e1, r1);
+    assert.equal(c.status, 200, c.text);
+    assert.deepEqual([c.json.status, c.json.already], ['CANCELLED', false]);
+    const again = await cancel(t.e1, r1);
+    assert.deepEqual([again.status, again.json.already], [200, true]);
+    assert.equal((await mine(t.e1)).json.data[0].status, 'CANCELLED');
+    assert.equal(await db.auditLog.count({ where: { organizationId: orgA, action: 'SALARY_ADVANCE_REQUEST_CANCELLED' } }), 1);
+    assert.equal((await approve(t.kt, r1)).status, 409, 'a cancelled request cannot be approved');
+  });
+
+  const r2 = randomUUID();
+  await test('Cần làm: the accountant and the owner see the waiting requests with Duyệt; staff and IT cannot read them; another company sees none', async () => {
+    assert.equal((await send(t.e1, r2, '2000000', 'Đóng học cho con')).status, 201, 'after cancelling, a new amount can be sent');
     for (const who of [t.kt, t.sa]) {
-      const g = await askGroup(who);
-      assert.equal(g.total, waiting.length);
-      assert.deepEqual(g.items.map((i: any) => i.id), waiting.slice(0, 5).map((r) => r.id), 'oldest first, five shown like every group');
-      const one = g.items.find((i: any) => i.id === id1);
-      assert.deepEqual([one.party, one.amount, one.action.target.type, one.action.target.id], ['Nhân viên E1', '500000', 'SALARY_ADVANCE_REQUEST', id1]);
+      const g = await group(who);
+      const one = g.items.find((i: any) => i.id === r2);
+      assert.deepEqual([one.party, one.amount, one.action.label, one.action.target.type, one.action.target.id], ['Nhân viên E1', '2000000', 'Duyệt', 'SALARY_ADVANCE_REQUEST', r2]);
     }
     const list = await call(t.kt, 'GET', '/accounting/salary-advances/requests');
     assert.equal(list.status, 200, list.text);
-    assert.deepEqual(list.json.data.map((r: any) => r.id).sort(), waiting.map((r) => r.id).sort());
-    assert.equal(list.json.data.find((r: any) => r.id === id1).employeeName, 'Nhân viên E1');
-    assert.equal((await askGroup(t.ktB)).total, 0, 'another company sees none of them');
+    const row = list.json.data.find((x: any) => x.id === r2);
+    assert.deepEqual([row.employeeName, row.amount, row.note], ['Nhân viên E1', '2000000', 'Đóng học cho con']);
+    assert.ok(!list.json.data.some((x: any) => x.id === r1), 'a cancelled request is not waiting');
+    const other = await group(t.ktB);
+    assert.ok(!other.items.some((i: any) => i.id === r2), 'another company sees none of them');
+    assert.equal(other.total, (await requestsOf(orgB)).filter((x) => x.status === 'WAITING').length, 'only its own');
     for (const who of [t.e1, t.it]) assert.equal((await call(who, 'GET', '/accounting/salary-advances/requests')).status, 403);
   });
 
-  const batch = randomUUID();
-  await test('Ghi ứng from an ask: the advance is confirmed as usual, the ask is DONE in the same step and leaves Cần làm; sent again, nothing new', async () => {
-    const r = await confirm(t.kt, [{ userId: u.e2.id, amount: '1000000', requestId: idA }], batch);
-    assert.equal(r.status, 201, r.text);
-    const adv = (await advancesOf(orgA)).filter((a) => a.userId === u.e2.id);
-    assert.deepEqual(adv.map((a) => [a.amount, a.status]), [['1000000', 'WAITING_TRANSFER']]);
-    const done = (await asksOf(orgA)).find((x) => x.id === idA);
-    assert.deepEqual([done.status, done.advanceId, done.decidedBy], ['DONE', adv[0].id, u.kt.id]);
-    assert.ok(!(await askGroup(t.kt)).items.some((i: any) => i.id === idA));
-    // the advance now counts instead of the ask: 2.000.000 - 1.000.000 advanced - 500.000 still asked
-    assert.equal((await limitOf(t.e2)).json.max, '500000');
-    const again = await confirm(t.kt, [{ userId: u.e2.id, amount: '1000000', requestId: idA }], batch);
-    assert.equal(again.status, 200, again.text);
-    assert.equal((await advancesOf(orgA)).filter((a) => a.userId === u.e2.id).length, 1);
+  await test('roles and companies: staff and IT cannot approve or refuse (403); another company gets 404; nothing changes', async () => {
+    for (const who of [t.e1, t.it]) {
+      assert.equal((await approve(who, r2)).status, 403);
+      assert.equal((await refuse(who, r2, 'không')).status, 403);
+    }
+    for (const who of [t.ktB, t.saB]) {
+      assert.equal((await approve(who, r2)).status, 404);
+      assert.equal((await refuse(who, r2, 'không')).status, 404);
+    }
+    assert.equal((await approve(t.kt, 'abc')).status, 400);
+    assert.equal((await requestsOf(orgA)).find((x) => x.id === r2).status, 'WAITING');
+    assert.equal((await advancesOf(orgA)).length + (await advancesOf(orgB)).length, 0);
   });
 
-  await test('two accountants press Ghi ứng on the same ask at the same moment: one advance, the other 409; later presses 409 too', async () => {
-    const ask3 = (await asksOf(orgA)).find((x) => x.userId === u.e3.id && x.status === 'WAITING');
-    const item = [{ userId: u.e3.id, amount: '1000000', requestId: ask3.id }];
-    const r = await Promise.all([confirm(t.kt, item), confirm(t.kt2, item)]);
-    assert.deepEqual(r.map((x) => x.status).sort(), [201, 409], JSON.stringify(r.map((x) => x.json)));
-    assert.equal(r.find((x) => x.status === 409)!.json.code, 'REQUEST_HANDLED');
-    assert.equal((await advancesOf(orgA)).filter((a) => a.userId === u.e3.id).length, 1);
-    assert.equal((await confirm(t.kt, item)).status, 409);
-    assert.equal((await advancesOf(orgA)).filter((a) => a.userId === u.e3.id).length, 1);
+  await test('Duyệt by two accountants at the same moment: one advance waiting for the transfer, the employee told once; again answers the first', async () => {
+    const both = await Promise.all([approve(t.kt, r2), approve(t.kt2, r2)]);
+    assert.deepEqual(both.map((r) => r.status), [200, 200], JSON.stringify(both.map((r) => r.json)));
+    assert.deepEqual(both.map((r) => r.json.already).sort(), [false, true]);
+    const adv = (await advancesOf(orgA)).filter((a) => a.userId === u.e1.id);
+    assert.deepEqual(adv.map((a) => [a.amount, a.status]), [['2000000', 'WAITING_TRANSFER']]);
+    assert.ok(both.every((r) => r.json.advanceId === adv[0].id));
+    const row = (await requestsOf(orgA)).find((x) => x.id === r2);
+    assert.deepEqual([row.status, row.advanceId], ['APPROVED', adv[0].id]);
+    assert.ok([u.kt.id, u.kt2.id].includes(row.decidedBy));
+    const told = await db.notification.findMany({ where: { userId: u.e1.id, type: 'SALARY_ADVANCE' } });
+    assert.equal(told.length, 1);
+    assert.equal(told[0].body, 'Kế toán đã ghi nhận ứng lương 2.000.000 đ của bạn. Đang chờ chuyển khoản.');
+    const again = await approve(t.sa, r2);
+    assert.deepEqual([again.status, again.json.already, again.json.advanceId], [200, true, adv[0].id]);
+    assert.equal((await advancesOf(orgA)).length, 1);
+    // the usual F5 list: the accountant marks "Đã chuyển khoản" there after the real transfer outside the app
+    const list = await call(t.kt, 'GET', '/accounting/salary-advances');
+    assert.ok(list.json.data.some((a: any) => a.id === adv[0].id && a.state === 'WAITING_TRANSFER'), list.text);
+    const seen = (await mine(t.e1)).json.data.find((x: any) => x.id === r2);
+    assert.deepEqual([seen.status, seen.advanceState], ['APPROVED', 'WAITING_TRANSFER']);
+    assert.equal((await cancel(t.e1, r2)).status, 409, 'an approved request cannot be cancelled');
+    assert.equal((await refuse(t.kt, r2, 'muộn')).status, 409, 'nor refused');
+    assert.ok(!(await group(t.kt)).items.some((i: any) => i.id === r2), 'it leaves Cần làm');
+    assert.equal(await db.auditLog.count({ where: { organizationId: orgA, action: 'SALARY_ADVANCE_REQUEST_APPROVED' } }), 1);
   });
 
-  await test('an ask cannot be tied to another person or company (404) and then nothing is created', async () => {
-    const ask3 = (await asksOf(orgA)).find((x) => x.userId === u.e3.id && x.status === 'WAITING');
-    const before = (await advancesOf(orgA)).length;
-    assert.equal((await confirm(t.kt, [{ userId: u.e1.id, amount: '1000000', requestId: ask3.id }])).status, 404);
-    assert.equal((await confirm(t.ktB, [{ userId: u.x.id, amount: '1000000', requestId: ask3.id }])).status, 404);
-    assert.equal((await confirm(t.kt, [{ userId: u.e1.id, amount: '1000000', requestId: 'abc' }])).status, 400);
-    assert.equal((await advancesOf(orgA)).length, before);
-    assert.equal((await advancesOf(orgB)).length, 0);
-    assert.equal((await asksOf(orgA)).find((x) => x.id === ask3.id).status, 'WAITING');
-  });
-
-  await test('Không duyệt: the ask is refused, the employee is told in the app once, pressing again changes nothing; 404 and 403 for others', async () => {
-    const ask3 = (await asksOf(orgA)).find((x) => x.userId === u.e3.id && x.status === 'WAITING');
-    assert.equal((await call(t.ktB, 'POST', `/accounting/salary-advances/requests/${ask3.id}/refuse`)).status, 404);
-    assert.equal((await call(t.e3, 'POST', `/accounting/salary-advances/requests/${ask3.id}/refuse`)).status, 403);
-    const r = await call(t.kt, 'POST', `/accounting/salary-advances/requests/${ask3.id}/refuse`);
+  await test('Từ chối needs a reason (400); the employee sees it and is told once; pressing again changes nothing; then no Duyệt', async () => {
+    const r3 = (await requestsOf(orgA)).find((x) => x.userId === u.e2.id && x.status === 'WAITING');
+    for (const reason of [undefined, '', '   ', 'x'.repeat(501)]) assert.equal((await refuse(t.kt, r3.id, reason)).status, 400, String(reason));
+    const r = await refuse(t.kt, r3.id, '  Tháng này đã ứng đủ  ');
     assert.equal(r.status, 200, r.text);
     assert.equal(r.json.already, false);
-    const row = (await asksOf(orgA)).find((x) => x.id === ask3.id);
-    assert.deepEqual([row.status, row.decidedBy, row.advanceId], ['REFUSED', u.kt.id, null]);
-    const again = await call(t.kt2, 'POST', `/accounting/salary-advances/requests/${ask3.id}/refuse`);
-    assert.equal(again.status, 200, again.text);
-    assert.equal(again.json.already, true);
-    const told = await db.notification.findMany({ where: { userId: u.e3.id, resourceId: ask3.id } });
+    const again = await refuse(t.kt2, r3.id, 'khác');
+    assert.deepEqual([again.status, again.json.already], [200, true]);
+    const row = (await requestsOf(orgA)).find((x) => x.id === r3.id);
+    assert.deepEqual([row.status, row.refuseReason, row.decidedBy, row.advanceId], ['REFUSED', 'Tháng này đã ứng đủ', u.kt.id, null]);
+    const told = await db.notification.findMany({ where: { userId: u.e2.id, resourceId: r3.id } });
     assert.equal(told.length, 1);
-    assert.equal(told[0].body, 'Kế toán chưa duyệt khoản xin ứng 1.000.000 đ của bạn. Hỏi kế toán nếu cần.');
-    assert.equal((await call(t.kt, 'POST', `/accounting/salary-advances/requests/${idA}/refuse`)).status, 409, 'an ask already recorded as an advance');
-    assert.ok(!(await askGroup(t.kt)).items.some((i: any) => i.id === ask3.id));
-    // the refused ask no longer counts: 2.000.000 - 1.000.000 advanced
-    assert.equal((await limitOf(t.e3)).json.max, '1000000');
+    assert.equal(told[0].body, 'Kế toán không duyệt đề nghị ứng 700.000 đ của bạn. Lý do: Tháng này đã ứng đủ');
+    const seen = (await mine(t.e2)).json.data.find((x: any) => x.id === r3.id);
+    assert.deepEqual([seen.status, seen.refuseReason], ['REFUSED', 'Tháng này đã ứng đủ']);
+    assert.equal((await approve(t.kt, r3.id)).status, 409);
+    assert.equal((await advancesOf(orgA)).filter((a) => a.userId === u.e2.id).length, 0);
     assert.equal(await db.auditLog.count({ where: { organizationId: orgA, action: 'SALARY_ADVANCE_REQUEST_REFUSED' } }), 1);
+    assert.equal((await send(t.e2, randomUUID(), '300000')).status, 201, 'after a refusal the employee may send again');
   });
 
-  await test('what is left counts every advance of the month, also one the accountant confirmed with no ask', async () => {
-    assert.equal((await limitOf(t.e4)).json.max, '1500000');
-    assert.equal((await confirm(t.kt, [{ userId: u.e4.id, amount: '1200000' }])).status, 201);
-    assert.equal((await limitOf(t.e4)).json.max, '300000');
-    assert.equal((await ask(t.e4, randomUUID(), 500000)).status, 422);
+  await test('the database keeps one waiting request per person even without the lock (unique index)', async () => {
+    const r3 = (await requestsOf(orgA)).find((x) => x.userId === u.e3.id && x.status === 'WAITING');
+    await assert.rejects(db.$executeRawUnsafe(`INSERT INTO "SalaryAdvanceRequest" ("id","organizationId","userId","amount") VALUES ($1,$2,$3,1000)`, randomUUID(), orgA, u.e3.id), /23505|already exists/);
+    await assert.rejects(db.$executeRawUnsafe(`UPDATE "SalaryAdvanceRequest" SET "status"='REFUSED',"decidedAt"=NOW(),"decidedBy"=$2 WHERE "id"=$1`, r3.id, u.kt.id), /check/i, 'a refusal without a reason');
   });
 }
 
@@ -282,6 +259,6 @@ main()
     server.close();
     await db.$disconnect();
     const failed = results.filter(([, ok]) => !ok).length;
-    console.log(`\n${results.length - failed}/${results.length} passed (xin ứng lương trên app; real PostgreSQL)`);
+    console.log(`\n${results.length - failed}/${results.length} passed (đề nghị ứng lương trên app; real PostgreSQL)`);
     process.exit(failed ? 1 : 0);
   });
