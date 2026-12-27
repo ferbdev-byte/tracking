@@ -66,8 +66,11 @@ const saved = (d: unknown, ageMs = 60_000) => JSON.stringify({ d, s: 200, t: 'OK
     await cache.operationalFetch(`${API}/api/v1/auth/sessions`);      // the sign-in sessions: never written out
     await cache.operationalFetch(acct('/bank-feed'));                  // not a main section's first read
     await cache.operationalFetch(`${API}/api/v1/employees`);           // the command palette's list
+    await cache.operationalFetch(admin('/dashboard'));                 // staff GPS positions: memory only
+    await cache.operationalFetch(admin('/employees'));
     assert.deepEqual(local.kept(), [`fp_oc1:dev:u-1:${LEAVES}`]);
     assert.deepEqual(session.kept(), []);
+    for (const p of ['/dashboard', '/employees']) assert.equal(cache.peekOperationalCache<{ url: string }>(admin(p))?.url, admin(p), `${p} still kept in memory`);
     const text = local.getItem(`fp_oc1:dev:u-1:${LEAVES}`)!;
     assert.equal(JSON.parse(text).d.url, LEAVES);
     assert.ok(!text.includes(tokenOf('u-1', 'thu-u-1', 'SUPER_ADMIN')) && !text.includes('admin_jwt_token') && !text.includes('sig'), 'no token');
@@ -86,7 +89,7 @@ const saved = (d: unknown, ageMs = 60_000) => JSON.stringify({ d, s: 200, t: 'OK
   await test('11: the next page load shows the kept copy at once and reads it again; copies of others, of another build or store, too old or broken are dropped', async () => {
     cache.clearOperationalCache();
     signIn('u-1', 'ADMIN');
-    const mine = admin('/dashboard'), other = admin('/employees');
+    const mine = admin('/geofences'), other = admin('/reports/summary?from=2026-12-21&to=2026-12-27&groupBy=user');
     local.setItem(`fp_oc1:dev:u-1:${mine}`, saved({ online: 3 }));
     local.setItem(`fp_oc1:dev:u-2:${other}`, saved([{ id: 'someone else' }]));
     local.setItem(`fp_oc1:b-old:u-1:${other}`, saved([{ id: 'old build' }]));

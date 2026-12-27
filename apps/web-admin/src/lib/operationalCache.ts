@@ -34,6 +34,7 @@ const DEFAULT_TTL_MS = 30_000; // Tối đa 30 giây
 /*
  * B255 mục 11: bản đọc giữ qua lần tải lại trang. Ghi vào cùng kho với token (localStorage khi "ghi nhớ", sessionStorage khi
  * không), khóa theo bản build và userId trong token; không ghi token hay mật khẩu, chỉ các địa chỉ trong PERSIST_AREAS.
+ * admin/dashboard và admin/employees mang vị trí GPS của nhân viên nên chỉ giữ trong bộ nhớ, không bao giờ ghi ra kho.
  * Bản nạp lại mang cờ stale: trang hiện ngay qua peekOperationalCache, còn operationalFetch vẫn đọc lại máy chủ.
  * Xóa khi đăng xuất, đăng nhập, đổi tài khoản; bản của người khác, của kho khác hay cũ quá 24 giờ bị bỏ lúc nạp.
  */
@@ -42,7 +43,7 @@ const PERSIST_PREFIX = 'fp_oc1:';
 const PERSIST_BUILD = process.env.NEXT_PUBLIC_FP_BUILD || 'dev';
 const PERSIST_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const PERSIST_MAX_CHARS = 400_000;
-const PERSIST_AREAS = /\/api\/v1\/(admin\/(employees|dashboard|geofences|accounts|reports\/summary|payroll\/periods)|leaves|reports|accounting\/(context|tasks|flow))(\?|$)/;
+const PERSIST_AREAS = /\/api\/v1\/(admin\/(geofences|accounts|reports\/summary|payroll\/periods)|leaves|reports|accounting\/(context|tasks|flow))(\?|$)/;
 
 function storageKeys(store: Storage): string[] {
   return Array.from({ length: store.length }, (_, i) => store.key(i) ?? '').filter((key) => key.startsWith(PERSIST_PREFIX));
