@@ -8,20 +8,34 @@ import { StateBlock } from "../calm/StateBlock";
 import { Chip } from "../calm/Chip";
 import {
   ACCEPT, DOC_KINDS, NO_FILTERS, docKindLabel, expiryWord, fileStates, guessKind, kindLabel, libraryQuery, opensInBrowser, precheck, sizeLabel, uploadSummary,
-  type DocKind, type LibraryFilters, type LibraryItem,
+  PAPER_FIELDS, PAPER_KINDS, paperSavedText, surePapers,
+  type DocKind, type LibraryFilters, type LibraryItem, type PaperKind, type ReadPaper,
 } from "./documentInboxLogic";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 type Record_ = { id: string; title: string; party: string; amount: string; date: string };
 type Party = { id: string; name: string };
 
-async function call(path: string, init: RequestInit = {}) {
+async function call(path: string, init: RequestInit = {}, base = "/api/v1/accounting") {
   const token = getToken();
-  const res = await authFetch(`${API}/api/v1/accounting${path}`, init);
+  const res = await authFetch(`${API}${base}${path}`, init);
   if (token !== getToken()) throw Error("Phiên hoặc tài khoản đã thay đổi. Mở lại màn hình.");
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw Error(data.error || "Chưa xử lý được. Tải lại để kiểm tra.");
+  if (!res.ok) throw Object.assign(Error(data.error || "Chưa xử lý được. Tải lại để kiểm tra."), { status: res.status });
   return data;
+}
+
+/** Open a stored file: the tab first (a tab opened after waiting for the network is blocked as a pop-up), then the file in it. */
+async function showFile(path: string, name: string, inBrowser: boolean) {
+  const tab = inBrowser ? window.open("", "_blank") : null;
+  try {
+    const res = await authFetch(`${API}${path}`);
+    if (!res.ok) throw Error((await res.json().catch(() => ({}))).error || "Chưa mở được tệp.");
+    const url = URL.createObjectURL(await res.blob());
+    if (tab) tab.location.href = url;
+    else { const a = document.createElement("a"); a.href = url; a.download = name; a.click(); }
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  } catch (e) { tab?.close(); throw e; }
 }
 
 /** Choose the record a file belongs to: records still missing a receipt first, or search this month's records. */
@@ -181,6 +195,93 @@ function DescribeForm({ item, onClose, onSaved }: { item: LibraryItem; onClose: 
   );
 }
 
+const PAPERS = "/api/v1/papers";
+
+/** One paper the machine read: its pages, the kind and the fields as read (yellow: the machine is unsure), and "Đúng, lưu". */
+function PaperRow({ paper, busy, onOpen, onSave }: { paper: ReadPaper; busy: boolean; onOpen: (path: string) => void; onSave: (kind: PaperKind, fields: ReadPaper["fields"]) => void }) {
+  const [kind, setKind] = useState<PaperKind>(paper.kind);
+  const [fields, setFields] = useState(paper.fields);
+  const name = [PAPER_KINDS.find((k) => k.id === paper.kind)?.label, paper.fields.number ? `số ${paper.fields.number}` : ""].filter(Boolean).join(" ");
+  return (
+    <li className="space-y-2 py-2">
+      <div className="flex flex-wrap items-end gap-2">
+        <label className="acct-label">Loại giấy
+          <select className={inputStyle} value={kind} onChange={(e) => setKind(e.target.value as PaperKind)}>{PAPER_KINDS.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}</select>
+        </label>
+        {paper.pages.map((path, i) => <button key={path} type="button" className={smallStyle} onClick={() => onOpen(path)} aria-label={`Mở ảnh trang ${i + 1}: ${name}`}>Mở trang {i + 1}</button>)}
+        {paper.sentBy && <span className="acct-caption">Người gửi: {paper.sentBy}</span>}
+      </div>
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+        {PAPER_FIELDS.map((f) => {
+          const unsure = paper.unsure.includes(f.id);
+          return (
+            <label key={f.id} className="acct-label">
+              <span className="flex flex-wrap items-center gap-1">{f.label}{unsure && <Chip tone="warn">Máy chưa chắc</Chip>}</span>
+              <input className={inputStyle} value={fields[f.id] ?? ""} onChange={(e) => setFields((v) => ({ ...v, [f.id]: e.target.value }))}
+                style={unsure ? { background: "var(--calm-warning-tint)" } : undefined} />
+            </label>
+          );
+        })}
+      </div>
+      {paper.match && <p className="acct-caption">Dòng ACB cùng số tiền: {paper.match.text}. Lưu thì ghép giấy với dòng này nếu số tiền vẫn khớp.</p>}
+      <button type="button" className={primaryStyle} disabled={busy} onClick={() => onSave(kind, fields)} aria-label={`Đúng, lưu: ${name}`}>Đúng, lưu</button>
+    </li>
+  );
+}
+
+/**
+ * Giấy tờ máy đã đọc (B252b): papers văn phòng or kế toán scanned with Chụp giấy tờ on the phone, read by the machine and
+ * waiting for kế toán. Their pages are already files in this Kho tài liệu. "Đúng, lưu" saves the kind and fields as kế toán
+ * left them, describes those files and pairs the ACB line shown when it still fits; "Đúng hết" saves only the papers with no
+ * yellow field. Nothing waiting, an older server (404) or a role that may not see them (403): no box at all.
+ */
+function PapersToConfirm({ onSaved }: { onSaved: () => void }) {
+  const [list, setList] = useState<ReadPaper[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+  const load = useCallback(async () => {
+    try { const d = await call("", {}, PAPERS); setList(Array.isArray(d.data) ? d.data : []); }
+    catch (e) {
+      setList((old) => old ?? []);
+      if (![403, 404].includes((e as { status?: number }).status ?? 0)) setError(e instanceof Error ? e.message : "Chưa tải được giấy tờ máy đã đọc.");
+    }
+  }, []);
+  useEffect(() => { void load(); }, [load]);
+  async function run(job: () => Promise<string>) {
+    setBusy(true); setError(""); setNotice("");
+    try { setNotice(await job()); onSaved(); }
+    catch (e) { setError(e instanceof Error ? e.message : "Chưa lưu được."); }
+    finally { setBusy(false); void load(); }
+  }
+  const open = (path: string) => void showFile(path, "trang-giay-to.jpg", true).catch((e) => setError(e instanceof Error ? e.message : "Chưa mở được ảnh."));
+  if (!list?.length && !notice && !error) return null;
+  const sure = surePapers(list ?? []);
+  return (
+    <div className="acct-card space-y-2" role="region" aria-labelledby="papers-read-title">
+      <h3 id="papers-read-title" className="acct-strong">{list?.length ? `${list.length} giấy tờ máy đã đọc chờ xác nhận` : "Giấy tờ máy đã đọc"}</h3>
+      <p className="acct-caption">Ô vàng là máy chưa chắc: mở ảnh xem, sai thì sửa. Đúng thì bấm “Đúng, lưu”.</p>
+      {notice && <p role="status" className="acct-notice">{notice}</p>}
+      {error && <p role="alert" className="acct-alert">{error}</p>}
+      {sure.length > 1 && (
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" className={buttonStyle} disabled={busy}
+            onClick={() => void run(async () => `Đã lưu ${(await call("/confirm", { method: "POST", body: JSON.stringify({ ids: sure.map((p) => p.id) }) }, PAPERS)).saved} tờ vào hồ sơ.`)}>Đúng hết ({sure.length} tờ)</button>
+          <span className="acct-caption">Chỉ lưu các tờ không có ô vàng, không ghép dòng ACB.</span>
+        </div>
+      )}
+      {!!list?.length && (
+        <ul className="acct-list">
+          {list.map((p) => (
+            <PaperRow key={p.id} paper={p} busy={busy} onOpen={open}
+              onSave={(kind, fields) => void run(async () => paperSavedText(await call(`/${p.id}/confirm`, { method: "POST", body: JSON.stringify({ kind, fields, lineId: p.match?.lineId }) }, PAPERS)))} />
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 /**
  * Kho tài liệu (DAC-TA-WEB-CAP-CAO.md, bước 1; built on the Giai đoạn 4 hộp chứng từ chờ gắn): every paper of the company in
  * one place — contracts, acceptance records, hazardous-waste forms, weigh tickets, invoices, permits — with or without a money
@@ -249,16 +350,8 @@ export default function DocumentInbox() {
     reload();
   }
   async function open(f: LibraryItem) {
-    // open the tab first (a tab opened after waiting for the network is blocked as a pop-up), then show the file in it
-    const tab = opensInBrowser(f.mime) ? window.open("", "_blank") : null;
-    try {
-      const res = await authFetch(`${API}/api/v1/accounting/${f.origin === "FILE" ? "files" : "documents"}/${f.id}`);
-      if (!res.ok) throw Error((await res.json().catch(() => ({}))).error || "Chưa mở được tệp.");
-      const url = URL.createObjectURL(await res.blob());
-      if (tab) tab.location.href = url;
-      else { const a = document.createElement("a"); a.href = url; a.download = f.name; a.click(); }
-      setTimeout(() => URL.revokeObjectURL(url), 60000);
-    } catch (e) { tab?.close(); setError(e instanceof Error ? e.message : "Chưa mở được tệp."); }
+    try { await showFile(`/api/v1/accounting/${f.origin === "FILE" ? "files" : "documents"}/${f.id}`, f.name, opensInBrowser(f.mime)); }
+    catch (e) { setError(e instanceof Error ? e.message : "Chưa mở được tệp."); }
   }
   const set = (patch: Partial<LibraryFilters>) => setFilters((f) => ({ ...f, ...patch }));
   const filtered = filters.status !== "all" || !!filters.kind || !!filters.partyId || !!filters.month || !!filters.q || !!filters.expiring;
@@ -268,6 +361,7 @@ export default function DocumentInbox() {
     <section className="acct-card space-y-3" aria-labelledby="inbox-title">
       <h2 id="inbox-title" className="acct-h3">Kho tài liệu</h2>
       <p className="acct-muted text-sm leading-6">Mọi giấy tờ để ở đây: hợp đồng, biên bản nghiệm thu, chứng từ chất thải nguy hại, phiếu cân, hóa đơn, giấy phép… Có hay chưa có khoản thu chi đều lưu được; cần thì lọc theo xã, loại giấy, tháng hoặc số tiền rồi mở ra. Mỗi tệp chỉ lưu một lần; một tệp gắn được nhiều hồ sơ.</p>
+      <PapersToConfirm onSaved={reload} />
 
       <div className="space-y-2">
         <label className="acct-label">Thêm tài liệu (ảnh JPG/PNG, PDF, Excel .xlsx, Word .docx; tối đa 5 MB mỗi tệp)

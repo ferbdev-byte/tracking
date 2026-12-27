@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { fileStates, kindLabel, precheck, sizeLabel, uploadSummary, ACCEPT, DOC_KINDS, docKindLabel, guessKind, libraryQuery, NO_FILTERS, opensInBrowser } from "../src/components/accounting/documentInboxLogic";
+import { fileStates, kindLabel, precheck, sizeLabel, uploadSummary, ACCEPT, DOC_KINDS, docKindLabel, guessKind, libraryQuery, NO_FILTERS, opensInBrowser, PAPER_FIELDS, PAPER_KINDS, paperSavedText, surePapers, type ReadPaper } from "../src/components/accounting/documentInboxLogic";
 import { missingHeading, MISSING_LIMIT } from "../src/components/accounting/myWorkLogic";
 
 let passed = 0;
@@ -118,6 +118,34 @@ test("khoản chi còn thiếu chứng từ (11/11/2026): the card on Hôm nay o
   assert.ok(ws.includes("if (asked) void openDetail(asked.id, asked.tab);"));
   const logic = readFileSync(join(__dirname, "../src/components/accounting/myWorkLogic.ts"), "utf8");
   assert.ok(logic.includes('title: "Khoản thiếu hóa đơn", count: n, more: n >= MISSING_LIMIT, tab: "papers", go: { kind: "href", href: "/accounting/data" }'), "the card still leads to Giấy tờ");
+});
+
+test("giấy tờ máy đã đọc (B252b): the server's seven kinds and five fields, the phone's words; a batch never takes a yellow field", () => {
+  const scan = readFileSync(join(__dirname, "../../api-server/src/services/accounting/receiptScan.ts"), "utf8");
+  const list = (name: string) => scan.match(new RegExp(`export const ${name} = \\[([^\\]]+)\\]`))![1].match(/"([A-Za-z_]+)"/g)!.map((s) => s.slice(1, -1));
+  assert.deepEqual(PAPER_KINDS.map((k) => k.id), list("PAPER_KINDS"));
+  assert.deepEqual(PAPER_FIELDS.map((f) => f.id), list("PAPER_FIELDS"));
+  const phone = readFileSync(join(__dirname, "../../mobile/src/api/papers.ts"), "utf8");
+  for (const k of PAPER_KINDS) assert.ok(phone.includes(`${k.id}: '${k.label}'`), `${k.id}: the same word as on the phone`);
+  const p = (id: string, unsure: ReadPaper["unsure"], match: ReadPaper["match"] = null): ReadPaper => ({ id, status: "READ", kind: "INVOICE", pages: [`/api/v1/accounting/files/${id}`], fields: { amount: "1.250.000 đ" }, unsure, match, sentBy: "Văn phòng Mẫu" });
+  assert.deepEqual(surePapers([p("a", []), p("b", ["amount"]), p("c", []), p("d", ["date", "party"])]).map((x) => x.id), ["a", "c"]);
+  assert.equal(paperSavedText({ ...p("a", []), status: "SAVED" }), "Đã lưu hồ sơ · Đã xếp vào: Hóa đơn");
+  assert.equal(paperSavedText({ ...p("a", [], { lineId: "l1", text: "26/12/2026 · 1.250.000 đ" }), status: "SAVED", kind: "BANK_SLIP" }), "Đã lưu hồ sơ · Đã xếp vào: Ủy nhiệm chi / Giấy nộp tiền · Đã ghép với dòng ACB 26/12/2026 · 1.250.000 đ");
+});
+
+test("giấy tờ máy đã đọc page contract: GET /papers on Kho tài liệu, one save sends what kế toán left and the line shown, the batch only the sure ids", () => {
+  const ui = readFileSync(join(__dirname, "../src/components/accounting/DocumentInbox.tsx"), "utf8");
+  assert.ok(ui.includes('const PAPERS = "/api/v1/papers";'));
+  assert.ok(ui.includes('const d = await call("", {}, PAPERS);'), "the list kế toán sees on the phone too");
+  assert.ok(ui.includes("call(`/${p.id}/confirm`, { method: \"POST\", body: JSON.stringify({ kind, fields, lineId: p.match?.lineId }) }, PAPERS)"), "the kind and fields as left, the ACB line shown");
+  assert.ok(ui.includes('call("/confirm", { method: "POST", body: JSON.stringify({ ids: sure.map((p) => p.id) }) }, PAPERS)'), "Đúng hết sends only the papers with no yellow field");
+  assert.ok(ui.includes("const sure = surePapers(list ?? []);"));
+  assert.ok(ui.includes("{unsure && <Chip tone=\"warn\">Máy chưa chắc</Chip>}") && ui.includes('style={unsure ? { background: "var(--calm-warning-tint)" } : undefined}'), "a field the machine is unsure of is yellow and says so");
+  assert.ok(ui.includes("if (![403, 404].includes((e as { status?: number }).status ?? 0))"), "a role that may not see them, or an older server: no box, no error");
+  assert.ok(ui.includes("if (!list?.length && !notice && !error) return null;"), "nothing waiting: no empty box");
+  assert.ok(ui.includes("<PapersToConfirm onSaved={reload} />"), "after a save the Kho tài liệu list shows the files described");
+  assert.ok(ui.includes("void showFile(path, \"trang-giay-to.jpg\", true)"), "a page opens with the person's sign-in, like any stored file");
+  assert.ok(!/PAPERS\)[^\n]*method: "(PUT|PATCH|DELETE)"/.test(ui), "no other write to /papers");
 });
 
 console.log(`\n${passed} passed (document inbox)`);
