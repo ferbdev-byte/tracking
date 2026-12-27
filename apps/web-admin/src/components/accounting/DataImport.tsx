@@ -434,7 +434,7 @@ export default function DataImport() {
       </section>
 
       <LedgerExportCard />
-      <p className="acct-caption">Gắn chứng từ ngay trong hồ sơ: mở hồ sơ › Chứng từ › tải lên. Khoản chi nhập từ Excel được ghi “chứng từ gốc bổ sung sau” và hiện ở việc “Bổ sung chứng từ” trong Hôm nay.</p>
+      <p className="acct-caption">Gắn chứng từ ngay trong hồ sơ: mở hồ sơ › Chứng từ › tải lên. Khoản chi nhập từ Excel được ghi “chứng từ gốc bổ sung sau” và hiện ở việc “Bổ sung chứng từ” trong Cần xử lý.</p>
     </div>
   );
 }

@@ -46,15 +46,16 @@ test("the six 'Tôi muốn…' buttons, purchase asks 'pay now or on credit' fir
   assert.ok(ui.includes("Trả tiền ngay hay mua nợ?"));
   assert.ok(!/method:\s*"POST"/.test(ui), "Việc của tôi never writes; every action happens on the screen it opens");
 });
-test("one colour-coded menu (07/11/2026); old URLs keep working inside their tab; the count sits on Hôm nay", () => {
+test("one colour-coded menu (07/11/2026; B257 three places); old URLs keep working inside their tab; the count sits on Cần xử lý", () => {
   const shell = readFileSync(join(__dirname, "../src/components/accounting/AccountingShell.tsx"), "utf8");
   const tabs = readFileSync(join(__dirname, "../src/components/accounting/accountingTabs.ts"), "utf8");
   const labels = [...tabs.matchAll(/\{ id: "(\w+)", label: "([^"]+)"/g)].map((m) => m[2]);
-  // eight tabs (Dòng tiền first since B242), then the pages that sit inside them (nothing removed)
+  // eight tabs (Dòng tiền first since B242), then the pages that sit inside them (nothing removed; B257: the guide is linked
+  // from each page's lesson instead of the menu)
   assert.deepEqual(labels, [
-    "Dòng tiền", "Hôm nay", "Biến động ACB", "Thu chi", "Ứng và công nợ", "Giấy tờ", "Tiền công ty", "Thiết lập",
+    "Dòng tiền", "Cần xử lý", "Biến động ACB", "Thu chi", "Ứng và công nợ", "Giấy tờ", "Tiền công ty", "Thiết lập",
     "Biến động", "Sao kê công ty", "Đợt nạp (chỉ xem)", "Ứng tiền", "Công nợ", "Trả lương", "Chứng từ & dữ liệu", "Hợp đồng",
-    "Theo tài khoản", "Đợt nạp", "Tổng quan", "Minh bạch thu chi", "Chi tiết tiền & đợt nạp", "Sao kê cần xử lý", "Nhập sao kê & đối soát", "Sổ quỹ ACB (cũ)", "Tài khoản & người giữ", "Nối ACB tự động", "Hướng dẫn",
+    "Theo tài khoản", "Đợt nạp", "Tổng quan", "Minh bạch thu chi", "Chi tiết tiền & đợt nạp", "Sao kê cần xử lý", "Nhập sao kê & đối soát", "Sổ quỹ ACB (cũ)", "Tài khoản & người giữ", "Nối ACB tự động",
   ]);
   assert.ok(shell.includes("<AreaSubNav section={section} onSelect={onSelect} />") && tabs.includes('advances: "owed", debts: "owed", payroll: "owed"') && tabs.includes('cashflow: "money"'), "the old menu items open inside their tab");
   assert.ok(shell.includes('const hasCount = tab.id === "today" && typeof count === "number";'));
@@ -64,7 +65,7 @@ test("one colour-coded menu (07/11/2026); old URLs keep working inside their tab
   assert.ok(ws.includes("<MyWork"));
   assert.ok(!ws.includes('aria-label="Nghiệp vụ kế toán"'), "no second menu inside the page");
   const types = readFileSync(join(__dirname, "../src/components/accounting/types.ts"), "utf8");
-  assert.ok(types.includes('label: "Hôm nay"'));
+  assert.ok(types.includes('label: "Cần xử lý"'));
   // the old ACB cash book is still reachable, now under Tiền công ty
   assert.ok(tabs.includes('{ id: "cashbook", label: "Sổ quỹ ACB (cũ)", href: "/accounting/cashbook", ownerOnly: true }'));
 });

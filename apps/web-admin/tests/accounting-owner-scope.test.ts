@@ -24,11 +24,12 @@ test("only the SUPER_ADMIN is the accounting owner", () => {
   assert.ok(shellSrc.includes('export const isAccountingOwner = (role: string | null | undefined) => role === "SUPER_ADMIN";'));
 });
 
-test("the menu (07/11/2026): Tiền công ty and Thiết lập are SUPER_ADMIN-only; the accountant keeps six tabs (B242: Dòng tiền first) and the Hướng dẫn link; the statement list stays read only", () => {
+test("the menu (07/11/2026; B257 three places): Tiền công ty and the Thiết lập gear are SUPER_ADMIN-only; the accountant keeps six tabs and reaches the guide from each page's lesson; the statement list stays read only", () => {
   assert.deepEqual(ACCOUNTING_TABS.filter((t) => t.ownerOnly).map((t) => t.id), ["money", "settings"]);
-  assert.deepEqual(tabsFor(false).map((t) => t.label), ["Dòng tiền", "Hôm nay", "Biến động ACB", "Thu chi", "Ứng và công nợ", "Giấy tờ"]);
+  assert.deepEqual(tabsFor(false).map((t) => t.label), ["Dòng tiền", "Cần xử lý", "Biến động ACB", "Thu chi", "Ứng và công nợ", "Giấy tờ"]);
   assert.ok(shellSrc.includes("const tabs = tabsFor(owner, scrap);") && shellSrc.includes("const owner = isAccountingOwner(useClientRole());"), "the menu filters by role");
-  assert.ok(shellSrc.includes('<Link href="/accounting/guide" className="acct-nav-guide"'), "the accountant opens the guide from the menu");
+  assert.ok(shellSrc.includes('const gear = tabs.find((t) => t.id === "settings");') && shellSrc.includes("{gear && ("), "the gear comes from the role's own tabs (none for the accountant)");
+  assert.ok(shellSrc.includes('<Link href={lessonHref(lesson)} className="acct-btn acct-video-link">'), "the accountant opens the guide from a page's lesson button");
   // the accountant's statement list is the read-only one (/accounting/bank), under Biến động ACB; the work list is not offered
   assert.deepEqual(pagesFor("feed", false).map((p) => p.href), ["/accounting/feed", "/accounting/bank", "/accounting/dot-nap"]);
   assert.equal(tabOf("bank", false), "feed");

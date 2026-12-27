@@ -656,39 +656,32 @@ select.acct-input { padding-right: 28px; }
 .acct-sure-arrow { color: var(--calm-ink-subtle); text-align: center; }
 @media (max-width: 640px) { .acct-sure-row { grid-template-columns: 1fr; } .acct-sure-arrow { display: none; } }
 
-/* ── Giao diện mới (07/11/2026): one column of colour-coded tabs, the page beside it; a scrolling row on a phone ── */
+/* ── Giao diện mới (07/11/2026); B257 (27/12/2026): the menu is a bar above the page. Dòng tiền and Cần xử lý on the left, the
+   Thiết lập gear on the right; inside Dòng tiền one quieter row of books, each in its own colour ── */
 .acct-frame {
   box-sizing: border-box;
-  display: grid;
-  grid-template-columns: 272px minmax(0, 1fr);
-  align-items: start;
+  display: flex;
+  flex-direction: column;
   max-width: 1640px;
   min-height: 100%;
   margin: 0 auto;
 }
-.acct-frame > .acct-page { max-width: none; width: 100%; margin: 0; padding: 28px 36px 56px; }
-.acct-nav {
-  position: sticky;
-  top: 0;
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 24px 12px 24px 20px;
-}
-.acct-nav-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.acct-frame > .acct-page { box-sizing: border-box; max-width: none; width: 100%; margin: 0; padding: 24px 36px 56px; }
+.acct-top { display: flex; flex-direction: column; gap: 12px; padding: 20px 36px 0; }
+.acct-nav { display: flex; align-items: center; gap: 12px; }
+.acct-nav-list { list-style: none; margin: 0; padding: 0; display: flex; gap: 8px; min-width: 0; }
 .acct-nav-li { margin: 0; }
 .acct-nav-tab {
   position: relative;
   box-sizing: border-box;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 12px;
-  width: 100%;
-  padding: 10px 12px;
-  border: 1px solid transparent;
-  border-radius: 12px;
-  background: transparent;
+  min-height: 56px;
+  padding: 8px 20px 8px 8px;
+  border: 1px solid var(--calm-line);
+  border-radius: 14px;
+  background: var(--calm-surface);
   color: var(--calm-ink);
   font: inherit;
   text-align: left;
@@ -699,20 +692,10 @@ select.acct-input { padding-right: 28px; }
 .acct-nav-tab:hover { background: color-mix(in srgb, var(--tab-tint) 60%, var(--calm-surface)); }
 .acct-nav-tab:active { transform: scale(.985); }
 .acct-nav-tab:focus-visible { outline: 2px solid var(--calm-focus); outline-offset: 2px; }
-.acct-nav-tab[aria-current="page"] {
+.acct-nav-tab[aria-current] {
   background: var(--tab-tint);
-  border-color: color-mix(in srgb, var(--tab-color) 28%, transparent);
+  border-color: color-mix(in srgb, var(--tab-color) 32%, transparent);
   box-shadow: 0 1px 2px rgba(18, 26, 43, 0.06);
-}
-.acct-nav-tab[aria-current="page"]::before {
-  content: "";
-  position: absolute;
-  left: -1px;
-  top: 10px;
-  bottom: 10px;
-  width: 3px;
-  border-radius: 3px;
-  background: var(--tab-color);
 }
 .acct-nav-icon {
   flex: none;
@@ -726,48 +709,78 @@ select.acct-input { padding-right: 28px; }
   color: var(--tab-color);
   transition: background-color .18s ease, color .18s ease;
 }
-.acct-nav-tab[aria-current="page"] .acct-nav-icon { background: var(--tab-color); color: #fff; }
+.acct-nav-tab[aria-current] .acct-nav-icon { background: var(--tab-color); color: #fff; }
 .acct-nav-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.acct-nav-label { display: inline-flex; align-items: center; gap: 6px; font-size: 15px; line-height: 20px; font-weight: 600; color: var(--calm-ink); }
-.acct-nav-tab[aria-current="page"] .acct-nav-label { color: var(--tab-color); }
+.acct-nav-label { display: inline-flex; align-items: center; gap: 6px; font-size: 16px; line-height: 20px; font-weight: 600; color: var(--calm-ink); }
+.acct-nav-tab[aria-current] .acct-nav-label { color: var(--tab-color); }
 .acct-nav-hint { font-size: 12.5px; line-height: 17px; color: var(--calm-ink-muted); }
-.acct-nav-li--guide { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--calm-line); }
-.acct-nav-guide {
+.acct-nav-gear {
+  margin-left: auto;
+  box-sizing: border-box;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  min-height: 36px;
-  padding: 0 12px;
-  border-radius: 8px;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--calm-line);
+  border-radius: 12px;
+  background: var(--calm-surface);
   color: var(--calm-ink-muted);
   font-size: 14px;
   font-weight: 500;
   text-decoration: none;
+  transition: background-color .18s ease, color .18s ease, border-color .18s ease;
 }
-.acct-nav-guide:hover { color: var(--calm-navy); background: var(--calm-surface-sunken); }
-.acct-nav-guide[aria-current="page"] { color: var(--calm-navy); background: var(--calm-navy-tint); font-weight: 600; }
-.acct-nav-guide:focus-visible { outline: 2px solid var(--calm-focus); outline-offset: 2px; }
-.acct-nav-now { display: none; }
-@media (max-width: 1439.98px) { .acct-frame { grid-template-columns: 244px minmax(0, 1fr); } .acct-frame > .acct-page { padding: 28px 28px 56px; } }
-@media (max-width: 1099.98px) {
-  .acct-frame { grid-template-columns: 232px minmax(0, 1fr); }
-  .acct-frame > .acct-page { padding: 24px 24px 48px; }
-  .acct-nav { padding: 20px 8px 20px 12px; }
+.acct-nav-gear:hover { color: var(--calm-ink); background: color-mix(in srgb, var(--tab-tint) 60%, var(--calm-surface)); }
+.acct-nav-gear[aria-current="page"] { color: var(--tab-color); background: var(--tab-tint); border-color: color-mix(in srgb, var(--tab-color) 32%, transparent); font-weight: 600; }
+.acct-nav-gear:focus-visible { outline: 2px solid var(--calm-focus); outline-offset: 2px; }
+/* the books of Dòng tiền: one row of pills under the bar, quieter than the two places */
+.acct-books { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.acct-books-title { flex: none; font-size: 13px; color: var(--calm-ink-subtle); }
+.acct-books-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.acct-book {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 14px 0 6px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--calm-ink-muted);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color .18s ease, color .18s ease, border-color .18s ease;
 }
+.acct-book-icon { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 999px; background: var(--tab-tint); color: var(--tab-color); }
+.acct-book:hover { color: var(--calm-ink); background: color-mix(in srgb, var(--tab-tint) 55%, var(--calm-surface)); }
+.acct-book[aria-current="page"] { color: var(--tab-color); background: var(--tab-tint); border-color: color-mix(in srgb, var(--tab-color) 24%, transparent); font-weight: 600; }
+.acct-book:focus-visible { outline: 2px solid var(--calm-focus); outline-offset: 2px; }
+@media (pointer: coarse) { .acct-book { min-height: 44px; } }
+@media (max-width: 1439.98px) { .acct-top { padding: 20px 28px 0; } .acct-frame > .acct-page { padding: 24px 28px 56px; } }
+@media (max-width: 1099.98px) { .acct-top { padding: 16px 24px 0; } .acct-frame > .acct-page { padding: 20px 24px 48px; } }
 @media (max-width: 767.98px) {
-  .acct-frame { display: block; }
-  .acct-nav { z-index: 3; gap: 0; padding: 8px 0 0; background: var(--calm-canvas); border-bottom: 1px solid var(--calm-line); }
-  .acct-nav-list { flex-direction: row; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 0 16px 8px; scroll-snap-type: x proximity; }
-  .acct-nav-list::-webkit-scrollbar { display: none; }
-  .acct-nav-li { flex: none; scroll-snap-align: start; }
-  .acct-nav-tab { align-items: center; gap: 8px; min-height: 44px; padding: 6px 14px 6px 6px; border-color: var(--calm-line); border-radius: 999px; background: var(--calm-surface); }
-  .acct-nav-tab[aria-current="page"]::before { display: none; }
-  .acct-nav-icon { width: 30px; height: 30px; border-radius: 999px; }
+  .acct-top { gap: 8px; padding: 10px 16px 0; }
+  .acct-nav { gap: 8px; }
+  .acct-nav-list { flex: 1 1 auto; }
+  .acct-nav-li { flex: 1 1 0; min-width: 0; }
+  .acct-nav-tab { gap: 8px; width: 100%; min-height: 48px; padding: 6px 10px 6px 6px; border-radius: 12px; }
+  .acct-nav-icon { width: 32px; height: 32px; border-radius: 9px; }
   .acct-nav-hint { display: none; }
-  .acct-nav-label { font-size: 14px; white-space: nowrap; }
-  .acct-nav-li--guide { display: flex; align-items: center; margin: 0; padding: 0; border: 0; }
-  .acct-nav-guide { min-height: 44px; border: 1px solid var(--calm-line); border-radius: 999px; background: var(--calm-surface); white-space: nowrap; }
-  .acct-nav-now { display: block; margin: 0; padding: 0 16px 8px; font-size: 13px; line-height: 18px; font-weight: 500; color: var(--tab-color); }
+  .acct-nav-label { font-size: 15px; white-space: nowrap; }
+  .acct-nav-gear { flex: none; width: 48px; min-height: 48px; padding: 0; justify-content: center; }
+  .acct-nav-gear-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .acct-books { margin: 0 -16px; padding: 0 16px; }
+  .acct-books-title { display: none; }
+  .acct-books-list { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; padding-bottom: 2px; }
+  .acct-books-list::-webkit-scrollbar { display: none; }
+  .acct-books-list > li { flex: none; scroll-snap-align: start; }
+  .acct-book { border-color: var(--calm-line); background: var(--calm-surface); }
   .acct-frame > .acct-page { padding: 16px 16px 32px; }
 }
 

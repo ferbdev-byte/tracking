@@ -55,7 +55,7 @@ export default function SpendLimitCard() {
       <p className="acct-lead">Màn này để đặt số tiền mà khoản chi lớn hơn nó phải chờ bạn duyệt.</p>
       <ul className="list-disc space-y-1 pl-5 acct-muted" style={{ fontSize: 16 }}>
         <li>Kế toán ghi khoản chi lớn hơn mức này thì bấm Xin chi. Bạn bấm Duyệt chi hoặc Từ chối.</li>
-        <li>Tiền ra trên ACB lớn hơn mức này mà chưa có duyệt sẽ hiện đỏ ở Hôm nay.</li>
+        <li>Tiền ra trên ACB lớn hơn mức này mà chưa có duyệt sẽ hiện đỏ ở Cần xử lý.</li>
         <li>Lương vẫn duyệt riêng như cũ.</li>
       </ul>
       {current && (
