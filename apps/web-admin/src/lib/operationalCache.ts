@@ -43,7 +43,7 @@ const PERSIST_PREFIX = 'fp_oc1:';
 const PERSIST_BUILD = process.env.NEXT_PUBLIC_FP_BUILD || 'dev';
 const PERSIST_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const PERSIST_MAX_CHARS = 400_000;
-const PERSIST_AREAS = /\/api\/v1\/(admin\/(geofences|accounts|reports\/summary|payroll\/periods)|leaves|reports|accounting\/(context|tasks|flow))(\?|$)/;
+const PERSIST_AREAS = /\/api\/v1\/(admin\/(geofences|accounts|departments|teams|reports\/summary|payroll\/periods)|leaves|reports|accounting\/(context|tasks|flow))(\?|$)/;
 
 function storageKeys(store: Storage): string[] {
   return Array.from({ length: store.length }, (_, i) => store.key(i) ?? '').filter((key) => key.startsWith(PERSIST_PREFIX));

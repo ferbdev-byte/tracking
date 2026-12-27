@@ -4,7 +4,7 @@ import { useSurfaceMotion } from '@/hooks/useSurfaceMotion';
 import { useState, useEffect, useRef } from 'react';
 import { authFetch, getUserInfo } from '../../lib/auth';
 import { operationalFetch, peekOperationalCache, invalidateOperationalCache } from '../../lib/operationalCache';
-import { getDepartments, getTeams, Department, Team } from '../../lib/organizationApi';
+import type { Department, Team } from '../../lib/organizationApi';
 import ConfirmModal from '../../components/ConfirmModal';
 import { useToast } from '../../components/providers/ToastProvider';
 import { LucianAuditConfirmModal } from '../../components/ui/LucianAuditConfirmModal';
@@ -13,14 +13,19 @@ import { filterAccounts, resolveTeamOnDepartmentChange, type Account, type Accou
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 const ACCOUNTS_URL = `${API_URL}/api/v1/admin/accounts`;
+// B255: phòng ban và nhóm cũng qua bộ nhớ đệm chung (lib/routeData đọc sẵn cùng mục Tài khoản), lần vào sau hiện ngay
+const DEPARTMENTS_URL = `${API_URL}/api/v1/admin/departments`;
+const TEAMS_URL = `${API_URL}/api/v1/admin/teams`;
+// lỗi hay không có quyền: danh sách rỗng, như trước
+const readKeptList = <T,>(url: string): Promise<T[]> => operationalFetch(url).then((res) => (res.ok ? res.json() : [])).catch(() => []);
 
 export default function AccountManagement() {
   // SWR: Đọc dữ liệu cache đồng bộ để hiển thị ngay, revalidate nền
   const cachedAccounts = peekOperationalCache<Account[]>(ACCOUNTS_URL);
 
   const [accounts, setAccounts] = useState<Account[]>(() => cachedAccounts || []);
-  const [departments, setDepartments] = useState<Department[]>([]);
-  const [teams, setTeams] = useState<Team[]>([]);
+  const [departments, setDepartments] = useState<Department[]>(() => peekOperationalCache<Department[]>(DEPARTMENTS_URL) || []);
+  const [teams, setTeams] = useState<Team[]>(() => peekOperationalCache<Team[]>(TEAMS_URL) || []);
   const [loading, setLoading] = useState(!cachedAccounts);
   const [error, setError] = useState('');
   // Trạng thái "Không có quyền" riêng cho 403 (OA-079 — nguyên tắc 6; API không đổi)
@@ -109,8 +114,8 @@ export default function AccountManagement() {
       setIsForbidden(false);
       const [res, depts, allTeams] = await Promise.all([
         operationalFetch(ACCOUNTS_URL),
-        getDepartments().catch(() => []),
-        getTeams().catch(() => []),
+        readKeptList<Department>(DEPARTMENTS_URL),
+        readKeptList<Team>(TEAMS_URL),
       ]);
       if (res.status === 403) {
         setIsForbidden(true);

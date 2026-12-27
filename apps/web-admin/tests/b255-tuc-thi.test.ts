@@ -68,7 +68,9 @@ const saved = (d: unknown, ageMs = 60_000) => JSON.stringify({ d, s: 200, t: 'OK
     await cache.operationalFetch(`${API}/api/v1/employees`);           // the command palette's list
     await cache.operationalFetch(admin('/dashboard'));                 // staff GPS positions: memory only
     await cache.operationalFetch(admin('/employees'));
-    assert.deepEqual(local.kept(), [`fp_oc1:dev:u-1:${LEAVES}`]);
+    await cache.operationalFetch(admin('/departments'));               // Tài khoản's department and team lists: kept
+    await cache.operationalFetch(admin('/teams'));
+    assert.deepEqual(local.kept(), [LEAVES, admin('/departments'), admin('/teams')].map((u) => `fp_oc1:dev:u-1:${u}`).sort());
     assert.deepEqual(session.kept(), []);
     for (const p of ['/dashboard', '/employees']) assert.equal(cache.peekOperationalCache<{ url: string }>(admin(p))?.url, admin(p), `${p} still kept in memory`);
     const text = local.getItem(`fp_oc1:dev:u-1:${LEAVES}`)!;
@@ -156,7 +158,7 @@ const saved = (d: unknown, ageMs = 60_000) => JSON.stringify({ d, s: 200, t: 'OK
     for (const role of ['SUPER_ADMIN', 'ADMIN']) {
       assert.deepEqual(routeReads('/leaves', role), [[LEAVES, 30_000]]);
       assert.deepEqual(routeReads('/reports', role), [[summary, 30_000]]);
-      assert.deepEqual(routeReads('/accounts', role), [[admin('/accounts'), 30_000]]);
+      assert.deepEqual(routeReads('/accounts', role), [[admin('/accounts'), 30_000], [admin('/departments'), 30_000], [admin('/teams'), 30_000]]);
     }
     for (const role of ['ACCOUNTANT', 'MANAGER', 'EMPLOYEE', null, undefined]) {
       assert.deepEqual(['/', '/leaves', '/reports', '/accounts'].map((h) => routeReads(h, role)), [[], [], [], []], String(role));
@@ -170,16 +172,27 @@ const saved = (d: unknown, ageMs = 60_000) => JSON.stringify({ d, s: 200, t: 'OK
     const reports = src('app/reports/page.tsx');
     assert.ok(reports.includes("getPresetDates('this_week')") && reports.includes('return reportPresetDates(preset, getTodayVN());'));
     assert.ok(reports.includes('`${API_URL}/api/v1/admin/reports/summary?from=${initialDates.from}&to=${initialDates.to}&groupBy=user`'));
-    assert.ok(src('app/accounts/page.tsx').includes('const ACCOUNTS_URL = `${API_URL}/api/v1/admin/accounts`;'));
+    const accounts = src('app/accounts/page.tsx');
+    assert.ok(accounts.includes('const ACCOUNTS_URL = `${API_URL}/api/v1/admin/accounts`;'));
+    // Tài khoản shows the kept department and team lists at once and reads them through the same cache
+    for (const [name, p, type] of [['DEPARTMENTS_URL', 'departments', 'Department'], ['TEAMS_URL', 'teams', 'Team']]) {
+      assert.ok(accounts.includes(`const ${name} = \`\${API_URL}/api/v1/admin/${p}\`;`), p);
+      assert.ok(accounts.includes(`useState<${type}[]>(() => peekOperationalCache<${type}[]>(${name}) || [])`), `${p} shown at once`);
+      assert.ok(accounts.includes(`readKeptList<${type}>(${name}),`), `${p} read through the cache`);
+    }
+    assert.ok(accounts.includes('operationalFetch(url).then((res) => (res.ok ? res.json() : [])).catch(() => [])'), 'a refused or failed read is an empty list');
   });
 
-  await test('12: after sign-in every main section the person may open is read once; another account is read again', async () => {
+  await test('12: after sign-in every main section the person may open is read once, and Dòng tiền\'s code is fetched; another account is read again', async () => {
     cache.clearOperationalCache(); calls.length = 0;
     signIn('u-5', 'SUPER_ADMIN');
-    warmMainSections();
+    const pages: string[] = [];
+    const prefetch = (href: string) => { pages.push(href); };
+    warmMainSections(prefetch);
     const everything = [admin('/employees'), admin('/dashboard'), admin('/geofences'), acct('/context'), acct('/tasks'), acct('/flow'),
-      `${API}/api/v1/admin/payroll/periods?year=${getTodayDateStringGMT7().slice(0, 4)}`, LEAVES, summary, admin('/accounts')];
+      `${API}/api/v1/admin/payroll/periods?year=${getTodayDateStringGMT7().slice(0, 4)}`, LEAVES, summary, admin('/accounts'), admin('/departments'), admin('/teams')];
     assert.deepEqual([...calls].sort(), everything.map((u) => `GET ${u}`).sort());
+    assert.deepEqual(pages, ['/accounting/dong-tien'], 'the page Kế toán opens on');
     warmMainSections();
     assert.equal(calls.length, everything.length, 'reads on their way or still kept are not sent again');
     await wait(20);
@@ -188,11 +201,19 @@ const saved = (d: unknown, ageMs = 60_000) => JSON.stringify({ d, s: 200, t: 'OK
     win.dispatchEvent(new Event('auth-account-changed'));
     calls.length = 0;
     signIn('u-6', 'ACCOUNTANT');
-    warmMainSections();
+    pages.length = 0;
+    warmMainSections(prefetch);
     assert.deepEqual([...calls].sort(), [acct('/context'), acct('/tasks'), acct('/flow'), `${API}/api/v1/admin/payroll/periods?year=${getTodayDateStringGMT7().slice(0, 4)}`].map((u) => `GET ${u}`).sort());
+    assert.deepEqual(pages, ['/accounting/dong-tien']);
+    await wait(20);
+    win.dispatchEvent(new Event('auth-account-changed'));
+    signIn('u-7', 'ADMIN');
+    pages.length = 0;
+    warmMainSections(prefetch);
+    assert.deepEqual(pages, [], 'no Kế toán in the menu: no page code fetched');
     await wait(20);
     const shell = src('components/AppShell.tsx');
-    assert.ok(shell.includes('const signedIn = !isPublic && isAuthed;') && shell.includes('window.setTimeout(warmMainSections, 2500)'), 'a moment after sign-in');
+    assert.ok(shell.includes('const signedIn = !isPublic && isAuthed;') && shell.includes('window.setTimeout(() => warmMainSections((href) => router.prefetch(href)), 2500)'), 'a moment after sign-in');
     const rail = src('components/calm/CalmRail.tsx');
     assert.ok(rail.includes('onMouseEnter={() => warmRouteData(item.href)}') && rail.includes('onFocus={() => warmRouteData(item.href)}'), 'pointer resting on, or keyboard on, a menu item');
   });

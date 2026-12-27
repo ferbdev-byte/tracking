@@ -58,9 +58,9 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const signedIn = !isPublic && isAuthed;
   useEffect(() => {
     if (!signedIn) return;
-    const timer = window.setTimeout(warmMainSections, 2500);
+    const timer = window.setTimeout(() => warmMainSections((href) => router.prefetch(href)), 2500);
     return () => window.clearTimeout(timer);
-  }, [signedIn]);
+  }, [signedIn, router]);
 
   // Public routes (login page): render without any shell
   if (isPublic) {

@@ -27,7 +27,7 @@ export function routeReads(href: string, role: string | null | undefined): Array
     const { from, to } = reportPresetDates('this_week', getTodayDateStringGMT7());
     return [[admin(`/reports/summary?from=${from}&to=${to}&groupBy=user`), 30_000]];
   }
-  if (href === '/accounts' && oneOf(role, 'SUPER_ADMIN', 'ADMIN')) return [[admin('/accounts'), 30_000]];
+  if (href === '/accounts' && oneOf(role, 'SUPER_ADMIN', 'ADMIN')) return [[admin('/accounts'), 30_000], [admin('/departments'), 30_000], [admin('/teams'), 30_000]];
   if ((href === '/accounting' || href === '/accounting/dong-tien') && (role === 'ACCOUNTANT' || role === 'SUPER_ADMIN')) {
     const reads: Array<[string, number]> = [[accounting('/context'), 60_000], [accounting('/tasks'), 30_000]];
     // the bare /accounting opens Dòng tiền unless the scrap trade is on (AccountingWorkspace), so Dòng tiền's read goes too
@@ -45,7 +45,9 @@ export function warmRouteData(href: string): void {
 }
 
 const MAIN_SECTIONS = ['/', '/accounting', '/timesheets', '/leaves', '/reports', '/accounts'];
-/** B255: shortly after sign-in (AppShell), the first reads of every main section the person may open; a read still kept is not sent again. */
-export function warmMainSections(): void {
+/** B255: shortly after sign-in (AppShell), the first reads of every main section the person may open; a read still kept is not sent again.
+ * Kế toán opens Dòng tiền unless the scrap trade is on (its reads then include /flow): that page's code is fetched too (router.prefetch). */
+export function warmMainSections(prefetchPage?: (href: string) => void): void {
   for (const href of MAIN_SECTIONS) warmRouteData(href);
+  if (prefetchPage && routeReads('/accounting', getUserInfo()?.role).some(([url]) => url === accounting('/flow'))) prefetchPage('/accounting/dong-tien');
 }
