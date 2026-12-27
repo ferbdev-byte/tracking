@@ -21,6 +21,7 @@ import { getUnsyncedCheckins } from "../services/CheckinQueue";
 import { getUnsyncedAttendances } from "../services/AttendanceQueue";
 import { getAuthToken } from "../services/TokenStorage";
 import { fetchTasks } from "../services/TaskQueue";
+import { TASK_QUEUE_DRAINED } from "../services/TaskQueueDrain";
 import { overtimeStartOf, parseShiftPlan, privacyDay, SHIFT_HOURS, SHIFT_PLAN_KEY, SHIFT_TIMES } from "../services/ShiftPrivacy";
 import { fixShiftGps, getShiftGpsProblem, type ShiftGpsProblem } from "../services/BackgroundTasks";
 import { canStartAttendance } from "../utils/trackingPolicy";
@@ -414,6 +415,12 @@ export default function HomeScreen({ navigation }: any) {
     const subscription = DeviceEventEmitter.addListener('payroll-data-changed', checkPayrollAlerts);
     return () => subscription.remove();
   }, [checkPayrollAlerts]);
+
+  // B260: a task update left the offline queue, so the "Việc của tôi" card must show the server's state.
+  useEffect(() => {
+    const subscription = DeviceEventEmitter.addListener(TASK_QUEUE_DRAINED, () => { loadTodos(); });
+    return () => subscription.remove();
+  }, [loadTodos]);
 
   useEffect(() => {
     loadData();
