@@ -18,15 +18,16 @@ export default function ConfirmPapersScreen({ navigation }: any) {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const load = useCallback(() => { listPapers().then(setPapers).catch(e => { setError(sendError(e, 'Chưa tải được giấy tờ')); setPapers([]); }); }, []);
+  const load = useCallback(() => { return listPapers().then(setPapers).catch(e => { setError(sendError(e, 'Chưa tải được giấy tờ')); setPapers([]); }); }, []);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
   const top = useRef<ScrollView>(null);
   const run = async (job: () => Promise<string>) => {
     if (busy) return;
     setBusy(true); setError(null);
-    // back to the top after either result: the notice and the next paper start there, the button was at the bottom
-    try { setNotice(await job()); hapticFeedback.success(); load(); } catch (e) { setError(sendError(e, 'Chưa lưu được')); } finally { setBusy(false); top.current?.scrollTo({ y: 0, animated: true }); }
+    // back to the top after either result: the notice and the next paper start there, the button was at the bottom.
+    // The list is loaded again before the notice and the buttons: a paper just saved never shows as still waiting.
+    try { const text = await job(); hapticFeedback.success(); await load(); setNotice(text); } catch (e) { setError(sendError(e, 'Chưa lưu được')); } finally { setBusy(false); top.current?.scrollTo({ y: 0, animated: true }); }
   };
   const first = papers?.[0];
   const sureOnes = (papers || []).filter(sure);

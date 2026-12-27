@@ -143,6 +143,7 @@ test("giấy tờ máy đã đọc page contract: GET /papers on Kho tài liệu
   assert.ok(ui.includes("{unsure && <Chip tone=\"warn\">Máy chưa chắc</Chip>}") && ui.includes('style={unsure ? { background: "var(--calm-warning-tint)" } : undefined}'), "a field the machine is unsure of is yellow and says so");
   assert.ok(ui.includes("if (![403, 404].includes((e as { status?: number }).status ?? 0))"), "a role that may not see them, or an older server: no box, no error");
   assert.ok(ui.includes("if (!list?.length && !notice && !error) return null;"), "nothing waiting: no empty box");
+  assert.ok(ui.includes("finally { await load(); setNotice(text); setBusy(false); }"), "after a save the list is fresh before the notice and the buttons come back: a saved paper never shows as waiting");
   assert.ok(ui.includes("<PapersToConfirm onSaved={reload} />"), "after a save the Kho tài liệu list shows the files described");
   assert.ok(ui.includes("void showFile(path, \"trang-giay-to.jpg\", true)"), "a page opens with the person's sign-in, like any stored file");
   assert.ok(!/PAPERS\)[^\n]*method: "(PUT|PATCH|DELETE)"/.test(ui), "no other write to /papers");

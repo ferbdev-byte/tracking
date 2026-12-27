@@ -250,9 +250,11 @@ function PapersToConfirm({ onSaved }: { onSaved: () => void }) {
   useEffect(() => { void load(); }, [load]);
   async function run(job: () => Promise<string>) {
     setBusy(true); setError(""); setNotice("");
-    try { setNotice(await job()); onSaved(); }
+    let text = "";
+    try { text = await job(); onSaved(); }
     catch (e) { setError(e instanceof Error ? e.message : "Chưa lưu được."); }
-    finally { setBusy(false); void load(); }
+    // the list is loaded again before the notice and the buttons: a paper just saved never shows as still waiting
+    finally { await load(); setNotice(text); setBusy(false); }
   }
   const open = (path: string) => void showFile(path, "trang-giay-to.jpg", true).catch((e) => setError(e instanceof Error ? e.message : "Chưa mở được ảnh."));
   if (!list?.length && !notice && !error) return null;

@@ -101,6 +101,24 @@ const plain = (v) => JSON.parse(JSON.stringify(v));
   assert.deepEqual(plain(seen.papers), [], 'no list left loading');
   console.log('✓ 3. Xác nhận giấy tờ: a 404 says "máy chủ trả 404" and the list is empty');
 
+  // 3b. Xác nhận giấy tờ, after a save: the list comes again from the server before the notice shows and the buttons come
+  // back, so a paper just saved is never shown as still waiting (with a real server that reload takes a moment)
+  const saveStep = grab('screens/ConfirmPapersScreen.tsx', /const run = async \(job: \(\) => Promise<string>\) => \{[\s\S]*?\n  \};/, 'its save step');
+  const order = [];
+  let fresh = () => {};
+  const save = vm.runInNewContext(`${saveStep}\nrun`, {
+    busy: false, sendError, hapticFeedback: { success() {} }, top: { current: null },
+    load: () => new Promise((done) => { fresh = () => { order.push('list fresh'); done(); }; }),
+    setBusy: (b) => order.push(`busy ${b}`), setError: () => {}, setNotice: (n) => order.push(`notice ${n}`),
+  });
+  const saving = save(async () => 'Đã lưu 2 tờ vào hồ sơ.');
+  await new Promise((done) => setTimeout(done, 0));
+  assert.deepEqual(order, ['busy true'], 'while the list loads again: no notice yet, the buttons stay off');
+  fresh();
+  await saving;
+  assert.deepEqual(order, ['busy true', 'list fresh', 'notice Đã lưu 2 tờ vào hồ sơ.', 'busy false']);
+  console.log('✓ 3b. Xác nhận giấy tờ: after a save the list is fresh before the notice and the buttons come back');
+
   // 4. Ứng lương: no limit route (404) means no amount to tap and one plain line
   const sheet = read('components/QuickAdvanceSheet.tsx');
   const limit = grab('components/QuickAdvanceSheet.tsx', /getMyAdvanceLimit\(\)\.then\(setMax, \(\) => setMax\('error'\)\);/, 'its limit call');
