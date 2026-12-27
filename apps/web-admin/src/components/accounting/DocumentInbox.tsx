@@ -240,13 +240,13 @@ function PapersToConfirm({ onSaved }: { onSaved: () => void }) {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
-  const load = useCallback(async () => {
-    try { const d = await call("", {}, PAPERS); setList(Array.isArray(d.data) ? d.data : []); }
-    catch (e) {
+  // promise callbacks, as for /documents/missing above: the state is set after the answer, never inside the effect itself
+  const load = useCallback(() => call("", {}, PAPERS)
+    .then((d) => setList(Array.isArray(d.data) ? d.data : []))
+    .catch((e) => {
       setList((old) => old ?? []);
       if (![403, 404].includes((e as { status?: number }).status ?? 0)) setError(e instanceof Error ? e.message : "Chưa tải được giấy tờ máy đã đọc.");
-    }
-  }, []);
+    }), []);
   useEffect(() => { void load(); }, [load]);
   async function run(job: () => Promise<string>) {
     setBusy(true); setError(""); setNotice("");

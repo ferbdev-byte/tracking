@@ -136,7 +136,7 @@ test("giấy tờ máy đã đọc (B252b): the server's seven kinds and five fi
 test("giấy tờ máy đã đọc page contract: GET /papers on Kho tài liệu, one save sends what kế toán left and the line shown, the batch only the sure ids", () => {
   const ui = readFileSync(join(__dirname, "../src/components/accounting/DocumentInbox.tsx"), "utf8");
   assert.ok(ui.includes('const PAPERS = "/api/v1/papers";'));
-  assert.ok(ui.includes('const d = await call("", {}, PAPERS);'), "the list kế toán sees on the phone too");
+  assert.ok(ui.includes('const load = useCallback(() => call("", {}, PAPERS)'), "the list kế toán sees on the phone too");
   assert.ok(ui.includes("call(`/${p.id}/confirm`, { method: \"POST\", body: JSON.stringify({ kind, fields, lineId: p.match?.lineId }) }, PAPERS)"), "the kind and fields as left, the ACB line shown");
   assert.ok(ui.includes('call("/confirm", { method: "POST", body: JSON.stringify({ ids: sure.map((p) => p.id) }) }, PAPERS)'), "Đúng hết sends only the papers with no yellow field");
   assert.ok(ui.includes("const sure = surePapers(list ?? []);"));
