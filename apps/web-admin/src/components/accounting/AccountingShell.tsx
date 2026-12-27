@@ -66,9 +66,24 @@ export function takeRequestedEntry(): { id: string; tab?: string } | null { cons
 /** B242: a record is waiting to open, so /accounting stays put instead of opening Dòng tiền. */
 export const hasRequestedEntry = () => requestedEntry !== null;
 
-/** Số việc cho chip "Hôm nay (n)": cùng GET /accounting/tasks (chỉ đọc) qua operationalFetch (cache 30 s, dedupe). Chỉ gọi khi vai trò được phép. */
+/** B257: the rows Cần xử lý adds to the server's to-do (papers read, salary advances to transfer…), as its last load in this tab
+ *  counted them. The menu count adds them, so it says the same number as the page once the page has been opened. */
+let queueExtra = 0;
+export function setQueueExtra(n: number) {
+  if (n === queueExtra) return;
+  queueExtra = n;
+  window.dispatchEvent(new Event("acct-queue-extra"));
+}
+
+/** Số việc cho chip "Cần xử lý (n)": cùng GET /accounting/tasks (chỉ đọc) qua operationalFetch (cache 30 s, dedupe). Chỉ gọi khi vai trò được phép. */
 export function useWorklistCount(enabled: boolean): number | null {
   const [count, setCount] = useState<number | null>(null);
+  const [extra, setExtra] = useState(queueExtra);
+  useEffect(() => {
+    const changed = () => setExtra(queueExtra);
+    window.addEventListener("acct-queue-extra", changed);
+    return () => window.removeEventListener("acct-queue-extra", changed);
+  }, []);
   useEffect(() => {
     if (!enabled) return;
     let live = true;
@@ -79,7 +94,7 @@ export function useWorklistCount(enabled: boolean): number | null {
       .catch(() => {});
     return () => { live = false; };
   }, [enabled]);
-  return count;
+  return count === null ? null : count + extra;
 }
 
 /** Vai trò đọc từ JWT sau khi mount (an toàn hydration). null = chưa đọc. */

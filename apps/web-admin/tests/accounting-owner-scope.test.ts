@@ -47,14 +47,15 @@ test("every statement-work, report, balance and account-setup page is gated (the
   assert.ok(/blocked \? \(\s*role === null \? <AccountingChecking \/> : <AccountingOwnerOnly role=\{role\} \/>/.test(shell), "children never mount for the accountant");
 });
 
-test("Hôm nay for the accountant: no bank figures requested, no statement button, no funding link, no sure-match hint, no monthly report link", () => {
+test("Cần xử lý (the old Hôm nay) for the accountant: no bank figures requested, no statement button, no funding link, no sure-match hint, no monthly report link", () => {
   const w = src("components/accounting/MyWork.tsx");
   assert.ok(w.includes("owner ? authFetch(`${API}/api/v1/bank-integration/metrics`)"), "metrics only for the SUPER_ADMIN");
   assert.ok(w.includes('.filter((s) => (isOwner || s.key !== "import") && (scrap || s.key !== "debts"))'));
   assert.ok(w.includes('{isOwner && <SureMatchHint />}'));
   assert.ok(w.includes('{isOwner && <button type="button" className="acct-link" onClick={() => router.push("/accounting/cashflow#tien-cap")}'));
   assert.ok(w.includes("{showMonth && isOwner && <Link href=\"/accounting/cofounder\""));
-  assert.ok(w.includes('{isOwner ? "Tiền công ty" : "Số theo sổ"}'));
+  // B257: no money figures on this page for anyone (company money is on Dòng tiền and Tiền công ty, the books' figures on Thu chi)
+  assert.ok(!/companyMoney\(|bookFigures\(|Tiền công ty|Số theo sổ/.test(w));
 });
 
 test("end-of-day checks for the accountant never claim a statement was imported, classified or balanced", () => {

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { goFor, detailFor, dayChecks, monthChecks, todayCards, ACTION, WANTS, type Tasks, type TaskGroup } from "../src/components/accounting/myWorkLogic";
+import { goFor, actionFor, detailFor, dayChecks, monthChecks, queueFor, queueRows, ACTION, WANTS, type Tasks, type TaskGroup } from "../src/components/accounting/myWorkLogic";
 
 let passed = 0;
 const test = (name: string, fn: () => void) => { fn(); passed++; console.log(`PASS: ${name}`); };
@@ -44,7 +44,7 @@ test("the six 'Tôi muốn…' buttons, purchase asks 'pay now or on credit' fir
   assert.deepEqual(WANTS.map((w) => w.title), ["Ghi khoản chi", "Ghi khoản thu", "Người nạp tiền vừa chuyển tiền", "Đưa tạm ứng", "Mua hàng", "Nhập sao kê"]);
   const ui = readFileSync(join(__dirname, "../src/components/accounting/MyWork.tsx"), "utf8");
   assert.ok(ui.includes("Trả tiền ngay hay mua nợ?"));
-  assert.ok(!/method:\s*"POST"/.test(ui), "Việc của tôi never writes; every action happens on the screen it opens");
+  assert.ok(!/method:\s*"POST"/.test(ui), "Cần xử lý never writes by itself: papers are saved by Giấy tờ's own box, every other row opens the screen of its job");
 });
 test("one colour-coded menu (07/11/2026; B257 three places); old URLs keep working inside their tab; the count sits on Cần xử lý", () => {
   const shell = readFileSync(join(__dirname, "../src/components/accounting/AccountingShell.tsx"), "utf8");
@@ -70,22 +70,37 @@ test("one colour-coded menu (07/11/2026; B257 three places); old URLs keep worki
   assert.ok(tabs.includes('{ id: "cashbook", label: "Sổ quỹ ACB (cũ)", href: "/accounting/cashbook", ownerOnly: true }'));
 });
 
-test("Hôm nay's big cards: counts from existing reads only, a missing source shows no card, each opens where the work is", () => {
-  const t = tasks([g("SETTLEMENT", 2, [item({ party: "An", advanceBalance: "2000000" }), item({ id: "i2" })]), g("DEBT_DUE", 1, [item({ party: "UBND xã A", remaining: "5000000", dueDate: "2026-11-09" })])]);
-  const cards = todayCards(t, { feed: { accounts: [{}], counts: { waiting: 2, machine: 3 } }, missing: Array.from({ length: 50 }, () => ({})), payroll: [{ entryId: null }, { entryId: "e" }, { entryId: null }], month: "2026-11" });
-  assert.deepEqual(cards.map((c) => [c.key, c.count, c.more, c.tab]), [["feed", 5, false, "feed"], ["papers", 50, true, "papers"], ["advances", 2, false, "owed"], ["debts", 1, false, "owed"], ["payroll", 2, false, "owed"]]);
-  assert.deepEqual(cards.map((c) => c.title), ["Biến động chờ xác nhận", "Khoản thiếu hóa đơn", "Ứng chưa quyết toán", "Công nợ đến hạn", "Lương chờ ghi chi"]);
-  assert.deepEqual(cards.map((c) => c.go), [
-    { kind: "href", href: "/accounting/feed" }, { kind: "href", href: "/accounting/data" }, { kind: "filter", filter: "SETTLEMENT" }, { kind: "filter", filter: "DUE_SOON" }, { kind: "module", module: "payroll" },
+test("Cần xử lý (B257): one queue; the added rows come from existing reads only, a missing or empty source adds no row, each row opens where the work is", () => {
+  const t = tasks([g("SETTLEMENT", 2, [item({ party: "An", advanceBalance: "2000000" }), item({ id: "i2" })]), g("REVIEW"), g("PAYROLL_ADJUSTMENT_WAITING"), g("MISSING_DOCUMENT", 3, [item(), item({ id: "i2" })])]);
+  const x = {
+    feed: { accounts: [{}], counts: { waiting: 2, machine: 3 } }, papers: [{}, {}],
+    advances: [{ state: "WAITING_TRANSFER", amount: "1500000", employeeName: "Bình" }, { state: "TRANSFERRED", amount: "900000", employeeName: "Cúc" }, { state: "WAITING_TRANSFER", amount: "500000", employeeName: "Dung" }],
+    payroll: [{ entryId: null }, { entryId: "e" }, { entryId: null }], month: "2026-11",
+  };
+  // the accountant: each added row sits beside its kind of work, in the server's order; an information-only group stays out
+  const q = queueFor(t, x, false);
+  assert.deepEqual(q.map((r) => [r.id, r.total]), [["REVIEW", 1], ["FEED_WAITING", 5], ["PAPERS_READ", 2], ["MISSING_DOCUMENT", 3], ["SALARY_TRANSFER", 2], ["PAYROLL_TO_BOOK", 2], ["SETTLEMENT", 2]]);
+  const row = (id: string) => q.find((r) => r.id === id)!;
+  assert.equal(detailFor(row("FEED_WAITING")), "2 cần chọn loại · 3 máy đã nhận");
+  assert.equal(detailFor(row("SALARY_TRANSFER")), "Bình, Dung · 2.000.000 đ", "only the advances still waiting, never the transferred one");
+  assert.match(detailFor(row("PAYROLL_TO_BOOK")), /tháng 11\/2026/);
+  assert.match(detailFor(row("SETTLEMENT")), /^An · còn treo 2\.000\.000 đ · và 1 khoản khác$/, "open advances: the server's row (was a card)");
+  assert.deepEqual(["FEED_WAITING", "PAPERS_READ", "MISSING_DOCUMENT", "SALARY_TRANSFER", "PAYROLL_TO_BOOK", "SETTLEMENT"].map((id) => goFor(row(id))), [
+    { kind: "href", href: "/accounting/feed" }, { kind: "href", href: "/accounting/data" }, { kind: "href", href: "/accounting/data" }, { kind: "salary" }, { kind: "payroll" }, { kind: "filter", filter: "SETTLEMENT" },
   ]);
-  assert.equal(cards[0].note, "2 cần chọn loại · 3 máy đã nhận");
-  assert.match(cards[2].note, /^An · còn treo 2\.000\.000 đ · và 1 khoản khác$/);
-  assert.match(cards[4].note, /tháng 11\/2026/);
-  // an accountant who keeps no account, a source that did not answer: no card (never a made-up zero)
-  const few = todayCards(tasks([]), { feed: { accounts: [], counts: { waiting: 0, machine: 0 } }, missing: null, payroll: null, month: "2026-11" });
-  assert.deepEqual(few.map((c) => [c.key, c.count]), [["advances", 0], ["debts", 0]]);
+  assert.deepEqual(["FEED_WAITING", "PAPERS_READ", "SALARY_TRANSFER", "PAYROLL_TO_BOOK"].map((id) => actionFor(row(id))), ["Xác nhận", "Xem và xác nhận", "Ghi đã chuyển", "Lập hồ sơ"]);
+  // the SUPER_ADMIN: no feed row (their statement lines are the BANK_UNCLASSIFIED / BANK_TO_BOOK rows of /tasks)
+  assert.ok(!queueFor(t, x, true).some((r) => r.id === "FEED_WAITING"));
+  // a source that did not answer, or nothing waiting: no row (never a made-up zero); a job done leaves the queue
+  assert.deepEqual(queueRows({ feed: { accounts: [], counts: { waiting: 4, machine: 0 } }, papers: null, advances: [{ state: "TRANSFERRED", amount: "1" }], payroll: [{ entryId: "e" }], month: "2026-11" }, false), []);
+  assert.deepEqual(queueFor(tasks([]), null, false), []);
+  // a group this page does not know yet still shows, last
+  assert.deepEqual(queueFor(tasks([g("NEW_KIND"), g("DRAFT")]), null, false).map((r) => r.id), ["DRAFT", "NEW_KIND"]);
   const ui = readFileSync(join(__dirname, "../src/components/accounting/MyWork.tsx"), "utf8");
-  for (const p of ['optional("/bank/feed")', 'optional("/documents/missing")', "optional(`/payroll-sources?month=${month}`)"]) assert.ok(ui.includes(p), p);
+  for (const p of ['owner ? Promise.resolve(null) : optional("/bank/feed")', "authFetch(`${API}/api/v1/papers`)", 'optional("/salary-advances")', "optional(`/payroll-sources?month=${month}`)"]) assert.ok(ui.includes(p), p);
+  assert.ok(ui.includes("<PapersToConfirm onSaved={() => void load()} />"), "papers are saved by Giấy tờ's own box, then the queue is read again");
+  assert.ok(ui.includes("setQueueExtra(queueRows(x, owner)"), "the menu count adds the same rows");
+  assert.ok(!ui.includes("acct-today-card") && !ui.includes("QuickLineBox") && !ui.includes("recent"), "no big cards, no second Ghi nhanh box, no record list (they are on Thu chi)");
   const ws = readFileSync(join(__dirname, "../src/components/accounting/AccountingWorkspace.tsx"), "utf8");
   assert.ok(ws.includes('if (key === "SETTLEMENT") setAdvanceTab("work");'), "open advances open on the work-advance list");
 });

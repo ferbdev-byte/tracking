@@ -130,9 +130,10 @@ test("motion: a short entrance (opacity + 8 px, 300 ms), hover/press feedback, a
   const css = src("components/accounting/accounting-calm.css");
   assert.ok(css.includes("@keyframes acct-enter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }"));
   assert.ok(css.includes(".acct-page > :not(.calm-drawer-root) { animation: acct-enter .3s"), "drawers (fixed to the window) are not moved");
-  assert.ok(css.includes(".acct-nav-tab:hover") && css.includes(".acct-nav-tab:active { transform: scale(.985); }") && css.includes(".acct-today-card:active"));
+  // B257: the big cards of Hôm nay are gone (Cần xử lý is one queue); the menu's places keep their press feedback
+  assert.ok(css.includes(".acct-nav-tab:hover") && css.includes(".acct-nav-tab:active { transform: scale(.985); }") && !css.includes(".acct-today-card"));
   const reduced = css.slice(css.lastIndexOf("@media (prefers-reduced-motion: reduce) {"));
-  assert.ok(reduced.includes(".acct-page > *") && reduced.includes("animation: none !important") && reduced.includes(".acct-nav-tab:active, .acct-today-card:active { transform: none; }"));
+  assert.ok(reduced.includes(".acct-page > *") && reduced.includes("animation: none !important") && reduced.includes(".acct-nav-tab:active { transform: none; }"));
   assert.ok(!/@import|cdn|https?:\/\//.test(css.slice(css.indexOf("Giao diện mới (07/11/2026)"))), "no new dependency");
   assert.equal(tabById("feed").label, "Biến động ACB");
 });
@@ -153,7 +154,8 @@ test("B242: with the scrap trade off (ACCOUNTING_SCRAP unset) the debts leave th
   assert.ok(ws.includes("...(scrap && detail.goods?.length ?"), "an old record's goods are not sent back when it is edited");
   const my = src("components/accounting/MyWork.tsx");
   assert.ok(my.includes('{scrap && <button type="button" className="acct-link" onClick={() => setBuying(true)}>Mua hàng (trả ngay hay mua nợ)</button>}'));
-  assert.ok(my.includes('todayCards(tasks, extras).filter((c) => scrap || c.key !== "debts")'));
+  // B257: Cần xử lý adds no debt row of its own (DEBT_DUE comes from the server); its Công nợ button needs the trade on
+  assert.ok(!my.includes("todayCards") && !src("components/accounting/myWorkLogic.ts").includes('add("DEBT') && my.includes('(scrap || s.key !== "debts")'));
   assert.ok(src("components/accounting/QuickEntryForm.tsx").includes('{mode !== "advance" && scrap && ('), "no goods by weight in the quick form");
   assert.ok(src("components/accounting/EntryWizard.tsx").includes("const goods = GOODS_KINDS.includes(draft.kind) && scrap ? draft.goods ?? [] : null;"));
   assert.ok(src("components/NotificationCenter.tsx").includes("'ACCOUNTING_REVIEW' ? '/accounting?muc=hom-nay'"), "a review notification still opens Hôm nay");

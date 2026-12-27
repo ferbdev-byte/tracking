@@ -150,8 +150,8 @@ test("page contract: the box only reads; the workspace saves with the form's own
   assert.ok(aw.includes("const files = input ? [] : pendingFiles;"));
   assert.ok(aw.includes("const done: RecordStepId[] = !input && progress?.done ? [...progress.done] : [];"), "a quick line never inherits an earlier form's finished steps");
   assert.ok(/const startQuick = [\s\S]*?id: crypto\.randomUUID\(\)[\s\S]*?paymentId\.current = crypto\.randomUUID\(\);[\s\S]*?if \(recordNow\) void recordEntry\(next\);/.test(aw), "new record id and payment id for every quick line");
-  assert.ok(aw.includes("onQuick={(d) => startQuick(d, true)}") && aw.includes("onQuickForm={(d) => startQuick(d, false)}"));
-  assert.ok(src("MyWork.tsx").includes("<QuickLineBox request={request} onRecord={onQuick}"));
+  assert.ok(aw.includes("<QuickLineBox request={request} onRecord={(d) => startQuick(d, true)} onOpenForm={(d) => startQuick(d, false)}"), "Thu chi's box hands each line to the workspace");
+  assert.ok(!src("MyWork.tsx").includes("QuickLineBox"), "B257: one Ghi nhanh box, on Thu chi (Cần xử lý is the queue)");
 });
 
 console.log(`\n${passed} passed`);

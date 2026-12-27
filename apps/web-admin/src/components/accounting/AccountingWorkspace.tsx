@@ -962,9 +962,6 @@ export default function AccountingWorkspace() {
         <MyWork
           request={request}
           reloadKey={written}
-          actor={actor}
-          recent={loading && !rows.length ? null : rows.slice(0, 6)}
-          summary={summary}
           onOpenEntry={(id) => void openDetail(id)}
           onSeeAll={(key) => {
             // open advances are work advances: the list sits on the "Ứng tiền công việc" side, not on "Ứng lương"
@@ -973,8 +970,6 @@ export default function AccountingWorkspace() {
           }}
           onOpenModule={(m, f) => switchModule(m, (f as keyof typeof filters) || undefined)}
           onSalaryAdvance={() => { setAdvanceTab("salary"); switchModule("advances"); }}
-          onQuick={(d) => startQuick(d, true)}
-          onQuickForm={(d) => startQuick(d, false)}
           onWant={(w: Start) => {
             if (w === "advance") setAdvanceTab("work");
             // "Bắt đầu một việc" opens the same form with the right kind already chosen.
@@ -985,7 +980,7 @@ export default function AccountingWorkspace() {
         />
       ) : (
         <>
-          {/* "Thu chi": the same "Ghi nhanh" box as on Hôm nay, for cash typed by hand (it never writes by itself) */}
+          {/* "Thu chi": the "Ghi nhanh" box, for cash typed by hand (it never writes by itself); B257: only here, Cần xử lý is the queue */}
           {module === "cash" && <CashOnHand request={request} owner={role === "SUPER_ADMIN"} reloadKey={written} />}
           {module === "cash" && (
             <QuickLineBox request={request} onRecord={(d) => startQuick(d, true)} onOpenForm={(d) => startQuick(d, false)} onSalaryAdvance={() => { setAdvanceTab("salary"); switchModule("advances"); }} />

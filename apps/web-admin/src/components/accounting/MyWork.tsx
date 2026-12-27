@@ -2,22 +2,19 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import React, { useCallback, useEffect, useState } from "react";
-import { ArrowDownLeft, ArrowUpRight, HandCoins, Receipt, FileUp, Banknote, RefreshCw, Wallet, ArrowLeftRight, FileWarning, CalendarClock } from "@/icons";
+import { ArrowDownLeft, ArrowUpRight, HandCoins, Receipt, FileUp, Banknote, RefreshCw, Wallet } from "@/icons";
 import { authFetch, getToken, getUserInfo } from "@/lib/auth";
-import { money, dateLabel, today, buttonStyle, primaryStyle, kinds, type Entry, type Summary, type Module } from "./types";
+import { money, dateLabel, today, buttonStyle, primaryStyle, type Module } from "./types";
 import { errorWithFix } from "../guide/errorCatalog";
 import { Chip } from "../calm/Chip";
 import { StateBlock } from "../calm/StateBlock";
 import type { Metrics } from "./moneyLogic";
-import { useFunder, fundingArrived, funderInText, fundedTitle } from "./funderName";
-import { NO_BANK_ACCOUNT, NO_BANK_ACCOUNT_HELP } from "./paymentAccount";
-import { Tasks, TaskGroup, goFor, actionFor, INFO_ONLY, OWNER_ONLY, detailFor, dayChecks, monthChecks, Check, todayCards, type TodayCard, type TodayExtras } from "./myWorkLogic";
-import { tabById } from "./accountingTabs";
-import { companyMoney, bookFigures, firstSteps, recordState, moneyState, rowAction, type Figure } from "./overviewLogic";
-import QuickLineBox from "./QuickLineBox";
+import { useFunder, fundingArrived, funderInText } from "./funderName";
+import { Tasks, TaskGroup, goFor, actionFor, INFO_ONLY, OWNER_ONLY, detailFor, dayChecks, monthChecks, Check, queueFor, queueRows, type QueueExtras } from "./myWorkLogic";
+import { firstSteps } from "./overviewLogic";
 import { SureMatchHint } from "./SureMatchCard";
-import { isAccountingOwner, useScrap } from "./AccountingShell";
-import type { Draft } from "./entryForm";
+import { PapersToConfirm } from "./DocumentInbox";
+import { isAccountingOwner, setQueueExtra, useScrap } from "./AccountingShell";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 const INTRO_KEY = "acct-today-intro-v2";
@@ -32,66 +29,29 @@ const CheckRow = ({ c }: { c: Check }) => (
   </li>
 );
 
-const FigureTile = ({ f }: { f: Figure }) => {
-  const body = (
-    <>
-      <p className="acct-metric-label">{f.label}</p>
-      {f.value !== null ? <p className={`acct-metric-value acct-num${f.warn ? " acct-warn-text" : ""}`}>{f.value}</p> : <p className="acct-metric-value acct-warn-text" style={{ fontSize: 18 }}>Chưa tính được</p>}
-      <p className="acct-metric-note">{f.note}</p>
-    </>
-  );
-  const cls = `acct-metric${f.accent ? " acct-metric--accent" : ""}`;
-  return f.href ? <Link href={f.href} className={`${cls} acct-metric--button`} style={{ textDecoration: "none" }}>{body}</Link> : <div className={cls}>{body}</div>;
-};
-
-const CARD_ICON: Record<TodayCard["key"], React.ElementType> = { feed: ArrowLeftRight, papers: FileWarning, advances: HandCoins, debts: CalendarClock, payroll: Banknote };
-/** One big card on "Hôm nay": a count that leads to the work, in the colour of the tab it opens. */
-const TodayTile = ({ c, onGo }: { c: TodayCard; onGo: (c: TodayCard) => void }) => {
-  const Icon = CARD_ICON[c.key];
-  const tab = tabById(c.tab);
-  return (
-    <button type="button" className="acct-card acct-today-card" data-empty={c.count === 0 || undefined} style={{ "--tab-color": tab.color, "--tab-tint": tab.tint } as React.CSSProperties} onClick={() => onGo(c)}>
-      <span className="acct-today-card-top">
-        <span className="acct-today-card-icon" aria-hidden="true"><Icon size={20} strokeWidth={2} /></span>
-        <span className="acct-today-card-count acct-num">{c.count}{c.more ? "+" : ""}</span>
-      </span>
-      <span className="acct-today-card-title">{c.title}</span>
-      <span className="acct-today-card-note">{c.note}</span>
-    </button>
-  );
-};
-
 export type Start = "expense" | "income" | "advance" | "purchase-now" | "purchase-debt" | "receivable";
 
 /**
- * "Hôm nay" — the accountant's first screen (accounting UX redesign). It answers "what do I do today?":
- *   A. company money (only figures the API returns; book money and verified bank balance are kept apart),
- *   B. start a job (the six everyday jobs, each one click),
- *   C. what is waiting (only groups that have items; each row opens the right place),
- *   D. recent records (who made them, what, state, open).
- * End-of-day / end-of-month checks stay available, folded. Read-only: every write happens on the screen a button opens.
+ * "Cần xử lý" (B257, owner 27/12/2026; the old "Hôm nay"): the accountant's first job screen. It answers "what is waiting?" in ONE
+ * numbered queue: the server's to-do groups (GET /tasks) and, from existing reads, the bank movements waiting for their keeper, the
+ * papers the machine read, the salary advances waiting for a transfer and the payroll not yet recorded (queueFor). Work from the
+ * top; a job done leaves the queue. Papers are confirmed right in their row, in Giấy tờ's own box; every other row opens the screen
+ * where the job is done. Beside the queue: start a job. End-of-day / end-of-month checks stay, folded. Money figures are on Dòng
+ * tiền, the records and "Ghi nhanh" on Thu chi. This file never writes.
  */
-export default function MyWork({ request, onOpenEntry, onSeeAll, onWant, onOpenModule, onSalaryAdvance, onQuick, onQuickForm, recent, summary, actor, reloadKey = 0 }: {
+export default function MyWork({ request, onOpenEntry, onSeeAll, onWant, onOpenModule, onSalaryAdvance, reloadKey = 0 }: {
   request: (path: string, options?: RequestInit) => Promise<Response>;
-  /** Changes whenever a record was written on this page (a "Ghi nhanh" line, a payment): the cards and the to-do list are read again. */
+  /** Changes whenever a record was written on this page (a payment, a form): the queue is read again. */
   reloadKey?: number;
   onOpenEntry: (id: string) => void;
   onSeeAll: (filter: string) => void;
   onWant: (want: Start) => void;
   onOpenModule: (module: Module, filter?: string) => void;
   onSalaryAdvance: () => void;
-  /** "Ghi nhanh": save this Draft with the form's own steps / open the form with it. */
-  onQuick: (draft: Omit<Draft, "id">) => void;
-  onQuickForm: (draft: Omit<Draft, "id">) => void;
-  /** This month's newest records (null while loading). */
-  recent: Entry[] | null;
-  summary: Summary | null;
-  actor: string;
 }) {
   const router = useRouter();
   const [tasks, setTasks] = useState<Tasks | null>(null);
   const [figures, setFigures] = useState<Metrics | null>(null);
-  const [figuresFailed, setFiguresFailed] = useState(false);
   const giver = useFunder();
   // the funding queue and the "money arrived" button name the configured funder (never a nickname)
   // (the import row names the bank account in its detail line, so its title stays general: not every company account is ACB)
@@ -102,31 +62,36 @@ export default function MyWork({ request, onOpenEntry, onSeeAll, onWant, onOpenM
   const [buying, setBuying] = useState(false);
   const scrap = useScrap() === true; // B242: debts and "Mua hàng" only while the scrap trade is on
   const [who, setWho] = useState<{ name: string; role: string } | null>(null);
-  const [extras, setExtras] = useState<TodayExtras | null>(null);
+  const [extras, setExtras] = useState<QueueExtras | null>(null);
 
   const load = useCallback(async () => {
     try {
       const token = getToken();
       // bank figures are the SUPER_ADMIN's (owner decision 06/11/2026): the accountant's page never asks for them
       const owner = isAccountingOwner(getUserInfo()?.role);
-      // the big cards: reads only; a source that does not answer shows no card (never a made-up zero)
+      // the rows added to the queue: reads only; a source that does not answer adds no row (never a made-up zero)
       const optional = (path: string) => request(path).then((r) => r.json()).catch(() => null);
       const month = today().slice(0, 7);
-      const [t, m, feed, missing, payroll] = await Promise.all([
+      const [t, m, feed, papers, advances, payroll] = await Promise.all([
         request("/tasks").then((r) => r.json()),
         owner ? authFetch(`${API}/api/v1/bank-integration/metrics`).then(async (r) => (r.ok ? r.json() : null)).catch(() => null) : Promise.resolve(null),
-        optional("/bank/feed"),
-        optional("/documents/missing"),
+        // the SUPER_ADMIN's statement lines are rows of /tasks already: the feed is read for the keeper only
+        owner ? Promise.resolve(null) : optional("/bank/feed"),
+        authFetch(`${API}/api/v1/papers`).then(async (r) => (r.ok ? r.json() : null)).catch(() => null),
+        optional("/salary-advances"),
         optional(`/payroll-sources?month=${month}`),
       ]);
       if (token !== getToken()) return;
-      setTasks(t as Tasks); setFigures(m as Metrics | null); setFiguresFailed(owner && m === null); setError("");
-      setExtras({
+      const x: QueueExtras = {
         feed: feed && Array.isArray(feed.accounts) ? feed : null,
-        missing: missing && Array.isArray(missing.data) ? missing.data : null,
+        papers: papers && Array.isArray(papers.data) ? papers.data : null,
+        advances: advances && Array.isArray(advances.data) ? advances.data : null,
         payroll: payroll && Array.isArray(payroll.data) ? payroll.data : null,
         month,
-      });
+      };
+      setTasks(t as Tasks); setFigures(m as Metrics | null); setExtras(x); setError("");
+      // the menu's count adds these rows, so it says the same number as this page
+      setQueueExtra(queueRows(x, owner).reduce((n, g) => n + g.total, 0));
     } catch (e) { setError(errorWithFix(e)); }
   }, [request]);
 
@@ -149,23 +114,23 @@ export default function MyWork({ request, onOpenEntry, onSeeAll, onWant, onOpenM
     const target = goFor(g);
     if (target.kind === "href") router.push(target.href);
     else if (target.kind === "entry") onOpenEntry(target.id);
+    else if (target.kind === "salary") onSalaryAdvance();
+    else if (target.kind === "payroll") onOpenModule("payroll");
     else onSeeAll(target.filter);
   };
 
   if (error && !tasks) return <p role="alert" className="acct-alert">{error}</p>;
-  if (!tasks) return <StateBlock kind="loading" title="Đang tải việc hôm nay…" lines={4} />;
+  if (!tasks) return <StateBlock kind="loading" title="Đang tải việc cần xử lý…" lines={4} />;
 
   const isOwner = isAccountingOwner(who?.role);
-  const groups = tasks.groups.filter((g) => !INFO_ONLY.includes(g.id));
+  const queue = queueFor(tasks, extras, isOwner);
   const info = tasks.groups.filter((g) => INFO_ONLY.includes(g.id));
-  const todo = groups.reduce((n, g) => n + g.total, 0);
+  const todo = queue.reduce((n, g) => n + g.total, 0);
   const now = today();
   const weekday = new Date(`${now}T12:00:00Z`).toLocaleDateString("vi-VN", { weekday: "long" });
   const latest = figures?.accounts.map((a) => a.account.latestLineDate).filter(Boolean).sort().pop() ?? null;
   const showMonth = Number(now.slice(8, 10)) >= 25;
   const hasBank = figures ? figures.hasCompanyAccount : null;
-  const company = companyMoney(figures, fundedTitle(giver));
-  const book = bookFigures(summary, figures);
   const day = dayChecks(tasks, figures, isOwner);
   const dayLeft = day.filter((c) => c.ok === false).length;
 
@@ -183,38 +148,22 @@ export default function MyWork({ request, onOpenEntry, onSeeAll, onWant, onOpenM
     <div className="flex flex-col gap-4 acct-today-root">
       <div className="acct-card-head" style={{ marginBottom: 0, flexWrap: "wrap", gap: 8 }}>
         <div>
-          <p className="acct-eyebrow">Kế toán › Hôm nay</p>
-          <h1 className="acct-title">Chào {who?.name ?? ""}, hôm nay cần làm gì?</h1>
+          <p className="acct-eyebrow">Kế toán › Cần xử lý</p>
+          <h1 className="acct-title">Chào {who?.name ?? ""}, {todo ? `còn ${todo} việc cần xử lý` : "không còn việc nào đang chờ"}</h1>
           <p className="acct-caption">
-            {weekday.charAt(0).toUpperCase() + weekday.slice(1)}, {dateLabel(now)} ·{" "}
-            {todo ? <strong>{todo} việc đang chờ</strong> : "không có việc nào đang chờ"}
+            {weekday.charAt(0).toUpperCase() + weekday.slice(1)}, {dateLabel(now)}
             {hasBank ? <> · {latest ? <>sao kê mới nhất: {dateLabel(latest)}</> : "chưa có sao kê nào"}</> : null}
           </p>
         </div>
-        <button type="button" className={`${buttonStyle} acct-btn--sm`} onClick={() => void load()} aria-label="Tải lại trang Hôm nay"><RefreshCw size={14} aria-hidden="true" /> Tải lại</button>
+        <button type="button" className={`${buttonStyle} acct-btn--sm`} onClick={() => void load()} aria-label="Tải lại trang Cần xử lý"><RefreshCw size={14} aria-hidden="true" /> Tải lại</button>
       </div>
       {error && <p role="alert" className="acct-alert">{error}</p>}
-
-      {/* Giao diện mới (07/11/2026): the main work of the day as a few big cards, each opening the place where it is done */}
-      {extras && (
-        <section className="acct-today-cards" aria-label="Việc chính hôm nay">
-          {todayCards(tasks, extras).filter((c) => scrap || c.key !== "debts").map((c) => (
-            <TodayTile key={c.key} c={c} onGo={(card) => {
-              if (card.go.kind === "href") router.push(card.go.href);
-              else if (card.go.kind === "filter") onSeeAll(card.go.filter);
-              else if (card.go.kind === "module") onOpenModule(card.go.module);
-            }} />
-          ))}
-        </section>
-      )}
-
-      <QuickLineBox request={request} onRecord={onQuick} onOpenForm={onQuickForm} onSalaryAdvance={onSalaryAdvance} />
       {isOwner && <SureMatchHint />}
 
       {intro && (
         <section className="acct-card acct-intro" aria-labelledby="intro-h">
           <div style={{ flex: "1 1 360px" }}>
-            <h2 id="intro-h" className="acct-h2">Lần đầu dùng? Trang này cho biết hôm nay cần làm gì</h2>
+            <h2 id="intro-h" className="acct-h2">Lần đầu dùng? Trang này gom mọi việc đang chờ</h2>
             <ol className="acct-intro-steps">
               {firstSteps(hasBank, isOwner).map((s, i) => <li key={s}><span className="acct-step-no">{i + 1}</span>{s}</li>)}
             </ol>
@@ -224,91 +173,63 @@ export default function MyWork({ request, onOpenEntry, onSeeAll, onWant, onOpenM
         </section>
       )}
 
-      {/* Bố cục làm mới (06/11/2026): việc cần làm ở cột chính, ngay dưới lời chào; tiền công ty ở cột phải. */}
+      {/* B257: one queue in the main column; starting a job beside it */}
       <div className="acct-today">
-        <div className="flex min-w-0 flex-col gap-4">
-          {/* C — what is waiting */}
-          <section className="acct-card" aria-labelledby="today-h">
-            <div className="acct-card-head" style={{ flexWrap: "wrap" }}>
-              <h2 id="today-h" className="acct-h2">Việc cần xử lý {todo > 0 && <Chip tone="warn">{todo}</Chip>}</h2>
-              <span className="acct-caption">Làm từ trên xuống. Việc xong sẽ tự ẩn.</span>
-            </div>
-            {groups.length === 0 ? (
-              <div className="acct-done"><span className="acct-mark acct-mark--ok acct-mark--lg" aria-hidden="true">✓</span><div><strong>Không còn việc nào đang chờ</strong><p className="acct-caption">Khi có khoản mới cần làm, nó sẽ hiện ở đây.</p></div></div>
-            ) : (
-              <ol className="acct-todo">
-                {groups.map((g, i) => {
-                  const expanded = open === g.id;
-                  const ownerRow = OWNER_ONLY.includes(g.id) || (isOwner && ["REVIEW", "ENTRY_ADJUSTMENT", "BIG_SPEND"].includes(g.id));
-                  return (
-                    <li key={g.id} className={ownerRow ? "acct-todo-owner" : undefined}>
-                      <div className="acct-todo-row">
-                        <span className="acct-step-no" aria-hidden="true">{i + 1}</span>
-                        <div style={{ flex: "1 1 260px", minWidth: 0 }}>
-                          <strong>{groupTitle(g)}</strong> <Chip tone={g.items.some((x) => x.overdue) ? "danger" : "warn"}>{g.total}</Chip>
-                          {ownerRow && <> <Chip tone="info">Việc của chủ</Chip></>}
-                          <p className="acct-caption">{detailFor(g)}</p>
-                        </div>
-                        {g.items.length > 1 && <button type="button" className={`${buttonStyle} acct-btn--sm acct-btn--ghost`} aria-expanded={expanded} onClick={() => setOpen(expanded ? null : g.id)}>{expanded ? "Ẩn" : "Xem từng khoản"}</button>}
-                        <button type="button" className={`${i === 0 ? primaryStyle : buttonStyle} acct-btn--sm`} onClick={() => go(g)}>{actionFor(g)}</button>
+        <section className="acct-card" aria-labelledby="today-h">
+          <div className="acct-card-head" style={{ flexWrap: "wrap" }}>
+            <h2 id="today-h" className="acct-h2">Việc cần xử lý {todo > 0 && <Chip tone="warn">{todo}</Chip>}</h2>
+            <span className="acct-caption">Làm từ trên xuống. Xong việc nào, việc đó tự ẩn.</span>
+          </div>
+          {queue.length === 0 ? (
+            <div className="acct-done"><span className="acct-mark acct-mark--ok acct-mark--lg" aria-hidden="true">✓</span><div><strong>Không còn việc nào đang chờ</strong><p className="acct-caption">Khi có khoản mới cần làm, nó sẽ hiện ở đây.</p></div></div>
+          ) : (
+            <ol className="acct-todo">
+              {queue.map((g, i) => {
+                const expanded = open === g.id;
+                // papers are confirmed in their row, with Giấy tờ's own box (it saves, then this queue is read again)
+                const inPlace = g.id === "PAPERS_READ";
+                const ownerRow = OWNER_ONLY.includes(g.id) || (isOwner && ["REVIEW", "ENTRY_ADJUSTMENT", "BIG_SPEND"].includes(g.id));
+                return (
+                  <li key={g.id} className={ownerRow ? "acct-todo-owner" : undefined}>
+                    <div className="acct-todo-row">
+                      <span className="acct-step-no" aria-hidden="true">{i + 1}</span>
+                      <div style={{ flex: "1 1 260px", minWidth: 0 }}>
+                        <strong>{groupTitle(g)}</strong> <Chip tone={g.items.some((x) => x.overdue) ? "danger" : "warn"}>{g.total}</Chip>
+                        {ownerRow && <> <Chip tone="info">Việc của chủ</Chip></>}
+                        <p className="acct-caption">{detailFor(g)}</p>
                       </div>
-                      {expanded && (
-                        <ul className="acct-todo-items">
-                          {g.items.map((x) => (
-                            <li key={x.id}>
-                              {x.action.target.type === "ENTRY"
-                                ? <button type="button" className="acct-link" onClick={() => onOpenEntry(x.action.target.id)}>{x.title}</button>
-                                : <span>{x.title}</span>}
-                              {x.party ? ` · ${x.party}` : ""}{x.amount ? ` · ${x.direction === "IN" ? "+" : x.direction === "OUT" ? "−" : ""}${money(x.amount)}` : ""}{x.date ? ` · ${dateLabel(x.date)}` : ""}
-                            </li>
-                          ))}
-                          {g.total > g.items.length && <li className="acct-caption">… và {g.total - g.items.length} khoản khác</li>}
-                        </ul>
-                      )}
-                    </li>
-                  );
-                })}
-              </ol>
-            )}
-            {info.map((g) => {
-              const to = goFor(g);
-              return <p key={g.id} className="acct-caption mt-2">Đang chờ chủ: {groupTitle(g).toLowerCase()} ({g.total}). {to.kind === "entry"
-                ? <button type="button" className="acct-link" onClick={() => onOpenEntry(to.id)}>Xem</button>
-                : <Link href={to.kind === "href" ? to.href : "/payroll"} className="acct-link">Xem</Link>}</p>;
-            })}
-          </section>
-
-          {/* D — recent records */}
-          <section className="acct-card" aria-labelledby="recent-h">
-            <div className="acct-card-head">
-              <h2 id="recent-h" className="acct-h2">Hồ sơ gần đây trong tháng</h2>
-              <button type="button" className="acct-link" onClick={() => onOpenModule("cash", "ALL")}>Xem tất cả →</button>
-            </div>
-            {recent === null ? <StateBlock kind="loading" title="Đang tải hồ sơ…" lines={2} /> : recent.length === 0 ? (
-              <StateBlock kind="empty" title="Chưa có hồ sơ nào trong tháng này" message="Bấm “Ghi khoản chi” hoặc “Ghi khoản thu” để bắt đầu." />
-            ) : (
-              <ul className="acct-recent">
-                {recent.map((e) => {
-                  const r = recordState(e), m = moneyState(e);
-                  return (
-                    <li key={e.id}>
-                      <div className="min-w-0" style={{ flex: "1 1 260px" }}>
-                        <p className="acct-strong" style={{ margin: 0 }}>{e.title}</p>
-                        <p className="acct-caption" style={{ margin: 0 }}>{kinds[e.kind] ?? e.kind} · {e.party} · {dateLabel(e.date)} · {e.creatorName} lập</p>
-                      </div>
-                      <p className="acct-strong acct-num" style={{ margin: 0, whiteSpace: "nowrap" }}>{money(e.amount)}</p>
-                      <span className="flex flex-wrap gap-1"><Chip tone={r.tone === "ok" ? "ok" : r.tone === "bad" ? "danger" : r.tone === "wait" ? "warn" : "mute"}>{r.label}</Chip><Chip tone={m.tone === "ok" ? "ok" : m.tone === "neutral" ? "mute" : "warn"}>{m.label}</Chip></span>
-                      <button type="button" className={`${buttonStyle} acct-btn--sm`} onClick={() => onOpenEntry(e.id)}>{rowAction(e, actor)}</button>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </section>
-        </div>
+                      {g.items.length > 1 && <button type="button" className={`${buttonStyle} acct-btn--sm acct-btn--ghost`} aria-expanded={expanded} onClick={() => setOpen(expanded ? null : g.id)}>{expanded ? "Ẩn" : "Xem từng khoản"}</button>}
+                      <button type="button" className={`${i === 0 ? primaryStyle : buttonStyle} acct-btn--sm`} aria-expanded={inPlace ? expanded : undefined}
+                        onClick={() => (inPlace ? setOpen(expanded ? null : g.id) : go(g))}>{inPlace && expanded ? "Ẩn" : actionFor(g)}</button>
+                    </div>
+                    {expanded && inPlace && <div className="acct-todo-place"><PapersToConfirm onSaved={() => void load()} /></div>}
+                    {expanded && !inPlace && (
+                      <ul className="acct-todo-items">
+                        {g.items.map((x) => (
+                          <li key={x.id}>
+                            {x.action.target.type === "ENTRY"
+                              ? <button type="button" className="acct-link" onClick={() => onOpenEntry(x.action.target.id)}>{x.title}</button>
+                              : <span>{x.title}</span>}
+                            {x.party ? ` · ${x.party}` : ""}{x.amount ? ` · ${x.direction === "IN" ? "+" : x.direction === "OUT" ? "−" : ""}${money(x.amount)}` : ""}{x.date ? ` · ${dateLabel(x.date)}` : ""}
+                          </li>
+                        ))}
+                        {g.total > g.items.length && <li className="acct-caption">… và {g.total - g.items.length} khoản khác</li>}
+                      </ul>
+                    )}
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+          {info.map((g) => {
+            const to = goFor(g);
+            return <p key={g.id} className="acct-caption mt-2">Đang chờ chủ: {groupTitle(g).toLowerCase()} ({g.total}). {to.kind === "entry"
+              ? <button type="button" className="acct-link" onClick={() => onOpenEntry(to.id)}>Xem</button>
+              : <Link href={to.kind === "href" ? to.href : "/payroll"} className="acct-link">Xem</Link>}</p>;
+          })}
+        </section>
 
         <div className="acct-today-side">
-        {/* B — start a job */}
         <section aria-labelledby="start-h" className="acct-card acct-start">
           <h2 id="start-h" className="acct-h2">Bắt đầu một việc</h2>
           <div className="acct-want acct-want--list">
@@ -338,32 +259,6 @@ export default function MyWork({ request, onOpenEntry, onSeeAll, onWant, onOpenM
               </div>
             </div>
           )}
-        </section>
-
-        {/* A — company money: one figure per row in the side column */}
-        <section aria-labelledby="money-h" className="acct-card acct-money-side">
-          <div className="acct-card-head" style={{ marginBottom: 4 }}>
-            <h2 id="money-h" className="acct-h2">{isOwner ? "Tiền công ty" : "Số theo sổ"}</h2>
-          </div>
-          <div className="acct-money-row">
-            {/* bank money (funded, spent, left, not reconciled) is the SUPER_ADMIN's; the accountant sees the figures of the books only */}
-            {!isOwner ? null : company ? company.map((f) => <FigureTile key={f.key} f={f} />) : hasBank === false ? (
-              <div className="acct-metric acct-money-none" role="status">
-                <p className="acct-metric-label">Tiền đã nạp · đã chi · còn lại · chưa đối soát</p>
-                <p className="acct-strong" style={{ margin: "4px 0 0" }}>{NO_BANK_ACCOUNT}</p>
-                <p className="acct-metric-note">Các số này cần tài khoản ngân hàng. {NO_BANK_ACCOUNT_HELP}</p>
-                {isOwner && <Link href="/accounting/accounts" className={`${buttonStyle} acct-btn--sm mt-2`}>Mở Thiết lập › Tài khoản</Link>}
-              </div>
-            ) : (
-              <div className="acct-metric acct-money-none">
-                <p className="acct-metric-label">Tiền theo ngân hàng</p>
-                <p className="acct-metric-note">{figuresFailed ? "Chưa tải được. Bấm Tải lại để thử lại." : "Đang tải…"}</p>
-              </div>
-            )}
-            {book.map((f) => <FigureTile key={f.key} f={f} />)}
-          </div>
-          {hasBank && <Link href="/accounting/cashflow" className="acct-link acct-money-more">Xem chi tiết tiền &amp; đối soát →</Link>}
-          <p className="acct-caption" style={{ margin: "8px 0 0" }}>Số theo sổ là số kế toán đã ghi; không phải số dư ngân hàng đã xác minh, không phải lợi nhuận hay số thuế.</p>
         </section>
         </div>
       </div>

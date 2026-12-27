@@ -217,7 +217,7 @@ export default function DataImport() {
         <p className="acct-muted text-sm leading-6">Giấy tờ của công ty để trong Kho tài liệu ngay dưới đây. Sổ thu chi, công nợ đang ghi trên Excel thì đưa vào hệ thống ở phần sau: tệp chỉ được đọc trên máy của bạn để xem trước; <strong className="acct-strong">chưa có gì được lưu cho tới khi bạn bấm “Nhập dữ liệu”</strong>.</p>
       </header>
 
-      {/* the card "Khoản thiếu hóa đơn" on Hôm nay leads here: the records it counts come first */}
+      {/* the missing-document row of Cần xử lý (B257; was the card "Khoản thiếu hóa đơn" on Hôm nay) leads here: those records come first */}
       <MissingDocuments />
 
       <DocumentInbox />
