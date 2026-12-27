@@ -51,6 +51,23 @@ assert.deepEqual(flow.filterFlow(L, 'in').map((l) => l.id), ['1']);
 assert.deepEqual(flow.filterFlow(L, 'out').map((l) => l.id), ['2', '3', '4']);
 assert.deepEqual(flow.filterFlow(L, 'untagged').map((l) => l.id), ['2'], 'only money out that may be sorted and is not yet');
 assert.equal(flow.filterFlow(L, 'all').length, 4);
+// F2a (B258): "Phân loại" opens a day that still has a line to sort, newest first (it used to open today and say all was
+// sorted); a day just finished points to another one; an older server without the days keeps today, as before
+assert.equal(flow.untaggedDay({ tags: { untagged: 3, untaggedDays: ['2026-12-26', '2026-12-20'] } }), '2026-12-26');
+assert.equal(flow.untaggedDay({ tags: { untaggedDays: ['2026-12-26', '2026-12-20'] } }, '2026-12-26'), '2026-12-20');
+assert.equal(flow.untaggedDay({ tags: { untaggedDays: ['2026-12-26'] } }, '2026-12-26'), null);
+assert.equal(flow.untaggedDay({ tags: { untagged: 3 } }), null, 'an older server: no day, the screen opens today');
+assert.equal(flow.untaggedDay(null), null);
+assert.equal(flow.untaggedDay({ tags: { untaggedDays: ['26/12', '2026-12-20'] } }), '2026-12-20', 'only a real date is opened');
+{
+  const read = (f) => fs.readFileSync(require('node:path').join(__dirname, '../src', f), 'utf8');
+  assert.match(read('screens/HomeScreen.tsx'), /untaggedDay: untaggedDay\(flow\)/, 'Hôm nay keeps the day with the count');
+  assert.match(read('components/home/HomeGon.tsx'), /p\.onNavigate\('FlowTab', \{ filter: 'untagged', \.\.\.\(p\.needs\?\.untaggedDay \? \{ day: p\.needs\.untaggedDay \} : \{\}\) \}\)/, 'Phân loại sends that day');
+  const screen = read('screens/CashFlowScreen.tsx');
+  assert.match(screen, /const asked = route\?\.params\?\.day;/, 'Dòng tiền opens the day it is sent');
+  assert.match(screen, /const next = filter === 'untagged' \? untaggedDay\(flow, day\) : null;/);
+  assert.match(screen, /title=\{`Mở ngày \$\{dayWords\(next, today\)\}`\}/, 'a sorted day offers the next day with a line to sort');
+}
 assert.deepEqual(flow.FLOW_TAGS.map((x) => x.tag), ['SALARY', 'OPERATIONS', 'PAYMENT', 'OTHER'], 'the four B242 tags');
 
 const p = { id: 'p1', status: 'SAVED', kind: 'INVOICE', pages: ['x'], fields: { amount: '1.250.000 đ' }, unsure: [], match: { lineId: 'l', text: '09:12 · 1.250.000 đ' } };

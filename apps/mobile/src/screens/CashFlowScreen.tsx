@@ -8,7 +8,7 @@ import { theme } from '../theme';
 import { hapticFeedback } from '../utils/haptics';
 import { sendError } from '../utils/receiptPhoto';
 import { vnd } from '../api/finance';
-import { CashFlow, filterFlow, FLOW_TAGS, FlowFilter, FlowLine, FlowTag, getCashFlow, suggestTag, tagFlowLine, untagged } from '../api/cashFlow';
+import { CashFlow, filterFlow, FLOW_TAGS, FlowFilter, FlowLine, FlowTag, getCashFlow, suggestTag, tagFlowLine, untagged, untaggedDay } from '../api/cashFlow';
 import { CUSTOM_TAB_BAR_HEIGHT } from '../navigation/AppNavigator';
 
 const c = theme.colors, t = theme.typography, sp = theme.spacing;
@@ -36,8 +36,12 @@ export default function CashFlowScreen({ navigation, route }: any) {
   }, []);
   useFocusEffect(useCallback(() => { load(day); }, [load, day]));
   useEffect(() => {
-    if (route?.params?.filter) { setFilter(route.params.filter); navigation.setParams?.({ filter: undefined }); }
-  }, [route?.params?.filter, navigation]);
+    // F2a (B258): Hôm nay's "Phân loại" also sends the day that still has a line to sort
+    const asked = route?.params?.day;
+    if (typeof asked === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(asked) && asked <= today && asked !== day) { setFlow(null); setDay(asked); }
+    if (route?.params?.filter) setFilter(route.params.filter);
+    if (route?.params?.filter || asked) navigation.setParams?.({ filter: undefined, day: undefined });
+  }, [route?.params?.filter, route?.params?.day, navigation]);
 
   const step = (days: number) => { const next = vnDay(Date.parse(day) + days * 86400000); if (next <= today) { setFlow(null); setDay(next); } };
   const put = async (line: FlowLine, tag: FlowTag | null, id: string) => {
@@ -67,6 +71,7 @@ export default function CashFlowScreen({ navigation, route }: any) {
   const sugOf = (l: FlowLine) => sure.find(x => x.line.id === l.id)?.tag;
 
   const lines = flow ? filterFlow(flow.lines, filter) : [];
+  const next = filter === 'untagged' ? untaggedDay(flow, day) : null;
   const sum = (dir: 'IN' | 'OUT') => (flow?.lines || []).filter(l => l.direction === dir).reduce((a, l) => a + Number(l.amount || 0), 0);
   return (
     <SafeAreaView style={s.container} edges={['top', 'left', 'right']}>
@@ -90,7 +95,10 @@ export default function CashFlowScreen({ navigation, route }: any) {
           accessibilityLabel={`Đúng hết, phân loại ${sure.length} dòng theo gợi ý`} /> : null}
         {error && !flow ? <StateView kind="error" error={error} onRetry={() => load(day)} />
           : !flow ? <StateView kind="loading" title="Đang tải dòng tiền…" />
-          : !lines.length ? <Text style={s.empty}>{filter === 'untagged' ? 'Ngày này đã phân loại hết.' : 'Chưa có dòng tiền nào.'}</Text>
+          : !lines.length ? <View style={s.emptyBox}>
+            <Text style={s.empty}>{filter !== 'untagged' ? 'Chưa có dòng tiền nào.' : next ? `Ngày này đã phân loại hết. Còn dòng chưa phân loại ngày ${dayWords(next, today)}.` : 'Ngày này đã phân loại hết.'}</Text>
+            {next ? <Button title={`Mở ngày ${dayWords(next, today)}`} size="lg" onPress={() => { setFlow(null); setDay(next); }} /> : null}
+          </View>
           : lines.map(l => (
             <Pressable key={`${l.source}-${l.id}`} onPress={l.canTag ? () => { tapId.current = String(uuid.v4()); setOpen(l); } : undefined}
               style={[s.line, untagged(l) && s.needs]} accessibilityRole={l.canTag ? 'button' : undefined}
@@ -134,6 +142,7 @@ const s = StyleSheet.create({
   filters: { flexDirection: 'row', gap: sp.xs, flexWrap: 'wrap' },
   filter: { flexGrow: 1 },
   empty: { ...t.bodyLg, color: c.inkMuted, paddingVertical: sp.lg, textAlign: 'center' },
+  emptyBox: { gap: sp.s3 },
   line: { padding: sp.s3, borderRadius: theme.radius.card, backgroundColor: c.surface, gap: 4, minHeight: 56 },
   needs: { borderWidth: 2, borderColor: c.warningText, backgroundColor: c.warningTint },
   lineTop: { flexDirection: 'row', justifyContent: 'space-between', gap: sp.s3 },

@@ -3,7 +3,7 @@ import { sendKept } from '../accounting/receiptFlow';
 import { DIRECTORY_ROLES, gonTabs, homeCards, teamRoute } from '../navigation/roleGroups';
 import { gonOn, UI_GON } from '../navigation/uiGon';
 import HomeGon, { GonMoney, GonNeeds } from '../components/home/HomeGon';
-import { getCashFlow } from '../api/cashFlow';
+import { getCashFlow, untaggedDay } from '../api/cashFlow';
 import { getAdvances } from '../api/salaryAdvance';
 import { listPapers, sendKeptPapers } from '../api/papers';
 import { FINANCE_ROLES, getAccountingTasks, getMissingDocuments, getPendingAdjustments, hubKey, openTaskCount, prefetchHub } from '../api/finance';
@@ -391,7 +391,7 @@ export default function HomeScreen({ navigation }: any) {
         const [flow, advances, papers] = await Promise.all([getCashFlow().catch(() => null), getAdvances(month).catch(() => []), listPapers().catch(() => [])]);
         if (!isMounted.current) return;
         setGonMoney(flow ? { in: Number(flow.periods?.today?.in || 0), out: Number(flow.periods?.today?.out || 0), cash: flow.balance?.cash ? Number(flow.balance.cash.amount) : null } : null);
-        setGonNeeds({ untagged: flow?.tags?.untagged || 0, advances: advances.filter(a => a.state === 'WAITING_TRANSFER').length, papers: papers.length, missing: missing.length, tasks: openTaskCount(groups) });
+        setGonNeeds({ untagged: flow?.tags?.untagged || 0, untaggedDay: untaggedDay(flow), advances: advances.filter(a => a.state === 'WAITING_TRANSFER').length, papers: papers.length, missing: missing.length, tasks: openTaskCount(groups) });
       }
       prefetchHub(user?.id, role);
     } catch (e: any) {

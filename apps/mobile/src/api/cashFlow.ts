@@ -17,7 +17,7 @@ export type FlowLine = {
   account?: string | null; tag?: FlowTag | null; canTag?: boolean;
 };
 export type CashFlow = {
-  day: string; periods?: { today?: { in: number | string; out: number | string } }; tags?: { untagged?: number };
+  day: string; periods?: { today?: { in: number | string; out: number | string } }; tags?: { untagged?: number; untaggedDays?: string[] };
   lines: FlowLine[]; balance?: { cash?: { amount: number | string } | null };
 };
 export type FlowFilter = 'all' | 'in' | 'out' | 'untagged';
@@ -37,6 +37,9 @@ export const untagged = (l: FlowLine) => !!l.canTag && !l.tag;
 export function filterFlow(lines: FlowLine[], f: FlowFilter): FlowLine[] {
   return lines.filter(l => f === 'all' || (f === 'in' ? l.direction === 'IN' : f === 'out' ? l.direction === 'OUT' : untagged(l)));
 }
+/** F2a (B258): a day that still has a line to sort (newest first), other than `except`; null when none or the server is older. */
+export const untaggedDay = (f: Pick<CashFlow, 'tags'> | null | undefined, except?: string) =>
+  f?.tags?.untaggedDays?.find(d => d !== except && /^\d{4}-\d{2}-\d{2}$/.test(d)) ?? null;
 
 // Đề xuất B240f vòng 2 (C7): the phone suggests a tag, the accountant taps "Đúng" or picks another. An earlier sorted line
 // with two name words in common (one, when the line has only one) is the same payee and wins; else a word rule. Bank and
