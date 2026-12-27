@@ -76,19 +76,38 @@ export const advanceItems = (amounts: Record<string, string>) =>
   Object.entries(amounts).filter(([, v]) => /^[1-9]\d{0,11}$/.test(v)).map(([userId, amount]) => ({ userId, amount }));
 export const advanceTotal = (amounts: Record<string, string>) => advanceItems(amounts).reduce((n, i) => n + Number(i.amount), 0);
 
-// ---------- Đề xuất B240f vòng 2 (C6): the employee asks for an advance on the phone ----------
-// The server has these since B259 (apps/api-server/src/routes/index.ts): GET /salary-advances/mine/limit → { max } (text),
-// the most the employee may still ask this month; POST /salary-advances/mine/requests { id, amount } keeps one request per id
-// (the same id sent again answers the first one). Until the owner sets the limit (web Thiết lập › Hạn mức xin ứng trên app)
-// the limit call answers 409 and the sheet shows its error line. Asking moves no money: the accountant still confirms it
-// in Ứng và lương and records the transfer.
-export const ADVANCE_PICKS = [500000, 1000000, 2000000];
-export const advancePicks = (max: number) => ADVANCE_PICKS.filter(a => a <= max);
-export async function getMyAdvanceLimit(): Promise<number> {
-  const res = await axios.get(`${API_URL}/api/v1/salary-advances/mine/limit`, { headers: await auth(), timeout: 15000 });
-  return Math.max(0, Number(res.data?.max) || 0);
+// ---------- B259 (the owner, 27/12 16:05): the employee asks for an advance on the phone ----------
+// The employee types the amount (whole đồng) and an optional note; there is no limit and no preset amount. The request waits
+// in Cần làm of the accountant: Duyệt makes the usual advance waiting for the transfer, Từ chối needs a reason; the employee
+// gets a notification either way. One request waits at a time: to change the amount, cancel it first. The same id sent again
+// (lost answer, double tap) answers the first request. Asking moves no money (apps/api-server/src/routes/index.ts).
+export interface MyAdvanceRequest {
+  id: string;
+  amount: string;
+  note: string;
+  status: 'WAITING' | 'APPROVED' | 'REFUSED' | 'CANCELLED' | string;
+  createdAt: string;
+  decidedAt: string | null;
+  refuseReason: string | null;
+  /** The advance's own state once approved (WAITING_TRANSFER, TRANSFERRED…). */
+  advanceState: string | null;
 }
-export async function askAdvance(id: string, amount: number) {
-  const res = await axios.post(`${API_URL}/api/v1/salary-advances/mine/requests`, { id, amount: String(amount) }, { headers: await auth(), timeout: 30000 });
-  return res.data as { id: string; amount: string };
+/** My requests, newest first. */
+export async function getMyAdvanceRequests(): Promise<MyAdvanceRequest[]> {
+  const res = await axios.get(`${API_URL}/api/v1/salary-advances/mine/requests`, { headers: await auth(), timeout: 15000 });
+  return res.data?.data || [];
 }
+export async function askAdvance(id: string, amount: string, note = '') {
+  const body = { id, amount, ...(note.trim() ? { note: note.trim() } : {}) };
+  const res = await axios.post(`${API_URL}/api/v1/salary-advances/mine/requests`, body, { headers: await auth(), timeout: 30000 });
+  return res.data as { id: string; amount: string; status: string };
+}
+export async function cancelAdvanceRequest(id: string) {
+  const res = await axios.post(`${API_URL}/api/v1/salary-advances/mine/requests/${encodeURIComponent(id)}/cancel`, {}, { headers: await auth(), timeout: 30000 });
+  return res.data as { id: string; status: string; already: boolean };
+}
+export const requestStateText = (r: MyAdvanceRequest) =>
+  r.status === 'WAITING' ? 'Chờ kế toán duyệt'
+    : r.status === 'APPROVED' ? `Đã duyệt · ${advanceStateText(r.advanceState ?? '').label}`
+      : r.status === 'REFUSED' ? `Không được duyệt. Lý do: ${r.refuseReason ?? ''}`
+        : 'Bạn đã hủy';

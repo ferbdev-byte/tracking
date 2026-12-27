@@ -119,18 +119,18 @@ const plain = (v) => JSON.parse(JSON.stringify(v));
   assert.deepEqual(order, ['busy true', 'list fresh', 'notice Đã lưu 2 tờ vào hồ sơ.', 'busy false']);
   console.log('✓ 3b. Xác nhận giấy tờ: after a save the list is fresh before the notice and the buttons come back');
 
-  // 4. Ứng lương: no limit route (404) means no amount to tap and one plain line
+  // 4. Ứng lương (B259): no requests route (404) means no form to send and one plain line
   const sheet = read('components/QuickAdvanceSheet.tsx');
-  const limit = grab('components/QuickAdvanceSheet.tsx', /getMyAdvanceLimit\(\)\.then\(setMax, \(\) => setMax\('error'\)\);/, 'its limit call');
-  let max = null;
-  vm.runInNewContext(limit, { getMyAdvanceLimit: () => Promise.reject(err(404)), setMax: (v) => { max = v; } });
+  const listCall = grab('components/QuickAdvanceSheet.tsx', /const load = \(\) => getMyAdvanceRequests\(\)\.then\(setMine, \(\) => setMine\('error'\)\);/, 'its list call');
+  let mine = null;
+  vm.runInNewContext(`${listCall}\nload()`, { getMyAdvanceRequests: () => Promise.reject(err(404)), setMine: (v) => { mine = v; } });
   await new Promise((done) => setTimeout(done, 0));
-  assert.equal(max, 'error', 'a 404 on the limit is the error state');
-  assert.match(sheet, /\{max === 'error' \? <Text style=\{s\.error\} accessibilityRole="alert">Chưa xin ứng trên app được\. Báo kế toán giúp bạn\.<\/Text> : null\}/);
-  assert.match(sheet, /const picks = typeof max === 'number' \? advancePicks\(max\) : \[\];/, 'amounts only with a real limit');
-  const api = read('api/salaryAdvance.ts').match(/export async function getMyAdvanceLimit\(\)[\s\S]*?\n\}/)[0];
-  assert.doesNotMatch(api, /catch/, 'the limit call does not hide a 404');
-  console.log('✓ 4. Ứng lương: a 404 on the limit shows "Chưa xin ứng trên app được", no amount buttons');
+  assert.equal(mine, 'error', 'a 404 on the list is the error state');
+  assert.match(sheet, /\{mine === 'error' \? <Text style=\{s\.error\} accessibilityRole="alert">Chưa xin ứng trên app được\. Báo kế toán giúp bạn\.<\/Text> : null\}/);
+  assert.match(sheet, /\{Array\.isArray\(mine\) && !waiting \? <>/, 'the form only once the list is read and nothing waits');
+  const api = read('api/salaryAdvance.ts').match(/export async function getMyAdvanceRequests\(\)[\s\S]*?\n\}/)[0];
+  assert.doesNotMatch(api, /catch/, 'the list call does not hide a 404');
+  console.log('✓ 4. Ứng lương: a 404 on the list shows "Chưa xin ứng trên app được", no form to send');
 
   console.log('\nPASS server-parts-missing: what the phone says when a server part is missing or says no');
 })().catch((e) => { console.error(e); process.exit(1); });

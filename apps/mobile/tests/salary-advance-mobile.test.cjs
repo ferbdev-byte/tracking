@@ -96,49 +96,75 @@ const ok = (name) => { passed++; console.log(`✓ ${name}`); };
   assert.match(inbox, /inboxDestination\(n\.type, \(n as any\)\.resourceId\)/);
   ok('screens: Lương has an "Ứng lương" tab; the inbox passes the notice\'s record id');
 
-  // B259 (B258 D1): the two calls of Ứng lương 1 chạm reach routes the server has, in the shape the phone reads
+  // B259 (the owner, 27/12 16:05): the employee's own requests reach routes the server has: the list, the send (the typed amount
+  // and a note) and the cancel; the person comes from the sign-in, never from the body. No limit and no preset amounts.
   http.calls.length = 0;
-  http.handler = async (method, url) => (url.endsWith('/mine/limit') ? { data: { max: '1500000' } } : { data: { id: ID, amount: '1000000' } });
-  const max = await A.getMyAdvanceLimit();
-  assert.equal(max, 1500000, 'the server sends the limit as text; the phone reads a number');
-  assert.deepEqual(A.advancePicks(max), [500000, 1000000], 'only the amounts within what is left');
-  assert.match(http.calls[0].url, /\/api\/v1\/salary-advances\/mine\/limit$/);
-  assert.equal(http.calls[0].config.headers.Authorization, 'Bearer tok');
-  const kept = await A.askAdvance(ID, 1000000);
+  http.handler = async (method, url) => (method === 'get'
+    ? { data: { data: [{ id: ID, amount: '1500000', note: 'Sửa xe', status: 'WAITING', createdAt: '2026-12-27T09:00:00.000Z', decidedAt: null, refuseReason: null, advanceState: null }] } }
+    : url.endsWith('/cancel') ? { data: { id: ID, status: 'CANCELLED', already: false } } : { data: { id: ID, amount: '1500000', status: 'WAITING' } });
+  const list = await A.getMyAdvanceRequests();
+  assert.deepEqual(list.map((r) => [r.id, r.amount, r.status]), [[ID, '1500000', 'WAITING']]);
+  assert.match(http.calls[0].url, /\/api\/v1\/salary-advances\/mine\/requests$/);
+  const kept = await A.askAdvance(ID, '1500000', '  Sửa xe ');
   assert.match(http.calls[1].url, /\/api\/v1\/salary-advances\/mine\/requests$/);
-  assert.deepEqual(http.calls[1].body, { id: ID, amount: '1000000' }, 'the id and the amount only: the server takes the person from the sign-in');
-  assert.equal(http.calls[1].config.headers.Authorization, 'Bearer tok');
-  assert.deepEqual(kept, { id: ID, amount: '1000000' });
+  assert.deepEqual(http.calls[1].body, { id: ID, amount: '1500000', note: 'Sửa xe' }, 'the id, the amount and the note only');
+  assert.deepEqual(kept, { id: ID, amount: '1500000', status: 'WAITING' });
+  await A.askAdvance(ID, '1500000');
+  assert.deepEqual(http.calls[2].body, { id: ID, amount: '1500000' }, 'no note: none is sent');
+  await A.cancelAdvanceRequest(ID);
+  assert.match(http.calls[3].url, new RegExp(`/api/v1/salary-advances/mine/requests/${ID}/cancel$`));
+  assert.ok(http.calls.every((c) => c.config.headers.Authorization === 'Bearer tok'));
+  assert.ok(!('getMyAdvanceLimit' in A) && !('advancePicks' in A) && !('ADVANCE_PICKS' in A), 'no limit and no preset amounts');
   const routes = fs.readFileSync(path.join(__dirname, '../../api-server/src/routes/index.ts'), 'utf8');
-  assert.match(routes, /router\.get\('\/salary-advances\/mine\/limit'[\s\S]*?res\.json\(\{ max: /, 'the server answers the limit as { max }');
-  assert.match(routes, /router\.post\('\/salary-advances\/mine\/requests'[\s\S]*?\.json\(\{ id: kept\.id, amount: kept\.amount \}\)/, 'the server answers the ask as { id, amount }');
-  ok('api (B259): the limit and the ask call routes the server has, with the token; the limit text reads as a number');
+  for (const r of [/router\.get\('\/salary-advances\/mine\/requests'/, /router\.post\('\/salary-advances\/mine\/requests'/, /router\.post\('\/salary-advances\/mine\/requests\/:id\/cancel'/]) assert.match(routes, r);
+  assert.doesNotMatch(routes, /mine\/limit/, 'the server has no limit route');
+  ok('api (B259): the list, the send and the cancel call routes the server has, with the token; no limit, no preset amounts');
 
-  // B258 D2: the sheet's own send step (run in a vm with fake calls): a double tap while the first is on its way sends one ask,
-  // with the id made when the sheet opened; over the limit (422) says so and claims nothing
+  // B258 D2 and B259: the sheet's own send and cancel steps (run in a vm with fake calls). A double tap while the first is on its
+  // way sends one request with the id made when the sheet opened; one already waiting says how to change the amount; after a
+  // cancel the next send gets a new id (the old id answers the cancelled request).
   const sheet = fs.readFileSync(src('components/QuickAdvanceSheet.tsx'), 'utf8');
-  const step = sheet.match(/const send = async \(amount: number\) => \{[\s\S]*?\n  \};/);
-  assert.ok(step, 'QuickAdvanceSheet keeps its send step');
+  const step = sheet.match(/const send = async \(\) => \{[\s\S]*?\n  \};/);
+  const undo = sheet.match(/const cancel = async \(r: MyAdvanceRequest\) => \{[\s\S]*?\n  \};/);
+  assert.ok(step && undo, 'QuickAdvanceSheet keeps its send and cancel steps');
   const sent = [];
   const answers = [];
+  let loads = 0;
   let release = () => {};
   const ctx = {
-    sending: { current: false }, idRef: { current: ID }, setBusy() {}, setAnswer: (a) => answers.push(a),
-    hapticFeedback: { success() {}, error() {} }, formatDong: A.formatDong,
-    askAdvance: (id, amount) => { sent.push([id, amount]); return new Promise((done) => { release = () => done({ id, amount: String(amount) }); }); },
+    sending: { current: false }, idRef: { current: ID }, amount: '1000000', note: 'Sửa xe', setBusy() {}, setAnswer: (a) => answers.push(a),
+    hapticFeedback: { success() {}, error() {} }, formatDong: A.formatDong, load: async () => { loads++; }, uuid: { v4: () => 'new-id' },
+    askAdvance: (id, amount, note) => { sent.push([id, amount, note]); return new Promise((done) => { release = () => done({ id, amount, status: 'WAITING' }); }); },
+    cancelAdvanceRequest: async () => ({ status: 'CANCELLED' }),
   };
-  const send = vm.runInNewContext(`${ts.transpile(step[0])}\nsend`, ctx);
-  const first = send(1000000);
-  const second = send(1000000);
+  const run = vm.runInNewContext(`${ts.transpile(step[0])}\n${ts.transpile(undo[0])}\n({ send, cancel })`, ctx);
+  const first = run.send();
+  const second = run.send();
   release();
   await Promise.all([first, second]);
-  assert.deepEqual(sent, [[ID, 1000000]], 'one ask for a double tap');
+  assert.deepEqual(sent, [[ID, '1000000', 'Sửa xe']], 'one request for a double tap');
   // the answers are made inside the vm: copy them out before comparing (another realm's Object is not this one's)
-  assert.deepEqual({ ...answers.at(-1) }, { text: `Đã gửi xin ứng ${A.formatDong('1000000')}. Kế toán sẽ xem và chuyển khoản.`, ok: true });
-  ctx.askAdvance = async () => { throw Object.assign(new Error('HTTP 422'), { response: { status: 422 } }); };
-  await send(2000000);
-  assert.deepEqual({ ...answers.at(-1) }, { text: 'Số này vượt hạn mức. Chọn số nhỏ hơn.', ok: false });
-  ok('sheet (B258 D2): a double tap sends one ask with the id made on open; over the limit says so, nothing claimed');
+  assert.deepEqual({ ...answers.at(-1) }, { text: `Đã gửi đề nghị ứng ${A.formatDong('1000000')}. Kế toán duyệt hoặc từ chối, bạn sẽ nhận thông báo.`, ok: true });
+  ctx.askAdvance = async () => { throw Object.assign(new Error('HTTP 409'), { response: { status: 409, data: { code: 'REQUEST_WAITING' } } }); };
+  await run.send();
+  assert.deepEqual({ ...answers.at(-1) }, { text: 'Bạn đang có đề nghị chờ duyệt. Muốn đổi số tiền thì hủy đề nghị đó trước.', ok: false });
+  assert.equal(loads, 1, 'the waiting one is shown');
+  ctx.askAdvance = async () => { throw new Error('Network Error'); };
+  await run.send();
+  assert.deepEqual({ ...answers.at(-1) }, { text: 'Chưa gửi được. Kiểm tra mạng rồi bấm lại.', ok: false });
+  await run.cancel({ id: ID });
+  assert.equal(ctx.idRef.current, 'new-id', 'after a cancel the next send is a new request');
+  assert.equal(loads, 2, 'the list is read again after the cancel');
+  const handled = 'Kế toán đã xử lý đề nghị này, không hủy được nữa.';
+  ctx.cancelAdvanceRequest = async () => { throw Object.assign(new Error('HTTP 409'), { response: { status: 409, data: { error: handled } } }); };
+  await run.cancel({ id: ID });
+  assert.deepEqual({ ...answers.at(-1) }, { text: handled, ok: false }, "decided a moment ago: the server's words");
+  assert.equal(loads, 3, 'and the list shows what it is now');
+  ctx.cancelAdvanceRequest = async () => { throw new Error('Network Error'); };
+  await run.cancel({ id: ID });
+  assert.deepEqual({ ...answers.at(-1) }, { text: 'Chưa hủy được. Kiểm tra mạng rồi bấm lại.', ok: false });
+  assert.equal(loads, 3, 'no network: the list stays as it was');
+  ok('sheet (B258 D2, B259): a double tap sends one request; a waiting one says how to change it; a cancel gives the next send a new id');
 
   console.log(`\n${passed} passed (salary advance on mobile)`);
 })().catch((e) => { console.error(e); process.exit(1); });

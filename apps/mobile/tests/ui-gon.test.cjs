@@ -141,10 +141,14 @@ assert.match(home, /const mine = sentOn\.current === day;\s+setDoneToday\(sent &
 assert.match(fs.readFileSync(path.join(__dirname, '../src/components/home/HomeGon.tsx'), 'utf8'), /x\.key !== 'report' \|\| \(g\.some\(r => r !== 'field'\) && \(accountant \|\| !p\.report\)\)/,
   'the accountant keeps Báo cáo ngày after the shift');
 
-// Xin nghỉ and Ứng lương in 2 taps (vòng 2): no amount above the server's limit; "đã báo quản lý" only once the server recorded the day
+// Xin nghỉ and Ứng lương (vòng 2): "đã báo quản lý" only once the server recorded the day. Ứng lương (B259, the owner 27/12 16:05):
+// the employee types the amount, with dots added while typing; no limit and no preset amounts; each state in plain words
 const adv = require('../src/api/salaryAdvance.ts');
-assert.deepEqual(adv.advancePicks(1500000), [500000, 1000000], 'no amount above the limit');
-assert.deepEqual(adv.advancePicks(0), []);
+assert.ok(!('advancePicks' in adv) && !('getMyAdvanceLimit' in adv), 'no preset amounts and no limit');
+assert.deepEqual([{ status: 'WAITING' }, { status: 'APPROVED', advanceState: 'WAITING_TRANSFER' }, { status: 'APPROVED', advanceState: 'TRANSFERRED' }, { status: 'REFUSED', refuseReason: 'Tháng này đã ứng đủ' }, { status: 'CANCELLED' }].map(adv.requestStateText),
+  ['Chờ kế toán duyệt', 'Đã duyệt · Chờ chuyển khoản', 'Đã duyệt · Đã ghi chuyển khoản', 'Không được duyệt. Lý do: Tháng này đã ứng đủ', 'Bạn đã hủy']);
+assert.match(fs.readFileSync(path.join(__dirname, '../src/components/QuickAdvanceSheet.tsx'), 'utf8'), /value=\{groupDigits\(amount\)\} onChangeText=\{v => setAmount\(digitsOf\(v\)\)\} keyboardType="number-pad"/,
+  'the amount: number keys, dots added while typing');
 const qls = fs.readFileSync(path.join(__dirname, '../src/components/QuickLeaveSheet.tsx'), 'utf8');
 // the company has no annual leave (owner 26/12 10:38): no screen, guide or form names it, in either look (as B247b on main)
 assert.ok(![...appSrc, fs.readFileSync(path.join(__dirname, '../src/utils/screenGuides.ts'), 'utf8')].some(s => /phép năm/i.test(s)), 'no "phép năm" anywhere');
