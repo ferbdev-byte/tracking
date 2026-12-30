@@ -149,36 +149,30 @@ export default function SalaryAdvancePanel({ canAct = true }: { canAct?: boolean
               <p className="acct-caption">Nhân viên gửi trên app. Duyệt thì khoản ứng chờ chuyển khoản như thường. Từ chối thì ghi lý do, nhân viên sẽ thấy.</p>
             </div>
           </div>
-          <div className="acct-table-wrap">
-            <table className="acct-table">
-              <thead><tr><th scope="col">Nhân viên</th><th scope="col" className="acct-td-num">Số tiền</th><th scope="col">Ghi chú</th><th scope="col">Ngày gửi</th><th scope="col"><span className="sr-only">Thao tác</span></th></tr></thead>
-              <tbody>
-                {asks.map((a) => (
-                  <tr key={a.id}>
-                    <td className="acct-strong">{a.employeeName}</td>
-                    <td className="acct-td-num acct-num acct-strong">{money(a.amount)}</td>
-                    <td>{a.note}</td>
-                    <td>{dateLabel(vnDay(a.createdAt))}</td>
-                    <td>
-                      {refusing?.id === a.id ? (
-                        <div className="flex flex-wrap items-center gap-2">
-                          <input aria-label={`Lý do từ chối đề nghị của ${a.employeeName}`} className={inputStyle} value={refusing.reason} maxLength={500} placeholder="Lý do từ chối"
-                            onChange={(e) => setRefusing({ id: a.id, reason: e.target.value })} autoFocus />
-                          <button type="button" className={`${primaryStyle} acct-btn--sm`} disabled={busy || !refusing.reason.trim()} onClick={() => void refuseAsk()}>Gửi từ chối</button>
-                          <button type="button" className={`${buttonStyle} acct-btn--sm`} disabled={busy} onClick={() => setRefusing(null)}>Thôi</button>
-                        </div>
-                      ) : (
-                        <div className="flex flex-wrap gap-2">
-                          <button type="button" className={`${primaryStyle} acct-btn--sm`} disabled={busy} aria-label={`Duyệt đề nghị ứng ${money(a.amount)} của ${a.employeeName}`} onClick={() => void approveAsk(a)}>Duyệt</button>
-                          <button type="button" className={`${buttonStyle} acct-btn--sm`} disabled={busy} aria-label={`Từ chối đề nghị ứng của ${a.employeeName}`} onClick={() => setRefusing({ id: a.id, reason: "" })}>Từ chối</button>
-                        </div>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          {/* rows that wrap, as BigSpendPanel's: on a phone, who, how much and the two buttons stay on the screen (a table scrolled sideways) */}
+          <ul className="acct-rows">
+            {asks.map((a) => (
+              <li key={a.id} className="flex flex-wrap items-center gap-3">
+                <div className="min-w-0 flex-1">
+                  <p className="acct-strong" style={{ margin: 0 }}>{a.employeeName} · {money(a.amount)}</p>
+                  <p className="acct-caption" style={{ margin: 0 }}>{[a.note, `Ngày gửi ${dateLabel(vnDay(a.createdAt))}`].filter(Boolean).join(" · ")}</p>
+                </div>
+                {refusing?.id === a.id ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input aria-label={`Lý do từ chối đề nghị của ${a.employeeName}`} className={inputStyle} value={refusing.reason} maxLength={500} placeholder="Lý do từ chối"
+                      onChange={(e) => setRefusing({ id: a.id, reason: e.target.value })} autoFocus />
+                    <button type="button" className={primaryStyle} style={{ minHeight: 44 }} disabled={busy || !refusing.reason.trim()} onClick={() => void refuseAsk()}>Gửi từ chối</button>
+                    <button type="button" className={buttonStyle} style={{ minHeight: 44 }} disabled={busy} onClick={() => setRefusing(null)}>Thôi</button>
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" className={primaryStyle} style={{ minHeight: 44 }} disabled={busy} aria-label={`Duyệt đề nghị ứng ${money(a.amount)} của ${a.employeeName}`} onClick={() => void approveAsk(a)}>Duyệt</button>
+                    <button type="button" className={buttonStyle} style={{ minHeight: 44 }} disabled={busy} aria-label={`Từ chối đề nghị ứng của ${a.employeeName}`} onClick={() => setRefusing({ id: a.id, reason: "" })}>Từ chối</button>
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
         </section>
       )}
 
