@@ -85,7 +85,8 @@ async function main() {
     assert.equal(on['2026-12-21'].out, '200');
     assert.equal(s.days.reduce((n: number, x: any) => n + Number(x.in), 0), 1055);
     assert.equal(s.days.reduce((n: number, x: any) => n + Number(x.out), 0), 581);
-    assert.deepEqual(s.tags, { month: { SALARY: '300', OPERATIONS: '0', PAYMENT: '0', OTHER: '70', UNTAGGED: '200' }, untagged: 2 });
+    // F2a (B258): with the count, the days that still have such a line, newest first (Phân loại opens one of them, not always today)
+    assert.deepEqual(s.tags, { month: { SALARY: '300', OPERATIONS: '0', PAYMENT: '0', OTHER: '70', UNTAGGED: '200' }, untagged: 2, untaggedDays: ['2026-12-21', '2026-11-30'] });
     const w = flowLib.summarize([L('2026-11-30', 'OUT', 10)], '2026-12-02');
     assert.deepEqual([w.periods.week.from, w.periods.week.out, w.periods.month.out], ['2026-11-30', '10', '0'], 'a week that starts in the month before');
   });
@@ -336,6 +337,9 @@ async function main() {
     const month = (name: string | null) => String(outs.filter((x) => x.date >= MONTH && x.date <= T && (tags[x.id] ?? null) === name).reduce((n, x) => n + x.amount, 0));
     assert.deepEqual(r.json.tags.month, { SALARY: month('SALARY'), OPERATIONS: month('OPERATIONS'), PAYMENT: month('PAYMENT'), OTHER: month('OTHER'), UNTAGGED: month(null) });
     assert.equal(r.json.tags.untagged, outs.filter((x) => x.date >= FIRST && !tags[x.id]).length);
+    const days = [...new Set(outs.filter((x) => x.date >= FIRST && x.date <= T && !tags[x.id]).map((x) => x.date))].sort().reverse();
+    assert.ok(days.length > 0, 'the fixture has untagged lines');
+    assert.deepEqual(r.json.tags.untaggedDays, days, 'F2a: the days of those lines, newest first');
     assert.deepEqual([r.json.tags.month.PAYMENT, r.json.tags.month.OPERATIONS], ['7000000', '150000']);
   });
 

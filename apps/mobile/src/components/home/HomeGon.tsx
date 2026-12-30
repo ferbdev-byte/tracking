@@ -11,7 +11,7 @@ import { GpsProblemCard, gpsCardOf, type Todo } from './HomeDashboard';
 const c = theme.colors, t = theme.typography, sp = theme.spacing;
 const STATUS: Record<string, string> = { ACTIVE: 'Đang trong ca', ON_BREAK: 'Đang tạm rời', OVERTIME: 'Đang tăng ca', ENDED: 'Đã hết ca' };
 export type GonMoney = { in: number; out: number; cash: number | null };
-export type GonNeeds = { untagged: number; advances: number; papers: number; missing: number; tasks: number };
+export type GonNeeds = { untagged: number; untaggedDay?: string | null; asks: number; advances: number; papers: number; missing: number; tasks: number };
 export type HomeGonProps = {
   role?: string | null; name: string; status: string; elapsed: string; hours: string; online: boolean; pending: number; gpsOff: boolean;
   /** B251 L1: what keeps background GPS off during the shift; one red card with the one button that fixes it */
@@ -37,9 +37,9 @@ export default function HomeGon(p: HomeGonProps) {
   const first = p.name.trim().split(' ').at(-1) || p.name;
   const state = `${STATUS[p.status] || 'Chưa vào ca'}${STATUS[p.status] && p.status !== 'ENDED' ? ` · ${p.elapsed}` : ''}`;
   const gpsCard = gpsCardOf(p.status, p.gpsProblem);
-  // pending leave is not news (B247 records it at once); the accountant has no Việc tab, so open tasks stay in Cần làm;
+  // pending leave is not news (B247 records it at once); open tasks are on the Việc tab (the accountant takes none, NV1);
   // the daily report: field-only staff get only the written report after the shift, office keeps the reminder until then
-  const todos = (p.todos || []).filter(x => x.key !== 'leave' && (x.key !== 'tasks' || accountant) && (x.key !== 'report' || (g.some(r => r !== 'field') && (accountant || !p.report))));
+  const todos = (p.todos || []).filter(x => x.key !== 'leave' && x.key !== 'tasks' &&(x.key !== 'report' || (g.some(r => r !== 'field') && (accountant || !p.report))));
   const todoRows = todos.map(x => <Row key={x.key} title={x.title} sub={x.sub} button="Mở" onPress={() => p.onNavigate(x.route)} />);
   return (
     <View style={s.page}>
@@ -68,8 +68,9 @@ export default function HomeGon(p: HomeGonProps) {
           {p.needs ? (
             <View style={s.gap}>
               {/* most urgent first: people waiting for their money, then bank lines, then papers */}
+              {p.needs.asks ? <Row title={`${p.needs.asks} đề nghị ứng lương chờ duyệt`} button="Duyệt" main onPress={() => p.onNavigate('AdvancePay')} /> : null}
               {p.needs.advances ? <Row title={`${p.needs.advances} khoản ứng lương chờ chuyển`} button="Chuyển" main onPress={() => p.onNavigate('AdvancePay')} /> : null}
-              {p.needs.untagged ? <Row title={`${p.needs.untagged} dòng ACB chưa phân loại`} button="Phân loại" main onPress={() => p.onNavigate('FlowTab', { filter: 'untagged' })} /> : null}
+              {p.needs.untagged ? <Row title={`${p.needs.untagged} dòng ACB chưa phân loại`} button="Phân loại" main onPress={() => p.onNavigate('FlowTab', { filter: 'untagged', ...(p.needs?.untaggedDay ? { day: p.needs.untaggedDay } : {}) })} /> : null}
               {p.needs.papers ? <Row title={`${p.needs.papers} giấy tờ máy đã đọc chờ xác nhận`} button="Xác nhận" main onPress={() => p.onNavigate('ConfirmPapers')} /> : null}
               {p.needs.missing ? <Row title={`${p.needs.missing} chứng từ còn thiếu`} button="Mở" onPress={() => p.onNavigate('Documents')} /> : null}
               {p.needs.tasks ? <Row title={`${p.needs.tasks} việc kế toán khác`} button="Mở" onPress={() => p.onNavigate('Finance')} /> : null}

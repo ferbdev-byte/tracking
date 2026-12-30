@@ -18,7 +18,16 @@ test("every row opens the place where that work is done", () => {
   assert.deepEqual(goFor(g("PAYMENT", 1)), { kind: "entry", id: "e1" }, "one record: open it");
   assert.deepEqual(goFor(g("PAYMENT", 4, [item(), item({ id: "i2" })])), { kind: "filter", filter: "PAYMENT" }, "several: the filtered list");
   assert.deepEqual(goFor(g("PAYROLL_ADJUSTMENT_REVIEW", 1, [item({ action: { label: "", target: { type: "PAYROLL_ADJUSTMENT", id: "a", periodId: "p1" } } })])), { kind: "href", href: "/payroll/p1" });
-  for (const id of ["IMPORT_STATEMENT", "FUNDING_CONFIRM", "BANK_UNCLASSIFIED", "BANK_TO_BOOK", "MISSING_DOCUMENT", "PAYMENT", "SETTLEMENT", "DEBT_DUE"]) assert.ok(ACTION[id], id);
+  // B259 (the owner, 27/12 16:05): employees' requests on the app open Ứng tiền › Ứng lương, where each is approved or refused.
+  // Web check 30/12: router.push of an /accounting?muc=… address left the screen on Hôm nay (AccountingWorkspace reads ?muc on
+  // mount and on Back/Forward only), so this row opens the screen in place, and no row may lead to such an address.
+  assert.deepEqual(goFor(g("SALARY_ADVANCE_REQUEST", 2, [item({ action: { label: "Duyệt", target: { type: "SALARY_ADVANCE_REQUEST", id: "r1" } } })])), { kind: "salaryAdvance" });
+  assert.equal(ACTION.SALARY_ADVANCE_REQUEST, "Duyệt");
+  for (const id of ["IMPORT_STATEMENT", "FUNDING_CONFIRM", "BANK_UNCLASSIFIED", "BANK_TO_BOOK", "MISSING_DOCUMENT", "PAYMENT", "SETTLEMENT", "DEBT_DUE", "SALARY_ADVANCE_REQUEST"]) assert.ok(ACTION[id], id);
+  for (const id of Object.keys(ACTION)) {
+    const to = goFor(g(id, 1, [item({ action: { label: "x", target: { type: "X", id: "x", periodId: "p1" } } })]));
+    assert.ok(to.kind !== "href" || !to.href.startsWith("/accounting?"), `${id} → ${to.kind === "href" ? to.href : to.kind}: a screen of /accounting opens in place`);
+  }
 });
 test("row details come from the server's items, never invented", () => {
   assert.match(detailFor(g("BANK_UNCLASSIFIED", 3, [item({ direction: "IN", amount: "2000000" }), item({ direction: "OUT", amount: "350000" })])), /^3 dòng · \+2\.000\.000 đ · −350\.000 đ/);

@@ -298,6 +298,33 @@ const notFound = () => { const e = new Error('404'); e.response = { status: 404,
   assert.doesNotMatch(wr, /Ghi chú:/, 'no note line when the advance has no note');
   const wrNote = render(h(Pay.WaitingRow, { a: { id: 'b', userId: 'u', entryId: 'e', amount: '1500000', advanceDate: '2026-11-06', state: 'WAITING_TRANSFER', employeeName: 'Nguyễn Văn An', employeeCode: null, transferredAt: null, inBooks: false, note: 'ứng giữa tháng' }, onDone() {} }));
   assert.match(wrNote, /Ghi chú: ứng giữa tháng/);
+  // B259: an employee's request on Ứng lương: name, amount, the day it was sent (Vietnam time), the note; Duyệt and Từ chối.
+  // Từ chối needs a reason first; one press answers once even on a double tap.
+  const ask = render(h(Pay.AskRow, { a: { id: 'q', userId: 'u', employeeName: 'Nguyễn Văn An', employeeCode: null, amount: '1500000', note: 'Sửa xe', createdAt: '2026-12-26T18:30:00.000Z' }, onDone() {} }));
+  assert.match(ask, /Nguyễn Văn An · 1\.500\.000 đ/);
+  assert.match(ask, /Gửi ngày 27\/12\/2026 · Sửa xe/, 'the day in Vietnam time');
+  assert.match(ask, /aria-label="Duyệt đề nghị của Nguyễn Văn An"/);
+  assert.match(ask, /aria-label="Từ chối đề nghị của Nguyễn Văn An"/);
+  const paySrc = fs.readFileSync(src('screens/AdvancePayScreen.tsx'), 'utf8');
+  assert.match(paySrc, /title="Gửi từ chối"[^\n]*disabled=\{busy \|\| !reason\.trim\(\)\}/, 'Từ chối needs a reason first');
+  const actStep = paySrc.match(/const act = async \(job: \(\) => Promise<string>, failed: string\) => \{[\s\S]*?\n  \};/);
+  assert.ok(actStep, 'AskRow keeps its one-press step');
+  const said = [], errs = [];
+  let jobs = 0, finish = () => {};
+  const act = require('node:vm').runInNewContext(`${ts.transpile(actStep[0])}\nact`, {
+    sending: { current: false }, setBusy() {}, setError: (e) => errs.push(e), hapticFeedback: { success() {} },
+    onDone: (m) => said.push(m), sendError: (e, f) => `${f} (${e.message})`,
+  });
+  const job = () => { jobs++; return new Promise((done) => { finish = () => done('Đã duyệt'); }); };
+  const first = act(job, 'Chưa duyệt được');
+  const second = act(job, 'Chưa duyệt được');
+  finish();
+  await Promise.all([first, second]);
+  assert.equal(jobs, 1, 'a double tap answers once');
+  assert.deepEqual(said, ['Đã duyệt']);
+  await act(async () => { throw new Error('HTTP 500'); }, 'Chưa duyệt được');
+  assert.equal(errs.at(-1), 'Chưa duyệt được (HTTP 500)', 'a failure says so, nothing claimed');
+  assert.deepEqual(said, ['Đã duyệt']);
   const docs = render(h(Docs, { navigation: nav() }));
   for (const s of ['1. Ảnh chứng từ', '2. Hồ sơ cần gắn', 'Gửi chứng từ', 'Chưa lưu lên Google Drive']) assert.ok(docs.includes(s), s);
   assert.match(render(h(Detail.default, { navigation: nav(), route: { params: { id: ENTRY } } })), /Đang tải hồ sơ/);

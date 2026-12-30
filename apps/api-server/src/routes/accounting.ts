@@ -36,6 +36,7 @@ import { scanEnabled, scanReceipt } from "../services/accounting/receiptScan";
 import * as receiptMatch from "../services/accounting/receiptMatch";
 import { logUnexpected } from "../utils/safeErrorLog";
 import * as salaryAdvance from "../services/accounting/salaryAdvance";
+import * as advanceRequest from "../services/accounting/salaryAdvanceRequest";
 import * as entryImport from "../services/accounting/entryImport";
 import * as files from "../services/accounting/files";
 import * as fileStore from "../services/storage/fileStore";
@@ -494,6 +495,17 @@ export async function taskQueue(me: string, org: string, role: string) {
     queue("DRAFT", "Bản nháp chưa ghi nhận", "Hồ sơ bạn đã lưu nháp, chưa đưa vào sổ (hồ sơ lương: chưa gửi duyệt).",
       entryGroup(org, Prisma.sql`"status"='DRAFT' AND "createdBy"=${me}`, Prisma.sql`"updatedAt" DESC,"id"`, "Tiếp tục"));
 
+    // B259: the employees' requests on the app, oldest first. Duyệt (an advance waiting for the transfer) or Từ chối with a reason.
+    queue("SALARY_ADVANCE_REQUEST", "Đề nghị ứng lương", "Nhân viên gửi đề nghị trên app. Duyệt để ghi khoản ứng chờ chuyển khoản, hoặc Từ chối kèm lý do. Hệ thống không chuyển tiền.",
+      optionalGroup("SALARY_ADVANCE_REQUEST", async () => {
+        const rows = await advanceRequest.waiting(prisma, org, TASK_LIMIT);
+        return {
+          total: rows.length ? Number(rows[0].groupTotal) : 0,
+          items: rows.map((r) => ({ id: r.id, title: "Đề nghị ứng lương", party: r.employeeName, amount: r.amount, createdAt: new Date(r.createdAt).toISOString(),
+            action: { label: "Duyệt", target: { type: "SALARY_ADVANCE_REQUEST", id: r.id, userId: r.userId } } })),
+        };
+      }));
+
     return pending;
 }
 router.get(
@@ -522,6 +534,7 @@ router.get(
       BANK_NOT_ON_STATEMENT: "SUPER_ADMIN",
       BIG_SPEND: "SUPER_ADMIN",
       SPEND_ASKED: "SUPER_ADMIN",
+      SALARY_ADVANCE_REQUEST: "Người ghi ứng lương",
       MISSING_DOCUMENT: "Người lập hồ sơ",
       PAPER_EXPIRING: "Người giữ giấy tờ",
       CONTRACT_ENDING: "Người theo dõi hợp đồng",
@@ -534,7 +547,7 @@ router.get(
     const results = await Promise.all(pending.map((p) => p[3]));
     pending.forEach(([id, title, hint], i) => add(id, title, hint, results[i]));
     // The order a person works in (spec 34 §4): what only the owner decides first, then statement → classify → book → documents → money still to pay.
-    const ORDER = ["PAYROLL_ADJUSTMENT_REVIEW", "REVIEW", "BIG_SPEND", "ENTRY_ADJUSTMENT", "IMPORT_STATEMENT", "FUNDING_CONFIRM", "BANK_UNCLASSIFIED", "BANK_TO_BOOK", "BANK_NOT_ON_STATEMENT", "MISSING_DOCUMENT", "PAPER_EXPIRING", "CONTRACT_ENDING", "PAYMENT", "SETTLEMENT", "DEBT_DUE", "RETURNED", "DRAFT", "PAYROLL_ADJUSTMENT_WAITING", "SPEND_ASKED"];
+    const ORDER = ["PAYROLL_ADJUSTMENT_REVIEW", "REVIEW", "BIG_SPEND", "ENTRY_ADJUSTMENT", "IMPORT_STATEMENT", "FUNDING_CONFIRM", "BANK_UNCLASSIFIED", "BANK_TO_BOOK", "BANK_NOT_ON_STATEMENT", "MISSING_DOCUMENT", "PAPER_EXPIRING", "CONTRACT_ENDING", "SALARY_ADVANCE_REQUEST", "PAYMENT", "SETTLEMENT", "DEBT_DUE", "RETURNED", "DRAFT", "PAYROLL_ADJUSTMENT_WAITING", "SPEND_ASKED"];
     groups.sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
 
     res.setHeader("Cache-Control", "no-store");
@@ -782,6 +795,21 @@ router.post("/salary-advances/:id/transfer", safe(async (req, res) => {
   const since = await dbNow();
   const result = await prisma.$transaction((tx) => salaryAdvance.markTransferred(tx, actor(req), req.params.id, req.body));
   if (!result.already) void salaryAdvance.freshNotifications(prisma, actor(req).organizationId, [result.id], since).then(pushSalaryAdvance).catch(() => undefined);
+  return res.json(result);
+}));
+// B259: the employees' requests on the app (the owner's rules 27/12 16:05): the waiting list, Duyệt (the usual advance, waiting
+// for the transfer, pushed like any confirmed advance) and Từ chối (the reason is required; the employee is told).
+router.get("/salary-advances/requests", safe(async (req, res) =>
+  res.json({ data: (await advanceRequest.waiting(prisma, actor(req).organizationId)).map(({ groupTotal: _total, ...r }) => ({ ...r, createdAt: new Date(r.createdAt).toISOString() })) })));
+router.post("/salary-advances/requests/:id/approve", safe(async (req, res) => {
+  const since = await dbNow();
+  const result = await prisma.$transaction((tx) => advanceRequest.approve(tx, actor(req), req.params.id), { timeout: 30000 });
+  void salaryAdvance.freshNotifications(prisma, actor(req).organizationId, result.notified, since).then(pushSalaryAdvance).catch(() => undefined);
+  return res.json(result);
+}));
+router.post("/salary-advances/requests/:id/refuse", safe(async (req, res) => {
+  const { told, ...result } = await prisma.$transaction((tx) => advanceRequest.refuse(tx, actor(req), req.params.id, req.body));
+  if (told) void deliverPushNotification(told.userId, told.title, told.body, { type: "SALARY_ADVANCE" }).catch(() => undefined);
   return res.json(result);
 }));
 // Mobile › Chứng từ còn thiếu: records that need a receipt (the same kinds the server asks a document for) and have none yet,
