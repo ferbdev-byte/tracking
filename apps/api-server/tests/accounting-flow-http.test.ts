@@ -391,6 +391,9 @@ async function main() {
     assert.deepEqual([by(kOld3).alerts, by(kSalary).tag, by(kInternal).counted], [['NEW'], 'SALARY', false], 'an older day keeps its warning, label and not-counted note');
     assert.equal((await acc('sa', 'GET', '/flow')).json.range, null, 'no range: the lines of one day, as before');
     assert.equal((await acc('sa', 'GET', `/flow?range=week&day=${d(1)}`)).json.day, T, 'a range always ends today');
+    assert.equal((await acc('it', 'GET', '/flow?range=month')).status, 403, 'IT: a range shows nothing either');
+    const other = await acc('saB', 'GET', '/flow?range=month');
+    assert.deepEqual([other.status, other.json.lines, other.json.accounts], [200, [], 0], 'another organisation: none of these lines');
     const bad = await acc('sa', 'GET', '/flow?range=year');
     assert.deepEqual([bad.status, bad.json.code], [400, 'FLOW_RANGE']);
   });
