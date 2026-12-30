@@ -5,7 +5,7 @@
  *   npx tsx tests/contract-reader.test.ts
  */
 import assert from 'node:assert/strict';
-import { afterCheck, cannotRead, endFromTerm, fieldInStream, merge, pdfText, textRules, toReading } from '../src/services/contracts/reader';
+import { afterCheck, agree, cannotRead, endFromTerm, fieldInStream, heicToJpeg, pdfText, quoteOnPaper, textRules, toReading, verify } from '../src/services/contracts/reader';
 
 const T = (gia_tri: unknown, trich: string | null, do_chac = 'cao') => ({ gia_tri, trich, do_chac });
 const empty = () => Object.fromEntries(['ten', 'so_hd', 'doi_tac', 'ngay_ky', 'ngay_hieu_luc', 'ngay_ket_thuc', 'thoi_han', 'gia_tri'].map((k) => [k, T(null, null)]));
@@ -74,13 +74,46 @@ const ok = (name: string, fn: () => void | Promise<void>) => Promise.resolve(fn(
     assert.equal(fieldInStream('{"ten":["HỢP ĐỒNG [A]","HỢP', 'ten'), undefined);
     assert.deepEqual(fieldInStream('{"ten":["HỢP ĐỒNG [A]","HỢP ĐỒNG [A]"],"so', 'ten'), ['HỢP ĐỒNG [A]', 'HỢP ĐỒNG [A]']);
   });
-  await ok('two readings: the check wins where they differ and that field turns yellow; the same words in another case agree', () => {
-    const a = toReading([read({ ten: T('HỢP ĐỒNG A', 'HỢP ĐỒNG A'), doi_tac: T('CÔNG TY X', 'BÊN B: CÔNG TY X') })]);
-    const b = toReading([read({ ten: T('Hợp đồng A', 'Hợp đồng A'), doi_tac: T('CÔNG TY Y', 'BÊN B: CÔNG TY Y') })]);
-    const m = merge(a, b);
-    assert.deepEqual(m.differ, ['party']);
-    assert.equal(m.reading.values.party, 'CÔNG TY Y');
-    assert.ok(m.reading.unsure.includes('party'));
+  await ok('two readings agree only with the same tone marks; case and spacing aside; a number keeps its signs', () => {
+    assert.equal(agree('party', 'CÔNG TY MẪU THỬ', 'công  ty mẫu thử'), true);
+    assert.equal(agree('party', 'CÔNG TY MẪU THỬ', 'CÔNG TY MẪU THỨ'), false);
+    assert.equal(agree('title', 'HỢP ĐỒNG THUÊ MẶT BẰNG', 'Hợp đồng thuê mặt băng'), false);
+    assert.equal(agree('number', '01/2026/HĐMB', '01/2026/HDMB'), false);
+    assert.equal(agree('number', '01/2026/HĐMB', '01/2026/ HĐMB'), true);
+    assert.equal(agree('value', '', ''), true);
+  });
+  await ok('a quote counts only when its words are on the paper as they are (spaces and signs aside, whole words)', () => {
+    const paper = 'BÊN A: CÔNG TY TNHH MẪU THỬ\nĐịa chỉ: ...\nTổng giá trị hợp đồng là 120.000.000 đồng.';
+    assert.equal(quoteOnPaper('BÊN A: CÔNG TY TNHH MẪU THỬ', paper), true);
+    assert.equal(quoteOnPaper('Tổng giá trị hợp đồng là 120.000.000 đồng', paper), true);
+    assert.equal(quoteOnPaper('BÊN A: CÔNG TY TNHH MẪU THỨ', paper), false);
+    assert.equal(quoteOnPaper('MẪU TH', paper), false);
+    assert.equal(quoteOnPaper('', paper), false);
+    assert.equal(quoteOnPaper(undefined, paper), false);
+  });
+  await ok('the result is the first reading; yellow where the second reads otherwise, the quote is not on the paper, or the first was not sure', () => {
+    const paper = 'HỢP ĐỒNG A\nSố: 07/HĐ\nBÊN B: CÔNG TY X THỬ\nngày 03/01/2026';
+    const main = [read({ ten: T('HỢP ĐỒNG A', 'HỢP ĐỒNG A'), so_hd: T('07/HĐ', 'Số: 07/HĐ'), doi_tac: T('CÔNG TY X THỬ', 'BÊN B: CÔNG TY X THỬ'), ngay_ky: T('2026-01-03', 'ngày 03/01/2026') })];
+    const second = [read({ ten: T('Hợp đồng A', 'Hợp đồng A'), so_hd: T('07/HĐ', 'Số: 07/HĐ'), doi_tac: T('CÔNG TY X THỨ', 'BÊN B: CÔNG TY X THỨ'), ngay_ky: T('2026-01-03', 'ngày 03/01/2026') })];
+    const v = verify(main, second, paper);
+    assert.equal(v.reading.values.party, 'CÔNG TY X THỬ');
+    assert.deepEqual(v.differ, ['party']);
+    assert.deepEqual(v.noQuote, []);
+    // missing start and end dates were already yellow from the first reading
+    assert.deepEqual(v.reading.unsure, ['party', 'startDate', 'endDate']);
+    const off = verify(main, main, paper.replace('Số: 07/HĐ', 'Số: 07/HD'));
+    assert.deepEqual(off.noQuote, ['number']);
+    assert.ok(off.reading.unsure.includes('number'));
+    assert.ok(!off.reading.unsure.includes('title'));
+  });
+  await ok('a different count of contracts in the file leaves every field yellow', () => {
+    const one = read({ ten: T('HỢP ĐỒNG A', 'HỢP ĐỒNG A') });
+    const v = verify([one], [one, one], 'HỢP ĐỒNG A');
+    assert.equal(v.differ.length, 8);
+    assert.equal(v.reading.unsure.length, 8);
+  });
+  await ok('a file that is not a HEIC photo is not turned into a JPEG', async () => {
+    assert.equal(await heicToJpeg(Buffer.from('not a picture')), null);
   });
   await ok('what the reader refuses before calling anything', () => {
     const key = process.env.ANTHROPIC_API_KEY;
@@ -106,6 +139,6 @@ const ok = (name: string, fn: () => void | Promise<void>) => Promise.resolve(fn(
     assert.equal((await pdfText(Buffer.from(out, 'latin1'))).replace(/ +/g, ' '), 'Line one left right\nLine two');
     assert.equal(await pdfText(Buffer.from('%PDF-1.4 broken')), '');
   });
-  console.log(`\n${n}/12 passed`);
-  process.exit(n === 12 ? 0 : 1);
+  console.log(`\n${n}/16 passed`);
+  process.exit(n === 16 ? 0 : 1);
 })().catch((e) => { console.log('❌ FAIL:', e); process.exit(1); });

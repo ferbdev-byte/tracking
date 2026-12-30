@@ -4,8 +4,10 @@
  *  1. A PDF with a text layer: the text is pulled out here (pdfjs) and rules take the number, dates, partner and value; the fields
  *     the rules are not sure of go to Haiku on that text (no image sent).
  *  2. A scanned PDF or a photo: Haiku reads it streamed, in two calls side by side (the dates / the rest).
- *  3. Sonnet reads the whole file at the same time to check (`readCheck`); a field where the two disagree takes Sonnet's value and
- *     turns yellow (`merge`).
+ *  3. Owner 31/12/2026 06:25 (accuracy first, speed second): the fast reading only pre-fills, greyed, and Lưu waits. Two readings run
+ *     in the background: Sonnet with the measured prompt (`readCheck`, the result) and Opus on its own with another prompt
+ *     (`readSecond`), which also copies out the words of a paper that has no text layer. A field is green only when both readings
+ *     agree exactly (tone marks count) and its quote is found word for word in the PDF text or that copy (`verify`).
  * Hard rules, in code (`afterCheck`): a field not on the paper stays empty, a value without the words it was read from is dropped,
  * a date or amount that is not in those words is marked unsure, a term must be written on the paper; an end date worked out from
  * start date + term is always yellow. Nothing here writes to the database.
@@ -15,6 +17,7 @@ import { pathToFileURL } from "url";
 
 export const FAST_MODEL = process.env.CONTRACT_FAST_MODEL || "claude-haiku-5-5";
 export const CHECK_MODEL = process.env.CONTRACT_CHECK_MODEL || "claude-sonnet-5-5";
+export const SECOND_MODEL = process.env.CONTRACT_SECOND_MODEL || "claude-opus-5-5";
 export const readerEnabled = () => (process.env.ANTHROPIC_API_KEY ?? "").length >= 20;
 
 // ---- the reader's own field names (as in the prompts) and the admin's ----
@@ -369,42 +372,80 @@ export async function readFast(buf: Buffer, type: string): Promise<Checked[]> {
   return papers.map((p: any) => afterCheck({ loai: p.loai, truong: Object.fromEntries(TRUONG.map((k) => [k, pair(p.truong[k])])) }));
 }
 
-/** Sonnet reads the whole file on its own, to check the fast reading. */
-export async function readCheck(buf: Buffer, type: string, attempt = 0): Promise<Checked[]> {
+/** One answer from a model that is not streamed; busy answers are tried again twice. */
+async function askOnce(model: string, system: string, content: Block[], maxTokens: number, ms: number, attempt = 0): Promise<string> {
   const res = await fetch(API, {
     method: "POST", headers: headers(),
-    body: JSON.stringify({ model: CHECK_MODEL, max_tokens: 4000, system: LUAT, messages: [{ role: "user", content: [fileBlock(buf, type), { type: "text", text: "Đọc giấy này và trả JSON theo đúng luật." }] }] }),
-    signal: AbortSignal.timeout(90_000),
+    body: JSON.stringify({ model, max_tokens: maxTokens, system, messages: [{ role: "user", content }] }),
+    signal: AbortSignal.timeout(ms),
   });
   if (!res.ok) {
-    if (attempt < 2 && [429, 500, 502, 503, 529].includes(res.status)) { await new Promise((r) => setTimeout(r, 3000 * (attempt + 1))); return readCheck(buf, type, attempt + 1); }
+    if (attempt < 2 && [429, 500, 502, 503, 529].includes(res.status)) { await new Promise((r) => setTimeout(r, 3000 * (attempt + 1))); return askOnce(model, system, content, maxTokens, ms, attempt + 1); }
     throw new Error(`check ${res.status}`);
   }
   const j: any = await res.json();
-  const text = (j?.content ?? []).filter((c: any) => c.type === "text").map((c: any) => c.text).join("");
+  return (j?.content ?? []).filter((c: any) => c.type === "text").map((c: any) => c.text).join("");
+}
+const papersOf = (text: string): Checked[] => {
   const m = text.match(/\{[\s\S]*\}/);
   if (!m) throw new Error("check: no JSON");
   const raw = JSON.parse(m[0]);
   return (Array.isArray(raw?.cac_hop_dong) && raw.cac_hop_dong.length ? raw.cac_hop_dong : [raw]).map(afterCheck);
+};
+
+/** Sonnet reads the whole file with the measured prompt: the result the admin shows. */
+export async function readCheck(buf: Buffer, type: string): Promise<Checked[]> {
+  return papersOf(await askOnce(CHECK_MODEL, LUAT, [fileBlock(buf, type), { type: "text", text: "Đọc giấy này và trả JSON theo đúng luật." }], 4000, 90_000));
+}
+
+const CHEP = `TRƯỚC KHI đọc các trường: chép lại NGUYÊN VĂN mọi chữ nhìn thấy trên giấy, từ trên xuống dưới, giữ đúng từng dấu tiếng Việt, số và dấu câu; chữ mờ đoán không ra thì ghi [?], không sửa cho "đúng". Đặt bản chép giữa <chu> và </chu>. Sau </chu> mới trả JSON các trường theo luật dưới.\n\n`;
+/**
+ * The second reading, on its own: another model, another prompt. For a paper with no text layer it first copies out every word it
+ * sees, the text the quotes are looked for in; for a PDF with text that text is the PDF's own.
+ */
+export async function readSecond(buf: Buffer, type: string): Promise<{ papers: Checked[]; text: string; from: "pdf" | "copy" }> {
+  const own = type === "application/pdf" ? await pdfText(buf) : "";
+  if (own.replace(/\s/g, "").length > 400) {
+    return { papers: papersOf(await askOnce(SECOND_MODEL, LUAT, [fileBlock(buf, type), { type: "text", text: "Hãy tự đọc kỹ từng chữ trên giấy, rồi trả JSON theo đúng luật." }], 4000, 150_000)), text: own, from: "pdf" };
+  }
+  const out = await askOnce(SECOND_MODEL, CHEP + LUAT, [fileBlock(buf, type), { type: "text", text: "Chép chữ trên giấy giữa <chu></chu>, rồi trả JSON theo đúng luật." }], 12000, 180_000);
+  const copy = /<chu>([\s\S]*?)<\/chu>/.exec(out);
+  return { papers: papersOf(copy ? out.slice(copy.index + copy[0].length) : out), text: copy?.[1] ?? "", from: "copy" };
 }
 
 // ---- comparing the two readings ----
-const plain = (s: unknown) => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase();
-const squeeze = (s: unknown) => plain(s).replace(/[^a-z0-9]+/g, "");
-const words = (s: unknown) => new Set(plain(s).replace(/[^a-z0-9]+/g, " ").trim().split(" ").filter(Boolean));
-const jaccard = (a: unknown, b: unknown) => { const A = words(a), B = words(b); const g = [...A].filter((x) => B.has(x)).length; return g / (A.size + B.size - g || 1); };
-/** Two readings of one field agree (names: the same words, at the grader's 0.85; number and term: the same letters and digits). */
-export function same(f: Field, a: string, b: string): boolean {
-  if (!a || !b) return a === b;
-  if (f === "title" || f === "party") return jaccard(a, b) >= 0.85;
-  if (f === "number" || f === "term") return squeeze(a) === squeeze(b);
-  return a === b;
+/** Letters and digits only, tone marks kept, lower case: how two readings, or a quote and the paper's words, are compared. */
+const loose = (s: unknown) => String(s ?? "").normalize("NFC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+/** Two readings of one field agree: the same letters and digits with the same tone marks; a number keeps its signs too. */
+export function agree(f: Field, a: string, b: string): boolean {
+  if (f === "number") return a.normalize("NFC").toLowerCase().replace(/\s+/g, "") === b.normalize("NFC").toLowerCase().replace(/\s+/g, "");
+  return loose(a) === loose(b);
+}
+/** The quote is on the paper word for word (spaces and signs aside). */
+export const quoteOnPaper = (quote: string | undefined, text: string) => !!quote && !!loose(quote) && ` ${loose(text)} `.includes(` ${loose(quote)} `);
+
+/**
+ * The result: Sonnet's values. A field is yellow when Sonnet was not sure, the second reading reads it otherwise (or finds another
+ * count of contracts), or its quote is not found in the paper's words. Only a field that passes all three stays green.
+ */
+export function verify(main: Checked[], second: Checked[], text: string): { reading: Reading; differ: Field[]; noQuote: Field[] } {
+  const a = toReading(main);
+  const b = toReading(second);
+  const differ = a.count !== b.count || a.notContract !== b.notContract ? [...FIELDS] : FIELDS.filter((f) => !agree(f, a.values[f], b.values[f]));
+  const noQuote = FIELDS.filter((f) => a.values[f] && !quoteOnPaper(a.quotes[f], text));
+  return { reading: { ...a, unsure: FIELDS.filter((f) => a.unsure.includes(f) || differ.includes(f) || noQuote.includes(f)) }, differ, noQuote };
 }
 
-/** A field the check reads otherwise takes the check's value and turns yellow; a different count of contracts makes the name yellow. */
-export function merge(fast: Reading, check: Reading): { reading: Reading; differ: Field[] } {
-  const differ: Field[] = fast.count !== check.count || fast.notContract !== check.notContract ? ["title"] : FIELDS.filter((f) => !same(f, fast.values[f], check.values[f]));
-  return { reading: { ...check, unsure: [...new Set([...check.unsure, ...differ])] }, differ };
+/** A HEIC photo (iPhone) as a JPEG, for the reader and for the admin to show; null when it cannot be decoded. */
+export async function heicToJpeg(buf: Buffer): Promise<Buffer | null> {
+  try {
+    // loaded only when a HEIC comes in: the decoder is large
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const convert: (o: { buffer: Buffer; format: "JPEG"; quality: number }) => Promise<ArrayBuffer> = require("heic-convert");
+    return Buffer.from(await convert({ buffer: buf, format: "JPEG", quality: 0.85 }));
+  } catch {
+    return null;
+  }
 }
 
 export type ReadError = "OFF" | "HEIC" | "TOO_BIG" | "TYPE";

@@ -38,8 +38,11 @@ const FILTERS: [Filter, string, string?][] = [
   ['ALL', 'Tất cả'], ['OVERDUE', BUCKET_LABEL.OVERDUE, 'danger'], ['SOON', BUCKET_LABEL.SOON, 'warn'], ['ACTIVE', BUCKET_LABEL.ACTIVE], ['CLOSED', BUCKET_LABEL.CLOSED],
 ];
 const EMPTY = Object.fromEntries(CONTRACT_FIELDS.map((f) => [f, ''])) as ContractValues;
+// a check that did not come back leaves nothing green: every field is compared with the paper
 const scanOf = (r: ContractRow, url?: string): ContractScan => ({
-  id: r.id, fileName: r.fileName, fileKind: fileKindOfMime(r.fileMime), pages: 0, values: valuesOfRow(r), unsure: r.unsure ?? [], quotes: r.quotes ?? {}, endComputed: r.endComputed, note: r.note, url,
+  id: r.id, fileName: r.fileName, fileKind: fileKindOfMime(r.fileMime), pages: 0, values: valuesOfRow(r), quotes: r.quotes ?? {}, endComputed: r.endComputed, url,
+  unsure: r.checkState === 'FAILED' ? [...CONTRACT_FIELDS] : r.unsure ?? [], checking: r.checkState === 'PENDING',
+  note: r.note ?? (r.checkState === 'FAILED' ? 'Máy chưa kiểm lại được tệp này. So từng ô với giấy rồi lưu.' : null),
 });
 const message = (e: unknown) => (e instanceof Error ? e.message : 'Máy chủ đang bận. Thử lại.');
 
@@ -102,6 +105,16 @@ export function ContractsWorkspace({ today, paper, recipient }: ContractsWorkspa
       if (linked) setOpenId(linked.id);
     }, (e) => setLoadError({ text: message(e), status: e instanceof ContractsError ? e.status : 0 })), []);
   useEffect(() => { void load(); }, [load]);
+  // the assistant's link opened while this page is already up only changes what follows #
+  useEffect(() => {
+    const onHash = () => {
+      const code = decodeURIComponent(window.location.hash.slice(1));
+      const linked = code && list?.find((c) => c.code === code);
+      if (linked) setOpenId(linked.id);
+    };
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, [list]);
 
   // The history of a contract is read when it is opened.
   useEffect(() => {

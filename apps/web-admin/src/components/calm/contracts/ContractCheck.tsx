@@ -25,9 +25,9 @@ export interface PendingFile {
 export function QueueButton({ file, pressed, onPick }: { file: PendingFile; pressed?: boolean; onPick: (id: string) => void }) {
   return (
     <button type="button" className="ct-queue-item" aria-pressed={pressed} title={file.scan.fileName} onClick={() => onPick(file.id)}>
-      <span className={`ct-dot ct-dot--${file.ready ? 'ready' : 'reading'}`} aria-hidden="true" />
+      <span className={`ct-dot ct-dot--${file.ready && !file.scan.checking ? 'ready' : 'reading'}`} aria-hidden="true" />
       <span className="ct-queue-name">{file.scan.fileName}</span>
-      <span className="hr-sr-only">{file.ready ? ', đã đọc xong' : ', đang đọc'}</span>
+      <span className="hr-sr-only">{!file.ready ? ', đang đọc' : file.scan.checking ? ', đang kiểm' : ', đã kiểm xong'}</span>
     </button>
   );
 }
@@ -47,6 +47,8 @@ function CheckForm({ file, code, duplicate, onField, onSave, onRemove, onEdit }:
   onField: (field: ContractField) => void; onSave: (values: ContractValues) => void; onRemove: () => void; onEdit?: (values: ContractValues) => void;
 }) {
   const { scan, ready } = file;
+  // the fast reading, greyed, until both careful readings are back
+  const checking = ready && !!scan.checking;
   const [values, setValues] = useState(scan.values);
   const [typed, setTyped] = useState<Partial<Record<ContractField, string>>>({});
   // still exactly as the assistant read them
@@ -66,11 +68,11 @@ function CheckForm({ file, code, duplicate, onField, onSave, onRemove, onEdit }:
   // A read file opens with the first yellow field in hand (the paper moves to its spot), else with Lưu: either way Enter saves.
   // On a touch screen nothing takes the focus, the keyboard would cover the paper.
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || checking) return;
     const first = scan.unsure[0];
     if (!window.matchMedia('(pointer: fine)').matches) { if (first) fieldRef.current(first); return; }
     ((first && document.getElementById(`${baseId}-${first}`)) || saveRef.current)?.focus();
-  }, [ready, scan.unsure, baseId]);
+  }, [ready, checking, scan.unsure, baseId]);
   // Enter saves from anywhere on the screen, not only from inside a field.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -114,20 +116,20 @@ function CheckForm({ file, code, duplicate, onField, onSave, onRemove, onEdit }:
   };
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!ready) return;
+    if (!ready || checking) return;
     if (problem) { setTried(true); document.getElementById(`${baseId}-${problem.field}`)?.focus(); return; }
     onSave(values);
   };
 
   return (
-    <form ref={formRef} className="ct-form hr-card" onSubmit={submit} aria-busy={!ready}>
+    <form ref={formRef} className="ct-form hr-card" onSubmit={submit} aria-busy={!ready || checking}>
       <div className="ct-fields">
         <div className="ct-field">
           <span className="hr-lbl">Mã hồ sơ</span>
           <span className="ct-code">{code}<small>{file.editId ? 'hệ thống đã cấp' : 'hệ thống cấp khi lưu'}</small></span>
         </div>
         {FORM_ORDER.map((field) => {
-          const doubt = ready && yellow.includes(field);
+          const doubt = ready && !checking && yellow.includes(field);
           const id = `${baseId}-${field}`;
           const none = field === 'number' ? NO_NUMBER : NOT_ON_PAPER;
           return (
@@ -136,7 +138,7 @@ function CheckForm({ file, code, duplicate, onField, onSave, onRemove, onEdit }:
               <div className="ct-input-wrap">
                 <input
                   id={id}
-                  className={`hr-input ct-input${ready ? '' : ' ct-input--reading'}`}
+                  className={`hr-input ct-input${!ready ? ' ct-input--reading' : checking ? ' ct-input--checking' : ''}`}
                   type="text"
                   inputMode={field === 'value' ? 'numeric' : undefined}
                   autoComplete="off"
@@ -160,10 +162,11 @@ function CheckForm({ file, code, duplicate, onField, onSave, onRemove, onEdit }:
       <div className="ct-form-foot">
         <p className={shownProblem ? 'hr-reject-line ct-foot-text' : 'hr-note ct-foot-text'} role={shownProblem ? 'alert' : 'status'}>
           {!ready ? <><span className="ct-spin" aria-hidden="true" />Trợ lý đang đọc tệp này</>
+            : checking ? <><span className="ct-spin" aria-hidden="true" />Đang kiểm lại từng ô với giấy. Lưu mở khi kiểm xong.</>
             : shownProblem ?? (twin ? `Số hợp đồng này đã có ở ${twin}.` : scan.note || (yellow.length ? `${yellow.length} ô vàng: so với giấy rồi lưu.` : 'Trợ lý đọc rõ các ô.'))}
         </p>
         <button type="button" className="hr-link" onClick={onRemove}>{file.editId ? 'Để sau' : 'Bỏ tệp này'}</button>
-        <button ref={saveRef} type="submit" className="calm-btn calm-btn--primary ct-save" disabled={!ready}>Lưu<kbd className="ct-kbd" aria-hidden="true">Enter</kbd></button>
+        <button ref={saveRef} type="submit" className="calm-btn calm-btn--primary ct-save" disabled={!ready || checking}>Lưu<kbd className="ct-kbd" aria-hidden="true">Enter</kbd></button>
       </div>
     </form>
   );

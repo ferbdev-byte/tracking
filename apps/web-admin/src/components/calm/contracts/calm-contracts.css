@@ -151,6 +151,8 @@
 .ct-input[aria-invalid="true"] { border-color: var(--calm-danger-text); box-shadow: 0 0 0 1px var(--calm-danger-text); }
 .ct-input--reading { border-color: var(--calm-line); background: linear-gradient(90deg, var(--calm-surface-sunken) 25%, var(--calm-canvas) 37%, var(--calm-surface-sunken) 63%) 0 0 / 400% 100%; animation: ct-shimmer 1.2s ease infinite; }
 @keyframes ct-shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
+/* the fast reading, shown greyed while the two careful readings run (owner 31/12/2026 06:25) */
+.ct-input--checking { color: var(--calm-ink-muted); background: var(--calm-surface-sunken); }
 .ct-field--yellow .hr-lbl { color: var(--calm-warning-text); font-weight: 600; }
 .ct-field--yellow .hr-lbl::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 6px; border: 1px solid var(--ct-yellow-line); border-radius: 2px; background: var(--ct-yellow); }
 .ct-field--yellow .ct-input { border: 2px solid var(--ct-yellow-line); background: var(--ct-yellow-soft); }

@@ -55,6 +55,13 @@ test('a later reading takes every field the person did not change; their fields 
   assert.equal(sameScan(first, scan('a', { unsure: ['endDate'] })), true);
   assert.equal(sameScan(first, checked), false);
 });
+
+test('the check coming back with the same values still counts: the greyed form opens and Lưu unlocks', () => {
+  const waiting = scan('a', { checking: true });
+  const done = scan('a', { checking: false });
+  assert.equal(sameScan(waiting, done), false);
+  assert.equal(laterReading(waiting, done).checking, false);
+});
 test('a record from the API: empty fields are "", a paper saved from Zalo and not confirmed reads Chưa xác nhận', () => {
   const row: ContractRow = {
     id: 'r1', status: 'SAVED', code: 'HS-2026-0001', title: 'HỢP ĐỒNG MẪU', number: '', party: 'CÔNG TY MẪU', signedDate: null, startDate: '2026-01-01', term: '12 tháng',

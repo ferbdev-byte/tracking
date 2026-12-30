@@ -37,8 +37,11 @@ delete process.env.HUB_ORG_ID;
 type F = [unknown, string | null];
 let paper: Record<string, F> = {};
 let checkPaper: Record<string, F> | null = null;
+/** What the second reading (Opus) reads; its copy of the paper's words is made of these quotes. Defaults to the check's paper. */
+let secondPaper: Record<string, F> | null = null;
 let checkDelay = 0;
-let calls = { fast: 0, check: 0 };
+let checkFails = false;
+let calls = { fast: 0, check: 0, second: 0 };
 const realFetch = globalThis.fetch;
 globalThis.fetch = (async (input: any, init?: any) => {
   if (new URL(String(input?.url ?? input)).hostname !== 'api.anthropic.com') return realFetch(input, init);
@@ -50,11 +53,14 @@ globalThis.fetch = (async (input: any, init?: any) => {
       .map((e) => `data: ${JSON.stringify(e)}\n\n`).join('');
     return new Response(sse, { status: 200, headers: { 'content-type': 'text/event-stream' } });
   }
-  calls.check++;
+  const second = /opus/.test(String(body.model));
+  if (second) calls.second++; else calls.check++;
   if (checkDelay) await new Promise((r) => setTimeout(r, checkDelay));
-  const src = checkPaper ?? paper;
+  if (checkFails) return new Response('{}', { status: 400 });
+  const src = (second ? secondPaper : null) ?? checkPaper ?? paper;
   const truong = Object.fromEntries(Object.entries(src).map(([k, [v, q]]) => [k, { gia_tri: v, do_chac: 'cao', trich: q }]));
-  return new Response(JSON.stringify({ content: [{ type: 'text', text: JSON.stringify({ cac_hop_dong: [{ loai: 'hop_dong', truong }] }) }], usage: {} }), { status: 200, headers: { 'content-type': 'application/json' } });
+  const copy = second ? `<chu>${Object.values(src).map(([, q]) => q).filter(Boolean).join('\n')}</chu>\n` : '';
+  return new Response(JSON.stringify({ content: [{ type: 'text', text: copy + JSON.stringify({ cac_hop_dong: [{ loai: 'hop_dong', truong }] }) }], usage: {} }), { status: 200, headers: { 'content-type': 'application/json' } });
 }) as typeof fetch;
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
@@ -141,7 +147,7 @@ async function main() {
   let draftId = '';
   await test('Thả một ảnh: tệp lưu riêng, máy điền các ô, chờ người kiểm (chưa có mã hồ sơ)', async () => {
     paper = lease(20);
-    calls = { fast: 0, check: 0 };
+    calls = { fast: 0, check: 0, second: 0 };
     const r = await upload(t.sa, jpeg());
     assert.equal(r.status, 201, r.text);
     const c = r.json.data;
@@ -190,16 +196,25 @@ async function main() {
     assert.equal((await call(t.sa, 'DELETE', `/contracts/${r.json.data.id}`)).status, 200);
   });
 
-  await test('Bản đọc kỹ đọc khác ô đối tác: bản nháp lấy chữ đọc kỹ và tô vàng ô đó', async () => {
+  await test('Hai lần đọc kỹ: kết quả là bản Sonnet; Opus đọc khác một dấu thì ô đó vàng, ô khớp và có trên giấy thì xanh; Lưu chờ kiểm xong', async () => {
     paper = lease(50);
-    checkPaper = { ...lease(50), doi_tac: ['CÔNG TY MẪU KHÁC HẲN', 'BÊN A: CÔNG TY MẪU KHÁC HẲN'] };
+    checkPaper = { ...lease(50), doi_tac: ['CÔNG TY MẪU KHÁC HẲN THỬ', 'BÊN A: CÔNG TY MẪU KHÁC HẲN THỬ'] };
+    secondPaper = { ...checkPaper, doi_tac: ['CÔNG TY MẪU KHÁC HẲN THỨ', 'BÊN A: CÔNG TY MẪU KHÁC HẲN THỨ'] };
+    checkDelay = 400;
     const r = await upload(t.ad, jpeg());
-    assert.equal(r.json.data.party, 'CÔNG TY MẪU AN BÌNH THỬ');
+    assert.equal(r.json.data.party, 'CÔNG TY MẪU AN BÌNH THỬ', 'the fast reading pre-fills');
+    assert.equal(r.json.data.checkState, 'PENDING');
+    const early = await call(t.ad, 'POST', `/contracts/${r.json.data.id}/save`, { values: { title: 'A', party: 'B' } });
+    assert.equal(early.status, 409);
+    assert.equal(early.json.code, 'CHECKING');
+    checkDelay = 0;
     await until(async () => (await row(r.json.data.id)).checkState === 'DONE');
     const after = (await call(t.ad, 'GET', `/contracts/${r.json.data.id}`)).json.data;
-    assert.equal(after.party, 'CÔNG TY MẪU KHÁC HẲN');
-    assert.ok(after.unsure.includes('party'));
+    assert.equal(after.party, 'CÔNG TY MẪU KHÁC HẲN THỬ');
+    assert.deepEqual(after.unsure, ['party']);
+    assert.ok(calls.second >= 1);
     checkPaper = null;
+    secondPaper = null;
     assert.equal((await call(t.ad, 'DELETE', `/contracts/${r.json.data.id}`)).status, 200);
   });
 
@@ -344,7 +359,7 @@ async function main() {
   await test('Máy đọc chưa bật: tệp vẫn lưu, các ô trống để người nhập, ghi rõ lý do', async () => {
     const k = process.env.ANTHROPIC_API_KEY;
     delete process.env.ANTHROPIC_API_KEY;
-    calls = { fast: 0, check: 0 };
+    calls = { fast: 0, check: 0, second: 0 };
     const r = await upload(t.sa, jpeg());
     process.env.ANTHROPIC_API_KEY = k;
     assert.equal(r.status, 201, r.text);
@@ -363,6 +378,19 @@ async function main() {
     await bad(`UPDATE "ContractRecord" SET "reminded"=4 WHERE "id"=$1`);
     const other = (await db.$queryRawUnsafe(`SELECT "id" FROM "ContractRecord" WHERE "organizationId"=$1 AND "code" IS NOT NULL AND "id"<>$2 LIMIT 1`, orgA, draftId)) as any[];
     await assert.rejects(db.$executeRawUnsafe(`UPDATE "ContractRecord" SET "code"=$1 WHERE "id"=$2`, code1, other[0].id));
+  });
+
+  await test('Lần đọc kỹ không về được: mọi ô vàng, Lưu mở lại', async () => {
+    // last: saving it takes a record code the tests above count
+    paper = lease(55);
+    checkFails = true;
+    const r = await upload(t.ad, jpeg());
+    await until(async () => (await row(r.json.data.id)).checkState === 'FAILED');
+    checkFails = false;
+    const after = (await call(t.ad, 'GET', `/contracts/${r.json.data.id}`)).json.data;
+    assert.deepEqual([...after.unsure].sort(), ['endDate', 'number', 'party', 'signedDate', 'startDate', 'term', 'title', 'value']);
+    const v = { title: after.title, number: after.number, party: after.party, signedDate: after.signedDate, startDate: after.startDate, term: after.term, endDate: after.endDate, value: after.value };
+    assert.equal((await call(t.ad, 'POST', `/contracts/${r.json.data.id}/save`, { values: v })).status, 200);
   });
 }
 

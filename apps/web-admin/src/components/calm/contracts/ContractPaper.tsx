@@ -13,9 +13,19 @@ export function ContractPaper({ id, kind, url, name }: { id: string; kind: FileK
   useEffect(() => {
     if (url) return;
     let live = true;
-    fileLink(id).then((d) => { if (live) setGot({ id, url: d.url }); }).catch((e: Error) => { if (live) setGot({ id, error: e.message }); });
-    return () => { live = false; };
-  }, [id, url]);
+    let made: string | undefined;
+    // a PDF is shown from a copy on this computer: the storage may not allow its link inside a frame on another site
+    const copy = async (link: string) => {
+      const res = await fetch(link);
+      if (!res.ok) throw new Error('Tệp không tải được.');
+      made = URL.createObjectURL(await res.blob());
+      return made;
+    };
+    fileLink(id).then((d) => (kind === 'PDF' ? copy(d.url) : d.url))
+      .then((u) => { if (live) setGot({ id, url: u }); else if (made) URL.revokeObjectURL(made); })
+      .catch((e: Error) => { if (live) setGot({ id, error: e.message }); });
+    return () => { live = false; if (made) URL.revokeObjectURL(made); };
+  }, [id, url, kind]);
   const link = url ?? (got?.id === id ? got.url : undefined);
   if (!link) return <p className="hr-note ct-file-wait">{got?.id === id && got.error ? `Chưa mở được giấy gốc. ${got.error}` : 'Đang mở giấy gốc'}</p>;
   // eslint-disable-next-line @next/next/no-img-element -- a private file behind a one-hour link, not an image Next can optimise

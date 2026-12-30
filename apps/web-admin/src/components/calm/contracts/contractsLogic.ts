@@ -62,6 +62,8 @@ export interface ContractScan extends ContractReading {
   note?: string | null;
   /** The file as it sits on this computer, shown at once while it uploads. */
   url?: string;
+  /** The fast reading is shown greyed while the two careful readings run; Lưu waits for them. */
+  checking?: boolean;
 }
 
 /** PDF or picture by name and type; null for anything else, which is not taken. */

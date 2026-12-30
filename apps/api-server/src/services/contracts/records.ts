@@ -8,7 +8,7 @@ import { createHash, randomUUID } from "crypto";
 import { Prisma } from "@prisma/client";
 import { AccountingError } from "../accounting/rules";
 import { deleteStorageObject, getSignedUrl, uploadPrivateFile } from "../../utils/storage";
-import { FIELDS, cannotRead, fileType, merge, readCheck, readFast, toReading, type Field, type ReadError, type Reading } from "./reader";
+import { FIELDS, cannotRead, fileType, heicToJpeg, readCheck, readFast, readSecond, toReading, verify, type Field, type ReadError } from "./reader";
 
 type Tx = Prisma.TransactionClient;
 type DB = Pick<Tx, "$queryRaw" | "$executeRaw">;
@@ -27,14 +27,17 @@ const vnToday = () => new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const READ_NOTE: Record<ReadError, string> = {
   OFF: "Máy đọc chưa bật. Nhập các ô theo giấy.",
-  HEIC: "Ảnh HEIC máy chưa đọc được. Nhập các ô theo giấy, hoặc gửi ảnh JPG.",
+  HEIC: "Máy chưa mở được ảnh HEIC này. Nhập các ô theo giấy, hoặc gửi ảnh JPG.",
   TOO_BIG: "Ảnh lớn quá 5 MB nên máy chưa đọc. Nhập các ô theo giấy.",
   TYPE: "Máy chưa đọc được tệp này. Nhập các ô theo giấy.",
 };
+/** A check not back after this (the server restarted half-way) counts as failed, so Lưu is never locked for good. */
+const CHECK_GIVE_UP = Prisma.sql`interval '5 minutes'`;
 
 const COLS = Prisma.sql`c."id",c."status",c."code",c."title",c."number",c."party",to_char(c."signedDate",'YYYY-MM-DD') AS "signedDate",
   to_char(c."startDate",'YYYY-MM-DD') AS "startDate",c."term",to_char(c."endDate",'YYYY-MM-DD') AS "endDate",c."value"::text AS "value",
-  c."endComputed",c."unsure",c."quotes",c."readState",c."checkState",c."confirmed",c."ended",c."reminded",c."source",c."uploadedBy",
+  c."endComputed",c."unsure",c."quotes",c."readState",
+  CASE WHEN c."checkState"='PENDING' AND c."createdAt" < NOW() - ${CHECK_GIVE_UP} THEN 'FAILED' ELSE c."checkState" END AS "checkState",c."confirmed",c."ended",c."reminded",c."source",c."uploadedBy",
   COALESCE(NULLIF(TRIM(u."fullName"),''),u."username",c."uploadedByName") AS "uploadedByName",c."fileName",c."fileMime",c."fileSize",
   c."reading"->>'note' AS "note",to_char(c."createdAt" AT TIME ZONE 'Asia/Ho_Chi_Minh','YYYY-MM-DD HH24:MI') AS "createdAt"`;
 type Row = {
@@ -49,6 +52,8 @@ const one = async (db: DB, org: string, id: string, lock = false): Promise<Row |
   (await db.$queryRaw<Row[]>`SELECT ${COLS} FROM "ContractRecord" c LEFT JOIN "User" u ON u."id"=c."uploadedBy"
     WHERE c."organizationId"=${org} AND c."id"=${id} ${lock ? Prisma.sql`FOR UPDATE OF c` : Prisma.empty}`)[0] ?? null;
 const notFound = () => new AccountingError("Không tìm thấy hợp đồng.", 404);
+/** Lưu (and "đúng" on Zalo) waits until both background readings are back (owner 31/12/2026 06:25). */
+const stillChecking = () => new AccountingError("Máy đang kiểm lại tệp này. Đợi kiểm xong rồi lưu.", 409, { code: "CHECKING" });
 const event = (db: DB, by: By, id: string, kind: string, text: string, remindKey: string | null = null) =>
   db.$executeRaw`INSERT INTO "ContractRecordEvent" ("id","organizationId","contractId","at","actorId","actorName","kind","text","remindKey")
     VALUES (${randomUUID()},${by.organizationId},${id},clock_timestamp(),${by.id},${by.name.slice(0, 120)},${kind},${text},${remindKey})
@@ -101,21 +106,36 @@ async function nextCode(tx: DB, org: string) {
 }
 
 // ---- upload ----
-/** The check reading, when it is back, for a record still as the machine left it; a person's values are never overwritten, a disagreeing field turns yellow. */
-async function applyCheck(db: Client, org: string, id: string, fast: Reading, buf: Buffer, type: string) {
-  let checked: Reading;
+/** What the reading says about the file as a whole, told to the person checking it. */
+const noteOf = (r: { notContract: boolean; count: number }) =>
+  r.notContract ? "Giấy này không giống hợp đồng. Kiểm lại trước khi lưu." : r.count > 1 ? `Tệp có ${r.count} hợp đồng. Máy điền hợp đồng đầu tiên.` : null;
+
+/**
+ * The two background readings, once both are back, for a record still as the machine left it: Sonnet's values, yellow wherever
+ * Sonnet was not sure, the second reading reads otherwise, or the quote is not on the paper. A person's values are never
+ * overwritten. A check that fails leaves every field of an unconfirmed record yellow.
+ */
+async function applyCheck(db: Client, org: string, id: string, buf: Buffer, type: string) {
+  let out: ReturnType<typeof verify>;
+  let second: Record<Field, string>;
+  let from: string;
   try {
-    checked = toReading(await readCheck(buf, type));
+    const [main, other] = await Promise.all([readCheck(buf, type), readSecond(buf, type)]);
+    out = verify(main, other.papers, other.text);
+    second = toReading(other.papers).values;
+    from = other.from;
   } catch (error: any) {
     console.error("[contracts] check failed:", /^check \d+$/.test(String(error?.message)) ? error.message : "error");
-    await db.$executeRaw`UPDATE "ContractRecord" SET "checkState"='FAILED',"updatedAt"=NOW() WHERE "id"=${id} AND "organizationId"=${org}`;
+    await db.$executeRaw`UPDATE "ContractRecord" SET "checkState"='FAILED',"unsure"=CASE WHEN "status"='DRAFT' OR NOT "confirmed" THEN ${JSON.stringify(FIELDS)}::jsonb ELSE "unsure" END,
+      "updatedAt"=NOW() WHERE "id"=${id} AND "organizationId"=${org}`;
     return;
   }
-  const { reading, differ } = merge(fast, checked);
+  const { reading, differ, noQuote } = out;
+  const kept = { check: reading, second, differ, noQuote, from, ...(noteOf(reading) ? { note: noteOf(reading) } : {}) };
   await db.$transaction(async (tx) => {
     const r = await one(tx, org, id, true);
     if (!r) return;
-    // untouched by a person: the record takes the merged reading
+    // untouched by a person: the record takes the checked reading
     if (r.status === "DRAFT" || (!r.confirmed && r.source === "ZALO")) {
       const fixed: string[] = ((await tx.$queryRaw<{ f: string[] }[]>`SELECT COALESCE("reading"->'fixed','[]'::jsonb) AS "f" FROM "ContractRecord" WHERE "id"=${id}`)[0]?.f) ?? [];
       const v = { ...reading.values };
@@ -123,13 +143,13 @@ async function applyCheck(db: Client, org: string, id: string, fast: Reading, bu
       if (v.endDate && v.startDate && v.endDate < v.startDate) v.endDate = "";
       const unsure = reading.unsure.filter((f) => !fixed.includes(f));
       await tx.$executeRaw`UPDATE "ContractRecord" SET ${setValues(v)},"unsure"=${JSON.stringify(unsure)}::jsonb,"quotes"=${JSON.stringify(reading.quotes)}::jsonb,
-        "endComputed"=${reading.endComputed},"checkState"='DONE',"reading"="reading"||${JSON.stringify({ check: reading, differ })}::jsonb,"updatedAt"=NOW() WHERE "id"=${id}`;
+        "endComputed"=${reading.endComputed},"checkState"='DONE',"reading"="reading"||${JSON.stringify(kept)}::jsonb,"updatedAt"=NOW() WHERE "id"=${id}`;
     } else {
       // a person saved it already: their values stay; a field the check reads otherwise is marked unconfirmed, with what it read
       const now = valuesOf(r);
-      const doubt = differ.filter((f) => reading.values[f] !== now[f]);
+      const doubt = FIELDS.filter((f) => reading.values[f] !== now[f]);
       await tx.$executeRaw`UPDATE "ContractRecord" SET "unsure"=(SELECT COALESCE(jsonb_agg(DISTINCT x),'[]'::jsonb) FROM jsonb_array_elements_text("unsure"||${JSON.stringify(doubt)}::jsonb) x),
-        "checkState"='DONE',"reading"="reading"||${JSON.stringify({ check: reading, differ })}::jsonb,"updatedAt"=NOW() WHERE "id"=${id}`;
+        "checkState"='DONE',"reading"="reading"||${JSON.stringify(kept)}::jsonb,"updatedAt"=NOW() WHERE "id"=${id}`;
       if (doubt.length) await event(tx, { organizationId: org, id: null, name: "Máy đọc" }, id, "CHECK", `Lần đọc kỹ thấy khác ở: ${doubt.map((f) => LABEL[f].toLowerCase()).join(", ")}. Cần xem lại.`);
     }
   });
@@ -141,15 +161,18 @@ export const LABEL: Record<Field, string> = { title: "Tên hợp đồng", numbe
  * return the first record (`already`), nothing is stored twice. From the admin it waits as a DRAFT; from Zalo it is saved at once.
  */
 export async function upload(db: Client, by: By, input: { id?: unknown; buffer: Buffer; originalname: string }, source: "ADMIN" | "ZALO") {
-  const buf = input.buffer;
+  let buf = input.buffer;
   const id = typeof input.id === "string" && UUID.test(input.id) ? input.id.toLowerCase() : randomUUID();
-  const type = fileType(buf);
+  let type = fileType(buf);
   if (!type) throw new AccountingError("Chỉ nhận tệp PDF hoặc ảnh (JPG, PNG, WEBP, HEIC).", 400, { code: "FILE_TYPE" });
   if (buf.length > FILE_MAX) throw new AccountingError("Mỗi tệp tối đa 15 MB.", 400, { code: "FILE_SIZE" });
   const sha256 = createHash("sha256").update(buf).digest("hex");
   const before = async () => (await db.$queryRaw<{ id: string }[]>`SELECT "id" FROM "ContractRecord" WHERE "organizationId"=${by.organizationId} AND ("id"=${id} OR "sha256"=${sha256}) LIMIT 1`)[0]?.id;
   const old = await before();
   if (old) return { contract: (await one(db, by.organizationId, old))!, already: true };
+  // an iPhone photo is read and kept as a JPEG, which the reader and every browser open (owner 31/12/2026 06:20)
+  const jpg = type === "heic" ? await heicToJpeg(buf) : null;
+  if (jpg) { buf = jpg; type = "image/jpeg"; }
 
   const key = `${by.organizationId}/${id}${EXT[type]}`;
   const why = cannotRead(buf);
@@ -161,14 +184,14 @@ export async function upload(db: Client, by: By, input: { id?: unknown; buffer: 
   if (stored.status === "rejected") throw new AccountingError("Chưa lưu được tệp. Thử lại.", 502);
   const reading = fast.status === "fulfilled" ? fast.value : null;
   if (fast.status === "rejected") console.error("[contracts] reading failed:", /^reader \d+$/.test(String(fast.reason?.message)) ? fast.reason.message : "error");
-  const note = why ? READ_NOTE[why] : !reading ? "Máy chưa đọc được tệp này. Nhập các ô theo giấy." : reading.notContract ? "Giấy này không giống hợp đồng. Kiểm lại trước khi lưu."
-    : reading.count > 1 ? `Tệp có ${reading.count} hợp đồng. Máy điền hợp đồng đầu tiên.` : null;
+  // a readable file is always read twice more in the background, even when the fast reading did not come back
+  const note = why ? READ_NOTE[why] : reading ? noteOf(reading) : null;
   const v = reading?.values ?? (Object.fromEntries(FIELDS.map((f) => [f, ""])) as Record<Field, string>);
   if (v.endDate && v.startDate && v.endDate < v.startDate) v.endDate = "";
   const unsure = reading ? reading.unsure : (["title", "party", "endDate"] as Field[]);
-  const name = (input.originalname || "hop-dong").split(/[\\/]/).pop()!.replace(/[^\p{L}\p{N} ._()-]/gu, "").slice(0, 150) || "hop-dong";
+  const name = (input.originalname || "hop-dong").split(/[\\/]/).pop()!.replace(/[^\p{L}\p{N} ._()-]/gu, "").slice(0, 150).replace(/\.hei[cf]$/i, (ext) => (jpg ? ".jpg" : ext)) || "hop-dong";
   const readState = why === "OFF" ? "OFF" : reading ? "READ" : "FAILED";
-  const checkState = reading ? "PENDING" : "OFF";
+  const checkState = why ? "OFF" : "PENDING";
   const zalo = source === "ZALO";
   let inserted = false;
   try {
@@ -196,7 +219,7 @@ export async function upload(db: Client, by: By, input: { id?: unknown; buffer: 
     if (!first) throw new AccountingError("Chưa lưu được tệp. Thử lại.", 409);
     return { contract: (await one(db, by.organizationId, first))!, already: true };
   }
-  if (reading) void applyCheck(db, by.organizationId, id, reading, buf, type).catch(() => undefined);
+  if (!why) void applyCheck(db, by.organizationId, id, buf, type).catch(() => undefined);
   return { contract: (await one(db, by.organizationId, id))!, already: false };
 }
 
@@ -232,6 +255,7 @@ export async function save(tx: Tx, by: By, id: string, input: any) {
   const v = cleanAll(input);
   const r = await one(tx, by.organizationId, id, true);
   if (!r) throw notFound();
+  if (r.checkState === "PENDING") throw stillChecking();
   const same = FIELDS.every((f) => (valuesOf(r)[f] ?? "") === v[f]);
   if (r.status === "SAVED" && same && r.confirmed && r.unsure.length === 0) return { contract: r, changed: false };
   const endMoved = v.endDate !== (r.endDate ?? "");
@@ -291,6 +315,7 @@ export async function confirm(tx: Tx, by: By, id: string) {
   const r = await one(tx, by.organizationId, id, true);
   if (!r || r.status !== "SAVED") throw notFound();
   if (r.confirmed && r.unsure.length === 0) return { contract: r, changed: false };
+  if (r.checkState === "PENDING") throw stillChecking();
   await tx.$executeRaw`UPDATE "ContractRecord" SET "confirmed"=TRUE,"unsure"='[]'::jsonb,"updatedAt"=NOW() WHERE "id"=${id}`;
   await event(tx, by, id, "CONFIRM", `${by.name} xác nhận qua Zalo.`);
   return { contract: (await one(tx, by.organizationId, id))!, changed: true };

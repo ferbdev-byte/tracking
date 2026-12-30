@@ -32,4 +32,4 @@ export function laterReading(scan: ContractScan, next: ContractScan, edited?: Co
   for (const f of mine) values[f] = edited[f];
   return { ...next, url: scan.url, values, unsure: next.unsure.filter((f) => !mine.includes(f)) };
 }
-export const sameScan = (a: ContractScan, b: ContractScan) => CONTRACT_FIELDS.every((f) => a.values[f] === b.values[f]) && a.unsure.join() === b.unsure.join() && a.note === b.note;
+export const sameScan = (a: ContractScan, b: ContractScan) => CONTRACT_FIELDS.every((f) => a.values[f] === b.values[f]) && a.unsure.join() === b.unsure.join() && a.note === b.note && !!a.checking === !!b.checking;
