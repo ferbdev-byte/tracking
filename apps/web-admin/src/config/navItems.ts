@@ -1,6 +1,7 @@
 import type React from 'react';
 import {
   LayoutDashboard,
+  FileText,
   ClipboardList,
   Banknote,
   CalendarDays,
@@ -59,6 +60,10 @@ export const NAV_ITEMS: NavItemConfig[] = [
   { name: 'Website', href: '/website', icon: Globe, group: 'Tổ chức', roles: ['SUPER_ADMIN'], palette: { id: 'nav-website', title: 'Website', subtitle: 'Yêu cầu tư vấn, bài viết, bảng giá và tra cứu tiêu hủy', order: 14 } },
   { name: 'Nhật ký', href: '/audit-log', icon: History, group: 'Hệ thống', roles: ['IT', 'SUPER_ADMIN', 'ADMIN'], palette: { id: 'nav-audit', title: 'Nhật ký hệ thống', subtitle: 'Audit log kiểm toán toàn bộ thao tác', order: 7 } },
   { name: 'Thư viện ảnh', href: '/gallery', icon: ImageIcon, group: 'Hiện trường', roles: ['SUPER_ADMIN', 'ADMIN', 'IT', 'MANAGER'], palette: { id: 'nav-gallery', title: 'Thư viện ảnh', subtitle: 'Kho ảnh check-in hiện trường thực tế', order: 11 } },
+  // B266 (demo): contracts and expiry reminders. In the menu only in a build made with NEXT_PUBLIC_DEMO_PAGES=1; placed here so no role's first four mobile tabs move.
+  ...((process.env.NEXT_PUBLIC_DEMO_PAGES === '1'
+    ? [{ name: 'Hồ sơ và hợp đồng', href: '/contracts', icon: FileText, group: 'Tổ chức', roles: ['SUPER_ADMIN', 'ADMIN', 'IT'], palette: { id: 'nav-contracts', title: 'Hồ sơ và hợp đồng', subtitle: 'Tải hợp đồng lên, theo dõi hạn và lịch trợ lý nhắc', order: 15 } }]
+    : []) as NavItemConfig[]),
   { name: 'Hướng dẫn', href: '/help', icon: BookOpen, group: 'Hệ thống', roles: ['SUPER_ADMIN', 'IT'], palette: { id: 'nav-help', title: 'Hướng dẫn sử dụng', subtitle: 'Tài liệu hướng dẫn vận hành chuẩn', order: 12 } },
   { name: 'Hướng dẫn kỹ thuật', href: '/it-guides', icon: Clapperboard, group: 'Hệ thống', roles: ['IT'], palette: { id: 'nav-it-guides', title: 'Hướng dẫn kỹ thuật', subtitle: 'Video hướng dẫn nối SePay, chỉ vai trò IT', order: 13 } },
   { name: 'Dev', href: '/dev', icon: Activity, group: 'Nhà phát triển', devOnly: true, palette: { id: 'nav-dev', title: 'Dev', subtitle: 'Chẩn đoán thiết bị và hệ thống', order: 8 } },
