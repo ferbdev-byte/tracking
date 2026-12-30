@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { goFor, actionFor, detailFor, dayChecks, monthChecks, queueFor, queueRows, ACTION, WANTS, type Tasks, type TaskGroup } from "../src/components/accounting/myWorkLogic";
+import { goFor, actionFor, detailFor, dayChecks, monthChecks, queueFor, queueRows, menuExtra, ACTION, WANTS, type Tasks, type TaskGroup } from "../src/components/accounting/myWorkLogic";
 
 let passed = 0;
 const test = (name: string, fn: () => void) => { fn(); passed++; console.log(`PASS: ${name}`); };
@@ -99,11 +99,33 @@ test("Cần xử lý (B257): one queue; the added rows come from existing reads 
   const ui = readFileSync(join(__dirname, "../src/components/accounting/MyWork.tsx"), "utf8");
   for (const p of ['owner ? Promise.resolve(null) : optional("/bank/feed")', "authFetch(`${API}/api/v1/papers`)", 'optional("/salary-advances")', "optional(`/payroll-sources?month=${month}`)"]) assert.ok(ui.includes(p), p);
   assert.ok(ui.includes("<PapersToConfirm onSaved={() => void load()} />"), "papers are saved by Giấy tờ's own box, then the queue is read again");
-  assert.ok(ui.includes("setQueueExtra(queueRows(x, owner)"), "the menu count adds the same rows");
+  assert.ok(ui.includes("setQueueExtra(menuExtra(t, x, owner));"), "the menu count adds the same rows (menuExtra, tested below)");
   const shell = readFileSync(join(__dirname, "../src/components/accounting/AccountingShell.tsx"), "utf8");
   assert.ok(shell.includes('for (const e of ["auth-logout", "auth-account-changed"]) window.addEventListener(e, () => setQueueExtra(0));'), "signing out or in forgets the added rows: the next person's count never carries them");
   assert.ok(!ui.includes("acct-today-card") && !ui.includes("QuickLineBox") && !ui.includes("recent"), "no big cards, no second Ghi nhanh box, no record list (they are on Thu chi)");
   const ws = readFileSync(join(__dirname, "../src/components/accounting/AccountingWorkspace.tsx"), "utf8");
   assert.ok(ws.includes('if (key === "SETTLEMENT") setAdvanceTab("work");'), "open advances open on the work-advance list");
+});
+
+test("Cần xử lý (B257): a salary advance waiting for its transfer is one job, in its own row only, never also under Chờ ghi nhận thu/chi; the menu says the page's number", () => {
+  const adv = (entryId: string, state = "WAITING_TRANSFER") => ({ state, amount: "1000000", employeeName: "An", entryId });
+  const pay = (ids: string[], total = ids.length) => g("PAYMENT", total, ids.map((id) => item({ id, kind: "EXPENSE", title: id, action: { label: "Ghi nhận", target: { type: "ENTRY", id } } })));
+  const x = (advances: ReturnType<typeof adv>[]) => ({ feed: null, papers: null, advances, payroll: null, month: "2026-12" });
+  const rows = (t: Tasks, e: ReturnType<typeof x>) => queueFor(t, e, false).map((r) => [r.id, r.total, r.items.map((i) => i.id).join(",")]);
+  // the server lists every record of the group: the advances' records leave it by id; a transferred advance is not waiting
+  assert.deepEqual(rows(tasks([pay(["e1", "a1", "a2"])]), x([adv("a1"), adv("a2"), adv("e1", "TRANSFERRED")])), [["PAYMENT", 1, "e1"], ["SALARY_TRANSFER", 2, ""]]);
+  // nothing else in it: the row leaves the queue
+  assert.deepEqual(rows(tasks([pay(["a1"])]), x([adv("a1")])), [["SALARY_TRANSFER", 1, ""]]);
+  // more records than the 5 it lists: the waiting advances not listed come out of the rest of its count
+  assert.deepEqual(rows(tasks([pay(["e1", "e2", "e3", "e4", "a1"], 9)]), x([adv("a1"), adv("a2"), adv("a3")])), [["PAYMENT", 6, "e1,e2,e3,e4"], ["SALARY_TRANSFER", 3, ""]]);
+  // never fewer than the records it still lists
+  assert.deepEqual(rows(tasks([pay(["e1", "e2"])]), x([adv("z9")])), [["PAYMENT", 2, "e1,e2"], ["SALARY_TRANSFER", 1, ""]]);
+  // the menu: the server's count (AccountingShell useWorklistCount) plus menuExtra is this page's number
+  const t = tasks([pay(["e1", "a1", "a2"]), g("REVIEW"), g("PAYROLL_ADJUSTMENT_WAITING")]);
+  const e = x([adv("a1"), adv("a2")]);
+  const page = queueFor(t, e, false).reduce((n, r) => n + r.total, 0);
+  const server = t.groups.filter((r) => r.id !== "PAYROLL_ADJUSTMENT_WAITING").reduce((n, r) => n + r.total, 0);
+  assert.equal(page, 4, "REVIEW 1 + PAYMENT 1 + the two advances");
+  assert.equal(server + menuExtra(t, e, false), page);
 });
 console.log(`\n${passed} passed`);

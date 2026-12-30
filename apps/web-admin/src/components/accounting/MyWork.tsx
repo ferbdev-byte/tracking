@@ -10,7 +10,7 @@ import { Chip } from "../calm/Chip";
 import { StateBlock } from "../calm/StateBlock";
 import type { Metrics } from "./moneyLogic";
 import { useFunder, fundingArrived, funderInText } from "./funderName";
-import { Tasks, TaskGroup, goFor, actionFor, INFO_ONLY, OWNER_ONLY, detailFor, dayChecks, monthChecks, Check, queueFor, queueRows, type QueueExtras } from "./myWorkLogic";
+import { Tasks, TaskGroup, goFor, actionFor, INFO_ONLY, OWNER_ONLY, detailFor, dayChecks, monthChecks, Check, queueFor, menuExtra, type QueueExtras } from "./myWorkLogic";
 import { firstSteps } from "./overviewLogic";
 import { SureMatchHint } from "./SureMatchCard";
 import { PapersToConfirm } from "./DocumentInbox";
@@ -90,8 +90,8 @@ export default function MyWork({ request, onOpenEntry, onSeeAll, onWant, onOpenM
         month,
       };
       setTasks(t as Tasks); setFigures(m as Metrics | null); setExtras(x); setError("");
-      // the menu's count adds these rows, so it says the same number as this page
-      setQueueExtra(queueRows(x, owner).reduce((n, g) => n + g.total, 0));
+      // the menu's count adds these rows (less the advance records they take out of PAYMENT), so it says the same number as this page
+      setQueueExtra(menuExtra(t, x, owner));
     } catch (e) { setError(errorWithFix(e)); }
   }, [request]);
 

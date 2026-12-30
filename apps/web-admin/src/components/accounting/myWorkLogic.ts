@@ -144,7 +144,7 @@ export const missingHeading = (n: number) => (n >= MISSING_LIMIT ? `${MISSING_LI
 export type QueueExtras = {
   feed: { accounts: unknown[]; counts: { waiting: number; machine: number } } | null;
   papers: unknown[] | null;
-  advances: { state: string; amount: string; employeeName?: string | null }[] | null;
+  advances: { state: string; amount: string; employeeName?: string | null; entryId?: string | null }[] | null;
   payroll: { entryId: string | null }[] | null;
   month: string;
 };
@@ -171,10 +171,31 @@ export function queueRows(x: QueueExtras, owner: boolean): TaskGroup[] {
 /** The server's order (ORDER in routes/accounting.ts) with each added row beside its kind of work; a group not listed here goes last. */
 const QUEUE_ORDER = ["PAYROLL_ADJUSTMENT_REVIEW", "REVIEW", "BIG_SPEND", "ENTRY_ADJUSTMENT", "IMPORT_STATEMENT", "FUNDING_CONFIRM", "FEED_WAITING", "BANK_UNCLASSIFIED", "BANK_TO_BOOK",
   "BANK_NOT_ON_STATEMENT", "PAPERS_READ", "MISSING_DOCUMENT", "PAPER_EXPIRING", "CONTRACT_ENDING", "PAYMENT", "SALARY_TRANSFER", "PAYROLL_TO_BOOK", "SETTLEMENT", "DEBT_DUE", "RETURNED", "DRAFT"];
+/**
+ * A salary advance waiting for its transfer is booked as an approved record (salaryAdvance.ts), so the server also counts it under
+ * PAYMENT until it is fully paid, which makes the advance TRANSFERRED (salaryAdvanceHook.ts). One job, so only its own row keeps it:
+ * the records the server lists leave by id, and the rest of the count loses the advances not listed, never below what is still listed.
+ */
+function withoutAdvances(groups: TaskGroup[], x: QueueExtras | null): TaskGroup[] {
+  const waiting = (x?.advances ?? []).filter((a) => a.state === "WAITING_TRANSFER");
+  if (!waiting.length) return groups;
+  const ids = new Set(waiting.map((a) => a.entryId));
+  return groups.flatMap((g) => {
+    if (g.id !== "PAYMENT") return [g];
+    const items = g.items.filter((i) => !ids.has(i.id));
+    const total = Math.max(items.length, g.total - waiting.length);
+    return total > 0 ? [{ ...g, items, total }] : [];
+  });
+}
 /** The one queue of Cần xử lý: the server's groups to act on (not the information-only ones) and the added rows, in one order. */
 export function queueFor(t: Tasks, x: QueueExtras | null, owner: boolean): TaskGroup[] {
   const rank = (id: string) => { const i = QUEUE_ORDER.indexOf(id); return i < 0 ? QUEUE_ORDER.length : i; };
-  return [...t.groups.filter((g) => !INFO_ONLY.includes(g.id)), ...(x ? queueRows(x, owner) : [])].sort((a, b) => rank(a.id) - rank(b.id));
+  return [...withoutAdvances(t.groups.filter((g) => !INFO_ONLY.includes(g.id)), x), ...(x ? queueRows(x, owner) : [])].sort((a, b) => rank(a.id) - rank(b.id));
+}
+/** What the menu adds to the server's count so it says this page's number: the added rows, less the advance records taken out of PAYMENT. */
+export function menuExtra(t: Tasks, x: QueueExtras, owner: boolean): number {
+  const sum = (gs: TaskGroup[]) => gs.reduce((n, g) => n + g.total, 0);
+  return sum(queueFor(t, x, owner)) - sum(t.groups.filter((g) => !INFO_ONLY.includes(g.id)));
 }
 
 /** The six "Tôi muốn…" buttons (spec 34 §5.1). */
