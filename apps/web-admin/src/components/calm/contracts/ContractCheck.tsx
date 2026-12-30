@@ -8,7 +8,7 @@ import {
 } from './contractsLogic';
 
 /** Draws the original paper. A spot a field was read from carries data-field; data-also names a second field read from it. */
-export type PaperRenderer = (reading: ContractReading, kind: FileKind) => React.ReactNode;
+export type PaperRenderer = (reading: ContractReading, kind: FileKind, file: { id: string; url?: string }) => React.ReactNode;
 
 /** A dropped file on its way to being a contract: read in the background, then checked and saved by a person. */
 export interface PendingFile {
@@ -18,6 +18,8 @@ export interface PendingFile {
   ready: boolean;
   /** Set when this is a saved contract being checked again. */
   editId?: string;
+  /** Goes up when a later reading replaces the values before anyone typed in them; the form then starts over from it. */
+  rev?: number;
 }
 
 export function QueueButton({ file, pressed, onPick }: { file: PendingFile; pressed?: boolean; onPick: (id: string) => void }) {
@@ -40,9 +42,9 @@ const FORM_ORDER: ContractField[] = ['number', 'title', 'party', 'signedDate', '
  * with the words it read on the paper underneath. Saving is always a person's press on Lưu (or Enter).
  * Dates are typed as dd/mm/yyyy, the way the paper prints them: a native date box shows month first on an English browser.
  */
-function CheckForm({ file, code, duplicate, onField, onSave, onRemove }: {
+function CheckForm({ file, code, duplicate, onField, onSave, onRemove, onEdit }: {
   file: PendingFile; code: string; duplicate: (number: string) => string | null;
-  onField: (field: ContractField) => void; onSave: (values: ContractValues) => void; onRemove: () => void;
+  onField: (field: ContractField) => void; onSave: (values: ContractValues) => void; onRemove: () => void; onEdit?: (values: ContractValues) => void;
 }) {
   const { scan, ready } = file;
   const [values, setValues] = useState(scan.values);
@@ -55,6 +57,11 @@ function CheckForm({ file, code, duplicate, onField, onSave, onRemove }: {
   const saveRef = useRef<HTMLButtonElement>(null);
   const fieldRef = useRef(onField);
   useEffect(() => { fieldRef.current = onField; }, [onField]);
+  // what the person changed goes back up, so a later reading never overwrites it
+  const touched = useRef(false);
+  const editRef = useRef(onEdit);
+  useEffect(() => { editRef.current = onEdit; }, [onEdit]);
+  useEffect(() => { if (touched.current) editRef.current?.(values); }, [values]);
 
   // A read file opens with the first yellow field in hand (the paper moves to its spot), else with Lưu: either way Enter saves.
   // On a touch screen nothing takes the focus, the keyboard would cover the paper.
@@ -83,6 +90,7 @@ function CheckForm({ file, code, duplicate, onField, onSave, onRemove }: {
 
   const settle = (field: ContractField) => setYellow((prev) => prev.filter((f) => f !== field));
   const set = (field: ContractField, value: string) => {
+    touched.current = true;
     setValues((prev) => {
       const next = { ...prev, [field]: value };
       // an end date worked out from the term follows the term and the start date until someone types a date of their own
@@ -99,6 +107,7 @@ function CheckForm({ file, code, duplicate, onField, onSave, onRemove }: {
   const change = (field: ContractField, raw: string) => {
     if (field === 'value') return set(field, raw.replace(/\D/g, ''));
     if (!isDate(field)) return set(field, raw);
+    touched.current = true;
     setTyped((prev) => ({ ...prev, [field]: raw }));
     const iso = raw.trim() ? parseDay(raw) : '';
     if (iso === null) settle(field); else set(field, iso);
@@ -151,7 +160,7 @@ function CheckForm({ file, code, duplicate, onField, onSave, onRemove }: {
       <div className="ct-form-foot">
         <p className={shownProblem ? 'hr-reject-line ct-foot-text' : 'hr-note ct-foot-text'} role={shownProblem ? 'alert' : 'status'}>
           {!ready ? <><span className="ct-spin" aria-hidden="true" />Trợ lý đang đọc tệp này</>
-            : shownProblem ?? (twin ? `Số hợp đồng này đã có ở ${twin}.` : yellow.length ? `${yellow.length} ô vàng: so với giấy rồi lưu.` : 'Trợ lý đọc rõ các ô.')}
+            : shownProblem ?? (twin ? `Số hợp đồng này đã có ở ${twin}.` : scan.note || (yellow.length ? `${yellow.length} ô vàng: so với giấy rồi lưu.` : 'Trợ lý đọc rõ các ô.'))}
         </p>
         <button type="button" className="hr-link" onClick={onRemove}>{file.editId ? 'Để sau' : 'Bỏ tệp này'}</button>
         <button ref={saveRef} type="submit" className="calm-btn calm-btn--primary ct-save" disabled={!ready}>Lưu<kbd className="ct-kbd" aria-hidden="true">Enter</kbd></button>
@@ -174,10 +183,12 @@ export interface ContractCheckProps {
   onRemove: (id: string) => void;
   /** Back to the list; the queue stays. */
   onBack: () => void;
+  /** The person typed in a field of this file. */
+  onEdit?: (id: string, values: ContractValues) => void;
 }
 
 /** The original paper on the left, the fields the assistant filled in on the right. One file at a time; saving moves on to the next. */
-export function ContractCheck({ queue, current, code, paper, duplicate, onPick, onSave, onRemove, onBack }: ContractCheckProps) {
+export function ContractCheck({ queue, current, code, paper, duplicate, onPick, onSave, onRemove, onBack, onEdit }: ContractCheckProps) {
   const [zoom, setZoom] = useState(1);
   // phone: the paper strip opened up to read more of the page
   const [tall, setTall] = useState(false);
@@ -221,17 +232,18 @@ export function ContractCheck({ queue, current, code, paper, duplicate, onPick, 
             <button type="button" className="ct-tool ct-tool--phone" onClick={() => setTall((t) => !t)} aria-pressed={tall}><Maximize2 size={16} aria-hidden="true" />{tall ? 'Thu gọn' : 'Xem cả trang'}</button>
           </div>
           <div className={`ct-viewer${ready ? '' : ' ct-viewer--reading'}`} ref={viewerRef} data-active={active ?? undefined} tabIndex={0} role="group" aria-label="Giấy gốc">
-            <div style={{ zoom }}>{paper(reading, scan.fileKind)}</div>
+            <div style={{ zoom }}>{paper(reading, scan.fileKind, { id: scan.id, url: scan.url })}</div>
           </div>
         </div>
         <CheckForm
-          key={`${current.id}-${ready}`}
+          key={`${current.id}-${ready}-${current.rev ?? 0}`}
           file={current}
           code={code}
           duplicate={duplicate}
           onField={showOnPaper}
           onSave={(values) => onSave(current.id, values)}
           onRemove={() => onRemove(current.id)}
+          onEdit={onEdit && ((values) => onEdit(current.id, values))}
         />
       </div>
     </section>

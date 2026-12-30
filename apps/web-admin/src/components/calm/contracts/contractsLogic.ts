@@ -1,9 +1,10 @@
-// B266 (demo): contract status, expiry countdown, the assistant's reminder plan, its contract lookup and its Zalo wording.
+// B266: contract status, expiry countdown, the assistant's reminder plan, its contract lookup and its Zalo wording.
 // Pure functions, no data.
 import { dateLabel, money } from '@/components/accounting/types';
 import { addDaysToDateString } from '@/lib/dateUtils';
 
-export const CONTRACT_ROLES: string[] = ['SUPER_ADMIN', 'ADMIN', 'IT'];
+/** Same list as CONTRACT_ROLES in apps/api-server/src/routes/contracts.ts. */
+export const CONTRACT_ROLES: string[] = ['SUPER_ADMIN', 'ADMIN', 'IT', 'MANAGER'];
 /** A contract ending within this many days is "Sắp hết hạn". */
 export const SOON_DAYS = 30;
 /** The assistant writes at 8:00 on the end date and on the two mornings after. */
@@ -49,11 +50,19 @@ export interface ManagedContract extends ContractValues, Omit<ContractReading, '
   ended: boolean;
   /** Reminders already sent for the current end date (0 to REMIND_TIMES). */
   reminded: number;
+  /** False for a paper the assistant saved from Zalo that nobody has confirmed yet. */
+  confirmed?: boolean;
   history: ContractEvent[];
 }
 export type FileKind = 'PDF' | 'PHOTO';
 /** What the assistant read from one uploaded file. */
-export interface ContractScan extends ContractReading { id: string; fileName: string; fileKind: FileKind; pages: number }
+export interface ContractScan extends ContractReading {
+  id: string; fileName: string; fileKind: FileKind; pages: number;
+  /** What the reader could not do with this file, said to the person checking it. */
+  note?: string | null;
+  /** The file as it sits on this computer, shown at once while it uploads. */
+  url?: string;
+}
 
 /** PDF or picture by name and type; null for anything else, which is not taken. */
 export function fileKindOf(name: string, type = ''): FileKind | null {
@@ -97,7 +106,7 @@ export function daysBox(c: ManagedContract, today: string): { text: string; tone
 /** The one label a row carries. A reading nobody has confirmed comes before the time left: it is what someone has to act on. */
 export function statusOf(c: ManagedContract, today: string): { label: string; tone: Tone } {
   if (c.ended) return { label: BUCKET_LABEL.CLOSED, tone: 'mute' };
-  if (c.unsure.length > 0) return { label: 'Chưa xác nhận', tone: 'info' };
+  if (c.unsure.length > 0 || c.confirmed === false) return { label: 'Chưa xác nhận', tone: 'info' };
   const bucket = bucketOf(c, today);
   if (bucket === 'OVERDUE') return { label: BUCKET_LABEL.OVERDUE, tone: 'danger' };
   if (bucket === 'SOON') return c.endDate === today ? { label: 'Hết hạn hôm nay', tone: 'danger' } : { label: BUCKET_LABEL.SOON, tone: 'warn' };

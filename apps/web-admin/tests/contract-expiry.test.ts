@@ -8,6 +8,7 @@ import {
   timeLeftText, uploadSummaryText, valuesOf, whenLabel, type ManagedContract,
 } from '../src/components/calm/contracts/contractsLogic';
 import { DEMO_QUESTIONS, demoContracts, demoScans } from '../src/app/contracts/demoData';
+import { NAV_ITEMS, filterNavItems } from '../src/config/navItems';
 
 // B266 (demo 3): one line per contract (days box + one label), record codes, the 3-morning reminder plan, renew or end,
 // the assistant's Zalo wording and its contract lookup (answers from saved data only), the demo-only menu entry, the term.
@@ -247,52 +248,35 @@ assert.equal(demoContracts(TODAY, '08:00').find((x) => x.id === dueEarly.id)?.re
 assert.deepEqual(early.filter((x) => bucketOf(x, TODAY) === 'OVERDUE').map((x) => x.reminded), [2], 'overdue by 2 days before 8:00: two sent, the third still to come');
 console.log('PASS 11: demo data on three different days; the three Zalo questions give one / none with the nearest / two; reminders follow the clock');
 
-// 12. The menu entry exists only in a demo build, for the three roles; no role's first four mobile tabs move
-assert.deepEqual(CONTRACT_ROLES, ['SUPER_ADMIN', 'ADMIN', 'IT']);
-const NAV = '../src/config/navItems';
-function loadNav(flag?: string): typeof import('../src/config/navItems') {
-  const kept = process.env.NEXT_PUBLIC_DEMO_PAGES;
-  if (flag === undefined) delete process.env.NEXT_PUBLIC_DEMO_PAGES; else process.env.NEXT_PUBLIC_DEMO_PAGES = flag;
-  delete require.cache[require.resolve(NAV)];
-  // eslint-disable-next-line @typescript-eslint/no-require-imports -- the module is read anew under another build flag
-  try { return require(NAV); } finally {
-    if (kept === undefined) delete process.env.NEXT_PUBLIC_DEMO_PAGES; else process.env.NEXT_PUBLIC_DEMO_PAGES = kept;
-    delete require.cache[require.resolve(NAV)];
-  }
-}
-const plainNav = loadNav();
-assert.equal(plainNav.NAV_ITEMS.some((item) => item.href === '/contracts'), false, 'normal build: not in the menu');
-assert.equal(loadNav('0').NAV_ITEMS.some((item) => item.href === '/contracts'), false);
-const demoNav = loadNav('1');
-const entry = demoNav.NAV_ITEMS.find((item) => item.href === '/contracts')!;
+// 12. The menu entry is in every build for the four roles (Quản lý sees only it); no role's first four mobile tabs move
+assert.deepEqual(CONTRACT_ROLES, ['SUPER_ADMIN', 'ADMIN', 'IT', 'MANAGER']);
+const entry = NAV_ITEMS.find((item) => item.href === '/contracts')!;
 assert.equal(SECTION_NAME, 'Hồ sơ và hợp đồng', 'the name the owner settled on 30/12/2026');
 assert.deepEqual([entry.name, entry.palette?.title, entry.group, entry.roles, !!entry.devOnly], [SECTION_NAME, SECTION_NAME, 'Tổ chức', CONTRACT_ROLES, false]);
-const sees = (role: string) => demoNav.filterNavItems(demoNav.NAV_ITEMS, role, false).some((item) => item.href === '/contracts');
-assert.deepEqual(['SUPER_ADMIN', 'ADMIN', 'IT', 'ACCOUNTANT', 'MANAGER', 'EMPLOYEE'].map(sees), [true, true, true, false, false, false]);
+const menu = (role: string) => filterNavItems(NAV_ITEMS, role, false).map((item) => item.href);
+assert.deepEqual(['SUPER_ADMIN', 'ADMIN', 'IT', 'MANAGER', 'ACCOUNTANT', 'EMPLOYEE'].map((role) => menu(role).includes('/contracts')), [true, true, true, true, false, false]);
+assert.deepEqual(menu('MANAGER'), ['/contracts'], 'Quản lý has only this section on the web');
 for (const role of ['SUPER_ADMIN', 'ADMIN', 'IT', 'ACCOUNTANT']) {
-  const hrefs = (nav: typeof plainNav) => nav.filterNavItems(nav.NAV_ITEMS, role, false).map((item) => item.href);
-  assert.deepEqual(hrefs(demoNav).filter((href) => href !== '/contracts'), hrefs(plainNav), `${role}: the rest of the menu is unchanged`);
-  assert.deepEqual(hrefs(demoNav).slice(0, 4), hrefs(plainNav).slice(0, 4), `${role}: same first four mobile tabs`);
+  assert.deepEqual(menu(role).slice(0, 4), menu(role).filter((href) => href !== '/contracts').slice(0, 4), `${role}: same first four mobile tabs`);
 }
-console.log('PASS 12: menu entry only with the demo flag; three roles see it, the accountant and others do not');
+console.log('PASS 12: menu entry for the four roles, the accountant and others do not see it, Quản lý sees only it');
 
-// 13. Both pages are page.demo.tsx behind the demo gate, and only their own folder imports the made-up data
+// 13. The real page reads the API; only the Zalo preview is a demo page behind the demo gate, and only it imports the made-up data
 const src = join(__dirname, '..', 'src');
 const folder = join(src, 'app', 'contracts');
-assert.match(readFileSync(join(folder, 'layout.tsx'), 'utf8'), /export \{ default \} from '@\/lib\/demoPages'/, 'has the demo gate');
-for (const dir of [folder, join(folder, 'zalo')]) {
-  const names = readdirSync(dir);
-  assert.ok(names.includes('page.demo.tsx') && !names.some((name) => /^page\.(tsx|ts|jsx|js)$/.test(name)), `${relative(src, dir)}: only page.demo.tsx`);
-}
+assert.ok(readdirSync(folder).includes('page.tsx') && !readdirSync(folder).includes('page.demo.tsx'), 'contracts: the real page');
+assert.ok(!readdirSync(folder).includes('layout.tsx'), 'contracts: no demo gate on the real page');
+assert.match(readFileSync(join(folder, 'zalo', 'layout.tsx'), 'utf8'), /export \{ default \} from '@\/lib\/demoPages'/, 'the Zalo preview has the demo gate');
+assert.deepEqual(readdirSync(join(folder, 'zalo')).filter((name) => /^page\./.test(name)), ['page.demo.tsx'], 'the Zalo preview: only page.demo.tsx');
 const files: string[] = [];
 const walk = (dir: string) => { for (const name of readdirSync(dir)) { const full = join(dir, name); if (statSync(full).isDirectory()) walk(full); else if (/\.(tsx?|jsx?)$/.test(name)) files.push(full); } };
 walk(src);
 const leaks = files
-  .filter((file) => !relative(src, file).split(sep).join('/').startsWith('app/contracts/'))
-  .filter((file) => /from\s+['"][^'"]*(demoData|app\/contracts)[^'"]*['"]/.test(readFileSync(file, 'utf8')))
+  .filter((file) => !relative(src, file).split(sep).join('/').startsWith('app/contracts/zalo/'))
+  .filter((file) => /from\s+['"][^'"]*demoData['"]/.test(readFileSync(file, 'utf8')))
   .map((file) => relative(src, file));
 assert.deepEqual(leaks, [], 'no real page imports the made-up data');
 assert.ok(files.length > 100, `walked ${files.length} files`);
-console.log(`PASS 13: demo pages behind the gate; ${files.length} source files checked, none outside app/contracts imports the made-up data`);
+console.log(`PASS 13: the real page has no demo gate; ${files.length} source files checked, none but the Zalo preview imports the made-up data`);
 
 console.log('PASS: contract-expiry');

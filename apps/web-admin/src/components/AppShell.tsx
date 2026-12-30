@@ -3,7 +3,7 @@ import DeveloperRouteBoundary from './DeveloperRouteBoundary';
 
 import { useEffect, useSyncExternalStore } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
-import { isAuthenticated } from '../lib/auth';
+import { CONTRACTS_HOME, getUserInfo, isAuthenticated, isContractsOnly } from '../lib/auth';
 import { PUNCH_TOKEN_KEY } from '../lib/chamCong';
 import { warmMainSections } from '../lib/routeData';
 
@@ -35,6 +35,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   );
 
   const isAuthed = isClient ? isAuthenticated() : false;
+  // B266: Quản lý has only Hồ sơ và hợp đồng on the web; any other address goes there before its page mounts and reads
+  const offSection = isAuthed && !isPublic && isContractsOnly(getUserInfo()?.role) && !pathname.startsWith(CONTRACTS_HOME);
   useControlMotion(shellRef, isAuthed && !isPublic, pathname);
 
   // Cursor tracking for ambient light
@@ -53,6 +55,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       router.replace(localStorage.getItem(PUNCH_TOKEN_KEY) ? '/cham-cong' : '/login');
     }
   }, [isPublic, isClient, isAuthed, router]);
+  useEffect(() => { if (offSection) router.replace(CONTRACTS_HOME); }, [offSection, router]);
 
   // B255: a moment after sign-in, while the first page is on screen, the main sections' first reads start (lib/routeData)
   const signedIn = !isPublic && isAuthed;
@@ -68,7 +71,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   // Private routes: show loading until auth is confirmed
-  if (!isClient || !isAuthed) {
+  if (!isClient || !isAuthed || offSection) {
     return (
       <div
         className="fp-calm flex h-full w-full items-center justify-center flex-col gap-3"

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useDeferredValue, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { FileUp, Plus, Search } from '@/icons';
 import { Chip } from '@/components/calm/Chip';
 import { StateBlock } from '@/components/calm/StateBlock';
@@ -10,31 +10,38 @@ import './calm-contracts.css';
 import { ContractCheck, QueueButton, type PaperRenderer, type PendingFile } from './ContractCheck';
 import { ContractDetailDrawer } from './ContractDetailDrawer';
 import {
-  BUCKET_LABEL, bucketOf, byUrgency, daysBox, endContract, fileKindOf, matches, nextRecordCode, renewContract, sameNumber, statusOf, valuesOf,
-  type Bucket, type ContractScan, type ContractValues, type FileKind, type ManagedContract,
+  BUCKET_LABEL, CONTRACT_FIELDS, bucketOf, byUrgency, daysBox, fileKindOf, matches, nextRecordCode, sameNumber, statusOf, valuesOf,
+  type Bucket, type ContractScan, type ContractValues, type ManagedContract,
 } from './contractsLogic';
+import {
+  ContractsError, fileKindOfMime, getContract, handleContract, listContracts, removeDraft, saveContract, toManaged, uploadContract, valuesOfRow, type ContractRow,
+} from './contractsApi';
+import { laterReading, queueReducer, sameScan } from './contractsQueue';
 
 export interface ContractsWorkspaceProps {
-  initial: ManagedContract[];
   /** Today in Vietnam, YYYY-MM-DD. */
   today: string;
-  /** Demo: what the assistant "reads" from a dropped file. The n-th file of a kind gets the n-th scan of that kind. */
-  scans: ContractScan[];
   paper: PaperRenderer;
-  /** The signed-in person, as written into the history. */
-  uploader: string;
   /** Who the assistant writes to on Zalo. */
   recipient: string;
-  /** Address of the page that previews the assistant's Zalo messages. */
-  zaloHref: string;
 }
 
 /** Lines drawn at a time. The most urgent come first, so a longer list costs nothing until someone asks for more. */
 const PAGE = 200;
+/** Files read at the same time; the rest wait their turn (the server takes 30 a minute per person). */
+const AT_ONCE = 3;
+const FILE_MAX = 15 * 1024 * 1024;
+const POLL_MS = 2000;
 type Filter = Bucket | 'ALL';
 const FILTERS: [Filter, string, string?][] = [
   ['ALL', 'Tất cả'], ['OVERDUE', BUCKET_LABEL.OVERDUE, 'danger'], ['SOON', BUCKET_LABEL.SOON, 'warn'], ['ACTIVE', BUCKET_LABEL.ACTIVE], ['CLOSED', BUCKET_LABEL.CLOSED],
 ];
+const EMPTY = Object.fromEntries(CONTRACT_FIELDS.map((f) => [f, ''])) as ContractValues;
+const scanOf = (r: ContractRow, url?: string): ContractScan => ({
+  id: r.id, fileName: r.fileName, fileKind: fileKindOfMime(r.fileMime), pages: 0, values: valuesOfRow(r), unsure: r.unsure ?? [], quotes: r.quotes ?? {}, endComputed: r.endComputed, note: r.note, url,
+});
+const message = (e: unknown) => (e instanceof Error ? e.message : 'Máy chủ đang bận. Thử lại.');
+
 
 /** One contract, one line: name and partner, term, end date, the days-left box, one status label. */
 const Row = React.memo(function Row({ c, today, fresh, onOpen }: { c: ManagedContract; today: string; fresh: boolean; onOpen: (id: string) => void }) {
@@ -54,64 +61,122 @@ const Row = React.memo(function Row({ c, today, fresh, onOpen }: { c: ManagedCon
 });
 
 /**
- * B266: every contract on one line, most urgent first. Files dropped anywhere on the page wait in a queue while the assistant
- * reads them in the background; a person checks each one against its paper and presses Lưu, which moves on to the next file.
+ * B266: every contract on one line, most urgent first. Files dropped anywhere on the page wait in a queue while the server
+ * reads them; a person checks each one against its paper and presses Lưu, which moves on to the next file.
  */
-export function ContractsWorkspace({ initial, today, scans, paper, uploader, recipient, zaloHref }: ContractsWorkspaceProps) {
-  const [list, setList] = useState(initial);
-  // a link from the assistant's message carries the record code after #
-  const [openId, setOpenId] = useState<string | null>(() => {
-    const code = typeof window === 'undefined' ? '' : decodeURIComponent(window.location.hash.slice(1));
-    return (code && initial.find((c) => c.code === code)?.id) || null;
-  });
+export function ContractsWorkspace({ today, paper, recipient }: ContractsWorkspaceProps) {
+  const [list, setList] = useState<ManagedContract[] | null>(null);
+  const [loadError, setLoadError] = useState<{ text: string; status: number } | null>(null);
+  const [remindersOn, setRemindersOn] = useState(false);
+  const [openId, setOpenId] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>('ALL');
   const [query, setQuery] = useState('');
   const [limit, setLimit] = useState(PAGE);
-  const [queue, setQueue] = useState<PendingFile[]>([]);
-  const [checkingId, setCheckingId] = useState<string | null>(null);
+  const [q, dispatch] = useReducer(queueReducer, { files: [], at: null });
   const [notice, setNotice] = useState<{ kind: 'info' | 'warn'; text: string } | null>(null);
   const [fresh, setFresh] = useState<string[]>([]);
   const [dragging, setDragging] = useState(false);
+  const [tick, setTick] = useState(0);
   const fileRef = useRef<HTMLInputElement>(null);
-  const seq = useRef(0);
-  const turn = useRef<Record<FileKind, number>>({ PDF: 0, PHOTO: 0 });
   const savedInRun = useRef(0);
-  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
-  useEffect(() => { const all = timers.current; return () => all.forEach(clearTimeout); }, []);
+  // files the server is still checking a second time, what the person typed in each, and files taken out while uploading
+  const checking = useRef(new Set<string>());
+  const edits = useRef(new Map<string, ContractValues>());
+  const dropped = useRef(new Set<string>());
+  const waiting = useRef<(() => Promise<void>)[]>([]);
+  const running = useRef(0);
+  const urls = useRef<string[]>([]);
+  useEffect(() => { const all = urls.current; return () => all.forEach((u) => URL.revokeObjectURL(u)); }, []);
 
-  const search = useDeferredValue(query);
-  const counts = useMemo(() => {
-    const n: Record<Filter, number> = { ALL: list.length, OVERDUE: 0, SOON: 0, ACTIVE: 0, CLOSED: 0 };
-    for (const c of list) n[bucketOf(c, today)] += 1;
-    return n;
-  }, [list, today]);
-  const shown = useMemo(() => byUrgency(list, today).filter((c) => (filter === 'ALL' || bucketOf(c, today) === filter) && matches(c, search)), [list, today, filter, search]);
-  const open = list.find((c) => c.id === openId) ?? null;
-  const checking = queue.find((f) => f.id === checkingId) ?? null;
-  const stamp = () => `${today} ${new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Ho_Chi_Minh' })}`;
+  const load = useCallback(() => listContracts().then((out) => {
+      const saved = out.data.map(toManaged);
+      setList(saved);
+      setRemindersOn(out.reminders);
+      setLoadError(null);
+      for (const d of out.drafts) if (d.checkState === 'PENDING') checking.current.add(d.id);
+      dispatch({ t: 'add', files: out.drafts.map((d) => ({ id: d.id, ready: true, scan: scanOf(d) })) });
+      // a link from the assistant's message carries the record code after #
+      const code = decodeURIComponent(window.location.hash.slice(1));
+      const linked = code && saved.find((c) => c.code === code);
+      if (linked) setOpenId(linked.id);
+    }, (e) => setLoadError({ text: message(e), status: e instanceof ContractsError ? e.status : 0 })), []);
+  useEffect(() => { void load(); }, [load]);
 
-  // Each file goes straight into the queue and is read in the background; nobody waits for a reading to finish.
-  const addFiles = useCallback((files: { name: string; type?: string }[]) => {
+  // The history of a contract is read when it is opened.
+  useEffect(() => {
+    if (!openId) return;
+    let live = true;
+    getContract(openId).then((r) => { if (live) setList((prev) => prev?.map((c) => (c.id === r.id ? toManaged(r) : c)) ?? prev); }).catch(() => undefined);
+    return () => { live = false; };
+  }, [openId]);
+
+  // A file the server is checking a second time is asked about again until the check is back.
+  useEffect(() => {
+    const ids = q.files.filter((f) => f.ready && !f.editId && checking.current.has(f.id)).map((f) => f.id);
+    if (!ids.length) return;
+    const timer = setTimeout(async () => {
+      for (const id of ids) {
+        const r = await getContract(id).catch(() => null);
+        if (!r || r.checkState === 'PENDING') continue;
+        checking.current.delete(id);
+        if (r.status !== 'DRAFT') continue;
+        const file = q.files.find((f) => f.id === id);
+        if (!file) continue;
+        const scan = laterReading(file.scan, scanOf(r), edits.current.get(id));
+        if (!sameScan(scan, file.scan)) dispatch({ t: 'set', id, to: { ...file, scan, rev: (file.rev ?? 0) + 1 } });
+      }
+      setTick((n) => n + 1);
+    }, POLL_MS);
+    return () => clearTimeout(timer);
+  }, [q.files, tick]);
+
+  const pump = useCallback(function next() {
+    while (running.current < AT_ONCE && waiting.current.length) {
+      const job = waiting.current.shift()!;
+      running.current += 1;
+      void job().finally(() => { running.current -= 1; next(); });
+    }
+  }, []);
+
+  // Each file shows at once and is read on the server; nobody waits for a reading to finish.
+  const addFiles = useCallback((files: File[]) => {
     const refused: string[] = [];
-    const added: PendingFile[] = [];
+    const big: string[] = [];
+    const added: { f: PendingFile; file: File }[] = [];
     for (const file of files) {
       const kind = fileKindOf(file.name, file.type);
-      const samples = kind ? scans.filter((s) => s.fileKind === kind) : [];
-      if (!kind || samples.length === 0) { refused.push(file.name); continue; }
-      seq.current += 1;
-      const id = `f${seq.current}`;
-      added.push({ id, ready: false, scan: { ...samples[turn.current[kind] % samples.length], id, fileName: file.name } });
-      turn.current[kind] += 1;
+      if (!kind) { refused.push(file.name); continue; }
+      if (file.size > FILE_MAX) { big.push(file.name); continue; }
+      const id = crypto.randomUUID();
+      const url = URL.createObjectURL(file);
+      urls.current.push(url);
+      added.push({ file, f: { id, ready: false, scan: { id, fileName: file.name, fileKind: kind, pages: 0, values: EMPTY, unsure: [], url } } });
     }
-    setNotice(refused.length ? { kind: 'warn', text: `Không nhận ${refused.join(', ')}. Chỉ nhận tệp PDF hoặc ảnh.` } : null);
+    const said = [refused.length && `Không nhận ${refused.join(', ')}. Chỉ nhận tệp PDF hoặc ảnh.`, big.length && `${big.join(', ')} quá 15 MB.`].filter(Boolean).join(' ');
+    setNotice(said ? { kind: 'warn', text: said } : null);
     if (added.length === 0) return;
-    setQueue((prev) => [...prev, ...added]);
-    added.forEach((f, i) => {
-      timers.current.push(setTimeout(() => setQueue((prev) => prev.map((x) => (x.id === f.id ? { ...x, ready: true } : x))), 900 + (i % 3) * 300));
-    });
+    dispatch({ t: 'add', files: added.map((a) => a.f), open: true });
     setOpenId(null);
-    setCheckingId((current) => current ?? added[0].id);
-  }, [scans]);
+    for (const { f, file } of added) {
+      waiting.current.push(async () => {
+        try {
+          const { data: r } = await uploadContract(f.id, file);
+          if (dropped.current.has(f.id)) { if (r.status === 'DRAFT') await removeDraft(r.id).catch(() => undefined); return; }
+          if (r.status === 'SAVED') {
+            dispatch({ t: 'set', id: f.id, to: null });
+            setNotice({ kind: 'warn', text: `${file.name} đã lưu trước đây, mã ${r.code}.` });
+            return;
+          }
+          if (r.checkState === 'PENDING') checking.current.add(r.id);
+          dispatch({ t: 'set', id: f.id, to: { id: r.id, ready: true, scan: laterReading(f.scan, scanOf(r), edits.current.get(f.id)) } });
+        } catch (e) {
+          dispatch({ t: 'set', id: f.id, to: null });
+          setNotice({ kind: 'warn', text: `Chưa tải được ${file.name}. ${message(e)}` });
+        }
+      });
+    }
+    pump();
+  }, [pump]);
 
   // Files dropped anywhere on the page, the menu included.
   useEffect(() => {
@@ -139,45 +204,71 @@ export function ContractsWorkspace({ initial, today, scans, paper, uploader, rec
     };
   }, [addFiles]);
 
-  /** Takes a file out of the queue and moves on to the one after it; back to the list after the last one. */
-  const leave = (id: string): PendingFile | null => {
-    const at = queue.findIndex((f) => f.id === id);
-    const rest = queue.filter((f) => f.id !== id);
-    const next = rest[at] ?? rest[0] ?? null;
-    setQueue(rest);
-    setCheckingId(next ? next.id : null);
-    return next;
+  const search = useDeferredValue(query);
+  const all = useMemo(() => list ?? [], [list]);
+  const counts = useMemo(() => {
+    const n: Record<Filter, number> = { ALL: all.length, OVERDUE: 0, SOON: 0, ACTIVE: 0, CLOSED: 0 };
+    for (const c of all) n[bucketOf(c, today)] += 1;
+    return n;
+  }, [all, today]);
+  const shown = useMemo(() => byUrgency(all, today).filter((c) => (filter === 'ALL' || bucketOf(c, today) === filter) && matches(c, search)), [all, today, filter, search]);
+  const open = all.find((c) => c.id === openId) ?? null;
+  const current = q.files.find((f) => f.id === q.at) ?? null;
+  const put = (r: ContractRow) => {
+    const c = toManaged(r);
+    setList((prev) => (prev ?? []).some((x) => x.id === c.id) ? (prev ?? []).map((x) => (x.id === c.id ? { ...c, history: x.history } : x)) : [...(prev ?? []), c]);
+    return c;
   };
-  const save = (id: string, values: ContractValues) => {
-    const file = queue.find((f) => f.id === id);
+
+  // Lưu moves on to the next file at once; the contract joins the list when the server has saved it, or the file comes back.
+  const save = async (id: string, values: ContractValues) => {
+    const file = q.files.find((f) => f.id === id);
     if (!file) return;
-    const at = stamp();
-    const { scan, editId } = file;
-    setList((prev) => (editId
-      ? prev.map((c) => (c.id === editId ? { ...c, ...values, unsure: [], history: [...c.history, { at, text: `${uploader} kiểm và lưu trên admin.` }] } : c))
-      : [...prev, {
-        ...values, id: `c-${id}`, code: nextRecordCode(prev, today), source: 'ADMIN', uploadedBy: uploader, fileName: scan.fileName, fileKind: scan.fileKind, pages: scan.pages,
-        unsure: [], endComputed: scan.endComputed, ended: false, reminded: 0, history: [{ at, text: `${uploader} tải lên từ admin, kiểm và lưu.` }],
-      }]));
-    if (!editId) setFresh((prev) => [...prev, `c-${id}`]);
-    savedInRun.current += 1;
-    if (leave(id)) return;
-    setNotice({ kind: 'info', text: savedInRun.current === 1 ? `Đã lưu ${values.title}.` : `Đã lưu ${savedInRun.current} hợp đồng.` });
-    savedInRun.current = 0;
-    setFilter('ALL');
-    setQuery('');
+    const last = q.files.length === 1;
+    dispatch({ t: 'set', id, to: null });
+    try {
+      const c = put(await saveContract(file.editId ?? id, values));
+      edits.current.delete(id);
+      if (!file.editId) setFresh((prev) => [...prev, c.id]);
+      savedInRun.current += 1;
+      if (!last) return;
+      setNotice({ kind: 'info', text: savedInRun.current === 1 ? `Đã lưu ${c.title}.` : `Đã lưu ${savedInRun.current} hợp đồng.` });
+      savedInRun.current = 0;
+      setFilter('ALL');
+      setQuery('');
+    } catch (e) {
+      dispatch({ t: 'add', files: [{ ...file, scan: { ...file.scan, values }, rev: (file.rev ?? 0) + 1 }], open: true, front: true });
+      setNotice({ kind: 'warn', text: `Chưa lưu được ${values.title || file.scan.fileName}. ${message(e)}` });
+    }
+  };
+  const remove = (id: string) => {
+    const file = q.files.find((f) => f.id === id);
+    dispatch({ t: 'set', id, to: null });
+    if (!file || file.editId) return;
+    if (!file.ready) { dropped.current.add(id); return; }
+    removeDraft(id).catch((e) => setNotice({ kind: 'warn', text: `Chưa bỏ được ${file.scan.fileName}. ${message(e)}` }));
   };
   const recheck = (c: ManagedContract) => {
-    seq.current += 1;
-    const id = `f${seq.current}`;
-    setQueue((prev) => [{ id, ready: true, editId: c.id, scan: { id, fileName: c.fileName, fileKind: c.fileKind, pages: c.pages, values: valuesOf(c), unsure: c.unsure, quotes: c.quotes, endComputed: c.endComputed } }, ...prev]);
+    const scan: ContractScan = { id: c.id, fileName: c.fileName, fileKind: c.fileKind, pages: c.pages, values: valuesOf(c), unsure: c.unsure, quotes: c.quotes, endComputed: c.endComputed };
+    dispatch({ t: 'add', files: [{ id: `re-${c.id}`, ready: true, editId: c.id, scan }], open: true, front: true });
     setOpenId(null);
-    setCheckingId(id);
   };
-  const change = (id: string, to: (c: ManagedContract) => ManagedContract) => setList((prev) => prev.map((c) => (c.id === id ? to(c) : c)));
+  const handle = async (id: string, input: Parameters<typeof handleContract>[1]) => {
+    try { put(await handleContract(id, input)); return null; } catch (e) { return message(e); }
+  };
+
+  if (!list) {
+    return (
+      <main className="hr-page ct-page">
+        {loadError
+          ? <StateBlock kind="error" title={loadError.status === 404 ? 'Mục này chưa sẵn sàng trên máy chủ' : 'Chưa mở được danh sách hợp đồng'} message={loadError.status === 404 ? 'Máy chủ chưa có bản mới. Thử lại sau ít phút.' : loadError.text} onAction={() => { setLoadError(null); void load(); }} />
+          : <StateBlock kind="loading" title="Đang mở danh sách hợp đồng" />}
+      </main>
+    );
+  }
 
   return (
-    <main className={`hr-page ct-page${checking ? ' ct-page--check' : ''}`}>
+    <main className={`hr-page ct-page${current ? ' ct-page--check' : ''}`}>
       {notice && (
         <div className={`hr-banner hr-banner--${notice.kind}`} role={notice.kind === 'warn' ? 'alert' : 'status'}>
           <span className="hr-banner-text">{notice.text}</span>
@@ -185,18 +276,19 @@ export function ContractsWorkspace({ initial, today, scans, paper, uploader, rec
         </div>
       )}
 
-      {checking ? (
+      {current ? (
         <ContractCheck
-          key={checking.id}
-          queue={queue}
-          current={checking}
-          code={list.find((c) => c.id === checking.editId)?.code ?? nextRecordCode(list, today)}
+          key={current.id}
+          queue={q.files}
+          current={current}
+          code={all.find((c) => c.id === current.editId)?.code ?? nextRecordCode(all, today)}
           paper={paper}
-          duplicate={(number) => { const twin = sameNumber(list, number, checking.editId); return twin ? `${twin.code}, ${twin.title}` : null; }}
-          onPick={setCheckingId}
+          duplicate={(number) => { const twin = sameNumber(all, number, current.editId); return twin ? `${twin.code}, ${twin.title}` : null; }}
+          onPick={(id) => dispatch({ t: 'pick', id })}
           onSave={save}
-          onRemove={leave}
-          onBack={() => setCheckingId(null)}
+          onRemove={remove}
+          onBack={() => dispatch({ t: 'pick', id: null })}
+          onEdit={(id, values) => edits.current.set(id, values)}
         />
       ) : (
         <>
@@ -219,19 +311,19 @@ export function ContractsWorkspace({ initial, today, scans, paper, uploader, rec
             <input ref={fileRef} type="file" hidden multiple accept="application/pdf,image/*" tabIndex={-1} aria-label="Chọn tệp hợp đồng" onChange={(e) => { addFiles(Array.from(e.target.files ?? [])); e.target.value = ''; }} />
           </div>
 
-          {queue.length > 0 && (
+          {q.files.length > 0 && (
             <div className="ct-tray" role="group" aria-label="Tệp chờ kiểm">
-              <b>Chờ kiểm {queue.length} tệp</b>
-              {queue.map((f) => <QueueButton key={f.id} file={f} onPick={setCheckingId} />)}
+              <b>Chờ kiểm {q.files.length} tệp</b>
+              {q.files.map((f) => <QueueButton key={f.id} file={f} onPick={(id) => dispatch({ t: 'pick', id })} />)}
               <span className="hr-spacer" />
-              <button type="button" className="calm-btn calm-btn--sm calm-btn--primary" onClick={() => setCheckingId(queue[0].id)}>Kiểm và lưu</button>
+              <button type="button" className="calm-btn calm-btn--sm calm-btn--primary" onClick={() => dispatch({ t: 'pick', id: q.files[0].id })}>Kiểm và lưu</button>
             </div>
           )}
 
           <section className="hr-card ct-list" aria-label="Danh sách hợp đồng">
             <div className="ct-cols" aria-hidden="true"><span>Hợp đồng</span><span>Thời hạn</span><span>Ngày kết thúc</span><span>Còn lại</span><span>Trạng thái</span></div>
             {shown.length === 0 ? (
-              list.length === 0
+              all.length === 0
                 ? <StateBlock kind="empty" title="Chưa có hợp đồng nào" message="Kéo tệp PDF hoặc ảnh vào trang, hoặc bấm Thêm hợp đồng." />
                 : <StateBlock kind="empty" title="Không có hợp đồng nào khớp" message="Đổi nút lọc hoặc từ khóa tìm." />
             ) : (
@@ -246,11 +338,6 @@ export function ContractsWorkspace({ initial, today, scans, paper, uploader, rec
 
           <p className="ct-foot">
             <span className="ct-foot-tip"><FileUp size={16} aria-hidden="true" />Kéo tệp PDF hoặc ảnh thả vào trang để thêm. Nhiều tệp một lần cũng được.</span>
-            <span className="ct-foot-demo">
-              Dữ liệu mẫu.
-              <button type="button" className="hr-link" onClick={() => addFiles(scans.slice(0, 3).map((s) => ({ name: s.fileName })))}>Thử với 3 tệp mẫu</button>
-              <a className="hr-link" href={zaloHref}>Xem tin Zalo của trợ lý</a>
-            </span>
           </p>
         </>
       )}
@@ -261,9 +348,10 @@ export function ContractsWorkspace({ initial, today, scans, paper, uploader, rec
         today={today}
         recipient={recipient}
         paper={paper}
+        remindersOn={remindersOn}
         onClose={() => setOpenId(null)}
-        onRenew={(id, newEnd) => change(id, (c) => renewContract(c, newEnd, stamp(), uploader))}
-        onEnd={(id) => change(id, (c) => endContract(c, stamp(), uploader))}
+        onRenew={(id, endDate) => handle(id, { action: 'RENEW', endDate })}
+        onEnd={(id) => handle(id, { action: 'END' })}
         onRecheck={recheck}
       />
 

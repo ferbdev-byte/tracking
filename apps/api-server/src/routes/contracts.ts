@@ -32,7 +32,7 @@ const org = (req: AuthorizedRequest) => req.authUser!.organizationId;
 
 router.get("/", safe(async (req, res) => {
   const [saved, waiting] = await Promise.all([records.list(prisma, org(req)), records.drafts(prisma, org(req), req.authUser!.id)]);
-  res.json({ data: saved, drafts: waiting });
+  res.json({ data: saved, drafts: waiting, reminders: records.remindersOn() });
 }));
 router.post(
   "/files",

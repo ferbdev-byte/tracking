@@ -18,26 +18,38 @@ export interface ContractDetailDrawerProps {
   recipient: string;
   paper: PaperRenderer;
   onClose: () => void;
-  onRenew: (id: string, newEnd: string) => void;
-  onEnd: (id: string) => void;
+  /** Resolve to an error to show, or null once the server has recorded it. */
+  onRenew: (id: string, newEnd: string) => Promise<string | null>;
+  onEnd: (id: string) => Promise<string | null>;
+  /** False until the assistant's Zalo reminders are switched on. */
+  remindersOn: boolean;
   /** Opens the check screen for a contract nobody has confirmed yet. */
   onRecheck: (contract: ManagedContract) => void;
 }
 
 /** The two ways a contract is handled once it runs out: it runs on to a new end date, or it stops. */
-function MarkDialog({ c, today, onClose, onRenew, onEnd }: { c: ManagedContract; today: string; onClose: () => void; onRenew: (newEnd: string) => void; onEnd: () => void }) {
+function MarkDialog({ c, today, onClose, onRenew, onEnd }: {
+  c: ManagedContract; today: string; onClose: () => void; onRenew: (newEnd: string) => Promise<string | null>; onEnd: () => Promise<string | null>;
+}) {
   const suggested = suggestedRenewal(c);
   const [choice, setChoice] = useState<'RENEW' | 'END' | null>(null);
   const [typed, setTyped] = useState(suggested ? dateLabel(suggested) : '');
   const [tried, setTried] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
   const name = useId();
   const newEnd = typed.trim() ? parseDay(typed) : '';
   const problem = choice === null ? 'Chọn Gia hạn hoặc Kết thúc.'
     : choice === 'END' ? null
       : newEnd === null ? 'Viết ngày/tháng/năm, ví dụ 15/02/2027.' : renewProblem(c, newEnd, today);
-  const save = () => {
+  const save = async () => {
     if (problem) return setTried(true);
-    if (choice === 'RENEW' && newEnd) onRenew(newEnd); else onEnd();
+    if (busy) return;
+    setBusy(true);
+    setFailed(null);
+    const error = await (choice === 'RENEW' && newEnd ? onRenew(newEnd) : onEnd());
+    setBusy(false);
+    setFailed(error);
   };
 
   return (
@@ -48,7 +60,7 @@ function MarkDialog({ c, today, onClose, onRenew, onEnd }: { c: ManagedContract;
       actions={(
         <>
           <button type="button" className="calm-btn" onClick={onClose}>Hủy</button>
-          <button type="button" className="calm-btn calm-btn--primary" onClick={save}>Lưu</button>
+          <button type="button" className="calm-btn calm-btn--primary" onClick={save} disabled={busy}>{busy ? 'Đang lưu' : 'Lưu'}</button>
         </>
       )}
     >
@@ -71,15 +83,16 @@ function MarkDialog({ c, today, onClose, onRenew, onEnd }: { c: ManagedContract;
           <span><b>Kết thúc</b><span className="hr-note">Hợp đồng dừng. Trợ lý thôi nhắc.</span></span>
         </label>
       </div>
-      {tried && problem && <p className="hr-reject-line" role="alert">{problem}</p>}
+      {((tried && problem) || failed) && <p className="hr-reject-line" role="alert">{(tried && problem) || failed}</p>}
     </HrDialog>
   );
 }
 
 /** One contract: every field read from the paper, the reminder timeline, the original file, and the one way to mark it handled. */
-export function ContractDetailDrawer({ contract: c, today, recipient, paper, onClose, onRenew, onEnd, onRecheck }: ContractDetailDrawerProps) {
+export function ContractDetailDrawer({ contract: c, today, recipient, paper, onClose, onRenew, onEnd, onRecheck, remindersOn }: ContractDetailDrawerProps) {
   const [marking, setMarking] = useState(false);
   const [done, setDone] = useState<string | null>(null);
+  const [paperOpen, setPaperOpen] = useState(false);
   if (!c) return null;
   const box = daysBox(c, today);
   const status = statusOf(c, today);
@@ -135,7 +148,7 @@ export function ContractDetailDrawer({ contract: c, today, recipient, paper, onC
                     </li>
                   ))}
                 </ol>
-                <p className="hr-note">8:00 sáng, trợ lý nhắn Zalo riêng cho {recipient}.</p>
+                <p className="hr-note">{remindersOn ? `8:00 sáng, trợ lý nhắn Zalo riêng cho ${recipient}.` : `Nhắc qua Zalo chưa bật. Khi bật, 8:00 sáng trợ lý nhắn riêng cho ${recipient}.`}</p>
               </>
             )}
           </section>
@@ -144,11 +157,12 @@ export function ContractDetailDrawer({ contract: c, today, recipient, paper, onC
             <div className="ct-file">
               <span className="ct-file-icon" aria-hidden="true"><FileText size={16} /></span>
               <span className="ct-file-name">{c.fileName}</span>
-              <span className="hr-note">{c.fileKind === 'PDF' ? 'PDF' : 'Ảnh'}, {c.pages} trang, {c.source === 'ZALO' ? 'gửi qua Zalo' : 'tải lên từ admin'}</span>
+              <span className="hr-note">{c.fileKind === 'PDF' ? 'PDF' : 'Ảnh'}{c.pages ? `, ${c.pages} trang` : ''}, {c.source === 'ZALO' ? 'gửi qua Zalo' : 'tải lên từ admin'}</span>
             </div>
-            <details className="hr-details">
+            <details className="hr-details" onToggle={(e) => setPaperOpen(e.currentTarget.open)}>
               <summary>Xem giấy gốc</summary>
-              <div className="ct-viewer ct-viewer--inline">{paper({ values: valuesOf(c), unsure: c.unsure, endComputed: c.endComputed }, c.fileKind)}</div>
+              {/* the file is fetched only once someone opens it */}
+              {paperOpen && <div className="ct-viewer ct-viewer--inline">{paper({ values: valuesOf(c), unsure: c.unsure, endComputed: c.endComputed }, c.fileKind, { id: c.id })}</div>}
             </details>
             <details className="hr-details">
               <summary>Lịch sử ({c.history.length})</summary>
@@ -165,8 +179,16 @@ export function ContractDetailDrawer({ contract: c, today, recipient, paper, onC
           c={c}
           today={today}
           onClose={() => setMarking(false)}
-          onRenew={(newEnd) => { onRenew(c.id, newEnd); setMarking(false); setDone(`Đã ghi gia hạn đến ${dateLabel(newEnd)}. Trợ lý nhắc lại lúc 8:00 ngày đó.`); }}
-          onEnd={() => { onEnd(c.id); setMarking(false); setDone('Đã ghi kết thúc. Trợ lý thôi nhắc hợp đồng này.'); }}
+          onRenew={async (newEnd) => {
+            const error = await onRenew(c.id, newEnd);
+            if (!error) { setMarking(false); setDone(`Đã ghi gia hạn đến ${dateLabel(newEnd)}. Trợ lý nhắc lại lúc 8:00 ngày đó.`); }
+            return error;
+          }}
+          onEnd={async () => {
+            const error = await onEnd(c.id);
+            if (!error) { setMarking(false); setDone('Đã ghi kết thúc. Trợ lý thôi nhắc hợp đồng này.'); }
+            return error;
+          }}
         />
       )}
     </>

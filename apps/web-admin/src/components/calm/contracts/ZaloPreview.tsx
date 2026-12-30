@@ -100,7 +100,7 @@ export function ZaloPreview({ list, today, recipient, assistant, paper, backHref
     const first = sent.history[0]?.at ?? `${today} 19:42`;
     items = [
       { day: dayWord(first.slice(0, 10), today) },
-      { from: 'me', time: first.slice(11), node: <span className="ct-chat-photo"><span>{paper({ values: valuesOf(sent), unsure: sent.unsure, endComputed: sent.endComputed }, sent.fileKind)}</span></span> },
+      { from: 'me', time: first.slice(11), node: <span className="ct-chat-photo"><span>{paper({ values: valuesOf(sent), unsure: sent.unsure, endComputed: sent.endComputed }, sent.fileKind, { id: sent.id })}</span></span> },
       { from: 'assistant', time: first.slice(11), text: uploadSummaryText(sent) },
       ...(replied ? [
         ...(fixesEnd ? [{ from: 'me', time: '19:45', text: `hết hạn ${shortDate(fixed.endDate)}` }, { from: 'assistant', time: '19:45', text: correctedText(fixed, 'endDate') }] as Msg[] : []),
