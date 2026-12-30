@@ -3,14 +3,14 @@ import { money, dateLabel } from "./types";
 import type { Metrics } from "./moneyLogic";
 import { NO_BANK_ACCOUNT } from "./paymentAccount";
 import { payVerb } from "./recordPlan";
-import { moduleHref } from "./accountingTabs";
 
 export type TaskItem = { id: string; kind?: string; title: string; party?: string; amount?: string; remaining?: string; advanceBalance?: string; dueDate?: string | null; overdue?: boolean; date?: string | null; direction?: string; lastDate?: string | null; strength?: string; action: { label: string; target: { type: string; id: string; periodId?: string | null } } };
 export type TaskGroup = { id: string; title: string; hint: string; owner?: string; total: number; items: TaskItem[] };
 export type Tasks = { generatedAt: string; role?: string; groups: TaskGroup[]; total: number };
 
-/** Where the main button of a row goes. "entry" = open that record here; "filter" = the record list with that filter; "href" = another screen. */
-export type Go = { kind: "href"; href: string } | { kind: "entry"; id: string } | { kind: "filter"; filter: string };
+/** Where the main button of a row goes. "entry" = open that record here; "filter" = the record list with that filter; "href" = another
+ * page; "salaryAdvance" = Ứng tiền › Ứng lương on this page (an /accounting?muc=… href would change the address but not the screen). */
+export type Go = { kind: "href"; href: string } | { kind: "entry"; id: string } | { kind: "filter"; filter: string } | { kind: "salaryAdvance" };
 const FILTER: Record<string, string> = { REVIEW: "REVIEW", PAYMENT: "PAYMENT", SETTLEMENT: "SETTLEMENT", DEBT_DUE: "DUE_SOON", RETURNED: "DRAFT", DRAFT: "DRAFT" };
 export const OWNER_ONLY = ["PAYROLL_ADJUSTMENT_REVIEW"];
 
@@ -26,7 +26,7 @@ export function goFor(g: TaskGroup): Go {
     case "PAPER_EXPIRING": return { kind: "href", href: "/accounting/data?expiring=1" };
     case "CONTRACT_ENDING": return { kind: "href", href: "/accounting/contracts" };
     // B259: employees' requests on the app; Ứng tiền opens on Ứng lương, where each is approved or refused with a reason
-    case "SALARY_ADVANCE_REQUEST": return { kind: "href", href: moduleHref("advances") };
+    case "SALARY_ADVANCE_REQUEST": return { kind: "salaryAdvance" };
     case "PAYROLL_ADJUSTMENT_REVIEW":
     case "PAYROLL_ADJUSTMENT_WAITING": {
       const p = g.items[0]?.action.target.periodId;
