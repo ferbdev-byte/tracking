@@ -129,3 +129,5 @@ async function sendKept() {
   return done.length;
 }
 export const keptCount = async () => (await keptList()).length;
+/** How many kept papers this login would send (the same filter as sendKept). */
+export const keptCountFor = async (userId: string | null) => (await keptList()).filter(x => !x.userId || x.userId === userId).length;

@@ -1,6 +1,6 @@
 import ScreenReveal from '../components/ui/ScreenReveal';
 import React, { useState, useCallback, useMemo, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, RefreshControl, TouchableOpacity, Image } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, RefreshControl, TouchableOpacity, Image, DeviceEventEmitter } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { MapPin, Clock, RefreshCw, AlertTriangle, Plus, UserRound } from 'lucide-react-native';
@@ -15,6 +15,7 @@ import {
   listPendingTaskUpdates, getRejectedTaskUpdates, retryRejectedTaskUpdate, dismissRejectedTaskUpdate,
 } from '../services/TaskQueue';
 import { syncAll } from '../services/SyncService';
+import { TASK_QUEUE_DRAINED } from '../services/TaskQueueDrain';
 import { AssignedFilter, AssignedTask, dueLabel, filterAssigned, getAssignedTasks, getTaskPhotos, isOverdue } from '../api/tasks';
 
 /** Roles that may assign work (same as the Đội tab); the server still checks each person's scope. */
@@ -279,6 +280,12 @@ export default function TasksScreen({ navigation, route }: any) {
       loadData();
     }, [loadData])
   );
+
+  // B260: the queue emptied in the background (network back, app in front): reload so the "chờ đồng bộ" banner goes at once.
+  useEffect(() => {
+    const sub = DeviceEventEmitter.addListener(TASK_QUEUE_DRAINED, () => { void loadData(); });
+    return () => sub.remove();
+  }, [loadData]);
 
   const handleRefresh = async () => {
     setRefreshing(true);
