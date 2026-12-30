@@ -176,7 +176,17 @@ export const queueTaskUpdate = async (
   );
 };
 
+// B260: one send at a time. The shift loop (syncAll), the app-level drain and a manual refresh all end here; a caller that
+// arrives meanwhile waits for the running send, then looks at the queue again, so no update is sent twice at once.
+let sending: Promise<void> | null = null;
 export const syncTaskUpdates = async (currentUserId?: string | null): Promise<void> => {
+  while (sending) await sending.catch(() => {});
+  const run = sendQueuedTaskUpdates(currentUserId);
+  sending = run;
+  try { await run; } finally { if (sending === run) sending = null; }
+};
+
+const sendQueuedTaskUpdates = async (currentUserId?: string | null): Promise<void> => {
   let userId = currentUserId;
   if (!userId) {
     try {

@@ -20,6 +20,7 @@ import AppBackground from '../components/ui/AppBackground';
 import PushNotificationsBridge from '../components/PushNotificationsBridge';
 import { AppLockGate } from '../components/AppLock';
 import ShiftPrivacyBridge from '../components/ShiftPrivacyBridge';
+import TaskQueueBridge from '../components/TaskQueueBridge';
 import { BOSS_ROLES, GonTab, gonTabs, roleGroups } from './roleGroups';
 import { setGonRole, UI_GON } from './uiGon';
 
@@ -241,7 +242,7 @@ function FrontTabOnly({ children }: { children: React.ReactNode }) {
 const frontTabLayout = ({ children }: { children: React.ReactNode }) => <FrontTabOnly>{children}</FrontTabOnly>;
 
 function ConsentedTabs({ navigation }: { navigation: any }) {
-  return <TermsGate><PushNotificationsBridge navigation={navigation} /><ShiftPrivacyBridge /><AppLockGate><TabNavigator /></AppLockGate><FirstRunGuide /></TermsGate>;
+  return <TermsGate><PushNotificationsBridge navigation={navigation} /><ShiftPrivacyBridge /><TaskQueueBridge /><AppLockGate><TabNavigator /></AppLockGate><FirstRunGuide /></TermsGate>;
 }
 
 export default function AppNavigator({
