@@ -32,6 +32,7 @@ const PAGE = 200;
 const AT_ONCE = 3;
 const FILE_MAX = 15 * 1024 * 1024;
 const POLL_MS = 2000;
+const RETRY_MS = 15000;
 type Filter = Bucket | 'ALL';
 const FILTERS: [Filter, string, string?][] = [
   ['ALL', 'Tất cả'], ['OVERDUE', BUCKET_LABEL.OVERDUE, 'danger'], ['SOON', BUCKET_LABEL.SOON, 'warn'], ['ACTIVE', BUCKET_LABEL.ACTIVE], ['CLOSED', BUCKET_LABEL.CLOSED],
@@ -158,7 +159,7 @@ export function ContractsWorkspace({ today, paper, recipient }: ContractsWorkspa
     dispatch({ t: 'add', files: added.map((a) => a.f), open: true });
     setOpenId(null);
     for (const { f, file } of added) {
-      waiting.current.push(async () => {
+      const job = async () => {
         try {
           const { data: r } = await uploadContract(f.id, file);
           if (dropped.current.has(f.id)) { if (r.status === 'DRAFT') await removeDraft(r.id).catch(() => undefined); return; }
@@ -170,10 +171,13 @@ export function ContractsWorkspace({ today, paper, recipient }: ContractsWorkspa
           if (r.checkState === 'PENDING') checking.current.add(r.id);
           dispatch({ t: 'set', id: f.id, to: { id: r.id, ready: true, scan: laterReading(f.scan, scanOf(r), edits.current.get(f.id)) } });
         } catch (e) {
+          // more than 30 files in a minute: the file keeps its place and goes again a little later
+          if (e instanceof ContractsError && e.status === 429) { setTimeout(() => { waiting.current.push(job); pump(); }, RETRY_MS); return; }
           dispatch({ t: 'set', id: f.id, to: null });
           setNotice({ kind: 'warn', text: `Chưa tải được ${file.name}. ${message(e)}` });
         }
-      });
+      };
+      waiting.current.push(job);
     }
     pump();
   }, [pump]);
