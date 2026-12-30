@@ -100,6 +100,8 @@ test("Cần xử lý (B257): one queue; the added rows come from existing reads 
   for (const p of ['owner ? Promise.resolve(null) : optional("/bank/feed")', "authFetch(`${API}/api/v1/papers`)", 'optional("/salary-advances")', "optional(`/payroll-sources?month=${month}`)"]) assert.ok(ui.includes(p), p);
   assert.ok(ui.includes("<PapersToConfirm onSaved={() => void load()} />"), "papers are saved by Giấy tờ's own box, then the queue is read again");
   assert.ok(ui.includes("setQueueExtra(queueRows(x, owner)"), "the menu count adds the same rows");
+  const shell = readFileSync(join(__dirname, "../src/components/accounting/AccountingShell.tsx"), "utf8");
+  assert.ok(shell.includes('for (const e of ["auth-logout", "auth-account-changed"]) window.addEventListener(e, () => setQueueExtra(0));'), "signing out or in forgets the added rows: the next person's count never carries them");
   assert.ok(!ui.includes("acct-today-card") && !ui.includes("QuickLineBox") && !ui.includes("recent"), "no big cards, no second Ghi nhanh box, no record list (they are on Thu chi)");
   const ws = readFileSync(join(__dirname, "../src/components/accounting/AccountingWorkspace.tsx"), "utf8");
   assert.ok(ws.includes('if (key === "SETTLEMENT") setAdvanceTab("work");'), "open advances open on the work-advance list");

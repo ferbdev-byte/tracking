@@ -74,6 +74,8 @@ export function setQueueExtra(n: number) {
   queueExtra = n;
   window.dispatchEvent(new Event("acct-queue-extra"));
 }
+// the rows are the signed-in person's: forgotten when they sign out or another account signs in (lib/auth.ts), never added to the next person's count
+if (typeof window !== "undefined") for (const e of ["auth-logout", "auth-account-changed"]) window.addEventListener(e, () => setQueueExtra(0));
 
 /** Số việc cho chip "Cần xử lý (n)": cùng GET /accounting/tasks (chỉ đọc) qua operationalFetch (cache 30 s, dedupe). Chỉ gọi khi vai trò được phép. */
 export function useWorklistCount(enabled: boolean): number | null {
