@@ -1,0 +1,420 @@
+/**
+ * B266 phase 2: the contract reader, on the server. A port of the fast reader B266-doc measured on 29 made-up papers
+ * (C:/Orca/_tam/b266/doc/doc-nhanh.mjs + doc-hop-dong.mjs): fields filled p95 2.1 s, 0 invented values.
+ *  1. A PDF with a text layer: the text is pulled out here (pdfjs) and rules take the number, dates, partner and value; the fields
+ *     the rules are not sure of go to Haiku on that text (no image sent).
+ *  2. A scanned PDF or a photo: Haiku reads it streamed, in two calls side by side (the dates / the rest).
+ *  3. Sonnet reads the whole file at the same time to check (`readCheck`); a field where the two disagree takes Sonnet's value and
+ *     turns yellow (`merge`).
+ * Hard rules, in code (`afterCheck`): a field not on the paper stays empty, a value without the words it was read from is dropped,
+ * a date or amount that is not in those words is marked unsure, a term must be written on the paper; an end date worked out from
+ * start date + term is always yellow. Nothing here writes to the database.
+ * The prompts are the measured ones, word for word; change them only with a new measurement.
+ */
+import { pathToFileURL } from "url";
+
+export const FAST_MODEL = process.env.CONTRACT_FAST_MODEL || "claude-haiku-5-5";
+export const CHECK_MODEL = process.env.CONTRACT_CHECK_MODEL || "claude-sonnet-5-5";
+export const readerEnabled = () => (process.env.ANTHROPIC_API_KEY ?? "").length >= 20;
+
+// ---- the reader's own field names (as in the prompts) and the admin's ----
+export const TRUONG = ["ten", "so_hd", "doi_tac", "ngay_ky", "ngay_hieu_luc", "ngay_ket_thuc", "thoi_han", "gia_tri"] as const;
+type Truong = (typeof TRUONG)[number];
+export const FIELDS = ["title", "number", "party", "signedDate", "startDate", "term", "endDate", "value"] as const;
+export type Field = (typeof FIELDS)[number];
+const TO_FIELD: Record<Truong, Field> = { ten: "title", so_hd: "number", doi_tac: "party", ngay_ky: "signedDate", ngay_hieu_luc: "startDate", ngay_ket_thuc: "endDate", thoi_han: "term", gia_tri: "value" };
+type Sure = "cao" | "vua" | "thap";
+type Term = { so: number; don_vi: "ngay" | "thang" | "nam" };
+type O = { gia_tri: any; do_chac: Sure; trich: string | null; tu_tinh?: boolean };
+export interface Checked { loai: "hop_dong" | "khac"; khong_co_so: boolean; ket_thuc_tu_tinh: boolean; ghi_chu: string; truong: Record<Truong, O>; canh_bao: string[]; can_kiem: { truong: string; ly: string }[] }
+
+/** What the admin shows: '' for a field the paper does not give; dates YYYY-MM-DD, value digits, term in words ("12 tháng"). */
+export interface Reading {
+  values: Record<Field, string>;
+  /** yellow: read without being sure, worked out, or missing where it matters */
+  unsure: Field[];
+  /** the words on the paper each value was read from */
+  quotes: Partial<Record<Field, string>>;
+  endComputed: boolean;
+  /** the paper does not look like a contract */
+  notContract: boolean;
+  /** contracts found in the file; above 1 the first one is filled in */
+  count: number;
+}
+
+const THU: Record<string, number> = { cao: 3, vua: 2, thap: 1 };
+const thapHon = (a: Sure, b: Sure): Sure => ((THU[a] ?? 1) <= (THU[b] ?? 1) ? a : b);
+
+export function fileType(buf: Buffer): "application/pdf" | "image/jpeg" | "image/png" | "image/webp" | "heic" | null {
+  if (buf.subarray(0, 4).toString("latin1") === "%PDF") return "application/pdf";
+  if (buf[0] === 0xff && buf[1] === 0xd8) return "image/jpeg";
+  if (buf.subarray(1, 4).toString("latin1") === "PNG") return "image/png";
+  if (buf.subarray(0, 4).toString("latin1") === "RIFF" && buf.subarray(8, 12).toString("latin1") === "WEBP") return "image/webp";
+  if (buf.subarray(4, 12).toString("latin1").startsWith("ftyp")) return "heic";
+  return null;
+}
+
+// ---- hard checks after the model answers ----
+const ngayHopLe = (s: unknown) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s ?? ""));
+  if (!m) return false;
+  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+  return d.getUTCFullYear() === +m[1] && d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3];
+};
+function ngayTrongTrich(t: string | null) {
+  const ra: string[] = [];
+  for (const m of String(t ?? "").matchAll(/(\d{1,2})\s*[/.\-]\s*(\d{1,2})\s*[/.\-]\s*(\d{4})/g)) ra.push(`${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`);
+  for (const m of String(t ?? "").matchAll(/ngày\s*(\d{1,2})\s*tháng\s*(\d{1,2})\s*năm\s*(\d{4})/gi)) ra.push(`${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`);
+  return ra;
+}
+const soTrongTrich = (t: string | null) => [...String(t ?? "").matchAll(/\d{1,3}(?:[.,\s]\d{3})+|\d+/g)].map((m) => Number(m[0].replace(/[.,\s]/g, "")));
+function congThang(iso: string, n: number) {
+  const [y, m, d] = iso.split("-").map(Number);
+  const t = m - 1 + n;
+  const yy = y + Math.floor(t / 12);
+  const mm = ((t % 12) + 12) % 12;
+  const cuoi = new Date(Date.UTC(yy, mm + 1, 0)).getUTCDate();
+  return `${yy}-${String(mm + 1).padStart(2, "0")}-${String(Math.min(d, cuoi)).padStart(2, "0")}`;
+}
+/** End date = start date + term (same day of the month, or its last day). null when it cannot be worked out. */
+export function endFromTerm(start: string, th: Term | null): string | null {
+  if (!ngayHopLe(start) || !th || !Number.isInteger(th.so) || th.so <= 0) return null;
+  if (th.don_vi === "thang") return congThang(start, th.so);
+  if (th.don_vi === "nam") return congThang(start, 12 * th.so);
+  if (th.don_vi === "ngay") {
+    const d = new Date(start + "T00:00:00Z");
+    d.setUTCDate(d.getUTCDate() + th.so);
+    return d.toISOString().slice(0, 10);
+  }
+  return null;
+}
+
+export function afterCheck(raw: any): Checked {
+  const canhBao: string[] = [];
+  // only "hop_dong" or "khac" leave here; an annex (or anything else) is "khac"
+  const loai = raw?.loai === "hop_dong" || (raw?.loai === undefined && raw?.la_hop_dong === true) ? "hop_dong" : "khac";
+  const kq: Checked = { loai, khong_co_so: false, ket_thuc_tu_tinh: false, ghi_chu: String(raw?.ghi_chu ?? ""), truong: {} as Record<Truong, O>, canh_bao: canhBao, can_kiem: [] };
+  for (const k of TRUONG) {
+    const r = raw?.truong?.[k] ?? {};
+    let v: any = r.gia_tri ?? null;
+    let dc: Sure = THU[r.do_chac] ? r.do_chac : "thap";
+    let trich: string | null = r.trich ? String(r.trich).trim() : null;
+    if (loai !== "hop_dong") v = null;
+    if (typeof v === "string" && !v.trim()) v = null;
+    if (v !== null && !trich) { canhBao.push(`${k}: no quote, dropped`); v = null; }
+    if (v !== null) {
+      if (k.startsWith("ngay_")) {
+        if (!ngayHopLe(v)) { canhBao.push(`${k}: not a day, dropped`); v = null; }
+        else {
+          const nt = ngayTrongTrich(trich);
+          // start "from the day it is signed", equal to the signing day read: the paper says so, no lower confidence
+          if (k === "ngay_hieu_luc" && kq.truong.ngay_ky?.gia_tri === v && /(kể từ|tính từ|từ)\s+ngày\s+ký/i.test(trich ?? "")) { /* kept */ }
+          else if (nt.length && !nt.includes(v)) { canhBao.push(`${k}: date not in quote`); dc = "thap"; }
+          else if (!nt.length) dc = thapHon(dc, "vua");
+        }
+      } else if (k === "gia_tri") {
+        if (!Number.isInteger(v) || v <= 0) { canhBao.push("gia_tri: not a positive whole number, dropped"); v = null; }
+        else { const ns = soTrongTrich(trich); if (!ns.length) dc = thapHon(dc, "vua"); else if (!ns.includes(v)) { canhBao.push("gia_tri: not in quote"); dc = "thap"; } }
+      } else if (k === "thoi_han") {
+        if (!v || !Number.isInteger(v.so) || v.so <= 0 || !["ngay", "thang", "nam"].includes(v.don_vi)) { canhBao.push("thoi_han: wrong shape, dropped"); v = null; }
+        else {
+          // the term must be written on the paper (its number in the quote, "1 năm 6 tháng" = 18, or in words); worked out from two dates is invented
+          const ns = soTrongTrich(trich);
+          const gh = /(\d+)\s*năm\s*(?:và\s*)?(\d+)\s*tháng/i.exec(trich ?? "");
+          const khop = ns.includes(v.so) || (gh && v.don_vi === "thang" && v.so === 12 * Number(gh[1]) + Number(gh[2])) || /(?<![\p{L}])(một|hai|ba|bốn|sáu|bảy|tám|chín|mười)(?![\p{L}])/iu.test(trich ?? "");
+          if (!khop) { canhBao.push("thoi_han: number not in quote, dropped"); v = null; }
+          else v = { so: v.so, don_vi: v.don_vi };
+        }
+      } else {
+        v = String(v).trim();
+        const chuan = (x: unknown) => String(x ?? "").normalize("NFC").toLowerCase().replace(/\s+/g, " ");
+        if (!chuan(trich).includes(chuan(v))) { canhBao.push(`${k}: value not in quote`); dc = "thap"; }
+      }
+    }
+    if (v === null) { dc = "cao"; trich = null; }
+    kq.truong[k] = { gia_tri: v, do_chac: dc, trich, tu_tinh: false };
+  }
+  const T = kq.truong;
+  kq.khong_co_so = loai === "hop_dong" && T.so_hd.gia_tri === null;
+  if (loai === "hop_dong" && T.ngay_ket_thuc.gia_tri === null && T.thoi_han.gia_tri && T.ngay_hieu_luc.gia_tri) {
+    const het = endFromTerm(T.ngay_hieu_luc.gia_tri, T.thoi_han.gia_tri);
+    if (het) { T.ngay_ket_thuc = { gia_tri: het, do_chac: "vua", trich: T.thoi_han.trich, tu_tinh: true }; kq.ket_thuc_tu_tinh = true; }
+  }
+  const them = (truong: string, ly: string) => kq.can_kiem.push({ truong, ly });
+  if (loai === "khac") them("loai", "not a contract");
+  else {
+    for (const k of TRUONG) if (T[k].gia_tri !== null && T[k].do_chac !== "cao") them(k, T[k].tu_tinh ? "worked out" : "unsure");
+    for (const k of ["ten", "ngay_ket_thuc", "ngay_hieu_luc", "ngay_ky", "doi_tac"] as const) if (T[k].gia_tri === null) them(k, "missing");
+  }
+  return kq;
+}
+
+const TERM_WORD = { ngay: "ngày", thang: "tháng", nam: "năm" } as const;
+/** The checked reading in the admin's shape. */
+export function toReading(list: Checked[]): Reading {
+  const c = list[0];
+  const values = Object.fromEntries(FIELDS.map((f) => [f, ""])) as Record<Field, string>;
+  const quotes: Partial<Record<Field, string>> = {};
+  for (const k of TRUONG) {
+    const o = c.truong[k];
+    const f = TO_FIELD[k];
+    if (o.gia_tri === null) continue;
+    values[f] = k === "thoi_han" ? `${o.gia_tri.so} ${TERM_WORD[o.gia_tri.don_vi as Term["don_vi"]]}` : String(o.gia_tri);
+    if (o.trich) quotes[f] = o.trich.slice(0, 300);
+  }
+  const unsure = [...new Set(c.can_kiem.map((x) => TO_FIELD[x.truong as Truong]).filter(Boolean))];
+  return { values, unsure, quotes, endComputed: c.ket_thuc_tu_tinh, notContract: c.loai !== "hop_dong", count: list.filter((x) => x.loai === "hop_dong").length };
+}
+
+// ---- rules on the text of a PDF ----
+const iso = (d: string, m: string, y: string) => `${y}-${m.padStart(2, "0")}-${d.padStart(2, "0")}`;
+const DMY = "(\\d{1,2})\\s*[\\/.-]\\s*(\\d{1,2})\\s*[\\/.-]\\s*(\\d{4})";
+const DMY_CHU = "(\\d{1,2})\\s*tháng\\s*(\\d{1,2})\\s*năm\\s*(\\d{4})";
+const kDon: Record<string, Term["don_vi"]> = { "tháng": "thang", "năm": "nam", "ngày": "ngay" };
+type RuleO = { gia_tri: any; trich?: string };
+
+/** The fields the rules are sure of; a missing one goes to Haiku. null when the text is not exactly one contract. */
+export function textRules(chu: string): Partial<Record<Truong, RuleO>> | null {
+  const dong = chu.split(/\r?\n/).map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean);
+  const gop = dong.join(" ");
+  const ra: Partial<Record<Truong, RuleO>> = {};
+  const laTieuDe = (l: string) => /^HỢP ĐỒNG\b/.test(l) && l === l.toUpperCase();
+  const tieuDe = dong.slice(0, 15).filter(laTieuDe);
+  if (tieuDe.length !== 1 || dong.filter(laTieuDe).length !== 1) return null;
+  ra.ten = { gia_tri: tieuDe[0], trich: tieuDe[0] };
+  const so = dong.slice(0, 15).map((l) => /^Số\s*:\s*(.+)$/.exec(l)).find(Boolean);
+  if (so) ra.so_hd = /^[.\s…_-]+$/.test(so[1]) ? { gia_tri: null } : { gia_tri: so[1].trim(), trich: so[0] };
+  const ben = dong.map((l) => /^BÊN [AB]\s*:\s*(.+)$/i.exec(l)).filter(Boolean) as RegExpExecArray[];
+  if (ben.length === 2 && ben.filter((m) => /BẢO LONG/i.test(m[1])).length === 1) { const k = ben.find((m) => !/BẢO LONG/i.test(m[1]))!; ra.doi_tac = { gia_tri: k[1].trim(), trich: k[0] }; }
+  const kyDau = new RegExp("Hôm nay,?\\s*ngày\\s*" + DMY_CHU, "i").exec(gop);
+  const kyCuoi = new RegExp("(?:^|[,\\s])ngày\\s*" + DMY_CHU + "\\s*$", "i").exec(dong[dong.length - 1]);
+  const kyTrong = /Hôm nay,?\s*ngày\s*[.…_\s]*tháng/i.test(gop);
+  if (kyDau) ra.ngay_ky = { gia_tri: iso(kyDau[1], kyDau[2], kyDau[3]), trich: kyDau[0] };
+  else if (kyCuoi) ra.ngay_ky = { gia_tri: iso(kyCuoi[1], kyCuoi[2], kyCuoi[3]), trich: kyCuoi[0].replace(/^[,\s]+/, "") };
+  else if (kyTrong) ra.ngay_ky = { gia_tri: null };
+  const ky = ra.ngay_ky?.gia_tri ?? null;
+  const gt = /Tổng giá trị[^.]{0,40}?\s(?:là|:)\s*(\d{1,3}(?:\.\d{3})+)\s*(?:đồng|đ|VNĐ|VND)/i.exec(gop);
+  if (gt) ra.gia_tri = { gia_tri: Number(gt[1].replace(/\./g, "")), trich: gt[0] };
+  let m: RegExpExecArray | null;
+  if ((m = new RegExp("có hiệu lực kể từ\\s*" + DMY + "\\s*đến hết\\s*" + DMY, "i").exec(gop))) {
+    ra.ngay_hieu_luc = { gia_tri: iso(m[1], m[2], m[3]), trich: m[0] }; ra.ngay_ket_thuc = { gia_tri: iso(m[4], m[5], m[6]), trich: m[0] }; ra.thoi_han = { gia_tri: null };
+  } else if ((m = new RegExp("có hiệu lực kể từ\\s*ngày\\s*" + DMY_CHU + "\\s*đến hết\\s*ngày\\s*" + DMY_CHU, "i").exec(gop))) {
+    ra.ngay_hieu_luc = { gia_tri: iso(m[1], m[2], m[3]), trich: m[0] }; ra.ngay_ket_thuc = { gia_tri: iso(m[4], m[5], m[6]), trich: m[0] }; ra.thoi_han = { gia_tri: null };
+  } else if (ky && (m = new RegExp("có hiệu lực kể từ\\s*ngày ký[^.]{0,30}?đến hết\\s*" + DMY, "i").exec(gop))) {
+    ra.ngay_hieu_luc = { gia_tri: ky, trich: m[0] }; ra.ngay_ket_thuc = { gia_tri: iso(m[1], m[2], m[3]), trich: m[0] }; ra.thoi_han = { gia_tri: null };
+  } else if (ky && (m = /Thời hạn hợp đồng là\s*(\d+)\s*(tháng|năm|ngày)\s*,?\s*kể từ ngày ký/i.exec(gop))) {
+    ra.thoi_han = { gia_tri: { so: Number(m[1]), don_vi: kDon[m[2].toLowerCase()] }, trich: m[0] }; ra.ngay_hieu_luc = { gia_tri: ky, trich: m[0] }; ra.ngay_ket_thuc = { gia_tri: null };
+  } else if ((m = new RegExp("Thời hạn hợp đồng là\\s*(\\d+)\\s*(tháng|năm|ngày)\\s*,?\\s*tính từ ngày hợp đồng có hiệu lực là\\s*" + DMY, "i").exec(gop))) {
+    ra.thoi_han = { gia_tri: { so: Number(m[1]), don_vi: kDon[m[2].toLowerCase()] }, trich: m[0] }; ra.ngay_hieu_luc = { gia_tri: iso(m[3], m[4], m[5]), trich: m[0] }; ra.ngay_ket_thuc = { gia_tri: null };
+  }
+  return ra;
+}
+
+// pdfjs is an ES module; this keeps tsc's CommonJS output from turning the import into a require
+const esm = new Function("s", "return import(s)") as (s: string) => Promise<any>;
+let pdfjs: Promise<any> | null = null;
+/** The text of a PDF as lines (items on one baseline joined left to right); '' when it has no text layer or cannot be opened. */
+export async function pdfText(buf: Buffer): Promise<string> {
+  let task: any = null;
+  try {
+    pdfjs ??= esm(pathToFileURL(require.resolve("pdfjs-dist/legacy/build/pdf.mjs")).href);
+    const lib = await pdfjs;
+    task = lib.getDocument({ data: new Uint8Array(buf), isEvalSupported: false, disableFontFace: true, useSystemFonts: false, verbosity: 0 });
+    const doc = await task.promise;
+    const lines: string[] = [];
+    for (let p = 1; p <= Math.min(doc.numPages, 20); p++) {
+      const items = (await (await doc.getPage(p)).getTextContent()).items as { str: string; transform: number[] }[];
+      const rows = new Map<number, { x: number; s: string }[]>();
+      for (const it of items) {
+        if (!it.str) continue;
+        const y = Math.round(it.transform[5] / 2) * 2;
+        rows.set(y, [...(rows.get(y) ?? []), { x: it.transform[4], s: it.str }]);
+      }
+      for (const y of [...rows.keys()].sort((a, b) => b - a)) lines.push(rows.get(y)!.sort((a, b) => a.x - b.x).map((r) => r.s).join(" "));
+    }
+    return lines.join("\n");
+  } catch {
+    return "";
+  } finally {
+    task?.destroy().catch(() => undefined);
+  }
+}
+
+// ---- Claude ----
+const LUAT_NHANH = `Bạn đọc MỘT giấy tờ của Công ty Bảo Long Scrap (viết "Bảo Long", "BAO LONG SCRAP"). Chỉ ghi những gì NHÌN THẤY. Không có trên giấy thì [null,null]. Cấm đoán, cấm bịa; null là đúng.
+Mỗi trường là mảng [giá trị, "trích"]. "trích" = đoạn chữ NGUYÊN VĂN trên giấy chứa giá trị, tối đa 12 từ; không trích được nguyên văn thì giá trị null.
+Ngày dạng YYYY-MM-DD; thiếu ngày hay để chấm chấm thì null. Ngày khác (nghiệm thu, thanh toán, hóa đơn) không phải ngày ký / hiệu lực / hết hạn.
+- loai: "hop_dong" (một hợp đồng) hoặc "khac" (hóa đơn, thư, biên bản, báo giá, phụ lục...; giấy "khac" thì mọi trường [null,null]).
+- Tệp có nhiều hợp đồng: mỗi hợp đồng một phần tử trong "cac".
+- ten: tiêu đề hợp đồng nguyên văn, không kèm quốc hiệu, không kèm số.
+- so_hd: số / ký hiệu sau chữ "Số". Không có hay để trống: null. Không lấy số hóa đơn, mã số thuế, số điện thoại.
+- doi_tac: bên KIA (không phải Bảo Long Scrap), tên đầy đủ nguyên văn.
+- ngay_ky: ngày ký ("Hôm nay, ngày..." đầu hoặc "..., ngày..." cuối).
+- ngay_hieu_luc: ngày bắt đầu hiệu lực; "kể từ ngày ký" / "tính từ ngày ký" thì bằng ngày ký; giấy không nói thì null.
+- ngay_ket_thuc: chỉ khi giấy ghi rõ ngày hết hạn; giấy chỉ ghi khoảng thời gian thì null (không tự tính).
+- thoi_han: [{"so":N,"don_vi":"ngay"|"thang"|"nam"},"trích"] CHỈ khi giấy GHI khoảng thời gian bằng chữ (vd "12 tháng", "2 năm"); "1 năm 6 tháng" đổi hết ra tháng (so 18, thang). Giấy chỉ có ngày bắt đầu và ngày hết hạn, không ghi khoảng thời gian: [null,null], không tự tính.
+- gia_tri: TỔNG giá trị hợp đồng, số nguyên đồng; đơn giá, tiền cọc, giá từng đợt không phải; chỉ viết bằng chữ thì đổi ra số (vd "Ba trăm hai mươi lăm triệu đồng" = 325000000, trích chính câu đó).
+Giá trị khác null BẮT BUỘC có trích (chép đúng chữ trên giấy), kể cả khi ảnh mờ; không chép được thì ghi [null,null]. Ví dụ: ["HỢP ĐỒNG THUÊ KHO BÃI","HỢP ĐỒNG THUÊ KHO BÃI"], ["2026-03-25","ngày 25 tháng 03 năm 2026"].
+TRẢ VỀ DUY NHẤT JSON một dòng, đúng thứ tự khóa này, không chữ thừa:
+{"cac":[{"loai":"hop_dong","truong":{"ten":[..],"so_hd":[..],"doi_tac":[..],"ngay_ky":[..],"ngay_hieu_luc":[..],"ngay_ket_thuc":[..],"thoi_han":[..],"gia_tri":[..]}}]}`;
+
+const LUAT = `Bạn đọc MỘT giấy tờ (PDF chữ, PDF quét hoặc ảnh chụp điện thoại) của Công ty Bảo Long Scrap (viết là "Bảo Long Scrap", "Bảo Long", "BAO LONG SCRAP") để lấy thông tin hợp đồng.
+LUẬT CỨNG, KHÔNG ĐƯỢC PHÁ:
+1. Chỉ ghi những gì NHÌN THẤY trên giấy. Trường nào không có trên giấy thì gia_tri = null. Cấm đoán, cấm suy từ hiểu biết bên ngoài, cấm lấy từ chỗ khác. null là câu trả lời đúng và tốt; bịa là lỗi nặng nhất.
+2. Trường có gia_tri khác null thì BẮT BUỘC "trich" = đoạn chữ NGUYÊN VĂN trên giấy chứa giá trị đó (ngắn, tối đa 30 từ, giữ nguyên chính tả, số, dấu câu). Không trích được nguyên văn thì gia_tri = null.
+3. "do_chac": "cao" = đọc rõ từng ký tự; "vua" = đọc được nhưng giấy mờ, nghiêng, chữ viết tay, hoặc phải đổi (số bằng chữ ra số); "thap" = khó đọc, dễ nhầm (số viết tay như 1/7, 4/9, 0/6, vùng mờ). Không chắc thì chọn thấp hơn, đừng khen.
+4. Ngày đổi ra dạng YYYY-MM-DD. Chỉ có tháng/năm, thiếu ngày, hoặc để chấm chấm ("ngày .... tháng ...") thì null.
+5. Ngày khác (nghiệm thu, hạn thanh toán, ngày hóa đơn, ngày in, ngày sinh) KHÔNG phải ngày ký / hiệu lực / hết hạn.
+CÁC TRƯỜNG:
+- loai: "hop_dong" | "khac". "hop_dong" = một HỢP ĐỒNG. "khac" = mọi giấy còn lại: hóa đơn, thư mời, biên bản, báo giá, phụ lục... Giấy "khac": mọi trường null và ghi_chu nói đó là giấy gì. Hệ thống chỉ nhận hợp đồng.
+- Một tệp có thể chứa NHIỀU hợp đồng (vd 2 trang là 2 hợp đồng khác nhau): trả mỗi hợp đồng một phần tử trong "cac_hop_dong" (hợp đồng và phụ lục cùng tệp cũng tách riêng), không trộn thông tin giữa các giấy.
+- ten: tiêu đề hợp đồng nguyên văn trên giấy (vd "HỢP ĐỒNG MUA BÁN PHẾ LIỆU GIẤY"), không kèm quốc hiệu, không kèm số.
+- so_hd: số / ký hiệu hợp đồng ghi trên giấy (sau chữ "Số"). KHÔNG lấy số hóa đơn, mã số thuế, số điện thoại, số tài khoản, số điều khoản. Giấy không có số, hay chỗ số để trống chấm chấm: gia_tri = null và khong_co_so = true.
+- doi_tac: bên KIA, không phải Bảo Long Scrap (có thể là Bên A hoặc Bên B, xem tên). Ghi tên đầy đủ nguyên văn. Không thấy tên Bảo Long trên giấy: lấy Bên B và do_chac tối đa "vua".
+- ngay_ky: ngày ký hợp đồng ("Hôm nay, ngày..." đầu hợp đồng hoặc "..., ngày..." cuối hợp đồng).
+- ngay_hieu_luc: ngày bắt đầu có hiệu lực. Giấy ghi "có hiệu lực kể từ ngày ký", "kể từ ngày ký" hay thời hạn "tính từ ngày ký" thì bằng ngày ký (trích câu đó). Giấy không nói gì về lúc bắt đầu: null.
+- ngay_ket_thuc: ngày hết hạn do giấy GHI RÕ bằng ngày cụ thể ("đến hết ngày...", "hết hạn ngày..."). Giấy chỉ ghi khoảng thời gian (12 tháng, 2 năm) thì null; đừng tự tính, phần mềm sẽ tính.
+- thoi_han: {"so": số nguyên, "don_vi": "ngay" | "thang" | "nam"} khi giấy ghi thời hạn bằng khoảng thời gian; không có thì null. Giấy ghi cả ngày hết hạn lẫn khoảng thời gian thì ghi cả hai. Thời hạn ghép như "1 năm 6 tháng" đổi hết ra tháng (so 18, thang).
+- gia_tri: TỔNG giá trị hợp đồng, số nguyên đồng. Chỉ khi giấy ghi tổng giá trị. Đơn giá (đ/kg, đ/chuyến), giá từng đợt, tiền cọc, giá trị hóa đơn kèm theo KHÔNG phải tổng giá trị: null. Giá trị chỉ viết bằng chữ thì đổi ra số và do_chac "vua".
+TRẢ VỀ DUY NHẤT một JSON, không chữ thừa, không markdown. Mỗi giấy trong tệp là một phần tử:
+{"cac_hop_dong":[{"loai":"hop_dong","khong_co_so":false,"truong":{
+ "ten":{"gia_tri":null,"do_chac":"cao","trich":null},
+ "so_hd":{"gia_tri":null,"do_chac":"cao","trich":null},
+ "doi_tac":{"gia_tri":null,"do_chac":"cao","trich":null},
+ "ngay_ky":{"gia_tri":null,"do_chac":"cao","trich":null},
+ "ngay_hieu_luc":{"gia_tri":null,"do_chac":"cao","trich":null},
+ "ngay_ket_thuc":{"gia_tri":null,"do_chac":"cao","trich":null},
+ "thoi_han":{"gia_tri":null,"do_chac":"cao","trich":null},
+ "gia_tri":{"gia_tri":null,"do_chac":"cao","trich":null}},
+ "ghi_chu":"một câu nếu giấy khó đọc hay có điều lạ, không thì chuỗi rỗng"}]}`;
+
+const API = "https://api.anthropic.com/v1/messages";
+const headers = () => ({ "x-api-key": process.env.ANTHROPIC_API_KEY ?? "", "anthropic-version": "2023-06-01", "content-type": "application/json" });
+type Block = Record<string, unknown>;
+const fileBlock = (buf: Buffer, type: string): Block =>
+  ({ type: type === "application/pdf" ? "document" : "image", source: { type: "base64", media_type: type, data: buf.toString("base64") } });
+
+/** One finished field "key":[ ... ] in JSON still arriving; brackets inside quoted text are skipped. */
+export function fieldInStream(buf: string, k: string): unknown {
+  const i = buf.indexOf(`"${k}":[`);
+  if (i < 0) return undefined;
+  const j = i + k.length + 3;
+  let depth = 0, inText = false;
+  for (let p = j; p < buf.length; p++) {
+    const c = buf[p];
+    if (inText) { if (c === "\\") p++; else if (c === '"') inText = false; continue; }
+    if (c === '"') inText = true;
+    else if (c === "[") depth++;
+    else if (c === "]") { depth--; if (depth === 0) { try { return JSON.parse(buf.slice(j, p + 1)); } catch { return undefined; } } }
+  }
+  return undefined;
+}
+
+async function haikuStream(blocks: Block[], wanted: Truong[]) {
+  const ask = wanted.length < TRUONG.length ? `Chỉ cần các trường: ${wanted.join(", ")}. Các trường khác BỎ HẲN khỏi JSON (không ghi ra).` : "Đọc giấy này và trả JSON theo đúng luật.";
+  const res = await fetch(API, {
+    method: "POST", headers: headers(),
+    body: JSON.stringify({ model: FAST_MODEL, max_tokens: 1500, stream: true, ...(/haiku/.test(FAST_MODEL) ? { thinking: { type: "disabled" } } : {}), system: LUAT_NHANH, messages: [{ role: "user", content: [...blocks, { type: "text", text: ask }] }] }),
+    signal: AbortSignal.timeout(30_000),
+  });
+  if (!res.ok || !res.body) throw new Error(`reader ${res.status}`);
+  const dec = new TextDecoder();
+  let rest = "", text = "";
+  for await (const part of res.body as unknown as AsyncIterable<Uint8Array>) {
+    rest += dec.decode(part, { stream: true });
+    let n;
+    while ((n = rest.indexOf("\n")) >= 0) {
+      const line = rest.slice(0, n).trim();
+      rest = rest.slice(n + 1);
+      if (!line.startsWith("data:")) continue;
+      let e: any;
+      try { e = JSON.parse(line.slice(5)); } catch { continue; }
+      if (e.type === "content_block_delta" && e.delta?.type === "text_delta") text += e.delta.text;
+    }
+  }
+  const m = text.match(/\{[\s\S]*\}/);
+  if (!m) throw new Error("reader: no JSON");
+  return JSON.parse(m[0]);
+}
+
+const pair = (a: unknown): O => ({ gia_tri: Array.isArray(a) ? (a[0] ?? null) : null, do_chac: "cao", trich: Array.isArray(a) ? (a[1] ?? null) : null });
+
+/** The fast reading: rules on a PDF's text first, then Haiku for what is left. */
+export async function readFast(buf: Buffer, type: string): Promise<Checked[]> {
+  const raw: { loai: string; truong: Partial<Record<Truong, O>> } = { loai: "hop_dong", truong: {} };
+  let blocks: Block[] = [fileBlock(buf, type)];
+  if (type === "application/pdf") {
+    const text = await pdfText(buf);
+    if (text.replace(/\s/g, "").length > 400) {
+      const rules = textRules(text);
+      if (rules) for (const k of TRUONG) if (rules[k]) raw.truong[k] = { gia_tri: rules[k]!.gia_tri ?? null, do_chac: "cao", trich: rules[k]!.trich ?? null };
+      blocks = [{ type: "text", text: "CHỮ RÚT TỪ PDF (có thể xáo thứ tự cột):\n" + text.slice(0, 20000) }];
+    }
+  }
+  const left = TRUONG.filter((k) => !(k in raw.truong));
+  if (left.length === 0) return [afterCheck(raw)];
+  // the fields left, in two Haiku calls side by side: the dates together (the start often is the signing day), the rest together
+  const groups = left.length <= 3 ? [left] : [["ngay_ky", "ngay_hieu_luc", "ngay_ket_thuc", "thoi_han"], ["ten", "so_hd", "doi_tac", "gia_tri"]].map((g) => g.filter((k) => left.includes(k as Truong)) as Truong[]).filter((g) => g.length);
+  const answers = await Promise.all(groups.map((g) => haikuStream(blocks, g)));
+  const lists = answers.map((r) => (Array.isArray(r?.cac) && r.cac.length ? r.cac : [r]));
+  const papers = lists[0].map((c: any, j: number) => ({
+    loai: c.loai,
+    truong: Object.fromEntries(TRUONG.map((k) => [k, (groups.length > 1 && !groups[0].includes(k) ? lists[1][j]?.truong?.[k] : c.truong?.[k]) ?? [null, null]])),
+  }));
+  if (papers.length === 1) {
+    raw.loai = papers[0].loai;
+    for (const k of left) raw.truong[k] = pair(papers[0].truong[k]);
+    return [afterCheck(raw)];
+  }
+  return papers.map((p: any) => afterCheck({ loai: p.loai, truong: Object.fromEntries(TRUONG.map((k) => [k, pair(p.truong[k])])) }));
+}
+
+/** Sonnet reads the whole file on its own, to check the fast reading. */
+export async function readCheck(buf: Buffer, type: string, attempt = 0): Promise<Checked[]> {
+  const res = await fetch(API, {
+    method: "POST", headers: headers(),
+    body: JSON.stringify({ model: CHECK_MODEL, max_tokens: 4000, system: LUAT, messages: [{ role: "user", content: [fileBlock(buf, type), { type: "text", text: "Đọc giấy này và trả JSON theo đúng luật." }] }] }),
+    signal: AbortSignal.timeout(90_000),
+  });
+  if (!res.ok) {
+    if (attempt < 2 && [429, 500, 502, 503, 529].includes(res.status)) { await new Promise((r) => setTimeout(r, 3000 * (attempt + 1))); return readCheck(buf, type, attempt + 1); }
+    throw new Error(`check ${res.status}`);
+  }
+  const j: any = await res.json();
+  const text = (j?.content ?? []).filter((c: any) => c.type === "text").map((c: any) => c.text).join("");
+  const m = text.match(/\{[\s\S]*\}/);
+  if (!m) throw new Error("check: no JSON");
+  const raw = JSON.parse(m[0]);
+  return (Array.isArray(raw?.cac_hop_dong) && raw.cac_hop_dong.length ? raw.cac_hop_dong : [raw]).map(afterCheck);
+}
+
+// ---- comparing the two readings ----
+const plain = (s: unknown) => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase();
+const squeeze = (s: unknown) => plain(s).replace(/[^a-z0-9]+/g, "");
+const words = (s: unknown) => new Set(plain(s).replace(/[^a-z0-9]+/g, " ").trim().split(" ").filter(Boolean));
+const jaccard = (a: unknown, b: unknown) => { const A = words(a), B = words(b); const g = [...A].filter((x) => B.has(x)).length; return g / (A.size + B.size - g || 1); };
+/** Two readings of one field agree (names: the same words, at the grader's 0.85; number and term: the same letters and digits). */
+export function same(f: Field, a: string, b: string): boolean {
+  if (!a || !b) return a === b;
+  if (f === "title" || f === "party") return jaccard(a, b) >= 0.85;
+  if (f === "number" || f === "term") return squeeze(a) === squeeze(b);
+  return a === b;
+}
+
+/** A field the check reads otherwise takes the check's value and turns yellow; a different count of contracts makes the name yellow. */
+export function merge(fast: Reading, check: Reading): { reading: Reading; differ: Field[] } {
+  const differ: Field[] = fast.count !== check.count || fast.notContract !== check.notContract ? ["title"] : FIELDS.filter((f) => !same(f, fast.values[f], check.values[f]));
+  return { reading: { ...check, unsure: [...new Set([...check.unsure, ...differ])] }, differ };
+}
+
+export type ReadError = "OFF" | "HEIC" | "TOO_BIG" | "TYPE";
+/** The reading service takes a picture up to 5 MB. */
+export const IMAGE_READ_MAX = 5 * 1024 * 1024;
+export function cannotRead(buf: Buffer): ReadError | null {
+  if (!readerEnabled()) return "OFF";
+  const t = fileType(buf);
+  if (!t) return "TYPE";
+  if (t === "heic") return "HEIC";
+  if (t !== "application/pdf" && buf.length > IMAGE_READ_MAX) return "TOO_BIG";
+  return null;
+}

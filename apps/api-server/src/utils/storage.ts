@@ -137,6 +137,38 @@ export const deleteStorageObject = async (bucket: string, objectKey: string): Pr
   }
 };
 
+const privateBuckets = new Set<string>();
+/**
+ * B266: a file nobody may open without a signed link. The bucket is created private on first use (never public: a bucket that
+ * exists already public is refused rather than used).
+ */
+export const uploadPrivateFile = async (bucket: string, objectKey: string, fileBuffer: Buffer, mimeType: string): Promise<void> => {
+  if (process.env.TEST_MODE_MOCK_STORAGE === 'true') {
+    const targetPath = path.join(mockUploadsRoot(), bucket, objectKey);
+    fs.mkdirSync(path.dirname(targetPath), { recursive: true });
+    fs.writeFileSync(targetPath, fileBuffer);
+    return;
+  }
+  if (!supabase) {
+    throw new Error('Supabase Storage is not configured (missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY).');
+  }
+  if (!privateBuckets.has(bucket)) {
+    const { data } = await supabase.storage.getBucket(bucket);
+    if (!data) {
+      const { error } = await supabase.storage.createBucket(bucket, { public: false });
+      if (error && !/exist/i.test(error.message || '')) throw new Error(`Supabase bucket create failed: ${error.message}`);
+    } else if (data.public) {
+      throw new Error(`Supabase bucket "${bucket}" is public; private files are not stored there.`);
+    }
+    privateBuckets.add(bucket);
+  }
+  const { error } = await supabase.storage.from(bucket).upload(objectKey, fileBuffer, { contentType: mimeType, upsert: false });
+  if (error && !/exist/i.test(error.message || '')) {
+    console.error('[storage] private upload failed:', describeError(error));
+    throw new Error(`Supabase upload failed: ${error.message}`);
+  }
+};
+
 export const SALARY_STORAGE_BUCKET = process.env.SUPABASE_SALARY_BUCKET || 'salary-slips';
 
 export const uploadSalarySlipBuffer = async (

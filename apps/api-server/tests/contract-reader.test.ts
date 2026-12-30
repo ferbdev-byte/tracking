@@ -1,0 +1,111 @@
+/**
+ * B266 phase 2: the contract reader's own rules, no reading service called. The checks that stop invented values (afterCheck),
+ * the end date worked out from start date + term, the rules on a PDF's text, a field taken from JSON still arriving, comparing
+ * two readings, and pulling the text out of a real PDF (a tiny one made here).
+ *   npx tsx tests/contract-reader.test.ts
+ */
+import assert from 'node:assert/strict';
+import { afterCheck, cannotRead, endFromTerm, fieldInStream, merge, pdfText, textRules, toReading } from '../src/services/contracts/reader';
+
+const T = (gia_tri: unknown, trich: string | null, do_chac = 'cao') => ({ gia_tri, trich, do_chac });
+const empty = () => Object.fromEntries(['ten', 'so_hd', 'doi_tac', 'ngay_ky', 'ngay_hieu_luc', 'ngay_ket_thuc', 'thoi_han', 'gia_tri'].map((k) => [k, T(null, null)]));
+const read = (o: Record<string, unknown>) => afterCheck({ loai: 'hop_dong', truong: { ...empty(), ...o } });
+let n = 0;
+const ok = (name: string, fn: () => void | Promise<void>) => Promise.resolve(fn()).then(() => { n++; console.log(`✅ PASS: ${name}`); });
+
+(async () => {
+  await ok('a value without the words it was read from is dropped; no number means "Không có số"', () => {
+    const k = read({ so_hd: T('HD-99', null), gia_tri: T(500000000, '') });
+    assert.equal(k.truong.so_hd.gia_tri, null);
+    assert.equal(k.truong.gia_tri.gia_tri, null);
+    assert.equal(k.khong_co_so, true);
+  });
+  await ok('a date not in its quote, or not a real day, is unsure or dropped', () => {
+    assert.equal(read({ ngay_ky: T('2026-03-05', 'ngày 06 tháng 03 năm 2026') }).truong.ngay_ky.do_chac, 'thap');
+    assert.equal(read({ ngay_ky: T('2026-02-31', 'ngày 31 tháng 02 năm 2026') }).truong.ngay_ky.gia_tri, null);
+  });
+  await ok('an amount not in its quote is unsure; written only in words it is at best "vua"', () => {
+    assert.equal(read({ gia_tri: T(450000000, 'Tổng giá trị là 540.000.000 đồng') }).truong.gia_tri.do_chac, 'thap');
+    assert.equal(read({ gia_tri: T(325000000, 'Ba trăm hai mươi lăm triệu đồng') }).truong.gia_tri.do_chac, 'vua');
+  });
+  await ok('a term only: end date = start + term, yellow; no start date: nothing worked out', () => {
+    const k = read({ ngay_hieu_luc: T('2026-03-20', 'kể từ ngày ký 20/03/2026'), thoi_han: T({ so: 12, don_vi: 'thang' }, 'Thời hạn hợp đồng là 12 tháng') });
+    assert.equal(k.truong.ngay_ket_thuc.gia_tri, '2027-03-20');
+    assert.equal(k.ket_thuc_tu_tinh, true);
+    const r = toReading([k]);
+    assert.equal(r.values.endDate, '2027-03-20');
+    assert.equal(r.values.term, '12 tháng');
+    assert.ok(r.unsure.includes('endDate'));
+    assert.equal(r.endComputed, true);
+    const none = read({ thoi_han: T({ so: 12, don_vi: 'thang' }, '12 tháng') });
+    assert.equal(none.truong.ngay_ket_thuc.gia_tri, null);
+    assert.ok(toReading([none]).unsure.includes('endDate'));
+  });
+  await ok('a term the paper does not write (worked out from two dates) is dropped; "1 năm 6 tháng" is 18 months', () => {
+    assert.equal(read({ thoi_han: T({ so: 12, don_vi: 'thang' }, 'có hiệu lực kể từ ngày ký đến hết 04/11/2027.') }).truong.thoi_han.gia_tri, null);
+    assert.deepEqual(read({ thoi_han: T({ so: 18, don_vi: 'thang' }, 'Thời hạn hợp đồng là 1 năm 6 tháng') }).truong.thoi_han.gia_tri, { so: 18, don_vi: 'thang' });
+  });
+  await ok('a paper that is not a contract (an annex too) has every field empty', () => {
+    const k = afterCheck({ loai: 'phu_luc', truong: { ...empty(), ten: T('PHỤ LỤC', 'PHỤ LỤC'), gia_tri: T(1500000, '1.500.000 đồng') } });
+    assert.equal(k.loai, 'khac');
+    const r = toReading([k]);
+    assert.equal(r.notContract, true);
+    assert.ok(Object.values(r.values).every((v) => v === ''));
+  });
+  await ok('month arithmetic: the 31st, leap years, days', () => {
+    assert.equal(endFromTerm('2026-08-31', { so: 6, don_vi: 'thang' }), '2027-02-28');
+    assert.equal(endFromTerm('2027-12-31', { so: 2, don_vi: 'nam' }), '2029-12-31');
+    assert.equal(endFromTerm('2026-12-01', { so: 90, don_vi: 'ngay' }), '2027-03-01');
+    assert.equal(endFromTerm('2026-12-01', { so: 0, don_vi: 'thang' }), null);
+  });
+  await ok('rules on a PDF text take the title, number, partner, dates and value; two titles is not one contract', () => {
+    const text = ['CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM', 'HỢP ĐỒNG THUÊ KHO MẪU', 'Số: 07/2026/HĐTK', 'Hôm nay, ngày 05 tháng 02 năm 2026', 'BÊN A: CÔNG TY TNHH BẢO LONG SCRAP',
+      'BÊN B: CÔNG TY MẪU AN BÌNH', 'Tổng giá trị hợp đồng là 120.000.000 đồng.', 'Hợp đồng có hiệu lực kể từ 05/02/2026 đến hết 04/02/2027.'].join('\n');
+    const r = textRules(text)!;
+    assert.equal(r.ten?.gia_tri, 'HỢP ĐỒNG THUÊ KHO MẪU');
+    assert.equal(r.so_hd?.gia_tri, '07/2026/HĐTK');
+    assert.equal(r.doi_tac?.gia_tri, 'CÔNG TY MẪU AN BÌNH');
+    assert.equal(r.ngay_ky?.gia_tri, '2026-02-05');
+    assert.equal(r.ngay_ket_thuc?.gia_tri, '2027-02-04');
+    assert.equal(r.gia_tri?.gia_tri, 120000000);
+    assert.equal(textRules(text + '\nHỢP ĐỒNG THỨ HAI'), null);
+  });
+  await ok('a field is taken from JSON still arriving only once its brackets close', () => {
+    assert.equal(fieldInStream('{"ten":["HỢP ĐỒNG [A]","HỢP', 'ten'), undefined);
+    assert.deepEqual(fieldInStream('{"ten":["HỢP ĐỒNG [A]","HỢP ĐỒNG [A]"],"so', 'ten'), ['HỢP ĐỒNG [A]', 'HỢP ĐỒNG [A]']);
+  });
+  await ok('two readings: the check wins where they differ and that field turns yellow; the same words in another case agree', () => {
+    const a = toReading([read({ ten: T('HỢP ĐỒNG A', 'HỢP ĐỒNG A'), doi_tac: T('CÔNG TY X', 'BÊN B: CÔNG TY X') })]);
+    const b = toReading([read({ ten: T('Hợp đồng A', 'Hợp đồng A'), doi_tac: T('CÔNG TY Y', 'BÊN B: CÔNG TY Y') })]);
+    const m = merge(a, b);
+    assert.deepEqual(m.differ, ['party']);
+    assert.equal(m.reading.values.party, 'CÔNG TY Y');
+    assert.ok(m.reading.unsure.includes('party'));
+  });
+  await ok('what the reader refuses before calling anything', () => {
+    const key = process.env.ANTHROPIC_API_KEY;
+    process.env.ANTHROPIC_API_KEY = 'k'.repeat(30);
+    assert.equal(cannotRead(Buffer.from('hello world')), 'TYPE');
+    assert.equal(cannotRead(Buffer.concat([Buffer.from([0, 0, 0, 0x18]), Buffer.from('ftypheic'), Buffer.alloc(20)])), 'HEIC');
+    assert.equal(cannotRead(Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(6 * 1024 * 1024)])), 'TOO_BIG');
+    assert.equal(cannotRead(Buffer.from('%PDF-1.4 ...')), null);
+    delete process.env.ANTHROPIC_API_KEY;
+    assert.equal(cannotRead(Buffer.from('%PDF-1.4 ...')), 'OFF');
+    if (key) process.env.ANTHROPIC_API_KEY = key;
+  });
+  await ok('the text of a real PDF comes out line by line, top to bottom; a broken file gives no text', async () => {
+    const stream = 'BT /F1 12 Tf 72 700 Td (Line one left) Tj ET BT /F1 12 Tf 300 700 Td (right) Tj ET BT /F1 12 Tf 72 680 Td (Line two) Tj ET';
+    const objs = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+      '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
+      `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'];
+    let out = '%PDF-1.4\n';
+    const at: number[] = [];
+    objs.forEach((o, i) => { at.push(out.length); out += `${i + 1} 0 obj\n${o}\nendobj\n`; });
+    const xref = out.length;
+    out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${at.map((x) => `${String(x).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+    assert.equal((await pdfText(Buffer.from(out, 'latin1'))).replace(/ +/g, ' '), 'Line one left right\nLine two');
+    assert.equal(await pdfText(Buffer.from('%PDF-1.4 broken')), '');
+  });
+  console.log(`\n${n}/12 passed`);
+  process.exit(n === 12 ? 0 : 1);
+})().catch((e) => { console.log('❌ FAIL:', e); process.exit(1); });

@@ -1,0 +1,379 @@
+/**
+ * B266 phase 2, Hồ sơ và hợp đồng (/api/v1/contracts and the assistant's /api/v1/assistant/contracts), end to end on the real
+ * Express app and real PostgreSQL: who may use it (Quản trị cấp cao, Quản trị viên, IT, Quản lý; not Kế toán), another company
+ * (404), the same file twice, double click, two saves at once (distinct record codes), the check reading disagreeing, Gia hạn and
+ * Kết thúc, and the assistant's key, uploads, corrections and reminders (off until CONTRACT_REMINDERS=on).
+ * The reading service is a fake fetch with made-up papers; files go to a temp folder; nothing leaves the machine.
+ *
+ * SAFETY: only runs against a LOCAL throwaway database whose name contains "p0test", built by `prisma migrate deploy`.
+ *   P0_REALDB_URL=postgresql://postgres:<pw>@127.0.0.1:<port>/p0test_x npx tsx tests/contracts-http.test.ts
+ */
+import assert from 'node:assert/strict';
+import { randomBytes, randomUUID } from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+const url = process.env.P0_REALDB_URL || '';
+(() => {
+  let parsed: URL | null = null;
+  try { parsed = new URL(url); } catch { /* handled below */ }
+  if (!(parsed && ['localhost', '127.0.0.1'].includes(parsed.hostname) && /p0test/.test(parsed.pathname))) {
+    console.error('Refusing to run: set P0_REALDB_URL to a LOCAL database whose name contains "p0test".');
+    process.exit(2);
+  }
+})();
+const store = fs.mkdtempSync(path.join(os.tmpdir(), 'b266-contracts-'));
+Object.assign(process.env, {
+  DATABASE_URL: url, DIRECT_URL: url, NODE_ENV: 'development', RATE_LIMIT_API: '100000', RATE_LIMIT_LOGIN: '100000', BANK_POLLING_ENABLED: 'false',
+  TEST_MODE_MOCK_STORAGE: 'true', TEST_MOCK_STORAGE_ROOT: store, ANTHROPIC_API_KEY: 'khoa-gia-lap-cho-bai-kiem-0123456789',
+  CONTRACTS_ASSISTANT_KEY: 'khoa-tro-ly-gia-lap-0123456789-abcdefghijklmnop', BANK_SECRETS_KEY: randomBytes(32).toString('base64'),
+});
+process.env.JWT_SECRET = process.env.JWT_SECRET || 'local-http-test-secret-0123456789-abcdefghij';
+delete process.env.CONTRACT_REMINDERS;
+delete process.env.HUB_ORG_ID;
+
+// ---- the reading service: Haiku streams the fast reading, Sonnet answers the check; both read the made-up paper the test sets ----
+type F = [unknown, string | null];
+let paper: Record<string, F> = {};
+let checkPaper: Record<string, F> | null = null;
+let checkDelay = 0;
+let calls = { fast: 0, check: 0 };
+const realFetch = globalThis.fetch;
+globalThis.fetch = (async (input: any, init?: any) => {
+  if (new URL(String(input?.url ?? input)).hostname !== 'api.anthropic.com') return realFetch(input, init);
+  const body = JSON.parse(String(init?.body ?? '{}'));
+  if (body.stream) {
+    calls.fast++;
+    const text = JSON.stringify({ cac: [{ loai: 'hop_dong', truong: paper }] });
+    const sse = [{ type: 'message_start', message: { usage: { input_tokens: 10 } } }, { type: 'content_block_delta', delta: { type: 'text_delta', text } }, { type: 'message_stop' }]
+      .map((e) => `data: ${JSON.stringify(e)}\n\n`).join('');
+    return new Response(sse, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+  }
+  calls.check++;
+  if (checkDelay) await new Promise((r) => setTimeout(r, checkDelay));
+  const src = checkPaper ?? paper;
+  const truong = Object.fromEntries(Object.entries(src).map(([k, [v, q]]) => [k, { gia_tri: v, do_chac: 'cao', trich: q }]));
+  return new Response(JSON.stringify({ content: [{ type: 'text', text: JSON.stringify({ cac_hop_dong: [{ loai: 'hop_dong', truong }] }) }], usage: {} }), { status: 200, headers: { 'content-type': 'application/json' } });
+}) as typeof fetch;
+
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const { app } = require('../src/index');
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const { PrismaClient } = require('@prisma/client');
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const bcrypt = require('bcryptjs');
+
+const db = new PrismaClient({ datasources: { db: { url } } });
+const server = app.listen(0, '127.0.0.1');
+const root = () => `http://127.0.0.1:${(server.address() as any).port}/api/v1`;
+const PASSWORD = `GT-${randomUUID().slice(0, 12)}`;
+const results: Array<[string, boolean]> = [];
+async function test(name: string, fn: () => Promise<void>) {
+  try { await fn(); results.push([name, true]); console.log(`✅ PASS: ${name}`); }
+  catch (error: any) { results.push([name, false]); console.log(`❌ FAIL: ${name}\n   ${error?.stack || error}`); }
+}
+const parse = async (r: Response) => { const text = await r.text(); let json: any = null; try { json = JSON.parse(text); } catch { /* empty */ } return { status: r.status, json, text }; };
+async function login(username: string) {
+  const r = await parse(await fetch(root() + '/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username, password: PASSWORD }) }));
+  assert.equal(r.status, 200, `login ${username}: ${r.text}`);
+  return r.json.token as string;
+}
+const call = async (token: string, method: string, p: string, body?: unknown) =>
+  parse(await fetch(root() + p, { method, headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` }, body: body === undefined ? undefined : JSON.stringify(body) }));
+const KEY = process.env.CONTRACTS_ASSISTANT_KEY!;
+const ask = async (method: string, p: string, body?: unknown, key = KEY) =>
+  parse(await fetch(root() + '/assistant/contracts' + p, { method, headers: { 'content-type': 'application/json', 'x-assistant-key': key }, body: body === undefined ? undefined : JSON.stringify(body) }));
+const jpeg = () => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), randomBytes(300)]);
+const form = (file: Buffer, name: string, fields: Record<string, string> = {}) => {
+  const f = new FormData();
+  for (const [k, v] of Object.entries(fields)) f.append(k, v);
+  f.append('file', new Blob([file]), name);
+  return f;
+};
+const upload = async (token: string, file: Buffer, name = 'hop-dong.jpg', id: string = randomUUID()) =>
+  parse(await fetch(root() + '/contracts/files', { method: 'POST', headers: { authorization: `Bearer ${token}` }, body: form(file, name, { id }) }));
+const zaloUpload = async (file: Buffer, name = 'anh-zalo.jpg', senderName = 'Người gửi mẫu') =>
+  parse(await fetch(root() + '/assistant/contracts', { method: 'POST', headers: { 'x-assistant-key': KEY }, body: form(file, name, { senderName }) }));
+const systemRole = async (name: string) =>
+  (await db.role.findFirst({ where: { name, organizationId: null, isSystem: true } })) ?? (await db.role.create({ data: { name, isSystem: true } }));
+const vnDay = (n = 0) => new Date(Date.now() + 25200000 + n * 86400000).toISOString().slice(0, 10);
+const until = async (ok: () => Promise<boolean>, ms = 5000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await ok()) return; await new Promise((r) => setTimeout(r, 50)); } throw new Error('timed out'); };
+/** A made-up contract: a lease ending in `endIn` days. */
+const lease = (endIn: number, party = 'CÔNG TY MẪU AN BÌNH THỬ'): Record<string, F> => {
+  const end = vnDay(endIn);
+  const start = `${Number(end.slice(0, 4)) - 1}${end.slice(4)}`;
+  const d = (s: string) => s.split('-').reverse().join('/');
+  return {
+    ten: ['HỢP ĐỒNG THUÊ KHO MẪU', 'HỢP ĐỒNG THUÊ KHO MẪU'], so_hd: ['07/HĐTK-MAU', 'Số: 07/HĐTK-MAU'], doi_tac: [party, `BÊN A: ${party}`],
+    ngay_ky: [start, `ngày ${d(start)}`], ngay_hieu_luc: [start, `có hiệu lực kể từ ${d(start)} đến hết ${d(end)}`], ngay_ket_thuc: [end, `có hiệu lực kể từ ${d(start)} đến hết ${d(end)}`],
+    thoi_han: [null, null], gia_tri: [120000000, 'Tổng giá trị hợp đồng là 120.000.000 đồng'],
+  };
+};
+
+async function main() {
+  await new Promise((r) => (server.listening ? r(null) : server.once('listening', r)));
+  const tag = randomUUID().slice(0, 8);
+  const hash = await bcrypt.hash(PASSWORD, 10);
+  const roles = { sa: await systemRole('SUPER_ADMIN'), ad: await systemRole('ADMIN'), it: await systemRole('IT'), mgr: await systemRole('MANAGER'), acc: await systemRole('ACCOUNTANT'), e: await systemRole('EMPLOYEE'), vp: await systemRole('OFFICE') };
+  const orgA = (await db.organization.create({ data: { name: `ct-a-${tag}` } })).id as string;
+  const orgB = (await db.organization.create({ data: { name: `ct-b-${tag}` } })).id as string;
+  // the assistant's organisation (the hub's)
+  process.env.HUB_ORG_ID = orgA;
+  const mk = (key: string, org: string, role: string, roleId: string) =>
+    db.user.create({ data: { username: `${key}_${tag}`, password: hash, organizationId: org, role, roleId, fullName: `Người dùng ${key.toUpperCase()}` } });
+  const users = {
+    sa: await mk('sa', orgA, 'SUPER_ADMIN', roles.sa.id), ad: await mk('ad', orgA, 'ADMIN', roles.ad.id), it: await mk('it', orgA, 'IT', roles.it.id),
+    mgr: await mk('mgr', orgA, 'MANAGER', roles.mgr.id), kt: await mk('kt', orgA, 'ACCOUNTANT', roles.acc.id), e1: await mk('e1', orgA, 'USER', roles.e.id),
+    vp: await mk('vp', orgA, 'OFFICE', roles.vp.id), sab: await mk('sab', orgB, 'SUPER_ADMIN', roles.sa.id),
+  };
+  const t = Object.fromEntries(await Promise.all(Object.entries(users).map(async ([k, u]) => [k, await login(u.username)]))) as Record<keyof typeof users, string>;
+  const events = async (id: string, kind: string) => ((await db.$queryRawUnsafe(`SELECT COUNT(*)::int AS n FROM "ContractRecordEvent" WHERE "contractId"=$1 AND "kind"=$2`, id, kind)) as any[])[0].n as number;
+  const row = async (id: string) => ((await db.$queryRawUnsafe(`SELECT "status","code","party","unsure","checkState","confirmed","reminded","ended",to_char("endDate",'YYYY-MM-DD') AS "endDate","fileKey" FROM "ContractRecord" WHERE "id"=$1`, id)) as any[])[0];
+  const year = vnDay().slice(0, 4);
+
+  await test('Quản trị cấp cao, Quản trị viên, IT và Quản lý mở được mục; Kế toán, nhân viên, văn phòng bị chặn 403', async () => {
+    for (const k of ['sa', 'ad', 'it', 'mgr'] as const) assert.equal((await call(t[k], 'GET', '/contracts')).status, 200, k);
+    for (const k of ['kt', 'e1', 'vp'] as const) assert.equal((await call(t[k], 'GET', '/contracts')).status, 403, k);
+    assert.equal((await upload(t.kt, jpeg())).status, 403);
+  });
+
+  let draftId = '';
+  await test('Thả một ảnh: tệp lưu riêng, máy điền các ô, chờ người kiểm (chưa có mã hồ sơ)', async () => {
+    paper = lease(20);
+    calls = { fast: 0, check: 0 };
+    const r = await upload(t.sa, jpeg());
+    assert.equal(r.status, 201, r.text);
+    const c = r.json.data;
+    draftId = c.id;
+    assert.equal(c.status, 'DRAFT');
+    assert.equal(c.code, null);
+    assert.equal(c.title, 'HỢP ĐỒNG THUÊ KHO MẪU');
+    assert.equal(c.number, '07/HĐTK-MAU');
+    assert.equal(c.endDate, vnDay(20));
+    assert.equal(c.value, '120000000');
+    assert.deepEqual(c.unsure, []);
+    assert.equal(c.uploadedByName, 'Người dùng SA');
+    assert.ok(calls.fast >= 1);
+    const key = (await row(draftId)).fileKey as string;
+    assert.ok(key.startsWith(`${orgA}/${draftId}`));
+    assert.ok(fs.existsSync(path.join(store, 'contracts', key)), 'file stored');
+    await until(async () => (await row(draftId)).checkState === 'DONE');
+    assert.equal(calls.check, 1);
+  });
+
+  await test('Cùng tệp thả lại, cùng mã gửi hai lần cùng lúc: chỉ một bản ghi', async () => {
+    const b = jpeg();
+    const id = randomUUID();
+    const [x, y] = await Promise.all([upload(t.sa, b, 'a.jpg', id), upload(t.sa, b, 'a.jpg', id)]);
+    assert.deepEqual([x.status, y.status].sort(), [200, 201]);
+    assert.equal(x.json.data.id, y.json.data.id);
+    const again = await upload(t.ad, b, 'lai.jpg');
+    assert.equal(again.status, 200);
+    assert.equal(again.json.already, true);
+    assert.equal(again.json.data.id, id);
+    const n = ((await db.$queryRawUnsafe(`SELECT COUNT(*)::int AS n FROM "ContractRecord" WHERE "id"=$1`, id)) as any[])[0].n;
+    assert.equal(n, 1);
+    await until(async () => (await row(id)).checkState === 'DONE');
+    assert.equal((await call(t.sa, 'DELETE', `/contracts/${id}`)).status, 200);
+  });
+
+  await test('Chặn bịa: ô có giá trị mà không có chữ trích thì để trống và tô vàng; ngày, số tiền không khớp chữ trích thì tô vàng', async () => {
+    paper = { ...lease(40), ngay_ket_thuc: ['2027-05-01', null], ngay_ky: ['2026-01-02', 'ngày 03/01/2026'], gia_tri: [999, 'Tổng giá trị hợp đồng là 120.000.000 đồng'] };
+    checkDelay = 400;
+    const r = await upload(t.sa, jpeg());
+    assert.equal(r.status, 201, r.text);
+    assert.equal(r.json.data.endDate, null);
+    for (const f of ['endDate', 'signedDate', 'value']) assert.ok(r.json.data.unsure.includes(f), f);
+    checkDelay = 0;
+    await until(async () => (await row(r.json.data.id)).checkState === 'DONE');
+    assert.equal((await call(t.sa, 'DELETE', `/contracts/${r.json.data.id}`)).status, 200);
+  });
+
+  await test('Bản đọc kỹ đọc khác ô đối tác: bản nháp lấy chữ đọc kỹ và tô vàng ô đó', async () => {
+    paper = lease(50);
+    checkPaper = { ...lease(50), doi_tac: ['CÔNG TY MẪU KHÁC HẲN', 'BÊN A: CÔNG TY MẪU KHÁC HẲN'] };
+    const r = await upload(t.ad, jpeg());
+    assert.equal(r.json.data.party, 'CÔNG TY MẪU AN BÌNH THỬ');
+    await until(async () => (await row(r.json.data.id)).checkState === 'DONE');
+    const after = (await call(t.ad, 'GET', `/contracts/${r.json.data.id}`)).json.data;
+    assert.equal(after.party, 'CÔNG TY MẪU KHÁC HẲN');
+    assert.ok(after.unsure.includes('party'));
+    checkPaper = null;
+    assert.equal((await call(t.ad, 'DELETE', `/contracts/${r.json.data.id}`)).status, 200);
+  });
+
+  let code1 = '';
+  await test('Lưu: cấp mã HS-năm-0001, bấm hai lần chỉ lưu một lần; hai bản nháp lưu cùng lúc được hai mã khác nhau', async () => {
+    const values = (await call(t.sa, 'GET', `/contracts/${draftId}`)).json.data;
+    const v = Object.fromEntries(['title', 'number', 'party', 'signedDate', 'startDate', 'term', 'endDate', 'value'].map((f) => [f, values[f] ?? '']));
+    const [a, b] = await Promise.all([call(t.sa, 'POST', `/contracts/${draftId}/save`, { values: v }), call(t.sa, 'POST', `/contracts/${draftId}/save`, { values: v })]);
+    assert.equal(a.status, 200, a.text);
+    assert.equal(b.status, 200, b.text);
+    code1 = a.json.data.code;
+    assert.equal(code1, `HS-${year}-0001`);
+    assert.equal(b.json.data.code, code1);
+    assert.equal(await events(draftId, 'SAVE'), 1);
+    paper = lease(90, 'CÔNG TY MẪU HAI');
+    const d1 = (await upload(t.it, jpeg())).json.data.id;
+    paper = lease(120, 'CÔNG TY MẪU BA');
+    const d2 = (await upload(t.mgr, jpeg())).json.data.id;
+    const val = (party: string, end: number) => ({ title: 'HỢP ĐỒNG MẪU', party, endDate: vnDay(end) });
+    const [s1, s2] = await Promise.all([call(t.it, 'POST', `/contracts/${d1}/save`, { values: val('CÔNG TY MẪU HAI', 90) }), call(t.mgr, 'POST', `/contracts/${d2}/save`, { values: val('CÔNG TY MẪU BA', 120) })]);
+    assert.equal(s1.status, 200, s1.text);
+    assert.equal(s2.status, 200, s2.text);
+    assert.deepEqual([s1.json.data.code, s2.json.data.code].sort(), [`HS-${year}-0002`, `HS-${year}-0003`]);
+    const list = (await call(t.mgr, 'GET', '/contracts')).json;
+    assert.equal(list.data.length, 3);
+    assert.equal(list.drafts.length, 0);
+    await until(async () => (await row(d1)).checkState === 'DONE' && (await row(d2)).checkState === 'DONE');
+  });
+
+  await test('Lưu sai: thiếu tên hay đối tác, ngày sai, ngày kết thúc trước ngày hiệu lực đều bị chặn 400', async () => {
+    paper = lease(60);
+    const d = (await upload(t.sa, jpeg())).json.data.id;
+    assert.equal((await call(t.sa, 'GET', '/contracts')).json.drafts.length, 1, 'the queue survives a reload');
+    assert.equal((await call(t.sa, 'POST', `/contracts/${d}/save`, { values: { title: '', party: 'X' } })).status, 400);
+    assert.equal((await call(t.sa, 'POST', `/contracts/${d}/save`, { values: { title: 'A', party: '' } })).status, 400);
+    assert.equal((await call(t.sa, 'POST', `/contracts/${d}/save`, { values: { title: 'A', party: 'B', endDate: '31/02/2027' } })).status, 400);
+    assert.equal((await call(t.sa, 'POST', `/contracts/${d}/save`, { values: { title: 'A', party: 'B', startDate: '2027-01-02', endDate: '2027-01-01' } })).status, 400);
+    assert.equal((await row(d)).status, 'DRAFT');
+    assert.equal((await call(t.ad, 'DELETE', `/contracts/${d}`)).status, 403, 'only whoever dropped it removes it');
+    await until(async () => (await row(d)).checkState === 'DONE');
+    const key = (await row(d)).fileKey;
+    assert.equal((await call(t.sa, 'DELETE', `/contracts/${d}`)).status, 200);
+    assert.ok(!fs.existsSync(path.join(store, 'contracts', key)), 'its file is gone too');
+    assert.equal((await call(t.sa, 'DELETE', `/contracts/${draftId}`)).status, 409, 'a saved contract is never removed');
+  });
+
+  await test('Công ty khác không thấy, không xử lý, không lấy link tệp (404)', async () => {
+    assert.equal((await call(t.sab, 'GET', `/contracts/${draftId}`)).status, 404);
+    assert.equal((await call(t.sab, 'GET', `/contracts/${draftId}/file`)).status, 404);
+    assert.equal((await call(t.sab, 'POST', `/contracts/${draftId}/handle`, { action: 'END' })).status, 404);
+    assert.equal((await call(t.sab, 'POST', `/contracts/${draftId}/save`, { values: { title: 'A', party: 'B' } })).status, 404);
+    assert.equal((await call(t.sab, 'GET', '/contracts')).json.data.length, 0);
+  });
+
+  await test('Link tệp: chỉ vai có quyền, hết hạn sau 1 giờ', async () => {
+    const r = await call(t.mgr, 'GET', `/contracts/${draftId}/file`);
+    assert.equal(r.status, 200, r.text);
+    assert.equal(r.json.data.expiresIn, 3600);
+    assert.ok(r.json.data.url.includes('/contracts/'));
+    assert.equal((await call(t.kt, 'GET', `/contracts/${draftId}/file`)).status, 403);
+  });
+
+  await test('Gia hạn phải nhập ngày kết thúc mới, sau ngày cũ; gửi hai lần chỉ ghi một lần', async () => {
+    assert.equal((await call(t.ad, 'POST', `/contracts/${draftId}/handle`, { action: 'RENEW' })).status, 400);
+    assert.equal((await call(t.ad, 'POST', `/contracts/${draftId}/handle`, { action: 'RENEW', endDate: vnDay(5) })).status, 400);
+    assert.equal((await call(t.ad, 'POST', `/contracts/${draftId}/handle`, { action: 'NOPE' })).status, 400);
+    const renew = { action: 'RENEW', endDate: vnDay(400).split('-').reverse().join('/') };
+    const [a, b] = await Promise.all([call(t.ad, 'POST', `/contracts/${draftId}/handle`, renew), call(t.ad, 'POST', `/contracts/${draftId}/handle`, renew)]);
+    assert.equal(a.status, 200, a.text);
+    assert.equal(b.status, 200, b.text);
+    assert.equal((await row(draftId)).endDate, vnDay(400));
+    assert.equal(await events(draftId, 'RENEW'), 1);
+    assert.equal((await call(t.kt, 'POST', `/contracts/${draftId}/handle`, { action: 'END' })).status, 403);
+  });
+
+  // ---- the assistant ----
+  await test('Cổng trợ lý: không khoá, sai khoá đều 404; đúng khoá thấy hợp đồng đã lưu kèm link trang admin', async () => {
+    assert.equal((await ask('GET', '/', undefined, 'sai-khoa-0123456789-0123456789-0123456789')).status, 404);
+    assert.equal((await parse(await fetch(root() + '/assistant/contracts'))).status, 404);
+    const r = await ask('GET', '/');
+    assert.equal(r.status, 200, r.text);
+    const c = r.json.data.find((x: any) => x.code === code1);
+    assert.ok(c);
+    assert.equal(c.link, `https://admin.baolongscrap.vn/contracts#${code1}`);
+    assert.ok(r.json.data.every((x: any) => x.status === 'SAVED'));
+  });
+
+  await test('Sếp gửi giấy qua Zalo: trợ lý lưu ngay, có mã, Chưa xác nhận; sửa ngắn một ô; trả lời đúng thì xác nhận', async () => {
+    paper = { ...lease(30), ngay_ket_thuc: [null, null], thoi_han: [{ so: 12, don_vi: 'thang' }, 'Thời hạn hợp đồng là 12 tháng'] };
+    const r = await zaloUpload(jpeg());
+    assert.equal(r.status, 201, r.text);
+    const c = r.json.data;
+    assert.equal(c.status, 'SAVED');
+    assert.equal(c.code, `HS-${year}-0004`);
+    assert.equal(c.confirmed, false);
+    assert.equal(c.source, 'ZALO');
+    assert.equal(c.term, '12 tháng');
+    assert.equal(c.endComputed, true);
+    assert.ok(c.unsure.includes('endDate'), 'end date worked out from the term is yellow');
+    assert.equal(c.uploadedByName, 'Người gửi mẫu (Zalo)');
+    await until(async () => (await row(c.id)).checkState === 'DONE');
+    const f = await ask('POST', `/${c.id}/fix`, { field: 'endDate', value: '15/2/2027', senderName: 'Người gửi mẫu' });
+    assert.equal(f.status, 200, f.text);
+    assert.equal(f.json.data.endDate, '2027-02-15');
+    assert.ok(!f.json.data.unsure.includes('endDate'));
+    assert.equal((await ask('POST', `/${c.id}/fix`, { field: 'giaTri', value: '1' })).status, 400);
+    const ok = await ask('POST', `/${c.id}/confirm`, { senderName: 'Người gửi mẫu' });
+    assert.equal(ok.json.data.confirmed, true);
+    assert.deepEqual(ok.json.data.unsure, []);
+    assert.equal((await ask('POST', `/${c.id}/confirm`, {})).status, 200);
+    assert.equal(await events(c.id, 'CONFIRM'), 1);
+    assert.equal((await ask('GET', `/${c.id}/file`)).json.data.expiresIn, 3600);
+    const h = (await ask('GET', `/${c.id}`)).json.data.history.map((e: any) => e.text);
+    assert.ok(h.some((x: string) => x.includes('gửi qua Zalo')) && h.some((x: string) => x.includes('xác nhận qua Zalo')));
+  });
+
+  await test('Nhắc: ngày hết hạn và 2 sáng sau; đang tắt thì không ghi đã gửi; bật thì ghi một lần; xử lý xong thì thôi', async () => {
+    paper = lease(0, 'CÔNG TY MẪU HẾT HẠN HÔM NAY');
+    const id = (await zaloUpload(jpeg(), 'het-han.jpg')).json.data.id;
+    await until(async () => (await row(id)).checkState === 'DONE');
+    const today = await ask('GET', `/reminders?day=${vnDay()}`);
+    assert.equal(today.json.on, false);
+    assert.equal(today.json.data.find((x: any) => x.id === id)?.n, 1);
+    assert.ok(!today.json.data.some((x: any) => x.id === draftId), 'renewed one is not due');
+    assert.equal((await ask('POST', `/${id}/reminded`, { n: 1, endDate: vnDay() })).status, 409, 'off: nothing recorded');
+    process.env.CONTRACT_REMINDERS = 'on';
+    const [x, y] = await Promise.all([ask('POST', `/${id}/reminded`, { n: 1, endDate: vnDay() }), ask('POST', `/${id}/reminded`, { n: 1, endDate: vnDay() })]);
+    assert.equal(x.status, 200, x.text);
+    assert.equal(y.status, 200, y.text);
+    assert.equal(await events(id, 'REMIND'), 1);
+    assert.ok(!(await ask('GET', `/reminders?day=${vnDay()}`)).json.data.some((r: any) => r.id === id), 'sent today: not listed again');
+    assert.equal((await ask('GET', `/reminders?day=${vnDay(1)}`)).json.data.find((r: any) => r.id === id)?.n, 2);
+    assert.equal((await ask('GET', `/reminders?day=${vnDay(2)}`)).json.data.find((r: any) => r.id === id)?.n, 3);
+    assert.ok(!(await ask('GET', `/reminders?day=${vnDay(3)}`)).json.data.some((r: any) => r.id === id), 'three mornings only');
+    const end = await ask('POST', `/${id}/handle`, { action: 'END', senderName: 'Người gửi mẫu' });
+    assert.equal(end.json.data.ended, true);
+    assert.ok(!(await ask('GET', `/reminders?day=${vnDay(1)}`)).json.data.some((r: any) => r.id === id), 'ended: no more reminders');
+    assert.equal((await ask('POST', `/${id}/reminded`, { n: 2, endDate: vnDay() })).status, 409);
+    delete process.env.CONTRACT_REMINDERS;
+  });
+
+  await test('Máy đọc chưa bật: tệp vẫn lưu, các ô trống để người nhập, ghi rõ lý do', async () => {
+    const k = process.env.ANTHROPIC_API_KEY;
+    delete process.env.ANTHROPIC_API_KEY;
+    calls = { fast: 0, check: 0 };
+    const r = await upload(t.sa, jpeg());
+    process.env.ANTHROPIC_API_KEY = k;
+    assert.equal(r.status, 201, r.text);
+    assert.equal(r.json.data.readState, 'OFF');
+    assert.equal(r.json.data.title, '');
+    assert.match(r.json.data.note, /chưa bật/);
+    assert.equal(calls.fast + calls.check, 0);
+    assert.equal((await call(t.sa, 'DELETE', `/contracts/${r.json.data.id}`)).status, 200);
+  });
+
+  await test('Ràng buộc trong cơ sở dữ liệu: mã sai dạng, đã lưu mà không mã, giá trị âm, mã trùng đều bị từ chối', async () => {
+    const bad = (sql: string) => assert.rejects(db.$executeRawUnsafe(sql, draftId));
+    await bad(`UPDATE "ContractRecord" SET "code"='HS-26-1' WHERE "id"=$1`);
+    await bad(`UPDATE "ContractRecord" SET "code"=NULL WHERE "id"=$1`);
+    await bad(`UPDATE "ContractRecord" SET "value"=-5 WHERE "id"=$1`);
+    await bad(`UPDATE "ContractRecord" SET "reminded"=4 WHERE "id"=$1`);
+    const other = (await db.$queryRawUnsafe(`SELECT "id" FROM "ContractRecord" WHERE "organizationId"=$1 AND "code" IS NOT NULL AND "id"<>$2 LIMIT 1`, orgA, draftId)) as any[];
+    await assert.rejects(db.$executeRawUnsafe(`UPDATE "ContractRecord" SET "code"=$1 WHERE "id"=$2`, code1, other[0].id));
+  });
+}
+
+main()
+  .catch((error) => { results.push(['main', false]); console.log('❌ FAIL: main', error); })
+  .finally(async () => {
+    await new Promise((r) => setTimeout(r, 300));
+    server.close();
+    await db.$disconnect();
+    fs.rmSync(store, { recursive: true, force: true });
+    const failed = results.filter(([, ok]) => !ok).length;
+    console.log(`\n${results.length - failed}/${results.length} passed`);
+    process.exit(failed ? 1 : 0);
+  });

@@ -1,0 +1,342 @@
+/**
+ * B266 phase 2, Hồ sơ và hợp đồng: the stored contracts. A file uploaded on the admin is read at once and waits as a DRAFT until a
+ * person checks it and presses Lưu, which gives it its record code (HS-YYYY-NNNN, the year it is saved). A file the assistant got
+ * on Zalo is saved at once, "not confirmed" until the person answers. Every change is in ContractRecordEvent.
+ * The file is in the private bucket; a link to it works for one hour. Nothing here is money.
+ */
+import { createHash, randomUUID } from "crypto";
+import { Prisma } from "@prisma/client";
+import { AccountingError } from "../accounting/rules";
+import { deleteStorageObject, getSignedUrl, uploadPrivateFile } from "../../utils/storage";
+import { FIELDS, cannotRead, fileType, merge, readCheck, readFast, toReading, type Field, type ReadError, type Reading } from "./reader";
+
+type Tx = Prisma.TransactionClient;
+type DB = Pick<Tx, "$queryRaw" | "$executeRaw">;
+type Client = DB & { $transaction: <T>(fn: (tx: Tx) => Promise<T>) => Promise<T> };
+/** Who acts: a signed-in person, or the assistant on Zalo writing on behalf of `name`. */
+export type By = { organizationId: string; id: string | null; name: string };
+
+export const BUCKET = process.env.SUPABASE_CONTRACTS_BUCKET || "contracts";
+export const FILE_MAX = 15 * 1024 * 1024;
+/** A link to the file works this long (owner, 30/12/2026 23:29). */
+export const LINK_SECONDS = 3600;
+export const ADMIN_URL = "https://admin.baolongscrap.vn";
+const EXT: Record<string, string> = { "application/pdf": ".pdf", "image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", heic: ".heic" };
+const MIME: Record<string, string> = { heic: "image/heic" };
+const vnToday = () => new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const READ_NOTE: Record<ReadError, string> = {
+  OFF: "Máy đọc chưa bật. Nhập các ô theo giấy.",
+  HEIC: "Ảnh HEIC máy chưa đọc được. Nhập các ô theo giấy, hoặc gửi ảnh JPG.",
+  TOO_BIG: "Ảnh lớn quá 5 MB nên máy chưa đọc. Nhập các ô theo giấy.",
+  TYPE: "Máy chưa đọc được tệp này. Nhập các ô theo giấy.",
+};
+
+const COLS = Prisma.sql`c."id",c."status",c."code",c."title",c."number",c."party",to_char(c."signedDate",'YYYY-MM-DD') AS "signedDate",
+  to_char(c."startDate",'YYYY-MM-DD') AS "startDate",c."term",to_char(c."endDate",'YYYY-MM-DD') AS "endDate",c."value"::text AS "value",
+  c."endComputed",c."unsure",c."quotes",c."readState",c."checkState",c."confirmed",c."ended",c."reminded",c."source",c."uploadedBy",
+  COALESCE(NULLIF(TRIM(u."fullName"),''),u."username",c."uploadedByName") AS "uploadedByName",c."fileName",c."fileMime",c."fileSize",
+  c."reading"->>'note' AS "note",to_char(c."createdAt" AT TIME ZONE 'Asia/Ho_Chi_Minh','YYYY-MM-DD HH24:MI') AS "createdAt"`;
+type Row = {
+  id: string; status: "DRAFT" | "SAVED"; code: string | null; title: string; number: string; party: string; signedDate: string | null; startDate: string | null;
+  term: string; endDate: string | null; value: string | null; endComputed: boolean; unsure: Field[]; quotes: Record<string, string>; readState: string; checkState: string;
+  confirmed: boolean; ended: boolean; reminded: number; source: "ADMIN" | "ZALO"; uploadedBy: string | null; uploadedByName: string; fileName: string; fileMime: string; fileSize: number;
+  note: string | null; createdAt: string;
+};
+export type Contract = Row & { history?: { at: string; text: string }[] };
+
+const one = async (db: DB, org: string, id: string, lock = false): Promise<Row | null> =>
+  (await db.$queryRaw<Row[]>`SELECT ${COLS} FROM "ContractRecord" c LEFT JOIN "User" u ON u."id"=c."uploadedBy"
+    WHERE c."organizationId"=${org} AND c."id"=${id} ${lock ? Prisma.sql`FOR UPDATE OF c` : Prisma.empty}`)[0] ?? null;
+const notFound = () => new AccountingError("Không tìm thấy hợp đồng.", 404);
+const event = (db: DB, by: By, id: string, kind: string, text: string, remindKey: string | null = null) =>
+  db.$executeRaw`INSERT INTO "ContractRecordEvent" ("id","organizationId","contractId","at","actorId","actorName","kind","text","remindKey")
+    VALUES (${randomUUID()},${by.organizationId},${id},clock_timestamp(),${by.id},${by.name.slice(0, 120)},${kind},${text},${remindKey})
+    ON CONFLICT DO NOTHING`;
+export async function nameOf(db: DB, org: string, userId: string) {
+  const r = await db.$queryRaw<{ n: string }[]>`SELECT COALESCE(NULLIF(TRIM("fullName"),''),"username") AS "n" FROM "User" WHERE "id"=${userId} AND "organizationId"=${org}`;
+  return r[0]?.n ?? "";
+}
+const dmy = (d: string) => d.split("-").reverse().join("/");
+
+// ---- values a person (or the assistant) sends ----
+const isDay = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && new Date(`${s}T00:00:00Z`).toISOString().startsWith(s) && s >= "1990-01-01" && s <= "2100-12-31";
+const MAX: Partial<Record<Field, number>> = { title: 300, number: 100, party: 300, term: 50 };
+/** One field as typed: '' when empty; a day as YYYY-MM-DD or dd/mm/yyyy; the value as digits (dots and "đ" taken off). Wrong is a 400. */
+export function clean(f: Field, raw: unknown): string {
+  const s = raw == null ? "" : String(raw).trim();
+  if (!s) return "";
+  if (f.endsWith("Date")) {
+    const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s);
+    const d = m ? `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}` : s;
+    if (!isDay(d)) throw new AccountingError("Ngày không hợp lệ. Viết ngày/tháng/năm, ví dụ 15/02/2027.", 400, { field: f });
+    return d;
+  }
+  if (f === "value") {
+    const digits = s.replace(/[.,\s]/g, "").replace(/(vnđ|vnd|đồng|đ|₫)$/i, "");
+    if (!/^[1-9]\d{0,14}$/.test(digits)) throw new AccountingError("Giá trị không hợp lệ.", 400, { field: f });
+    return digits;
+  }
+  if (s.length > (MAX[f] ?? 300)) throw new AccountingError(`Mỗi ô tối đa ${MAX[f]} ký tự.`, 400, { field: f });
+  return s;
+}
+function cleanAll(input: any): Record<Field, string> {
+  const v = Object.fromEntries(FIELDS.map((f) => [f, clean(f, input?.[f])])) as Record<Field, string>;
+  if (!v.title) throw new AccountingError("Nhập tên hợp đồng.", 400, { field: "title" });
+  if (!v.party) throw new AccountingError("Nhập tên đối tác.", 400, { field: "party" });
+  if (v.endDate && v.startDate && v.endDate < v.startDate) throw new AccountingError("Ngày kết thúc phải sau ngày hiệu lực.", 400, { field: "endDate" });
+  return v;
+}
+const setValues = (v: Record<Field, string>) => Prisma.sql`"title"=${v.title},"number"=${v.number},"party"=${v.party},"signedDate"=${v.signedDate || null}::date,
+  "startDate"=${v.startDate || null}::date,"term"=${v.term},"endDate"=${v.endDate || null}::date,"value"=${v.value || null}::bigint`;
+const valuesOf = (r: Row): Record<Field, string> => Object.fromEntries(FIELDS.map((f) => [f, (r as any)[f] ?? ""])) as Record<Field, string>;
+
+/** The next record code of this year, under a lock so two saves at once never get the same one. */
+async function nextCode(tx: DB, org: string) {
+  const year = vnToday().slice(0, 4);
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"ContractRecord:code:" + org}))`;
+  const r = await tx.$queryRaw<{ n: number }[]>`SELECT COALESCE(MAX(substring("code" from 9)::int),0)+1 AS "n" FROM "ContractRecord"
+    WHERE "organizationId"=${org} AND "code" LIKE ${`HS-${year}-%`}`;
+  return `HS-${year}-${String(r[0].n).padStart(4, "0")}`;
+}
+
+// ---- upload ----
+/** The check reading, when it is back, for a record still as the machine left it; a person's values are never overwritten, a disagreeing field turns yellow. */
+async function applyCheck(db: Client, org: string, id: string, fast: Reading, buf: Buffer, type: string) {
+  let checked: Reading;
+  try {
+    checked = toReading(await readCheck(buf, type));
+  } catch (error: any) {
+    console.error("[contracts] check failed:", /^check \d+$/.test(String(error?.message)) ? error.message : "error");
+    await db.$executeRaw`UPDATE "ContractRecord" SET "checkState"='FAILED',"updatedAt"=NOW() WHERE "id"=${id} AND "organizationId"=${org}`;
+    return;
+  }
+  const { reading, differ } = merge(fast, checked);
+  await db.$transaction(async (tx) => {
+    const r = await one(tx, org, id, true);
+    if (!r) return;
+    // untouched by a person: the record takes the merged reading
+    if (r.status === "DRAFT" || (!r.confirmed && r.source === "ZALO")) {
+      const fixed: string[] = ((await tx.$queryRaw<{ f: string[] }[]>`SELECT COALESCE("reading"->'fixed','[]'::jsonb) AS "f" FROM "ContractRecord" WHERE "id"=${id}`)[0]?.f) ?? [];
+      const v = { ...reading.values };
+      for (const f of fixed as Field[]) v[f] = valuesOf(r)[f];
+      if (v.endDate && v.startDate && v.endDate < v.startDate) v.endDate = "";
+      const unsure = reading.unsure.filter((f) => !fixed.includes(f));
+      await tx.$executeRaw`UPDATE "ContractRecord" SET ${setValues(v)},"unsure"=${JSON.stringify(unsure)}::jsonb,"quotes"=${JSON.stringify(reading.quotes)}::jsonb,
+        "endComputed"=${reading.endComputed},"checkState"='DONE',"reading"="reading"||${JSON.stringify({ check: reading, differ })}::jsonb,"updatedAt"=NOW() WHERE "id"=${id}`;
+    } else {
+      // a person saved it already: their values stay; a field the check reads otherwise is marked unconfirmed, with what it read
+      const now = valuesOf(r);
+      const doubt = differ.filter((f) => reading.values[f] !== now[f]);
+      await tx.$executeRaw`UPDATE "ContractRecord" SET "unsure"=(SELECT COALESCE(jsonb_agg(DISTINCT x),'[]'::jsonb) FROM jsonb_array_elements_text("unsure"||${JSON.stringify(doubt)}::jsonb) x),
+        "checkState"='DONE',"reading"="reading"||${JSON.stringify({ check: reading, differ })}::jsonb,"updatedAt"=NOW() WHERE "id"=${id}`;
+      if (doubt.length) await event(tx, { organizationId: org, id: null, name: "Máy đọc" }, id, "CHECK", `Lần đọc kỹ thấy khác ở: ${doubt.map((f) => LABEL[f].toLowerCase()).join(", ")}. Cần xem lại.`);
+    }
+  });
+}
+export const LABEL: Record<Field, string> = { title: "Tên hợp đồng", number: "Số hợp đồng", party: "Đối tác", signedDate: "Ngày ký", startDate: "Ngày hiệu lực", term: "Thời hạn", endDate: "Ngày kết thúc", value: "Giá trị" };
+
+/**
+ * Store one file and read it (the fast reading; the check follows in the background). The same bytes again, or the same id again,
+ * return the first record (`already`), nothing is stored twice. From the admin it waits as a DRAFT; from Zalo it is saved at once.
+ */
+export async function upload(db: Client, by: By, input: { id?: unknown; buffer: Buffer; originalname: string }, source: "ADMIN" | "ZALO") {
+  const buf = input.buffer;
+  const id = typeof input.id === "string" && UUID.test(input.id) ? input.id.toLowerCase() : randomUUID();
+  const type = fileType(buf);
+  if (!type) throw new AccountingError("Chỉ nhận tệp PDF hoặc ảnh (JPG, PNG, WEBP, HEIC).", 400, { code: "FILE_TYPE" });
+  if (buf.length > FILE_MAX) throw new AccountingError("Mỗi tệp tối đa 15 MB.", 400, { code: "FILE_SIZE" });
+  const sha256 = createHash("sha256").update(buf).digest("hex");
+  const before = async () => (await db.$queryRaw<{ id: string }[]>`SELECT "id" FROM "ContractRecord" WHERE "organizationId"=${by.organizationId} AND ("id"=${id} OR "sha256"=${sha256}) LIMIT 1`)[0]?.id;
+  const old = await before();
+  if (old) return { contract: (await one(db, by.organizationId, old))!, already: true };
+
+  const key = `${by.organizationId}/${id}${EXT[type]}`;
+  const why = cannotRead(buf);
+  // the file goes up while the machine reads it
+  const [stored, fast] = await Promise.allSettled([
+    uploadPrivateFile(BUCKET, key, buf, MIME[type] ?? type),
+    why ? Promise.resolve(null) : readFast(buf, type).then(toReading),
+  ]);
+  if (stored.status === "rejected") throw new AccountingError("Chưa lưu được tệp. Thử lại.", 502);
+  const reading = fast.status === "fulfilled" ? fast.value : null;
+  if (fast.status === "rejected") console.error("[contracts] reading failed:", /^reader \d+$/.test(String(fast.reason?.message)) ? fast.reason.message : "error");
+  const note = why ? READ_NOTE[why] : !reading ? "Máy chưa đọc được tệp này. Nhập các ô theo giấy." : reading.notContract ? "Giấy này không giống hợp đồng. Kiểm lại trước khi lưu."
+    : reading.count > 1 ? `Tệp có ${reading.count} hợp đồng. Máy điền hợp đồng đầu tiên.` : null;
+  const v = reading?.values ?? (Object.fromEntries(FIELDS.map((f) => [f, ""])) as Record<Field, string>);
+  if (v.endDate && v.startDate && v.endDate < v.startDate) v.endDate = "";
+  const unsure = reading ? reading.unsure : (["title", "party", "endDate"] as Field[]);
+  const name = (input.originalname || "hop-dong").split(/[\\/]/).pop()!.replace(/[^\p{L}\p{N} ._()-]/gu, "").slice(0, 150) || "hop-dong";
+  const readState = why === "OFF" ? "OFF" : reading ? "READ" : "FAILED";
+  const checkState = reading ? "PENDING" : "OFF";
+  const zalo = source === "ZALO";
+  let inserted = false;
+  try {
+    await db.$transaction(async (tx) => {
+      const code = zalo ? await nextCode(tx, by.organizationId) : null;
+      const n = await tx.$executeRaw`INSERT INTO "ContractRecord" ("id","organizationId","status","code","title","number","party","signedDate","startDate","term","endDate","value",
+          "endComputed","unsure","quotes","reading","readState","checkState","confirmed","source","uploadedBy","uploadedByName","fileKey","fileName","fileMime","fileSize","sha256","savedAt")
+        VALUES (${id},${by.organizationId},${zalo ? "SAVED" : "DRAFT"},${code},${v.title.slice(0, 300)},${v.number.slice(0, 100)},${v.party.slice(0, 300)},${v.signedDate || null}::date,
+          ${v.startDate || null}::date,${v.term.slice(0, 50)},${v.endDate || null}::date,${v.value || null}::bigint,${reading?.endComputed ?? false},${JSON.stringify(unsure)}::jsonb,
+          ${JSON.stringify(reading?.quotes ?? {})}::jsonb,${JSON.stringify({ fast: reading, note })}::jsonb,${readState},${checkState},FALSE,${source},${by.id},${by.name.slice(0, 120)},
+          ${key},${name},${MIME[type] ?? type},${buf.length},${sha256},${zalo ? Prisma.sql`NOW()` : null})
+        ON CONFLICT DO NOTHING`;
+      if (!n) return;
+      inserted = true;
+      await event(tx, by, id, "UPLOAD", zalo ? `${by.name} gửi qua Zalo. Trợ lý lưu, chưa xác nhận.` : `${by.name} tải lên từ admin.`);
+    });
+  } catch (error) {
+    await deleteStorageObject(BUCKET, key).catch(() => undefined);
+    throw error;
+  }
+  if (!inserted) {
+    // the same file (or the same send) at the same moment: the first one is kept; our copy goes unless it is the same object
+    const first = await before();
+    if (first !== id) await deleteStorageObject(BUCKET, key).catch(() => undefined);
+    if (!first) throw new AccountingError("Chưa lưu được tệp. Thử lại.", 409);
+    return { contract: (await one(db, by.organizationId, first))!, already: true };
+  }
+  if (reading) void applyCheck(db, by.organizationId, id, reading, buf, type).catch(() => undefined);
+  return { contract: (await one(db, by.organizationId, id))!, already: false };
+}
+
+// ---- reading the records ----
+export async function list(db: DB, org: string): Promise<Row[]> {
+  return db.$queryRaw<Row[]>`SELECT ${COLS} FROM "ContractRecord" c LEFT JOIN "User" u ON u."id"=c."uploadedBy"
+    WHERE c."organizationId"=${org} AND c."status"='SAVED' ORDER BY c."endDate" ASC NULLS LAST, c."code"`;
+}
+/** The files this person dropped and has not saved yet: the Chờ kiểm queue survives a reload. */
+export async function drafts(db: DB, org: string, userId: string): Promise<Row[]> {
+  return db.$queryRaw<Row[]>`SELECT ${COLS} FROM "ContractRecord" c LEFT JOIN "User" u ON u."id"=c."uploadedBy"
+    WHERE c."organizationId"=${org} AND c."status"='DRAFT' AND c."uploadedBy"=${userId} ORDER BY c."createdAt" LIMIT 50`;
+}
+export async function get(db: DB, org: string, id: string): Promise<Contract> {
+  const r = await one(db, org, id);
+  if (!r) throw notFound();
+  const history = await db.$queryRaw<{ at: string; text: string }[]>`SELECT to_char("at" AT TIME ZONE 'Asia/Ho_Chi_Minh','YYYY-MM-DD HH24:MI') AS "at","text"
+    FROM "ContractRecordEvent" WHERE "organizationId"=${org} AND "contractId"=${id} ORDER BY "at"`;
+  return { ...r, history };
+}
+export async function fileLink(db: DB, org: string, id: string) {
+  const r = await db.$queryRaw<{ fileKey: string; fileName: string; fileMime: string; status: string }[]>`SELECT "fileKey","fileName","fileMime","status" FROM "ContractRecord" WHERE "organizationId"=${org} AND "id"=${id}`;
+  if (!r[0]) throw notFound();
+  return { url: await getSignedUrl(BUCKET, r[0].fileKey, LINK_SECONDS), fileName: r[0].fileName, mime: r[0].fileMime, expiresIn: LINK_SECONDS };
+}
+
+// ---- a person's decisions ----
+/**
+ * Lưu on the admin: the values as the person left them are the contract. A draft gets its record code; a saved contract checked
+ * again keeps its code. Pressing twice, or saving the same values again, changes nothing the second time.
+ */
+export async function save(tx: Tx, by: By, id: string, input: any) {
+  const v = cleanAll(input);
+  const r = await one(tx, by.organizationId, id, true);
+  if (!r) throw notFound();
+  const same = FIELDS.every((f) => (valuesOf(r)[f] ?? "") === v[f]);
+  if (r.status === "SAVED" && same && r.confirmed && r.unsure.length === 0) return { contract: r, changed: false };
+  const endMoved = v.endDate !== (r.endDate ?? "");
+  if (r.status === "DRAFT") {
+    const code = await nextCode(tx, by.organizationId);
+    await tx.$executeRaw`UPDATE "ContractRecord" SET ${setValues(v)},"status"='SAVED',"code"=${code},"savedAt"=NOW(),"confirmed"=TRUE,"unsure"='[]'::jsonb,
+      "endComputed"=("endComputed" AND NOT ${endMoved}),"updatedAt"=NOW() WHERE "id"=${id}`;
+    await event(tx, by, id, "SAVE", `${by.name} kiểm và lưu, mã ${code}.`);
+  } else {
+    await tx.$executeRaw`UPDATE "ContractRecord" SET ${setValues(v)},"confirmed"=TRUE,"unsure"='[]'::jsonb,"endComputed"=("endComputed" AND NOT ${endMoved}),
+      "reminded"=CASE WHEN ${endMoved} THEN 0 ELSE "reminded" END,"updatedAt"=NOW() WHERE "id"=${id}`;
+    const changed = FIELDS.filter((f) => (valuesOf(r)[f] ?? "") !== v[f]);
+    await event(tx, by, id, "SAVE", changed.length ? `${by.name} kiểm lại, sửa ${changed.map((f) => LABEL[f].toLowerCase()).join(", ")}.` : `${by.name} kiểm lại và xác nhận.`);
+  }
+  return { contract: (await one(tx, by.organizationId, id))!, changed: true };
+}
+
+/** Bỏ tệp này: only a file nobody saved yet, and only by whoever dropped it. */
+export async function remove(db: Client, by: By, id: string) {
+  const r = await one(db, by.organizationId, id);
+  if (!r) throw notFound();
+  if (r.status !== "DRAFT") throw new AccountingError("Hợp đồng đã lưu thì không bỏ được.", 409);
+  if (r.uploadedBy !== by.id) throw new AccountingError("Chỉ người tải tệp lên mới bỏ được.", 403);
+  const key = (await db.$queryRaw<{ k: string }[]>`SELECT "fileKey" AS "k" FROM "ContractRecord" WHERE "id"=${id} AND "organizationId"=${by.organizationId}`)[0]?.k;
+  const n = await db.$executeRaw`DELETE FROM "ContractRecord" WHERE "id"=${id} AND "organizationId"=${by.organizationId} AND "status"='DRAFT'`;
+  if (n && key) await deleteStorageObject(BUCKET, key).catch(() => undefined);
+  return { removed: n > 0 };
+}
+
+/**
+ * Đánh dấu đã xử lý: Gia hạn (a new end date, required, after the old one and not past) or Kết thúc. Either way the reminders for
+ * the old end date stop. The same answer twice changes nothing the second time.
+ */
+export async function handle(tx: Tx, by: By, id: string, input: any) {
+  const r = await one(tx, by.organizationId, id, true);
+  if (!r || r.status !== "SAVED") throw notFound();
+  if (input?.action === "END") {
+    if (r.ended) return { contract: r, changed: false };
+    await tx.$executeRaw`UPDATE "ContractRecord" SET "ended"=TRUE,"updatedAt"=NOW() WHERE "id"=${id}`;
+    await event(tx, by, id, "END", `${by.name} ghi kết thúc. Trợ lý thôi nhắc.`);
+    return { contract: (await one(tx, by.organizationId, id))!, changed: true };
+  }
+  if (input?.action !== "RENEW") throw new AccountingError("Chọn Gia hạn hoặc Kết thúc.", 400);
+  const end = clean("endDate", input?.endDate);
+  if (!end) throw new AccountingError("Nhập ngày kết thúc mới, ví dụ 15/02/2027.", 400, { field: "endDate" });
+  if (end === r.endDate && !r.ended) return { contract: r, changed: false };
+  if (r.endDate && end <= r.endDate) throw new AccountingError(`Ngày mới phải sau ngày kết thúc cũ, ${dmy(r.endDate)}.`, 400, { field: "endDate" });
+  if (end < vnToday()) throw new AccountingError("Ngày kết thúc mới đã qua.", 400, { field: "endDate" });
+  await tx.$executeRaw`UPDATE "ContractRecord" SET "endDate"=${end}::date,"endComputed"=FALSE,"ended"=FALSE,"reminded"=0,
+    "unsure"=COALESCE((SELECT jsonb_agg(x) FROM jsonb_array_elements_text("unsure") x WHERE x<>'endDate'),'[]'::jsonb),"updatedAt"=NOW() WHERE "id"=${id}`;
+  await event(tx, by, id, "RENEW", r.endDate ? `${by.name} ghi gia hạn: ngày kết thúc ${dmy(r.endDate)} đổi thành ${dmy(end)}.` : `${by.name} ghi gia hạn đến ${dmy(end)}.`);
+  return { contract: (await one(tx, by.organizationId, id))!, changed: true };
+}
+
+/** The person answered the assistant's summary with "đúng": every field is confirmed. */
+export async function confirm(tx: Tx, by: By, id: string) {
+  const r = await one(tx, by.organizationId, id, true);
+  if (!r || r.status !== "SAVED") throw notFound();
+  if (r.confirmed && r.unsure.length === 0) return { contract: r, changed: false };
+  await tx.$executeRaw`UPDATE "ContractRecord" SET "confirmed"=TRUE,"unsure"='[]'::jsonb,"updatedAt"=NOW() WHERE "id"=${id}`;
+  await event(tx, by, id, "CONFIRM", `${by.name} xác nhận qua Zalo.`);
+  return { contract: (await one(tx, by.organizationId, id))!, changed: true };
+}
+
+/** The person corrected one field in a short answer ("hết hạn 15/2/2027"): that field is set and confirmed; the others stay as they were. */
+export async function fix(tx: Tx, by: By, id: string, input: any) {
+  const field = input?.field as Field;
+  if (!FIELDS.includes(field)) throw new AccountingError("Không rõ ô cần sửa.", 400);
+  const value = clean(field, input?.value);
+  if ((field === "title" || field === "party") && !value) throw new AccountingError(`Nhập ${LABEL[field].toLowerCase()}.`, 400, { field });
+  const r = await one(tx, by.organizationId, id, true);
+  if (!r || r.status !== "SAVED") throw notFound();
+  const v = { ...valuesOf(r), [field]: value };
+  if (v.endDate && v.startDate && v.endDate < v.startDate) throw new AccountingError("Ngày kết thúc phải sau ngày hiệu lực.", 400, { field });
+  const endMoved = field === "endDate" && value !== (r.endDate ?? "");
+  await tx.$executeRaw`UPDATE "ContractRecord" SET ${setValues(v)},
+    "unsure"=COALESCE((SELECT jsonb_agg(x) FROM jsonb_array_elements_text("unsure") x WHERE x<>${field}),'[]'::jsonb),
+    "endComputed"=("endComputed" AND NOT ${endMoved}),"reminded"=CASE WHEN ${endMoved} THEN 0 ELSE "reminded" END,
+    "reading"=jsonb_set("reading",'{fixed}',COALESCE("reading"->'fixed','[]'::jsonb)||${JSON.stringify([field])}::jsonb),"updatedAt"=NOW() WHERE "id"=${id}`;
+  const shown = !value ? "để trống" : field.endsWith("Date") ? dmy(value) : value;
+  await event(tx, by, id, "FIX", `${by.name} sửa qua Zalo: ${LABEL[field].toLowerCase()} ${shown}.`);
+  return { contract: (await one(tx, by.organizationId, id))!, changed: true };
+}
+
+// ---- reminders: 8:00 on the end date and the two mornings after, until someone marks it handled ----
+export const remindersOn = () => process.env.CONTRACT_REMINDERS === "on";
+/** The reminders due on `day`: n = 1 on the end date, 2 and 3 on the mornings after; one a contract has had already is not listed. */
+export async function due(db: DB, org: string, day: string) {
+  if (!isDay(day)) throw new AccountingError("Ngày không hợp lệ.", 400);
+  const rows = await db.$queryRaw<(Row & { n: number })[]>`SELECT ${COLS},(${day}::date - c."endDate" + 1)::int AS "n"
+    FROM "ContractRecord" c LEFT JOIN "User" u ON u."id"=c."uploadedBy"
+    WHERE c."organizationId"=${org} AND c."status"='SAVED' AND NOT c."ended" AND c."endDate" IS NOT NULL
+      AND ${day}::date BETWEEN c."endDate" AND c."endDate" + 2 AND c."reminded" < (${day}::date - c."endDate" + 1)
+    ORDER BY c."endDate", c."code"`;
+  return rows;
+}
+/** The assistant sent reminder n for this end date. Reported twice, it is counted once; for an end date changed since, it is refused. */
+export async function reminded(tx: Tx, by: By, id: string, input: any) {
+  const n = Number(input?.n);
+  const end = clean("endDate", input?.endDate);
+  if (![1, 2, 3].includes(n) || !end) throw new AccountingError("Thiếu lần nhắc hoặc ngày kết thúc.", 400);
+  const r = await one(tx, by.organizationId, id, true);
+  if (!r || r.status !== "SAVED") throw notFound();
+  if (r.endDate !== end || r.ended) throw new AccountingError("Hợp đồng đã được xử lý hoặc đổi ngày kết thúc. Không nhắc nữa.", 409, { code: "HANDLED" });
+  await tx.$executeRaw`UPDATE "ContractRecord" SET "reminded"=GREATEST("reminded",${n}::int),"updatedAt"=NOW() WHERE "id"=${id}`;
+  await event(tx, by, id, "REMIND", `Trợ lý nhắc lần ${n} trên Zalo.`, `${end}:${n}`);
+  return { contract: (await one(tx, by.organizationId, id))! };
+}

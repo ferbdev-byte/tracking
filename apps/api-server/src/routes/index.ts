@@ -1,6 +1,8 @@
 import { getTwoFactor, setupTwoFactor, enableTwoFactor, disableTwoFactor, renewRecoveryCodes, resetTwoFactor } from '../controllers/twoFactor';
 import accountingRouter from './accounting';
 import papersRouter from './papers';
+import contractsRouter from './contracts';
+import contractAssistantRouter from './contractAssistant';
 import bankIntegrationRouter from './bankIntegration';
 import websiteRouter from './website';
 import { requireAuthSession } from '../middleware/authSession';
@@ -83,12 +85,16 @@ router.get('/files/local/:bucket/*', serveLocalFile);
 // Google Drive of the company (Kế toán › Thiết lập › Lưu trữ): Google's return after the SUPER_ADMIN's sign-in; the signed state is the check.
 router.get('/storage/google/callback', rateLimit({ windowMs: 15 * 60 * 1000, max: 30, standardHeaders: true, legacyHeaders: false }), googleDriveCallback);
 
+// B266: the Zalo assistant's gate to Hồ sơ và hợp đồng, its own key (CONTRACTS_ASSISTANT_KEY); off until the key is set
+router.use('/assistant/contracts', contractAssistantRouter);
+
 // Apply authentication middleware to all routes below this line
 router.use(authenticate);
 router.use(loadAuthContext);
 router.use(requireAuthSession);
 router.use('/accounting', accountingRouter);
 router.use('/papers', papersRouter);
+router.use('/contracts', contractsRouter);
 router.use('/bank-integration', bankIntegrationRouter);
 router.use('/website', websiteRouter);
 router.get('/auth/me/sessions', getMySessions);
