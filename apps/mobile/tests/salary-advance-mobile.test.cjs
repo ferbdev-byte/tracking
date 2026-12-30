@@ -186,5 +186,21 @@ const ok = (name) => { passed++; console.log(`✓ ${name}`); };
   assert.deepEqual(T.taskAction('SALARY_ADVANCE_REQUEST', askJob), { label: 'Duyệt', route: 'AdvancePay' }, 'Việc cần làm opens Ứng lương instead of "làm trên máy tính"');
   ok('kế toán (B259): the waiting requests, Duyệt and Từ chối call the routes the web uses; Việc cần làm opens Ứng lương');
 
+  // B259 demo 31/12: Ứng lương said "Đã từ chối đề nghị của …" while that request, its reason box and Gửi từ chối stayed on
+  // the screen until the list came back (seconds on a slow network, room for a second tap). Once the server has answered,
+  // the request leaves the list in the same step, then the list is read again.
+  const pay = fs.readFileSync(src('screens/AdvancePayScreen.tsx'), 'utf8');
+  const answered = pay.match(/const answered = \(id: string, msg: string\) => \{[^\n]*\};/);
+  assert.ok(answered, 'AdvancePayScreen keeps its answered step');
+  assert.match(pay, /<AskRow key=\{a\.id\} a=\{a\} onDone=\{msg => answered\(a\.id, msg\)\} \/>/, 'each row reports its own answer');
+  let left = [{ id: 'r1' }, { id: 'r2' }], said = null, reads = 0;
+  vm.runInNewContext(`${ts.transpile(answered[0])}\nanswered('r1', 'Đã duyệt')`, {
+    setNotice: (m) => { said = m; }, setAsks: (f) => { left = typeof f === 'function' ? f(left) : f; }, load: async () => { reads++; },
+  });
+  assert.deepEqual(left.map((x) => x.id), ['r2'], 'the answered request leaves the list at once');
+  assert.equal(said, 'Đã duyệt');
+  assert.equal(reads, 1, 'and the list is read again');
+  ok('kế toán (B259): an answered request leaves Ứng lương as soon as the server confirms, then the list is read again');
+
   console.log(`\n${passed} passed (salary advance on mobile)`);
 })().catch((e) => { console.error(e); process.exit(1); });

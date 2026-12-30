@@ -120,6 +120,8 @@ export default function AdvancePayScreen({ navigation }: any) {
     setRefreshing(false);
   }, []);
   useEffect(() => { void load(); }, [load]);
+  // the server has answered this request: it leaves now with its reason box and buttons, then the list is read again
+  const answered = (id: string, msg: string) => { setNotice(msg); setAsks(prev => prev.filter(x => x.id !== id)); void load(); };
 
   const shown = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -157,7 +159,7 @@ export default function AdvancePayScreen({ navigation }: any) {
         {asks.length ? <>
           <Text style={s.section} accessibilityRole="header">Đề nghị của nhân viên ({asks.length})</Text>
           <Text style={s.hint}>Duyệt thì khoản ứng chờ chuyển khoản như thường. Từ chối thì ghi lý do, nhân viên sẽ thấy.</Text>
-          {asks.map(a => <AskRow key={a.id} a={a} onDone={msg => { setNotice(msg); void load(); }} />)}
+          {asks.map(a => <AskRow key={a.id} a={a} onDone={msg => answered(a.id, msg)} />)}
         </> : null}
 
         <TextInput style={s.input} value={search} onChangeText={setSearch} placeholder="Tìm theo tên hoặc mã nhân viên" placeholderTextColor={c.inkSubtle} accessibilityLabel="Tìm nhân viên" />
