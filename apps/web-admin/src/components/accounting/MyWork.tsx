@@ -114,7 +114,7 @@ export default function MyWork({ request, onOpenEntry, onSeeAll, onWant, onOpenM
     const target = goFor(g);
     if (target.kind === "href") router.push(target.href);
     else if (target.kind === "entry") onOpenEntry(target.id);
-    else if (target.kind === "salary") onSalaryAdvance();
+    else if (target.kind === "salaryAdvance") onSalaryAdvance();
     else if (target.kind === "payroll") onOpenModule("payroll");
     else onSeeAll(target.filter);
   };

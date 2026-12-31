@@ -22,6 +22,8 @@ async function call(path: string, init?: RequestInit) {
   if (!res.ok) throw Object.assign(Error(body.error || "Chưa xử lý được. Tải lại để kiểm tra."), { code: body.code });
   return body;
 }
+/** B259: the employees' requests on the app still waiting (none while the server is older). */
+const waitingAsks = () => call("/salary-advances/requests").then((d) => (Array.isArray(d.data) ? d.data : [])).catch(() => []);
 
 /**
  * Ứng lương — one screen, as the accountant works: tick employees, type each amount, see the total, confirm ONCE.
@@ -45,6 +47,9 @@ export default function SalaryAdvancePanel({ canAct = true }: { canAct?: boolean
   const [notice, setNotice] = useState("");
   const [showErrors, setShowErrors] = useState(false);
   const [paying, setPaying] = useState<{ id: string; method: "BANK" | "CASH"; reference: string; accountId: string } | null>(null);
+  // B259 (the owner, 27/12 16:05): the employees' requests on the app still waiting; Duyệt, or Từ chối with the reason typed here
+  const [asks, setAsks] = useState<{ id: string; userId: string; amount: string; note: string; createdAt: string; employeeName: string }[]>([]);
+  const [refusing, setRefusing] = useState<{ id: string; reason: string } | null>(null);
 
   const loadList = useCallback(async () => {
     try { setRows((await call(`/salary-advances?month=${month}`)).data); } catch (e) { setError(errorWithFix(e)); }
@@ -54,6 +59,7 @@ export default function SalaryAdvancePanel({ canAct = true }: { canAct?: boolean
     call("/accounts").then((d) => setAccounts(Array.isArray(d.data) ? d.data : [])).catch(() => setAccounts([]));
   }, []);
   useEffect(() => { void loadList(); }, [loadList]);
+  useEffect(() => { if (canAct) void waitingAsks().then(setAsks); }, [canAct]);
 
   const visible = useMemo(() => filterEmployees(people ?? [], q), [people, q]);
   const selection = Object.keys(picked).filter((id) => picked[id]).map((id) => ({ userId: id, amount: amounts[id] ?? "" }));
@@ -78,6 +84,32 @@ export default function SalaryAdvancePanel({ canAct = true }: { canAct?: boolean
     } catch (e) {
       setError(errorWithFix(e));
     } finally { setBusy(false); }
+  };
+
+  type Ask = (typeof asks)[number];
+  const approveAsk = async (a: Ask) => {
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const r = await call(`/salary-advances/requests/${a.id}/approve`, { method: "POST" });
+      setNotice(r.already ? "Đề nghị này đã được duyệt trước đó. Không có gì thay đổi." : `Đã duyệt ${money(a.amount)} cho ${a.employeeName}. Nhân viên đã có thông báo. Bước tiếp: chuyển khoản, rồi bấm “Đã chuyển khoản” ở danh sách bên dưới.`);
+      setMonth(today().slice(0, 7));
+      await loadList();
+      call("/salary-advances/employees").then((d) => setPeople(d.data)).catch(() => undefined);
+    } catch (e) {
+      setError(errorWithFix(e));
+    } finally { setBusy(false); void waitingAsks().then(setAsks); }
+  };
+  const refuseAsk = async () => {
+    if (!refusing || !refusing.reason.trim()) return;
+    const a = asks.find((x) => x.id === refusing.id);
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const r = await call(`/salary-advances/requests/${refusing.id}/refuse`, { method: "POST", body: JSON.stringify({ reason: refusing.reason.trim() }) });
+      setNotice(r.already ? "Đề nghị này đã bị từ chối trước đó. Không có gì thay đổi." : `Đã từ chối đề nghị ${a ? money(a.amount) : ""} của ${a?.employeeName ?? "nhân viên"}. Nhân viên đã có thông báo kèm lý do.`);
+      setRefusing(null);
+    } catch (e) {
+      setError(errorWithFix(e));
+    } finally { setBusy(false); void waitingAsks().then(setAsks); }
   };
 
   const markTransferred = async () => {
@@ -108,6 +140,41 @@ export default function SalaryAdvancePanel({ canAct = true }: { canAct?: boolean
       </p>
       {error && <p role="alert" className="acct-alert">{error}</p>}
       {notice && <p role="status" className="acct-notice">{notice}</p>}
+
+      {canAct && asks.length > 0 && (
+        <section className="acct-card acct-card--flat" aria-labelledby="sa-asks">
+          <div className="acct-grph">
+            <div className="mr-auto min-w-0">
+              <h2 id="sa-asks" className="acct-h2">Đề nghị ứng của nhân viên</h2>
+              <p className="acct-caption">Nhân viên gửi trên app. Duyệt thì khoản ứng chờ chuyển khoản như thường. Từ chối thì ghi lý do, nhân viên sẽ thấy.</p>
+            </div>
+          </div>
+          {/* rows that wrap, as BigSpendPanel's: on a phone, who, how much and the two buttons stay on the screen (a table scrolled sideways) */}
+          <ul className="acct-rows">
+            {asks.map((a) => (
+              <li key={a.id} className="flex flex-wrap items-center gap-3">
+                <div className="min-w-0 flex-1">
+                  <p className="acct-strong" style={{ margin: 0 }}>{a.employeeName} · {money(a.amount)}</p>
+                  <p className="acct-caption" style={{ margin: 0 }}>{[a.note, `Ngày gửi ${dateLabel(vnDay(a.createdAt))}`].filter(Boolean).join(" · ")}</p>
+                </div>
+                {refusing?.id === a.id ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input aria-label={`Lý do từ chối đề nghị của ${a.employeeName}`} className={inputStyle} value={refusing.reason} maxLength={500} placeholder="Lý do từ chối"
+                      onChange={(e) => setRefusing({ id: a.id, reason: e.target.value })} autoFocus />
+                    <button type="button" className={primaryStyle} style={{ minHeight: 44 }} disabled={busy || !refusing.reason.trim()} onClick={() => void refuseAsk()}>Gửi từ chối</button>
+                    <button type="button" className={buttonStyle} style={{ minHeight: 44 }} disabled={busy} onClick={() => setRefusing(null)}>Thôi</button>
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" className={primaryStyle} style={{ minHeight: 44 }} disabled={busy} aria-label={`Duyệt đề nghị ứng ${money(a.amount)} của ${a.employeeName}`} onClick={() => void approveAsk(a)}>Duyệt</button>
+                    <button type="button" className={buttonStyle} style={{ minHeight: 44 }} disabled={busy} aria-label={`Từ chối đề nghị ứng của ${a.employeeName}`} onClick={() => setRefusing({ id: a.id, reason: "" })}>Từ chối</button>
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {canAct && (
         <section className="acct-card acct-card--flat" aria-labelledby="sa-new">

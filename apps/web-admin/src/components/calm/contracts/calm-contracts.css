@@ -1,0 +1,344 @@
+/* B266 (demo): contracts and expiry reminders. Only what the hr-* family and the calm primitives do not already give.
+   Yellow means one thing on every screen here: the assistant read this and was not sure. */
+
+.hr-page.ct-page {
+  --ct-yellow: #FFE680;
+  --ct-yellow-soft: #FFF6CC;
+  --ct-yellow-line: #9A6B00;
+  gap: 14px;
+  padding: 24px 32px 40px;
+}
+.ct-page > * { flex-shrink: 0; }
+
+/* ── Filters with counts, search, the one way to add ── */
+.ct-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; }
+.hr-chips.ct-filters { flex: 1 1 auto; min-width: 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 3px; margin: -3px; }
+.ct-filters::-webkit-scrollbar { display: none; }
+.ct-filters > button { flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 36px; white-space: nowrap; }
+.ct-filter-n { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--calm-ink-subtle); }
+.ct-filters > button[data-tone="danger"] .ct-filter-n { color: var(--calm-danger-text); }
+.ct-filters > button[data-tone="warn"] .ct-filter-n { color: var(--calm-warning-text); }
+.ct-filters > button[aria-pressed="true"] .ct-filter-n { color: inherit; }
+.hr-search.ct-search { flex: 0 1 260px; }
+/* The label already shows the focus ring (hr-search:focus-within); the shell's two rules for inputs would draw a second ring and a glow inside it. */
+.ct-search > input:focus-visible { outline: none !important; box-shadow: none !important; }
+.ct-add { gap: 6px; }
+
+/* ── Files waiting for a person ── */
+.ct-tray { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; border: 1px dashed var(--calm-navy); border-radius: var(--calm-radius-sm); background: var(--calm-navy-tint); color: var(--calm-navy); }
+.ct-queue { display: flex; gap: 6px; min-width: 0; margin-left: auto; overflow-x: auto; scrollbar-width: none; padding: 3px; }
+.ct-queue::-webkit-scrollbar { display: none; }
+.ct-queue-item {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  max-width: 220px;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--calm-line);
+  border-radius: 16px;
+  background: var(--calm-surface);
+  color: var(--calm-ink-muted);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.ct-queue-item[aria-pressed="true"] { border-color: var(--calm-navy); background: var(--calm-navy-tint); color: var(--calm-navy); font-weight: 600; }
+.ct-queue-item:focus-visible { outline: 2px solid var(--calm-focus); outline-offset: 2px; }
+.ct-queue-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ct-dot { flex: none; box-sizing: border-box; width: 10px; height: 10px; border-radius: 50%; }
+.ct-dot--ready { background: var(--calm-success-text); }
+/* still being read: a hollow dot that fades in and out. Nothing spins (demo 3, 68ab74e6). */
+.ct-dot--reading { border: 2px solid var(--calm-ink-subtle); animation: ct-pulse 1.2s ease-in-out infinite; }
+@keyframes ct-pulse { 50% { opacity: 0.35; } }
+
+/* ── The list: one contract, one line ── */
+.ct-list { overflow: hidden; }
+.ct-cols, .ct-row { display: grid; grid-template-columns: minmax(0, 1fr) 92px 112px 124px 132px; column-gap: 16px; align-items: center; box-sizing: border-box; padding: 0 20px; }
+.ct-cols { min-height: 36px; background: var(--calm-surface-sunken); color: var(--calm-ink-muted); font-size: 13px; line-height: 18px; font-weight: 500; }
+.ct-rows { list-style: none; margin: 0; padding: 0; }
+/* a long list paints only the lines near the screen */
+.ct-rows > li { content-visibility: auto; contain-intrinsic-size: auto 53px; }
+.ct-row {
+  width: 100%;
+  min-height: 52px;
+  border: 0;
+  border-top: 1px solid var(--calm-line);
+  background: transparent;
+  color: var(--calm-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ct-row:hover { background: var(--calm-canvas); }
+/* The shell draws every focus ring 2px outside, with a rule four classes strong. A line is cut at its own edge
+   (content-visibility), so its ring goes inside; the selector is long only to win over that rule. */
+.ct-page .ct-list .ct-rows :is(.ct-row, .ct-more):focus-visible { outline: 2px solid var(--calm-focus); outline-offset: -2px; }
+.ct-name { display: flex; align-items: baseline; gap: 12px; min-width: 0; white-space: nowrap; }
+.ct-name > b { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+.ct-party { flex: 0 99 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--calm-ink-subtle); }
+.ct-term { color: var(--calm-ink-subtle); white-space: nowrap; }
+.ct-date { font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* The box the eye should land on: loud only when a contract is overdue or close. */
+.ct-left {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 116px;
+  min-height: 28px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ct-left--danger { background: var(--calm-danger-text); color: #FFFFFF; }
+.ct-left--warn { background: var(--calm-warning-tint); border-color: rgba(138, 75, 0, 0.4); color: var(--calm-warning-text); }
+.ct-left--ok { border-color: var(--calm-line); color: var(--calm-ink-muted); font-weight: 500; }
+.ct-left--mute { color: var(--calm-ink-subtle); font-weight: 500; }
+.ct-state { display: flex; }
+.ct-more { all: unset; box-sizing: border-box; display: block; width: 100%; padding: 14px 20px; border-top: 1px solid var(--calm-line); color: var(--calm-navy); font-weight: 600; text-align: center; cursor: pointer; }
+.ct-more:hover { background: var(--calm-canvas); }
+/* a change asked for on Zalo, waiting under the contract's line for Duyệt or Bỏ */
+.ct-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 20px 10px; padding: 8px 12px; border: 1px solid var(--ct-yellow-line); border-radius: 8px; background: var(--ct-yellow-soft); color: #1B1B1B; font-size: 14px; line-height: 20px; }
+.ct-ask-text { flex: 1 1 280px; min-width: 0; }
+.ct-fresh .ct-row { box-shadow: inset 3px 0 0 var(--calm-navy); animation: ct-fresh 2.4s ease-out 1; }
+@keyframes ct-fresh { from { background: var(--calm-navy-tint); } to { background: transparent; } }
+.ct-foot { margin: 0; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 16px; color: var(--calm-ink-subtle); font-size: 13px; line-height: 18px; }
+.ct-foot-tip { display: inline-flex; align-items: center; gap: 6px; }
+.ct-foot-demo { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+
+/* ── Dropping files anywhere ── */
+.ct-dropzone { position: fixed; inset: 0; z-index: 6000; display: flex; align-items: center; justify-content: center; box-sizing: border-box; padding: 24px; background: rgba(6, 24, 20, 0.62); pointer-events: none; }
+.ct-dropzone-box { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 40px 56px; border: 3px dashed #FFFFFF; border-radius: 24px; color: #FFFFFF; text-align: center; font-size: 15px; line-height: 22px; }
+.ct-dropzone-box > b { font-family: var(--calm-font-display); font-size: 22px; line-height: 30px; }
+
+/* ── Check screen: the paper on the left, the fields on the right, one Lưu ── */
+.hr-page.ct-page--check { overflow: hidden; padding-bottom: 20px; }
+.ct-page > .ct-check { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
+.ct-check-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.ct-check-head .calm-btn { gap: 6px; text-decoration: none; }
+.ct-check-body { flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+.ct-paper-pane { display: flex; flex-direction: column; min-height: 0; overflow: hidden; background: var(--calm-surface-sunken); }
+.ct-paper-bar { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 10px; border-bottom: 1px solid var(--calm-line); background: var(--calm-surface); }
+.ct-tool { display: inline-flex; align-items: center; justify-content: center; gap: 6px; box-sizing: border-box; min-width: 36px; height: 36px; padding: 0 8px; border: 0; border-radius: var(--calm-radius-sm); background: transparent; color: var(--calm-ink-muted); font: inherit; font-size: 13px; font-weight: 500; white-space: nowrap; flex: none; cursor: pointer; }
+.ct-tool:hover { background: var(--calm-canvas); color: var(--calm-ink); }
+.ct-tool:disabled { opacity: 0.4; cursor: default; }
+.ct-tool:focus-visible { outline: 2px solid var(--calm-focus); outline-offset: 2px; }
+.ct-tool--phone { display: none; }
+.ct-viewer { flex: 1; min-height: 0; overflow: auto; padding: 16px; }
+/* same reason as the list lines: the pane cuts what is outside the paper */
+.ct-page .ct-check-body .ct-paper-pane .ct-viewer:focus-visible { outline: 2px solid var(--calm-focus); outline-offset: -2px; }
+.ct-viewer--inline { flex: none; max-height: 340px; margin-top: 6px; padding: 10px; border-radius: var(--calm-radius-sm); background: var(--calm-surface-sunken); }
+/* the stored file itself: a PDF in its own frame, a photo at full width */
+.ct-file-frame { display: block; width: 100%; height: 100%; min-height: 70vh; border: 0; border-radius: var(--calm-radius-sm); background: #fff; }
+.ct-viewer--inline .ct-file-frame { min-height: 320px; }
+.ct-file-img { display: block; max-width: 100%; height: auto; margin: 0 auto; }
+.ct-zoom { margin: 0 auto; }
+.ct-zoom .ct-file-img { width: 100%; max-width: none; }
+.ct-file-wait { margin: 0; padding: 12px; }
+.ct-form { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+.ct-fields { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; align-content: start; padding: 16px; }
+.ct-field { display: flex; flex-direction: column; min-width: 0; }
+.ct-field--wide { grid-column: 1 / -1; }
+.ct-code { display: flex; flex-direction: column; justify-content: center; min-height: var(--calm-control-h); font-size: 15px; line-height: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ct-code > small { font-size: 13px; line-height: 18px; font-weight: 500; color: var(--calm-ink-subtle); }
+.ct-input-wrap { position: relative; display: flex; }
+.ct-input { width: 100%; min-width: 0; font-size: 15px; font-variant-numeric: tabular-nums; }
+/* "Không có số", "Giấy không ghi": a statement about the paper, so it reads as text, not as a faint hint */
+.ct-input::placeholder { color: var(--calm-ink-subtle); opacity: 1; }
+.ct-input-wrap:has(.ct-suffix) .ct-input { padding-right: 28px; }
+.ct-suffix { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--calm-ink-subtle); font-size: 14px; pointer-events: none; }
+.ct-input[aria-invalid="true"] { border-color: var(--calm-danger-text); box-shadow: 0 0 0 1px var(--calm-danger-text); }
+.ct-input--reading { border-color: var(--calm-line); background: linear-gradient(90deg, var(--calm-surface-sunken) 25%, var(--calm-canvas) 37%, var(--calm-surface-sunken) 63%) 0 0 / 400% 100%; animation: ct-shimmer 1.2s ease infinite; }
+@keyframes ct-shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
+/* the fast reading, shown greyed while the two careful readings run (owner 31/12/2026 06:25) */
+.ct-input--checking { color: var(--calm-ink-muted); background: var(--calm-surface-sunken); }
+.ct-field--yellow .hr-lbl { color: var(--calm-warning-text); font-weight: 600; }
+.ct-field--yellow .hr-lbl::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 6px; border: 1px solid var(--ct-yellow-line); border-radius: 2px; background: var(--ct-yellow); }
+.ct-field--yellow .ct-input { border: 2px solid var(--ct-yellow-line); background: var(--ct-yellow-soft); }
+/* the words read on the paper, in the paper's own typeface on marker yellow */
+.ct-quote { margin: 4px 0 0; font-size: 13px; line-height: 20px; color: var(--calm-ink-muted); }
+.ct-quote > span { padding: 1px 3px; border-radius: 3px; background: var(--ct-yellow); color: #1B1B1B; font-family: 'Times New Roman', Times, serif; font-size: 14px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.ct-form-foot { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-top: 1px solid var(--calm-line); background: var(--calm-canvas); }
+.ct-foot-text { flex: 1 1 0; min-width: 0; }
+.ct-save { justify-content: center; gap: 8px; min-width: 128px; }
+.ct-kbd { padding: 0 5px; border: 1px solid rgba(255, 255, 255, 0.55); border-radius: 4px; font: inherit; font-size: 13px; line-height: 18px; font-weight: 500; }
+
+/* ── Stand-in for the scanned paper ── */
+.ct-paper {
+  position: relative;
+  box-sizing: border-box;
+  overflow: hidden;
+  width: 100%;
+  max-width: 620px;
+  margin: 0 auto;
+  padding: 28px 30px 34px;
+  border: 1px solid #D8D8D2;
+  background: #FFFFFF;
+  color: #1B1B1B;
+  box-shadow: 0 6px 18px -8px rgba(11, 26, 22, 0.3);
+  font-family: 'Times New Roman', Times, serif;
+  font-size: 14px;
+  line-height: 21px;
+  text-align: left;
+}
+.ct-paper p { margin: 0 0 9px; }
+.ct-paper-center { text-align: center; }
+/* the page title of the paper is set in the paper's own typeface, not the admin's heading face */
+.ct-paper .ct-paper-title { margin: 14px 0 4px; text-align: center; font-family: inherit; letter-spacing: 0; font-size: 17px; line-height: 24px; font-weight: 700; }
+.ct-paper-sign { display: flex; justify-content: space-around; margin-top: 22px; padding-bottom: 46px; font-weight: 700; }
+.ct-paper-stamp { position: absolute; top: 44%; left: 50%; transform: translate(-50%, -50%) rotate(-24deg); font-family: var(--calm-font-display); font-size: 84px; font-weight: 800; letter-spacing: 0.12em; color: rgba(168, 38, 31, 0.11); pointer-events: none; user-select: none; }
+.ct-paper--photo { margin-top: 8px; margin-bottom: 8px; background: #FBF8EF; transform: rotate(-1.1deg); box-shadow: 0 10px 26px -10px rgba(11, 26, 22, 0.45); }
+.ct-mark { padding: 0 1px; border-bottom: 1.5px solid var(--calm-navy); background: transparent; color: inherit; }
+.ct-mark--unsure { border-bottom-color: var(--ct-yellow-line); background: var(--ct-yellow); }
+/* nothing is underlined on the paper until the reading is back */
+.ct-viewer--reading .ct-mark { border-bottom-color: transparent; }
+/* a smudged spot on a phone photo */
+.ct-paper--photo .ct-mark--unsure { filter: blur(0.55px); opacity: 0.85; }
+/* the spot of the field in hand */
+.ct-viewer[data-active="title"] [data-field="title"],
+.ct-viewer[data-active="number"] [data-field="number"],
+.ct-viewer[data-active="party"] [data-field="party"],
+.ct-viewer[data-active="signedDate"] [data-field="signedDate"],
+.ct-viewer[data-active="startDate"] [data-field="startDate"],
+.ct-viewer[data-active="term"] [data-field="term"],
+.ct-viewer[data-active="endDate"] [data-field="endDate"],
+.ct-viewer[data-active="endDate"] [data-also="endDate"],
+.ct-viewer[data-active="value"] [data-field="value"] { outline: 2px solid var(--calm-navy); outline-offset: 2px; border-radius: 2px; filter: none; opacity: 1; }
+
+/* ── Detail drawer ── */
+.ct-detail { display: flex; flex-direction: column; gap: 16px; }
+.ct-detail-top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.ct-facts { margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; }
+.ct-fact { min-width: 0; }
+.ct-fact--wide { grid-column: 1 / -1; }
+.ct-fact > dt { font-size: 13px; line-height: 18px; font-weight: 500; color: var(--calm-ink-muted); }
+.ct-fact > dd { margin: 0; font-size: 15px; line-height: 22px; font-weight: 500; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.ct-fact > dd.ct-fact-none { color: var(--calm-ink-subtle); font-weight: 400; }
+.ct-fact--yellow > dd:not(.ct-quote) { display: inline-block; padding: 1px 6px; border: 1px solid var(--ct-yellow-line); border-radius: 6px; background: var(--ct-yellow-soft); }
+.ct-fact > dd.ct-quote { font-weight: 400; }
+.ct-sec { display: flex; flex-direction: column; gap: 8px; padding-top: 14px; border-top: 1px solid var(--calm-line); }
+.ct-sec-title { margin: 0; font-size: 15px; line-height: 22px; font-weight: 600; }
+/* three mornings on one line */
+.ct-timeline { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ct-tl { position: relative; display: flex; flex-direction: column; padding: 20px 8px 0 0; }
+.ct-tl:not(:last-child)::before { content: ''; position: absolute; top: 6px; left: 14px; right: 2px; height: 2px; background: var(--calm-line); }
+.ct-tl-dot { position: absolute; top: 0; left: 0; box-sizing: border-box; width: 14px; height: 14px; border: 2px solid var(--calm-navy); border-radius: 50%; background: var(--calm-surface); }
+.ct-tl--sent .ct-tl-dot { background: var(--calm-navy); }
+.ct-tl--off .ct-tl-dot, .ct-tl--past .ct-tl-dot { border-color: var(--calm-border-control); }
+.ct-tl-day { font-size: 14px; line-height: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ct-tl-state { font-size: 13px; line-height: 18px; color: var(--calm-ink-muted); }
+.ct-tl--off .ct-tl-day, .ct-tl--past .ct-tl-day { color: var(--calm-ink-subtle); font-weight: 500; }
+.ct-file { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.ct-file-icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 8px; background: var(--calm-navy-tint); color: var(--calm-navy); }
+.ct-file-name { min-width: 0; font-size: 14px; line-height: 20px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ct-history { list-style: none; margin: 0; padding: 0; }
+.ct-history li { display: grid; grid-template-columns: 124px minmax(0, 1fr); gap: 10px; padding: 6px 0; font-size: 14px; line-height: 20px; }
+.ct-history li + li { border-top: 1px solid var(--calm-line); }
+.ct-history-at { color: var(--calm-ink-subtle); font-size: 13px; font-variant-numeric: tabular-nums; }
+.ct-mark-btn { flex: 1 1 auto; justify-content: center; }
+.ct-choices { display: flex; flex-direction: column; gap: 8px; }
+.ct-choice { display: flex; align-items: flex-start; gap: 10px; padding: 12px; border: 1px solid var(--calm-border-control); border-radius: var(--calm-radius-sm); cursor: pointer; }
+.ct-choice:has(input:checked) { border-color: var(--calm-navy); background: var(--calm-navy-tint); }
+.ct-choice > input { flex: none; width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--calm-navy); }
+.ct-choice > span { display: flex; flex-direction: column; gap: 2px; font-size: 15px; line-height: 22px; }
+.ct-choice-more { display: flex; flex-direction: column; padding: 0 12px 4px 40px; }
+.ct-choice-more .hr-input { width: 180px; font-size: 15px; font-variant-numeric: tabular-nums; }
+.ct-choice-more .hr-note { margin-top: 4px; }
+
+/* ── Zalo preview page ── */
+.ct-zalo-body { display: grid; grid-template-columns: 272px minmax(0, 560px); gap: 20px; align-items: start; }
+.ct-scenes { display: flex; flex-direction: column; gap: 6px; }
+.ct-scene { all: unset; box-sizing: border-box; display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid var(--calm-line); border-radius: var(--calm-radius-sm); background: var(--calm-surface); cursor: pointer; }
+.ct-scene > b { font-size: 14px; line-height: 20px; font-weight: 600; }
+.ct-scene > span { font-size: 13px; line-height: 18px; color: var(--calm-ink-subtle); }
+.ct-scene[aria-selected="true"] { border-color: var(--calm-navy); background: var(--calm-navy-tint); }
+.ct-scene[aria-selected="true"] > b { color: var(--calm-navy); }
+.ct-scene:focus-visible { outline: 2px solid var(--calm-focus); outline-offset: 2px; }
+.ct-zalo-chat { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.ct-zalo-chat > .hr-seg { align-self: flex-start; }
+.ct-chat { overflow: hidden; border: 1px solid var(--calm-line); border-radius: var(--calm-radius-md); background: #E9EEF3; }
+.ct-chat-head { display: flex; gap: 10px; align-items: center; padding: 10px 12px; background: #0A68FF; color: #FFFFFF; }
+.ct-chat-head .hr-note { display: block; color: #FFFFFF; }
+.ct-chat-avatar { flex: none; width: 36px; height: 36px; border-radius: 50%; background: #FFFFFF; color: #0A68FF; font-size: 13px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
+.ct-chat-name { display: block; font-size: 15px; line-height: 20px; font-weight: 600; }
+.ct-chat-body { display: flex; flex-direction: column; gap: 8px; padding: 12px; }
+.ct-chat-day { align-self: center; margin: 4px 0; padding: 2px 10px; border-radius: 999px; background: rgba(11, 26, 22, 0.62); color: #FFFFFF; font-size: 13px; line-height: 18px; }
+.ct-msg { display: flex; flex-direction: column; gap: 2px; max-width: 86%; }
+.ct-msg--assistant { align-self: flex-start; align-items: flex-start; }
+.ct-msg--me { align-self: flex-end; align-items: flex-end; }
+.ct-bubble { box-sizing: border-box; max-width: 100%; padding: 9px 12px; border: 1px solid var(--calm-line); border-radius: 14px; background: var(--calm-surface); color: var(--calm-ink); font-size: 14px; line-height: 20px; white-space: pre-line; overflow-wrap: anywhere; }
+.ct-msg--me .ct-bubble { background: #D7E9FF; border-color: #B9D6FB; }
+.ct-msg-time { font-size: 13px; line-height: 16px; color: var(--calm-ink-subtle); }
+.ct-chat-link { color: #0A58CA; text-decoration: underline; }
+.ct-chat-link:focus-visible { outline: 2px solid var(--calm-focus); outline-offset: 2px; }
+.ct-chat-file { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; padding: 6px 8px; border: 1px solid var(--calm-line); border-radius: 8px; background: var(--calm-canvas); font-weight: 600; white-space: normal; }
+.ct-chat-file small { display: block; font-size: 13px; font-weight: 500; color: var(--calm-ink-subtle); }
+.ct-chat-photo { display: block; overflow: hidden; width: 190px; height: 150px; border-radius: 8px; white-space: normal; }
+.ct-chat-photo > span { display: block; width: 528px; zoom: 0.36; }
+
+@media (max-width: 1099.98px) {
+  /* the term gives way first; it is still in the detail */
+  .ct-cols, .ct-row { grid-template-columns: minmax(0, 1fr) 112px 124px 132px; }
+  .ct-cols > :nth-child(2), .ct-term { display: none; }
+}
+@media (max-width: 767.98px) {
+  .hr-page.ct-page { padding: 12px 12px 24px; gap: 10px; }
+  .hr-search.ct-search { flex: 1 1 140px; }
+  .ct-cols { display: none; }
+  .ct-rows > li { contain-intrinsic-size: auto 65px; }
+  .ct-rows > li:first-child .ct-row { border-top: 0; }
+  .ct-ask { margin: 0 12px 10px; }
+  /* two short lines: name and the box, then partner, date and the label */
+  .ct-row { grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "name name left" "party date state"; gap: 4px 8px; min-height: 64px; padding: 10px 12px; }
+  .ct-name { display: contents; }
+  .ct-name > b { grid-area: name; }
+  .ct-party { grid-area: party; font-size: 13px; }
+  .ct-date { grid-area: date; font-size: 13px; color: var(--calm-ink-muted); }
+  .ct-left-cell { grid-area: left; justify-self: end; }
+  .ct-left { min-width: 0; }
+  .ct-state { grid-area: state; justify-content: flex-end; }
+  .ct-foot-tip { display: none; }
+  /* the waiting files are named on the check screen; here one line says how many and opens it */
+  .ct-tray { flex-wrap: nowrap; }
+  .ct-tray .ct-queue-item { display: none; }
+
+  .hr-page.ct-page--check { padding: 10px 10px 0; }
+  .ct-page > .ct-check, .ct-check-body { gap: 8px; }
+  .ct-check-head .hr-h2 { font-size: 16px; line-height: 24px; }
+  .ct-queue { flex: 1 1 100%; margin-left: 0; }
+  .ct-check-body { display: flex; flex-direction: column; }
+  /* the paper is a short strip on top that follows the field in hand; the fields and Lưu stay on screen */
+  .ct-paper-pane { flex: none; height: 148px; }
+  .ct-paper-pane--tall { height: 58vh; }
+  .ct-tool--desk { display: none; }
+  .ct-tool--phone { display: inline-flex; }
+  .ct-paper-bar { min-height: 36px; }
+  .ct-viewer { padding: 8px; }
+  .ct-form { flex: 1 1 0; }
+  .ct-fields { gap: 8px 10px; padding: 10px 12px; }
+  .ct-form-foot { gap: 10px; padding: 8px 12px; }
+  .ct-save { min-width: 96px; }
+  .ct-history li { grid-template-columns: minmax(0, 1fr); gap: 0; }
+
+  .ct-zalo-body { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .ct-scenes { flex-direction: row; overflow-x: auto; scrollbar-width: none; padding: 3px; margin: -3px; }
+  .ct-scenes::-webkit-scrollbar { display: none; }
+  .ct-scene { flex: none; }
+  .ct-scene > span { display: none; }
+  .ct-msg { max-width: 94%; }
+}
+@media (pointer: coarse) {
+  .ct-kbd { display: none; }
+  /* 44 px to touch, like the other controls of the admin on a phone */
+  .ct-sec .hr-details > summary { min-height: 44px; }
+  .ct-foot-demo a.hr-link { display: inline-flex; align-items: center; min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ct-dot--reading, .ct-input--reading, .ct-fresh .ct-row { animation: none; }
+}

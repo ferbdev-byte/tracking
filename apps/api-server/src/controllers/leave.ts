@@ -36,35 +36,41 @@ export const createLeave = async (req: AuthorizedRequest, res: Response) => {
       return res.status(400).json({ error: 'endDate must be greater than or equal to startDate' });
     }
 
-    // Check overlaps for PENDING or APPROVED
-    const overlaps = await prisma.leaveRequest.findFirst({
-      where: {
-        userId: authUser.id,
-        status: { in: ['PENDING', 'APPROVED'] },
-        AND: [
-          { startDate: { lte: end } },
-          { endDate: { gte: start } }
-        ]
-      }
+    // B259 (C5): one person's sends are taken one at a time (lock per person, released at commit), so a send arriving at the same
+    // moment sees the leave the first one wrote. No unique index: the real database may already hold old duplicates.
+    const leave = await prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`leave:${authUser.organizationId}:${authUser.id}`}))`;
+      // Check overlaps for PENDING or APPROVED
+      const overlaps = await tx.leaveRequest.findFirst({
+        where: {
+          userId: authUser.id,
+          status: { in: ['PENDING', 'APPROVED'] },
+          AND: [
+            { startDate: { lte: end } },
+            { endDate: { gte: start } }
+          ]
+        }
+      });
+      if (overlaps) return null;
+
+      // B247: a new request is recorded as approved at once; nobody has to press approve. Managers can still reject it.
+      return tx.leaveRequest.create({
+        data: {
+          userId: authUser.id,
+          organizationId: authUser.organizationId,
+          // B247b: the company has no annual leave. Old apps still send ANNUAL; store it as OTHER (neutral: UNPAID would claim a pay effect nobody decided, ANNUAL would add rows for a leave that does not exist). The enum stays for old rows.
+          type: type === 'ANNUAL' ? 'OTHER' : type,
+          startDate: start,
+          endDate: end,
+          reason,
+          status: 'APPROVED'
+        }
+      });
     });
 
-    if (overlaps) {
+    if (!leave) {
       return res.status(409).json({ error: 'Leave request overlaps with an existing pending or approved request' });
     }
-
-    // B247: a new request is recorded as approved at once; nobody has to press approve. Managers can still reject it.
-    const leave = await prisma.leaveRequest.create({
-      data: {
-        userId: authUser.id,
-        organizationId: authUser.organizationId,
-        // B247b: the company has no annual leave. Old apps still send ANNUAL; store it as OTHER (neutral: UNPAID would claim a pay effect nobody decided, ANNUAL would add rows for a leave that does not exist). The enum stays for old rows.
-        type: type === 'ANNUAL' ? 'OTHER' : type,
-        startDate: start,
-        endDate: end,
-        reason,
-        status: 'APPROVED'
-      }
-    });
 
     logAuditEvent({
       req,

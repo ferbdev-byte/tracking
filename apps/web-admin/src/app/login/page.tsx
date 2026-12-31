@@ -4,7 +4,7 @@ import { useState, useRef, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';
 import gsap from 'gsap';
-import { setToken } from '../../lib/auth';
+import { CONTRACTS_HOME, isContractsOnly, setToken } from '../../lib/auth';
 import { PUNCH_TOKEN_KEY } from '../../lib/chamCong';
 import { Lock, User, AlertCircle, ShieldCheck } from '@/icons';
 import ScrambleText from '../../components/fx/ScrambleText';
@@ -117,7 +117,7 @@ export default function LoginPage() {
         return;
       }
 
-      if (!['ADMIN', 'IT', 'SUPER_ADMIN', 'ACCOUNTANT'].includes(data.user?.role)) {
+      if (!['ADMIN', 'IT', 'SUPER_ADMIN', 'ACCOUNTANT'].includes(data.user?.role) && !isContractsOnly(data.user?.role)) {
         setError(ROLE_DENIED_MESSAGE);
         setIsErrorFlash(true);
         setCardShake(true);
@@ -133,7 +133,9 @@ export default function LoginPage() {
       // Transition smoothly within 750ms
       // ACCOUNTANT has no dashboard: go straight to accounting, so the dashboard never mounts and calls APIs it may not use
       setTimeout(() => {
-        router.push(data.user?.role === 'ACCOUNTANT' ? '/accounting' : '/');
+        // Quản lý has only Hồ sơ và hợp đồng on the web (B266)
+        if (isContractsOnly(data.user?.role)) router.push(CONTRACTS_HOME);
+        else router.push(data.user?.role === 'ACCOUNTANT' ? '/accounting' : '/');
       }, 750);
     } catch {
       setError('Không thể kết nối đến máy chủ');

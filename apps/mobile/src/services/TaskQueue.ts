@@ -3,6 +3,7 @@ import axios from 'axios';
 import NetInfo from '@react-native-community/netinfo';
 import * as SQLite from 'expo-sqlite';
 import { getAuthToken } from './TokenStorage';
+import { takesTasks } from '../navigation/roleGroups';
 
 const TASKS_CACHE_KEY = '@tasks_cache';
 let db: SQLite.SQLiteDatabase | null = null;
@@ -44,6 +45,9 @@ export interface TaskLoad {
 
 /** Same network-then-cache behaviour as before, plus where the list came from. */
 export const loadTasks = async (userId: string): Promise<TaskLoad> => {
+  // NV1 (B258): the accountant takes no tasks and the server always answered 403 here, so do not ask
+  const role = await AsyncStorage.getItem('user').then(u => JSON.parse(u || 'null')?.role).catch(() => null);
+  if (!takesTasks(role)) return { tasks: [], fromCache: false, offline: false };
   const netState = await NetInfo.fetch();
   let error: unknown;
   if (netState.isConnected) {

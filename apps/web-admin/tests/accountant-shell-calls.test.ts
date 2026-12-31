@@ -14,8 +14,9 @@ const src = (p: string) => readFileSync(join(__dirname, '../src', p), 'utf8');
 
 test('only the operational roles read leaves, daily reports, the dashboard and geofences', () => {
   assert.deepEqual([...OPERATIONS_ROLES].sort(), ['ADMIN', 'IT', 'MANAGER', 'SUPER_ADMIN']);
-  for (const role of ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'IT']) assert.equal(canSeeOperationalAlerts(role), true, role);
-  for (const role of ['ACCOUNTANT', 'USER', 'EMPLOYEE', '', null, undefined]) assert.equal(canSeeOperationalAlerts(role as any), false, String(role));
+  for (const role of ['SUPER_ADMIN', 'ADMIN', 'IT']) assert.equal(canSeeOperationalAlerts(role), true, role);
+  // B266 (31/12/2026): MANAGER opens Hồ sơ và hợp đồng only on the web, so the shell reads none of this for them
+  for (const role of ['MANAGER', 'ACCOUNTANT', 'USER', 'EMPLOYEE', '', null, undefined]) assert.equal(canSeeOperationalAlerts(role as any), false, String(role));
 });
 
 test('the pending-leave badge does not call /leaves for other roles (first load and polling)', () => {
@@ -35,6 +36,8 @@ test('the notification centre gates leaves, reports, dashboard and geofences; ow
 
 test('after sign-in an accountant goes straight to accounting, so the dashboard never mounts and calls its APIs', () => {
   assert.ok(src('app/login/page.tsx').includes("router.push(data.user?.role === 'ACCOUNTANT' ? '/accounting' : '/')"));
+  // and Quản lý straight to Hồ sơ và hợp đồng, the one section they have on the web
+  assert.ok(src('app/login/page.tsx').includes('if (isContractsOnly(data.user?.role)) router.push(CONTRACTS_HOME);'));
 });
 
 console.log(`\n${passed} passed (accountant shell calls)`);

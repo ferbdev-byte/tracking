@@ -44,6 +44,7 @@ export function summarize(lines: FlowLine[], today: string) {
   for (let i = 0; i < DAYS; i++) byDay.set(addDays(first, i), zero());
   const byTag: Record<FlowTag | "UNTAGGED", bigint> = { SALARY: BigInt(0), OPERATIONS: BigInt(0), PAYMENT: BigInt(0), OTHER: BigInt(0), UNTAGGED: BigInt(0) };
   let untagged = 0;
+  const untaggedDays = new Set<string>(); // F2a (B258): where those lines are, so "Phân loại" opens a day that has one
   for (const l of lines) {
     if (!l.counted || l.date > today) continue;
     const amount = BigInt(l.amount);
@@ -55,7 +56,7 @@ export function summarize(lines: FlowLine[], today: string) {
     if (d) put(d);
     if (l.direction === "OUT") {
       if (l.date >= monthFrom) byTag[l.tag ?? "UNTAGGED"] += amount;
-      if (l.date >= first && !l.tag) untagged++;
+      if (l.date >= first && !l.tag) { untagged++; untaggedDays.add(l.date); }
     }
   }
   return {
@@ -65,7 +66,7 @@ export function summarize(lines: FlowLine[], today: string) {
       month: { from: monthFrom, to: today, ...text(periods.month) },
     },
     days: [...byDay].map(([date, p]) => ({ date, ...text(p) })),
-    tags: { month: Object.fromEntries(Object.entries(byTag).map(([k, v]) => [k, v.toString()])) as Record<FlowTag | "UNTAGGED", string>, untagged },
+    tags: { month: Object.fromEntries(Object.entries(byTag).map(([k, v]) => [k, v.toString()])) as Record<FlowTag | "UNTAGGED", string>, untagged, untaggedDays: [...untaggedDays].sort().reverse() },
   };
 }
 

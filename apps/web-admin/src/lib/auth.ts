@@ -25,10 +25,14 @@ export function removeToken(): void {
   window.dispatchEvent(new Event('auth-logout'));
 }
 
-/** Roles that may open the web admin. MANAGER and EMPLOYEE use the mobile app only. */
+/** Roles that may open the whole web admin. MANAGER opens only Hồ sơ và hợp đồng (isContractsOnly); EMPLOYEE uses the mobile app only. */
 export function canUseWebAdmin(role?: string | null): boolean {
   return !!role && ['ADMIN', 'IT', 'SUPER_ADMIN', 'ACCOUNTANT'].includes(role);
 }
+
+/** B266: Quản lý signs in to the web for Hồ sơ và hợp đồng only; every other page sends them there. */
+export const CONTRACTS_HOME = '/contracts';
+export const isContractsOnly = (role?: string | null): boolean => role === 'MANAGER';
 
 export function isAuthenticated(): boolean {
   const token = getToken();
@@ -37,7 +41,7 @@ export function isAuthenticated(): boolean {
     const payloadBase64 = token.split('.')[1];
     const decodedJson = atob(payloadBase64);
     const decoded = JSON.parse(decodedJson);
-    if (!canUseWebAdmin(decoded.role)) return false;
+    if (!canUseWebAdmin(decoded.role) && !isContractsOnly(decoded.role)) return false;
     
     // Check expiration
     if (decoded.exp && decoded.exp * 1000 < Date.now()) return false;

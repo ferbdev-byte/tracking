@@ -1,6 +1,8 @@
 import { getTwoFactor, setupTwoFactor, enableTwoFactor, disableTwoFactor, renewRecoveryCodes, resetTwoFactor } from '../controllers/twoFactor';
 import accountingRouter from './accounting';
 import papersRouter from './papers';
+import contractsRouter from './contracts';
+import contractAssistantRouter from './contractAssistant';
 import bankIntegrationRouter from './bankIntegration';
 import websiteRouter from './website';
 import { requireAuthSession } from '../middleware/authSession';
@@ -83,12 +85,16 @@ router.get('/files/local/:bucket/*', serveLocalFile);
 // Google Drive of the company (Kế toán › Thiết lập › Lưu trữ): Google's return after the SUPER_ADMIN's sign-in; the signed state is the check.
 router.get('/storage/google/callback', rateLimit({ windowMs: 15 * 60 * 1000, max: 30, standardHeaders: true, legacyHeaders: false }), googleDriveCallback);
 
+// B266: the Host's gate to Hồ sơ và hợp đồng (the Zalo assistant and the contract reader), the Host's key (CONTRACTS_ASSISTANT_KEY, else HUB_WRITE_TOKEN); off until a key is set
+router.use('/assistant/contracts', contractAssistantRouter);
+
 // Apply authentication middleware to all routes below this line
 router.use(authenticate);
 router.use(loadAuthContext);
 router.use(requireAuthSession);
 router.use('/accounting', accountingRouter);
 router.use('/papers', papersRouter);
+router.use('/contracts', contractsRouter);
 router.use('/bank-integration', bankIntegrationRouter);
 router.use('/website', websiteRouter);
 router.get('/auth/me/sessions', getMySessions);
@@ -172,6 +178,29 @@ router.post('/notifications/read-all', markAllNotificationsAsRead);
 // Ứng lương: an employee reads only their own salary advances (the app opens these from the notification)
 import { mine as mySalaryAdvances } from '../services/accounting/salaryAdvance';
 import { prisma as salaryDb } from '../db';
+// B259: the employee's salary advance requests on the app (the app's calls in apps/mobile/src/api/salaryAdvance.ts): send one
+// with the amount typed and a note, read one's own, cancel one still waiting. Only the signed-in person's own; a request records
+// no money (services/accounting/salaryAdvanceRequest.ts); the accountant answers it in Kế toán.
+import * as advanceRequest from '../services/accounting/salaryAdvanceRequest';
+import { safe as answerSafely } from './accounting';
+router.get('/salary-advances/mine/requests', answerSafely(async (req, res) => {
+  const user = (req as any).authUser;
+  if (!user) return res.status(401).json({ error: 'Unauthorized' });
+  res.setHeader('Cache-Control', 'private, no-store');
+  const rows = await advanceRequest.mine(salaryDb, user);
+  return res.json({ data: rows.map((r) => ({ ...r, createdAt: new Date(r.createdAt).toISOString(), decidedAt: r.decidedAt ? new Date(r.decidedAt).toISOString() : null })) });
+}));
+router.post('/salary-advances/mine/requests', answerSafely(async (req, res) => {
+  const user = (req as any).authUser;
+  if (!user) return res.status(401).json({ error: 'Unauthorized' });
+  const kept = await salaryDb.$transaction((tx) => advanceRequest.ask(tx, user, req.body));
+  return res.status(kept.created ? 201 : 200).json({ id: kept.id, amount: kept.amount, status: kept.status });
+}));
+router.post('/salary-advances/mine/requests/:id/cancel', answerSafely(async (req, res) => {
+  const user = (req as any).authUser;
+  if (!user) return res.status(401).json({ error: 'Unauthorized' });
+  return res.json(await salaryDb.$transaction((tx) => advanceRequest.cancel(tx, user, req.params.id)));
+}));
 router.get('/salary-advances/mine', async (req, res) => {
   const user = (req as any).authUser;
   if (!user) return res.status(401).json({ error: 'Unauthorized' });

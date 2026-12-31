@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { operationalFetch } from '@/lib/operationalCache';
 import { useVisibilityInterval } from '@/hooks/useVisibilityInterval';
-import { getUserInfo } from '@/lib/auth';
+import { getUserInfo, isContractsOnly } from '@/lib/auth';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 export const LEAVES_URL = `${API_URL}/api/v1/leaves`;
@@ -17,7 +17,8 @@ export const LEAVES_CACHE_MAX_AGE_MS = 10000;
  * ACCOUNTANT) không gọi các API này: máy chủ vẫn từ chối nếu có ai gọi, nhưng khung giao diện không gọi thừa để nhận 403.
  */
 export const OPERATIONS_ROLES = ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'IT'];
-export const canSeeOperationalAlerts = (role: string | null | undefined): boolean => OPERATIONS_ROLES.includes(role ?? '');
+// B266: MANAGER stays listed, but on the web they open Hồ sơ và hợp đồng only, so nothing of this is read for them yet
+export const canSeeOperationalAlerts = (role: string | null | undefined): boolean => OPERATIONS_ROLES.includes(role ?? '') && !isContractsOnly(role);
 
 /** Đếm đơn `status === 'PENDING'` từ phản hồi mảng hoặc `{ data: [] }`; dữ liệu lạ → 0. */
 export function countPendingLeaves(data: unknown): number {

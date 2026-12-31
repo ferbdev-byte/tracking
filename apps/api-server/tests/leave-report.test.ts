@@ -17,7 +17,9 @@ jest.mock('@prisma/client', () => {
     managerAssignment: { findMany: jest.fn() },
     auditLog: { create: jest.fn() },
     $use: jest.fn(), // B255: db.ts registers its Server-Timing query count on the client
+    $executeRaw: jest.fn().mockResolvedValue(1), // B259: the per-person lock createLeave takes before its overlap check
   };
+  (mPrisma as any).$transaction = jest.fn((fn: any) => fn(mPrisma)); // B259: the overlap check and the create share one transaction
   return {
     PrismaClient: jest.fn(() => mPrisma),
   };

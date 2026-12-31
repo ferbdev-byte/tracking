@@ -7,6 +7,13 @@ const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
 /** Local directory used by the mock storage; tests point it at a temp folder via TEST_MOCK_STORAGE_ROOT. */
 const mockUploadsRoot = () => process.env.TEST_MOCK_STORAGE_ROOT || path.join(__dirname, '../../uploads');
+/** A mock-storage file path that cannot climb out of the bucket's folder (an object key with ".." is refused). */
+const mockObjectPath = (bucket: string, objectKey: string) => {
+  const root = path.resolve(mockUploadsRoot(), bucket);
+  const target = path.resolve(root, objectKey);
+  if (!target.startsWith(root + path.sep)) throw new Error('Invalid storage object key.');
+  return target;
+};
 
 let supabase: any = null;
 if (supabaseUrl && supabaseKey) {
@@ -117,7 +124,7 @@ export const getSignedUrl = async (bucket: string, objectKey: string, expiresInS
 
 export const deleteStorageObject = async (bucket: string, objectKey: string): Promise<void> => {
   if (process.env.TEST_MODE_MOCK_STORAGE === 'true') {
-    const targetPath = path.join(mockUploadsRoot(), bucket, objectKey);
+    const targetPath = mockObjectPath(bucket, objectKey);
     if (fs.existsSync(targetPath)) {
       fs.unlinkSync(targetPath);
     }
@@ -135,6 +142,46 @@ export const deleteStorageObject = async (bucket: string, objectKey: string): Pr
   if (error) {
     throw new Error(`Failed to delete storage object: ${error.message}`);
   }
+};
+
+const privateBuckets = new Set<string>();
+/**
+ * B266: a file nobody may open without a signed link. The bucket is created private on first use (never public: a bucket that
+ * exists already public is refused rather than used).
+ */
+export const uploadPrivateFile = async (bucket: string, objectKey: string, fileBuffer: Buffer, mimeType: string): Promise<void> => {
+  if (process.env.TEST_MODE_MOCK_STORAGE === 'true') {
+    const targetPath = mockObjectPath(bucket, objectKey);
+    fs.mkdirSync(path.dirname(targetPath), { recursive: true });
+    fs.writeFileSync(targetPath, fileBuffer);
+    return;
+  }
+  if (!supabase) {
+    throw new Error('Supabase Storage is not configured (missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY).');
+  }
+  if (!privateBuckets.has(bucket)) {
+    const { data } = await supabase.storage.getBucket(bucket);
+    if (!data) {
+      const { error } = await supabase.storage.createBucket(bucket, { public: false });
+      if (error && !/exist/i.test(error.message || '')) throw new Error(`Supabase bucket create failed: ${error.message}`);
+    } else if (data.public) {
+      throw new Error(`Supabase bucket "${bucket}" is public; private files are not stored there.`);
+    }
+    privateBuckets.add(bucket);
+  }
+  const { error } = await supabase.storage.from(bucket).upload(objectKey, fileBuffer, { contentType: mimeType, upsert: false });
+  if (error && !/exist/i.test(error.message || '')) {
+    console.error('[storage] private upload failed:', describeError(error));
+    throw new Error(`Supabase upload failed: ${error.message}`);
+  }
+};
+/** B266: the bytes of a private file (the Host's contract reader gets them through its gate). */
+export const downloadPrivateFile = async (bucket: string, objectKey: string): Promise<Buffer> => {
+  if (process.env.TEST_MODE_MOCK_STORAGE === 'true') return fs.readFileSync(mockObjectPath(bucket, objectKey));
+  if (!supabase) throw new Error('Supabase Storage is not configured.');
+  const { data, error } = await supabase.storage.from(bucket).download(objectKey);
+  if (error || !data) throw new Error(`Supabase download failed: ${error?.message ?? 'no data'}`);
+  return Buffer.from(await data.arrayBuffer());
 };
 
 export const SALARY_STORAGE_BUCKET = process.env.SUPABASE_SALARY_BUCKET || 'salary-slips';

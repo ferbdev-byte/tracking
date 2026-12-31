@@ -51,6 +51,27 @@ assert.deepEqual(flow.filterFlow(L, 'in').map((l) => l.id), ['1']);
 assert.deepEqual(flow.filterFlow(L, 'out').map((l) => l.id), ['2', '3', '4']);
 assert.deepEqual(flow.filterFlow(L, 'untagged').map((l) => l.id), ['2'], 'only money out that may be sorted and is not yet');
 assert.equal(flow.filterFlow(L, 'all').length, 4);
+// F2a (B258): "Phân loại" opens a day that still has a line to sort, newest first (it used to open today and say all was
+// sorted); a day just finished points to another one; an older server without the days keeps today, as before
+assert.equal(flow.untaggedDay({ tags: { untagged: 3, untaggedDays: ['2026-12-26', '2026-12-20'] } }), '2026-12-26');
+assert.equal(flow.untaggedDay({ tags: { untaggedDays: ['2026-12-26', '2026-12-20'] } }, '2026-12-26'), '2026-12-20');
+assert.equal(flow.untaggedDay({ tags: { untaggedDays: ['2026-12-26'] } }, '2026-12-26'), null);
+assert.equal(flow.untaggedDay({ tags: { untagged: 3 } }), null, 'an older server: no day, the screen opens today');
+assert.equal(flow.untaggedDay(null), null);
+assert.equal(flow.untaggedDay({ tags: { untaggedDays: ['26/12', '2026-12-20'] } }), '2026-12-20', 'only a real date is opened');
+{
+  const read = (f) => fs.readFileSync(require('node:path').join(__dirname, '../src', f), 'utf8');
+  assert.match(read('screens/HomeScreen.tsx'), /untaggedDay: untaggedDay\(flow\)/, 'Hôm nay keeps the day with the count');
+  assert.match(read('components/home/HomeGon.tsx'), /p\.onNavigate\('FlowTab', \{ filter: 'untagged', \.\.\.\(p\.needs\?\.untaggedDay \? \{ day: p\.needs\.untaggedDay \} : \{\}\) \}\)/, 'Phân loại sends that day');
+  const screen = read('screens/CashFlowScreen.tsx');
+  assert.match(screen, /const asked = route\?\.params\?\.day;/, 'Dòng tiền opens the day it is sent');
+  assert.match(screen, /const next = filter === 'untagged' \? untaggedDay\(flow, day\) : null;/);
+  assert.match(screen, /title=\{`Mở ngày \$\{dayWords\(next, today\)\}`\}/, 'a sorted day offers the next day with a line to sort');
+  // B259: Cần làm of kế toán has the employees' advance requests (Duyệt opens Ứng lương), not counted again as "việc kế toán khác"
+  assert.match(read('screens/HomeScreen.tsx'), /const asks = Number\(groups\.find\(g => g\.id === 'SALARY_ADVANCE_REQUEST'\)\?\.total\) \|\| 0;/);
+  assert.match(read('screens/HomeScreen.tsx'), /asks, advances: [^\n]*tasks: openTaskCount\(groups\) - asks \}/);
+  assert.match(read('components/home/HomeGon.tsx'), /\{p\.needs\.asks \? <Row title=\{`\$\{p\.needs\.asks\} đề nghị ứng lương chờ duyệt`\} button="Duyệt" main onPress=\{\(\) => p\.onNavigate\('AdvancePay'\)\} \/> : null\}/);
+}
 assert.deepEqual(flow.FLOW_TAGS.map((x) => x.tag), ['SALARY', 'OPERATIONS', 'PAYMENT', 'OTHER'], 'the four B242 tags');
 
 const p = { id: 'p1', status: 'SAVED', kind: 'INVOICE', pages: ['x'], fields: { amount: '1.250.000 đ' }, unsure: [], match: { lineId: 'l', text: '09:12 · 1.250.000 đ' } };
@@ -124,10 +145,14 @@ assert.match(home, /const mine = sentOn\.current === day;\s+setDoneToday\(sent &
 assert.match(fs.readFileSync(path.join(__dirname, '../src/components/home/HomeGon.tsx'), 'utf8'), /x\.key !== 'report' \|\| \(g\.some\(r => r !== 'field'\) && \(accountant \|\| !p\.report\)\)/,
   'the accountant keeps Báo cáo ngày after the shift');
 
-// Xin nghỉ and Ứng lương in 2 taps (vòng 2): no amount above the server's limit; "đã báo quản lý" only once the server recorded the day
+// Xin nghỉ and Ứng lương (vòng 2): "đã báo quản lý" only once the server recorded the day. Ứng lương (B259, the owner 27/12 16:05):
+// the employee types the amount, with dots added while typing; no limit and no preset amounts; each state in plain words
 const adv = require('../src/api/salaryAdvance.ts');
-assert.deepEqual(adv.advancePicks(1500000), [500000, 1000000], 'no amount above the limit');
-assert.deepEqual(adv.advancePicks(0), []);
+assert.ok(!('advancePicks' in adv) && !('getMyAdvanceLimit' in adv), 'no preset amounts and no limit');
+assert.deepEqual([{ status: 'WAITING' }, { status: 'APPROVED', advanceState: 'WAITING_TRANSFER' }, { status: 'APPROVED', advanceState: 'TRANSFERRED' }, { status: 'REFUSED', refuseReason: 'Tháng này đã ứng đủ' }, { status: 'CANCELLED' }].map(adv.requestStateText),
+  ['Chờ kế toán duyệt', 'Đã duyệt · Chờ chuyển khoản', 'Đã duyệt · Đã ghi chuyển khoản', 'Không được duyệt. Lý do: Tháng này đã ứng đủ', 'Bạn đã hủy']);
+assert.match(fs.readFileSync(path.join(__dirname, '../src/components/QuickAdvanceSheet.tsx'), 'utf8'), /value=\{groupDigits\(amount\)\} onChangeText=\{v => setAmount\(digitsOf\(v\)\)\} keyboardType="number-pad"/,
+  'the amount: number keys, dots added while typing');
 const qls = fs.readFileSync(path.join(__dirname, '../src/components/QuickLeaveSheet.tsx'), 'utf8');
 // the company has no annual leave (owner 26/12 10:38): no screen, guide or form names it, in either look (as B247b on main)
 assert.ok(![...appSrc, fs.readFileSync(path.join(__dirname, '../src/utils/screenGuides.ts'), 'utf8')].some(s => /phép năm/i.test(s)), 'no "phép năm" anywhere');

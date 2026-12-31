@@ -215,6 +215,10 @@ test("source contract: the everyday buttons open the one-screen form; Ứng ti�
   assert.ok(panel.includes('"/salary-advances/batch"') && panel.includes("batchId"), "one confirmation, one batch id (a retry never duplicates)");
   assert.ok(panel.includes("note: note.trim()") && panel.includes("Ghi chú: {r.note}") && panel.includes("nhân viên không thấy"), "an optional note goes with the confirmation, shows in the office list, and says the employee never sees it");
   assert.ok(!/sếp|co-founder/i.test(panel));
+  // B259 (the owner, 27/12 16:05): an employee's request on the app is answered here: Duyệt in one press, Từ chối only with a reason
+  assert.ok(panel.includes("/approve`") && panel.includes("/refuse`") && panel.includes("JSON.stringify({ reason: refusing.reason.trim() })") && panel.includes("!refusing.reason.trim()"),
+    "Duyệt in one press; Từ chối sends the reason and stays off while it is empty");
+  assert.ok(!/requestId|askOf|hạn mức|request-limit/i.test(panel), "no limit and no fill-in step");
 });
 
 test("words an accountant reads (review 4.3): no role code, no version or server talk, no raw history codes, no always-on 'chưa đối chiếu'", () => {

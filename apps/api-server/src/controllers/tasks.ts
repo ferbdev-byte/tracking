@@ -91,6 +91,8 @@ export const createTasks = async (req: AuthorizedRequest, res: Response) => {
   try {
     const allowed = await Promise.all(assigneeIds.map(id => authService.canAccessResource(authUser, 'tracking.view', 'User', id)));
     if (allowed.some(ok => !ok)) return res.status(403).json({ error: 'Chỉ giao được việc cho người trong phạm vi bạn quản lý' });
+    // NV1 (B258): Kế toán takes no tasks (B240f app: no Việc tab; the role cannot read tasks), so say why instead of a task nobody sees
+    if (await prisma.user.count({ where: { id: { in: assigneeIds }, organizationId: authUser.organizationId, role: 'ACCOUNTANT' } })) return res.status(400).json({ error: 'Kế toán không nhận việc trên app, chọn người khác' });
     const active = await prisma.user.count({ where: { id: { in: assigneeIds }, organizationId: authUser.organizationId, isActive: true } });
     if (active !== assigneeIds.length) return res.status(400).json({ error: 'Có người không còn hoạt động' });
 
