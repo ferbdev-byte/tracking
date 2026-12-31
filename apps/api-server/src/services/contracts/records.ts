@@ -34,6 +34,8 @@ const READ_NOTE: Record<ReadError, string> = {
 };
 /** A check not back after this (the server restarted half-way) counts as failed, so Lưu is never locked for good. */
 const CHECK_GIVE_UP = Prisma.sql`interval '5 minutes'`;
+/** A check runs inside the process that took the file: one taken before this process started was lost with the old one (a deploy). */
+const BOOT = new Date();
 /**
  * What the reader spent this month (owner 31/12/2026 06:52: 5 USD a month for reading contracts). At the cap a file is still
  * kept, unread, for a person to fill in. shortcut: counted per organisation while the API credit is one account; fine with one org.
@@ -54,7 +56,7 @@ const recordSpend = (db: DB, org: string, bill: Bill) => addSpend(db, org, bill)
 const COLS = Prisma.sql`c."id",c."status",c."code",c."title",c."number",c."party",to_char(c."signedDate",'YYYY-MM-DD') AS "signedDate",
   to_char(c."startDate",'YYYY-MM-DD') AS "startDate",c."term",to_char(c."endDate",'YYYY-MM-DD') AS "endDate",c."value"::text AS "value",
   c."endComputed",c."unsure",c."quotes",c."readState",
-  CASE WHEN c."checkState"='PENDING' AND c."createdAt" < NOW() - ${CHECK_GIVE_UP} THEN 'FAILED' ELSE c."checkState" END AS "checkState",c."confirmed",c."ended",c."reminded",c."source",c."uploadedBy",
+  CASE WHEN c."checkState"='PENDING' AND (c."createdAt" < ${BOOT} OR c."createdAt" < NOW() - ${CHECK_GIVE_UP}) THEN 'FAILED' ELSE c."checkState" END AS "checkState",c."confirmed",c."ended",c."reminded",c."source",c."uploadedBy",
   COALESCE(NULLIF(TRIM(u."fullName"),''),u."username",c."uploadedByName") AS "uploadedByName",c."fileName",c."fileMime",c."fileSize",
   c."reading"->>'note' AS "note",to_char(c."createdAt" AT TIME ZONE 'Asia/Ho_Chi_Minh','YYYY-MM-DD HH24:MI') AS "createdAt"`;
 type Row = {

@@ -41,6 +41,7 @@ let checkPaper: Record<string, F> | null = null;
 let secondPaper: Record<string, F> | null = null;
 let checkDelay = 0;
 let checkFails = false;
+const STARTED = Date.now(); // before the app is loaded below: the API process starts after this
 let calls = { fast: 0, check: 0, second: 0 };
 /** Calls whose fixed rules were sent without a cache marker (owner 31/12/2026: prompt caching on every reading). */
 let uncached = 0;
@@ -440,6 +441,17 @@ async function main() {
     assert.deepEqual([...after.unsure].sort(), ['endDate', 'number', 'party', 'signedDate', 'startDate', 'term', 'title', 'value']);
     const v = { title: after.title, number: after.number, party: after.party, signedDate: after.signedDate, startDate: after.startDate, term: after.term, endDate: after.endDate, value: after.value };
     assert.equal((await call(t.ad, 'POST', `/contracts/${r.json.data.id}/save`, { values: v })).status, 200);
+  });
+
+  await test('Máy chủ khởi động lại giữa lúc kiểm: tệp nhận trước đó mở ngay cho người kiểm, không chờ 5 phút', async () => {
+    const r = await upload(t.ad, jpeg());
+    const id = r.json.data.id;
+    await until(async () => (await row(id)).checkState !== 'PENDING');
+    // as if the file came in a second before this API process started and its check died with the old process
+    await db.$executeRawUnsafe(`UPDATE "ContractRecord" SET "checkState"='PENDING',"createdAt"=$1 WHERE "id"=$2`, new Date(STARTED - 1000), id);
+    const after = (await call(t.ad, 'GET', `/contracts/${id}`)).json.data;
+    assert.equal(after.checkState, 'FAILED');
+    assert.equal((await call(t.ad, 'DELETE', `/contracts/${id}`)).status, 200);
   });
 
   let codeA = '';
