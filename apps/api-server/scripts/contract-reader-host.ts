@@ -25,6 +25,8 @@ const ONCE = process.argv.includes("--once");
 // uses the test key file only and stops when it is missing, never falling back to the operating key
 const TEST = ONCE || process.env.READER_KEY === "thu" || /^http:\/\/(127\.0\.0\.1|localhost)[:/]/.test(API);
 const KIND = TEST ? "thu" : "van_hanh";
+// owner 31/12 12:58: the test key never takes a real upload; a test run reads only from an API on this machine
+if (TEST && !/^http:\/\/(127\.0\.0\.1|localhost)[:/]/.test(API)) { console.error("test run: only against a local API; real uploads are read with the operating key"); process.exit(2); }
 const keyFile = TEST ? process.env.READER_TEST_KEY_FILE || "C:/Orca/bi-mat/claude-test.key" : need("READER_CLAUDE_ENV");
 if (!fs.existsSync(keyFile)) { console.error(TEST ? "test run: the test key file is missing; not using the operating key" : "the Claude key file is missing"); process.exit(2); }
 const GATE = fs.readFileSync(need("READER_GATE_KEY_FILE"), "utf8").trim();

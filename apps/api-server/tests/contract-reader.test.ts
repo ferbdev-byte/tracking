@@ -165,6 +165,9 @@ const ok = (name: string, fn: () => void | Promise<void>) => Promise.resolve(fn(
     const text = 'Tổng giá trị hợp đồng là 325.000.000 đồng (Bằng chữ: Ba trăm hai mươi lăm\ntriệu đồng).';
     assert.deepEqual(crossCheck(v, false, {}, text), [], 'end the day before start + 12 months is right ("đến hết")');
     assert.deepEqual(crossCheck({ ...v, endDate: '2027-01-15' }, false, {}, text), [], 'end on start + 12 months is right too');
+    // owner 31/12 12:58: "HĐ" read as "HD" (or the look-alike Ð) is always yellow; the real "HĐ" is not
+    for (const n of ['23/HD-2026', '23/hd-2026', '23/HÐ-2026', 'HD 07/2026']) assert.deepEqual(crossCheck({ ...v, number: n }, false, {}, text), ['number'], n);
+    assert.deepEqual(crossCheck({ ...v, number: '23/HĐ-2026' }, false, {}, text), []);
     assert.deepEqual(crossCheck({ ...v, endDate: '2027-03-14' }, false, {}, text), ['term', 'endDate']);
     assert.deepEqual(crossCheck({ ...v, endDate: '2027-03-14' }, true, {}, text), [], 'a worked-out end date is already yellow');
     assert.deepEqual(crossCheck({ ...v, startDate: '2027-02-01', term: '' }, false, {}, text), ['startDate', 'endDate']);

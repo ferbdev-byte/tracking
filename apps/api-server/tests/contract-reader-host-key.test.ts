@@ -22,8 +22,8 @@ const run = (env: Record<string, string>, args: string[] = []) =>
   });
 
 const cases: [string, Record<string, string>, string[]][] = [
-  ['READER_KEY=thu', { READER_API: 'https://example.invalid', READER_KEY: 'thu' }, []],
-  ['--once', { READER_API: 'https://example.invalid' }, ['--once']],
+  ['READER_KEY=thu', { READER_API: 'http://localhost:9', READER_KEY: 'thu' }, []],
+  ['--once', { READER_API: 'http://localhost:9' }, ['--once']],
   ['a local API', { READER_API: 'http://127.0.0.1:9' }, []],
 ];
 for (const [name, env, args] of cases) {
@@ -51,5 +51,12 @@ r = run({ READER_API: 'http://127.0.0.1:9', READER_TEST_KEY_FILE: copied, READER
 assert.equal(r.status, 2, r.stderr);
 assert.match(r.stderr, /holds the operating key; stopped/);
 console.log('✅ PASS: a test run that finds the operating key stops');
+// owner 31/12 12:58: a test run never takes real uploads: against the production API it stops, test key and all
+for (const extra of [{ READER_KEY: 'thu' }, {}] as Record<string, string>[]) {
+  r = run({ READER_API: 'https://tracking-sg.onrender.com', READER_TEST_KEY_FILE: testKey, READER_TEST_BASE_URL: 'https://example.invalid', CONTRACT_SECOND_MODEL: 'claude-sonnet-5-5', ...extra }, extra.READER_KEY ? [] : ['--once']);
+  assert.equal(r.status, 2, r.stderr);
+  assert.match(r.stderr, /only against a local API/);
+}
+console.log('✅ PASS: a test run against the production API stops before taking any file');
 fs.rmSync(dir, { recursive: true, force: true });
-console.log('\n5/5 passed');
+console.log('\n6/6 passed');

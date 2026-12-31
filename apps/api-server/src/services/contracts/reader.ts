@@ -514,7 +514,7 @@ export function valueInWords(value: string, quote: string | undefined, text: str
 const dayNumber = (iso: string) => Date.parse(`${iso}T00:00:00Z`) / 86400000;
 /**
  * Fields that do not fit together: the start on or after the end; an end date that is not start + term (or the day before, "đến
- * hết"); the value in figures not the value in words; signed more than 30 days after the start.
+ * hết"); the value in figures not the value in words; signed more than 30 days after the start; a number with "HD" for "HĐ".
  */
 export function crossCheck(v: Record<Field, string>, endComputed: boolean, quotes: Partial<Record<Field, string>>, text: string): Field[] {
   const out = new Set<Field>();
@@ -526,6 +526,8 @@ export function crossCheck(v: Record<Field, string>, endComputed: boolean, quote
   }
   if (v.value) { const w = valueInWords(v.value, quotes.value, text); if (w !== null && String(w) !== v.value) out.add("value"); }
   if (v.signedDate && v.startDate && dayNumber(v.signedDate) - dayNumber(v.startDate) > 30) out.add("signedDate");
+  // owner 31/12 12:58: "HĐ" read as "HD" (or a look-alike Ð) passed both readings green; a contract number with it is always checked
+  if (/H\s*[DÐ]/i.test(v.number)) out.add("number");
   return FIELDS.filter((f) => out.has(f));
 }
 
