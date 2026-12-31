@@ -55,13 +55,13 @@ const recordSpend = (db: DB, org: string, bill: Bill) => addSpend(db, org, bill)
 
 const COLS = Prisma.sql`c."id",c."status",c."code",c."title",c."number",c."party",to_char(c."signedDate",'YYYY-MM-DD') AS "signedDate",
   to_char(c."startDate",'YYYY-MM-DD') AS "startDate",c."term",to_char(c."endDate",'YYYY-MM-DD') AS "endDate",c."value"::text AS "value",
-  c."endComputed",c."unsure",c."quotes",c."readState",
+  c."endComputed",COALESCE(c."reading"->'check'->'termComputed',c."reading"->'fast'->'termComputed','false'::jsonb)='true'::jsonb AS "termComputed",c."unsure",c."quotes",c."readState",
   CASE WHEN c."checkState"='PENDING' AND ((c."createdAt" < ${BOOT} AND c."reading"->>'queue' IS NULL) OR c."createdAt" < NOW() - ${CHECK_GIVE_UP}) THEN 'FAILED' ELSE c."checkState" END AS "checkState",c."confirmed",c."ended",c."reminded",c."source",c."uploadedBy",
   COALESCE(NULLIF(TRIM(u."fullName"),''),u."username",c."uploadedByName") AS "uploadedByName",c."fileName",c."fileMime",c."fileSize",
   c."reading"->>'note' AS "note",to_char(c."createdAt" AT TIME ZONE 'Asia/Ho_Chi_Minh','YYYY-MM-DD HH24:MI') AS "createdAt"`;
 type Row = {
   id: string; status: "DRAFT" | "SAVED"; code: string | null; title: string; number: string; party: string; signedDate: string | null; startDate: string | null;
-  term: string; endDate: string | null; value: string | null; endComputed: boolean; unsure: Field[]; quotes: Record<string, string>; readState: string; checkState: string;
+  term: string; endDate: string | null; value: string | null; endComputed: boolean; termComputed: boolean; unsure: Field[]; quotes: Record<string, string>; readState: string; checkState: string;
   confirmed: boolean; ended: boolean; reminded: number; source: "ADMIN" | "ZALO"; uploadedBy: string | null; uploadedByName: string; fileName: string; fileMime: string; fileSize: number;
   note: string | null; createdAt: string;
 };

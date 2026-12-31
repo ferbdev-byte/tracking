@@ -40,7 +40,7 @@ const FILTERS: [Filter, string, string?][] = [
 const EMPTY = Object.fromEntries(CONTRACT_FIELDS.map((f) => [f, ''])) as ContractValues;
 // a check that did not come back leaves nothing green: every field is compared with the paper
 const scanOf = (r: ContractRow, url?: string): ContractScan => ({
-  id: r.id, fileName: r.fileName, fileKind: fileKindOfMime(r.fileMime), pages: 0, values: valuesOfRow(r), quotes: r.quotes ?? {}, endComputed: r.endComputed, url,
+  id: r.id, fileName: r.fileName, fileKind: fileKindOfMime(r.fileMime), pages: 0, values: valuesOfRow(r), quotes: r.quotes ?? {}, endComputed: r.endComputed, termComputed: r.termComputed, url,
   unsure: r.checkState === 'FAILED' ? [...CONTRACT_FIELDS] : r.unsure ?? [], checking: r.checkState === 'PENDING',
   note: r.note ?? (r.checkState === 'FAILED' ? 'Trợ lý chưa kiểm lại được tệp này. So từng ô với giấy rồi lưu.' : null),
 });
@@ -275,7 +275,7 @@ export function ContractsWorkspace({ today, paper, recipient }: ContractsWorkspa
     removeDraft(id).catch((e) => setNotice({ kind: 'warn', text: `Chưa bỏ được ${file.scan.fileName}. ${message(e)}` }));
   };
   const recheck = (c: ManagedContract) => {
-    const scan: ContractScan = { id: c.id, fileName: c.fileName, fileKind: c.fileKind, pages: c.pages, values: valuesOf(c), unsure: c.unsure, quotes: c.quotes, endComputed: c.endComputed };
+    const scan: ContractScan = { id: c.id, fileName: c.fileName, fileKind: c.fileKind, pages: c.pages, values: valuesOf(c), unsure: c.unsure, quotes: c.quotes, endComputed: c.endComputed, termComputed: c.termComputed };
     dispatch({ t: 'add', files: [{ id: `re-${c.id}`, ready: true, editId: c.id, scan }], open: true, front: true });
     setOpenId(null);
   };

@@ -129,7 +129,7 @@ export function ContractDetailDrawer({ contract: c, today, recipient, paper, onC
                 <div key={f} className={`ct-fact${f === 'party' ? ' ct-fact--wide' : ''}${doubt ? ' ct-fact--yellow' : ''}`}>
                   <dt>{FIELD_LABEL[f]}</dt>
                   <dd className={c[f] ? undefined : 'ct-fact-none'}>{fieldText(c, f)}</dd>
-                  {doubt && c.quotes?.[f] && <dd className="ct-quote">{f === 'endDate' && c.endComputed ? 'Trợ lý tự tính từ: ' : 'Giấy ghi: '}<span>“{c.quotes[f]}”</span></dd>}
+                  {doubt && c.quotes?.[f] && <dd className="ct-quote">{(f === 'endDate' && c.endComputed) || (f === 'term' && c.termComputed) ? 'Trợ lý tự tính từ: ' : 'Giấy ghi: '}<span>“{c.quotes[f]}”</span></dd>}
                 </div>
               );
             })}

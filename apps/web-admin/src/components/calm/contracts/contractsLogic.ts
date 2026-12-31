@@ -36,6 +36,8 @@ export interface ContractReading {
   quotes?: Partial<Record<ContractField, string>>;
   /** The paper gives a term and no end date: the end date was worked out as start date + term. */
   endComputed?: boolean;
+  /** The paper gives both dates and no term: the term was worked out from them (owner 30/12/2026 23:29). */
+  termComputed?: boolean;
 }
 export interface ManagedContract extends ContractValues, Omit<ContractReading, 'values'> {
   id: string;
@@ -171,6 +173,18 @@ export function termMonths(term: string): number | null {
 export function endFromTerm(startDate: string, term: string): string {
   const months = termMonths(term);
   return startDate && months ? addMonths(startDate, months) : '';
+}
+const dayOf = (iso: string) => Date.parse(`${iso}T00:00:00Z`) / 864e5;
+/** The API's rule for a paper with both dates and no term: whole months to the end (or to the day after it, "đến hết"), else days. */
+export function termFromDates(startDate: string, endDate: string): string {
+  if (!startDate || !endDate || endDate <= startDate) return '';
+  const e = dayOf(endDate);
+  for (let n = 1; n <= 1200; n++) {
+    const m = dayOf(addMonths(startDate, n));
+    if (m === e || m === e + 1) return `${n} tháng`;
+    if (m > e + 1) break;
+  }
+  return `${e - dayOf(startDate)} ngày`;
 }
 /** The date a renewal most likely runs to: the old end date plus the old term. Only a starting value for the person to check. */
 export function suggestedRenewal(c: ContractValues): string {

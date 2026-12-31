@@ -48,6 +48,27 @@ const ok = (name: string, fn: () => void | Promise<void>) => Promise.resolve(fn(
     assert.equal(read({ thoi_han: T({ so: 12, don_vi: 'thang' }, 'có hiệu lực kể từ ngày ký đến hết 04/11/2027.') }).truong.thoi_han.gia_tri, null);
     assert.deepEqual(read({ thoi_han: T({ so: 18, don_vi: 'thang' }, 'Thời hạn hợp đồng là 1 năm 6 tháng') }).truong.thoi_han.gia_tri, { so: 18, don_vi: 'thang' });
   });
+  await ok('no term on the paper but both dates (owner 30/12 23:29): the rules work the term out, yellow, "Tự tính" (B266-2)', () => {
+    const q = 'có hiệu lực từ ngày 06/06/2026 đến hết ngày 05/06/2027';
+    const k = read({ ngay_hieu_luc: T('2026-06-06', q), ngay_ket_thuc: T('2027-06-05', q) });
+    assert.deepEqual(k.truong.thoi_han.gia_tri, { so: 12, don_vi: 'thang' });
+    assert.equal(k.truong.thoi_han.tu_tinh, true);
+    assert.equal(k.ket_thuc_tu_tinh, false);
+    const r = toReading([k]);
+    assert.equal(r.values.term, '12 tháng');
+    assert.equal(r.quotes.term, q);
+    assert.ok(r.unsure.includes('term'));
+    assert.equal(r.termComputed, true);
+    assert.deepEqual(crossCheck(r.values, r.endComputed, r.quotes, q), []);
+    // not whole months: days, as start + term gives the end date back
+    assert.deepEqual(read({ ngay_hieu_luc: T('2026-06-06', 'từ 06/06/2026'), ngay_ket_thuc: T('2026-09-20', 'đến 20/09/2026') }).truong.thoi_han.gia_tri, { so: 106, don_vi: 'ngay' });
+    // a worked-out term sent back by the Host is not taken as read off the paper: forged green with a number, it is worked out again
+    const forged = { ...k, truong: { ...k.truong, thoi_han: { gia_tri: { so: 24, don_vi: 'thang' }, do_chac: 'cao', trich: '24 tháng', tu_tinh: true } } };
+    assert.deepEqual(fromHost([forged])[0].truong.thoi_han, k.truong.thoi_han);
+    // a term the paper writes stays the paper's, not worked out
+    const written = read({ ngay_hieu_luc: T('2026-06-06', q), ngay_ket_thuc: T('2027-06-05', q), thoi_han: T({ so: 12, don_vi: 'thang' }, 'Thời hạn 12 tháng') });
+    assert.equal(toReading([written]).termComputed, false);
+  });
   await ok('a paper that is not a contract (an annex too) has every field empty', () => {
     const k = afterCheck({ loai: 'phu_luc', truong: { ...empty(), ten: T('PHỤ LỤC', 'PHỤ LỤC'), gia_tri: T(1500000, '1.500.000 đồng') } });
     assert.equal(k.loai, 'khac');
@@ -179,6 +200,6 @@ const ok = (name: string, fn: () => void | Promise<void>) => Promise.resolve(fn(
     assert.equal((await pdfText(Buffer.from(out, 'latin1'))).replace(/ +/g, ' '), 'Line one left right\nLine two');
     assert.equal(await pdfText(Buffer.from('%PDF-1.4 broken')), '');
   });
-  console.log(`\n${n}/20 passed`);
-  process.exit(n === 20 ? 0 : 1);
+  console.log(`\n${n}/21 passed`);
+  process.exit(n === 21 ? 0 : 1);
 })().catch((e) => { console.log('❌ FAIL:', e); process.exit(1); });

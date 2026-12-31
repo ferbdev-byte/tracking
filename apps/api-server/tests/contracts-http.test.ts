@@ -175,7 +175,8 @@ async function main() {
     assert.equal(c.number, '07/HĐTK-MAU');
     assert.equal(c.endDate, vnDay(20));
     assert.equal(c.value, '120000000');
-    assert.deepEqual(c.unsure, []);
+    // the paper gives both dates and no term: the term is worked out ("12 tháng") and is the one yellow field
+    assert.deepEqual([c.unsure, c.term, c.termComputed], [['term'], '12 tháng', true]);
     assert.equal(c.uploadedByName, 'Người dùng SA');
     assert.ok(calls.fast >= 1);
     const key = (await row(draftId)).fileKey as string;
@@ -228,7 +229,7 @@ async function main() {
     await until(async () => (await row(r.json.data.id)).checkState === 'DONE');
     const after = (await call(t.ad, 'GET', `/contracts/${r.json.data.id}`)).json.data;
     assert.equal(after.party, 'CÔNG TY MẪU KHÁC HẲN THỬ');
-    assert.deepEqual(after.unsure, ['party']);
+    assert.deepEqual(after.unsure, ['party', 'term']);
     assert.ok(calls.second >= 1);
     assert.equal(uncached, 0, 'every reading sends its fixed rules with a cache marker');
     checkPaper = null;
@@ -453,6 +454,8 @@ async function main() {
       assert.equal((await host(`/${id}/check`, { main: forged, second: second.papers, text: second.text })).status, 200);
       d = await draft(id);
       assert.deepEqual([d.checkState, d.value, d.party], ['DONE', null, 'CÔNG TY MẪU HÀNG ĐỢI']);
+      // both dates and no term on the paper: the API works the term out, yellow, marked so for "Trợ lý tự tính từ" (owner 30/12 23:29)
+      assert.deepEqual([d.term, d.termComputed, d.unsure.includes('term'), d.endComputed], ['12 tháng', true, true, false]);
       assert.equal((await host(`/${id}/check`, { main, second: second.papers, text: second.text })).status, 404, 'checked once');
       assert.equal(calls.fast + calls.check + calls.second > 0, true);
 

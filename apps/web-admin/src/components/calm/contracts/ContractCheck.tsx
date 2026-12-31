@@ -3,7 +3,7 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { ArrowLeft, FileText, Maximize2, ZoomIn, ZoomOut } from '@/icons';
 import {
-  CONTRACT_FIELDS, FIELD_LABEL, NO_NUMBER, NOT_ON_PAPER, endFromTerm, parseDay, reviewProblem,
+  CONTRACT_FIELDS, FIELD_LABEL, NO_NUMBER, NOT_ON_PAPER, endFromTerm, parseDay, termFromDates, reviewProblem,
   type ContractField, type ContractReading, type ContractScan, type ContractValues, type FileKind,
 } from './contractsLogic';
 
@@ -97,6 +97,8 @@ function CheckForm({ file, code, duplicate, onField, onSave, onRemove, onEdit }:
       const next = { ...prev, [field]: value };
       // an end date worked out from the term follows the term and the start date until someone types a date of their own
       if (scan.endComputed && yellow.includes('endDate') && (field === 'term' || field === 'startDate')) next.endDate = endFromTerm(next.startDate, next.term) || prev.endDate;
+      // and a term worked out from the two dates follows them until someone types a term of their own
+      if (scan.termComputed && yellow.includes('term') && (field === 'startDate' || field === 'endDate')) next.term = termFromDates(next.startDate, next.endDate) || prev.term;
       return next;
     });
     settle(field);
@@ -153,7 +155,7 @@ function CheckForm({ file, code, duplicate, onField, onSave, onRemove, onEdit }:
                 {field === 'value' && ready && values.value && <span className="ct-suffix">đ</span>}
               </div>
               {doubt && scan.quotes?.[field] && (
-                <p id={`${id}-note`} className="ct-quote">{field === 'endDate' && scan.endComputed ? 'Trợ lý tự tính từ: ' : 'Trợ lý chưa chắc. Giấy ghi: '}<span>“{scan.quotes[field]}”</span></p>
+                <p id={`${id}-note`} className="ct-quote">{(field === 'endDate' && scan.endComputed) || (field === 'term' && scan.termComputed) ? 'Trợ lý tự tính từ: ' : 'Trợ lý chưa chắc. Giấy ghi: '}<span>“{scan.quotes[field]}”</span></p>
               )}
             </div>
           );

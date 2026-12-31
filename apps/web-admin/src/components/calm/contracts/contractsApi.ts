@@ -9,7 +9,7 @@ const BASE = `${API_URL}/api/v1/contracts`;
 export interface ContractRow {
   id: string; status: 'DRAFT' | 'SAVED'; code: string | null; title: string; number: string; party: string;
   signedDate: string | null; startDate: string | null; term: string; endDate: string | null; value: string | null;
-  endComputed: boolean; unsure: ContractField[]; quotes: Partial<Record<ContractField, string>>; readState: string; checkState: string;
+  endComputed: boolean; termComputed?: boolean; unsure: ContractField[]; quotes: Partial<Record<ContractField, string>>; readState: string; checkState: string;
   confirmed: boolean; ended: boolean; reminded: number; source: 'ADMIN' | 'ZALO'; uploadedByName: string; fileName: string; fileMime: string;
   note: string | null; createdAt: string; history?: { at: string; text: string }[];
 }
@@ -31,7 +31,7 @@ export const fileKindOfMime = (mime: string) => (mime === 'application/pdf' ? 'P
 export function toManaged(r: ContractRow): ManagedContract {
   return {
     ...valuesOfRow(r), id: r.id, code: r.code ?? '', source: r.source, uploadedBy: r.uploadedByName, fileName: r.fileName, fileKind: fileKindOfMime(r.fileMime),
-    pages: 0, unsure: r.unsure ?? [], quotes: r.quotes ?? {}, endComputed: r.endComputed, ended: r.ended, reminded: r.reminded, confirmed: r.confirmed,
+    pages: 0, unsure: r.unsure ?? [], quotes: r.quotes ?? {}, endComputed: r.endComputed, termComputed: r.termComputed, ended: r.ended, reminded: r.reminded, confirmed: r.confirmed,
     history: r.history ?? [],
   };
 }
