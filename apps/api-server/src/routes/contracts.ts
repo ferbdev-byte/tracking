@@ -31,9 +31,17 @@ const by = async (req: AuthorizedRequest): Promise<records.By> => ({
 const org = (req: AuthorizedRequest) => req.authUser!.organizationId;
 
 router.get("/", safe(async (req, res) => {
-  const [saved, waiting] = await Promise.all([records.list(prisma, org(req)), records.drafts(prisma, org(req), req.authUser!.id)]);
-  res.json({ data: saved, drafts: waiting, reminders: records.remindersOn() });
+  const [saved, waiting, asks] = await Promise.all([records.list(prisma, org(req)), records.drafts(prisma, org(req), req.authUser!.id), records.proposals(prisma, org(req))]);
+  res.json({ data: saved, drafts: waiting, proposals: asks, reminders: records.remindersOn() });
 }));
+// a change asked for on Zalo: Duyệt makes it, by this person; Bỏ leaves the contract as it is (owner 31/12/2026 13:54)
+for (const [path, approve] of [["approve", true], ["drop", false]] as const) {
+  router.post(`/proposals/:pid/${path}`, safe(async (req, res) => {
+    const who = await by(req);
+    const out = await prisma.$transaction((tx) => records.decide(tx, who, req.params.pid, approve));
+    res.json({ data: await records.get(prisma, org(req), out.contractId), changed: out.changed });
+  }));
+}
 router.post(
   "/files",
   uploadLimiter,

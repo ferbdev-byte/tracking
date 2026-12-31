@@ -10,11 +10,12 @@ import './calm-contracts.css';
 import { ContractCheck, QueueButton, type PaperRenderer, type PendingFile } from './ContractCheck';
 import { ContractDetailDrawer } from './ContractDetailDrawer';
 import {
-  BUCKET_LABEL, CONTRACT_FIELDS, bucketOf, byUrgency, daysBox, fileKindOf, matches, nextRecordCode, sameNumber, statusOf, valuesOf,
+  BUCKET_LABEL, CONTRACT_FIELDS, bucketOf, byUrgency, daysBox, fileKindOf, linkTarget, matches, nextRecordCode, sameNumber, statusOf, valuesOf,
   type Bucket, type ContractScan, type ContractValues, type ManagedContract,
 } from './contractsLogic';
 import {
-  ContractsError, fileKindOfMime, getContract, handleContract, listContracts, removeDraft, saveContract, toManaged, uploadContract, valuesOfRow, type ContractRow,
+  ContractsError, decideProposal, fileKindOfMime, getContract, handleContract, listContracts, removeDraft, saveContract, toManaged, uploadContract, valuesOfRow,
+  type ContractRow, type Proposal,
 } from './contractsApi';
 import { laterReading, queueReducer, rebase, sameScan } from './contractsQueue';
 
@@ -49,10 +50,14 @@ const scanOf = (r: ContractRow, url?: string): ContractScan => ({
 const message = (e: unknown) => (e instanceof Error ? e.message : 'Máy chủ đang bận. Thử lại.');
 
 
-/** One contract, one line: name and partner, term, end date, the days-left box, one status label. */
-const Row = React.memo(function Row({ c, today, fresh, onOpen }: { c: ManagedContract; today: string; fresh: boolean; onOpen: (id: string) => void }) {
+/** One contract, one line: name and partner, term, end date, the days-left box, one status label; below it in yellow, a change asked for on Zalo. */
+const Row = React.memo(function Row({ c, today, fresh, asks, onOpen, onDecide }: {
+  c: ManagedContract; today: string; fresh: boolean; asks?: Proposal[]; onOpen: (id: string) => void; onDecide: (p: Proposal, approve: boolean) => Promise<void>;
+}) {
   const box = daysBox(c, today);
   const status = statusOf(c, today);
+  const [busy, setBusy] = useState<string | null>(null);
+  const decide = (p: Proposal, approve: boolean) => { setBusy(p.id); void onDecide(p, approve).finally(() => setBusy(null)); };
   return (
     <li className={fresh ? 'ct-fresh' : undefined}>
       <button type="button" className="ct-row" onClick={() => onOpen(c.id)}>
@@ -62,6 +67,13 @@ const Row = React.memo(function Row({ c, today, fresh, onOpen }: { c: ManagedCon
         <span className="ct-left-cell">{box.text && <span className={`ct-left ct-left--${box.tone}`}>{box.text}</span>}</span>
         <span className="ct-state"><Chip tone={status.tone}>{status.label}</Chip></span>
       </button>
+      {asks?.map((p) => (
+        <div key={p.id} id={`de-xuat-${p.id}`} className="ct-ask" role="group" aria-label={`Đề xuất cho ${c.title}`}>
+          <span className="ct-ask-text">Đề xuất của {p.askedByName}: <b>{p.text}</b>{p.note ? ` (${p.note})` : ''}. Hợp đồng chưa đổi.</span>
+          <button type="button" className="calm-btn calm-btn--sm calm-btn--primary" disabled={busy === p.id} onClick={() => decide(p, true)}>Duyệt</button>
+          <button type="button" className="calm-btn calm-btn--sm" disabled={busy === p.id} onClick={() => decide(p, false)}>Bỏ</button>
+        </div>
+      ))}
     </li>
   );
 });
@@ -74,6 +86,7 @@ export function ContractsWorkspace({ today, paper, recipient }: ContractsWorkspa
   const [list, setList] = useState<ManagedContract[] | null>(null);
   const [loadError, setLoadError] = useState<{ text: string; status: number } | null>(null);
   const [remindersOn, setRemindersOn] = useState(false);
+  const [asks, setAsks] = useState<Proposal[]>([]);
   const [openId, setOpenId] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>('ALL');
   const [query, setQuery] = useState('');
@@ -96,29 +109,46 @@ export function ContractsWorkspace({ today, paper, recipient }: ContractsWorkspa
   const urls = useRef<string[]>([]);
   useEffect(() => { const all = urls.current; return () => all.forEach((u) => URL.revokeObjectURL(u)); }, []);
 
-  const load = useCallback(() => listContracts().then((out) => {
+  // A link from the assistant's message: #<record code> opens the contract, #nhap-<id> the draft to check, #de-xuat-<id> shows the
+  // contract's line alone with its request and the Duyệt / Bỏ buttons.
+  const follow = useCallback((saved: ManagedContract[], drafts: string[], waiting: Proposal[]) => {
+    const to = linkTarget(window.location.hash);
+    if (!to) return;
+    if ('draft' in to) {
+      if (drafts.includes(to.draft)) { setOpenId(null); dispatch({ t: 'pick', id: to.draft }); } else if (saved.some((c) => c.id === to.draft)) setOpenId(to.draft);
+      else setNotice({ kind: 'info', text: 'Bản nháp này đã được lưu hoặc bỏ.' });
+      return;
+    }
+    if ('ask' in to) {
+      const p = waiting.find((x) => x.id === to.ask);
+      const c = p && saved.find((x) => x.id === p.contractId);
+      if (!c) { setNotice({ kind: 'info', text: 'Đề xuất này đã được duyệt hoặc bỏ.' }); return; }
+      setOpenId(null);
+      dispatch({ t: 'pick', id: null });
+      setFilter('ALL');
+      setQuery(c.code);
+      return;
+    }
+    const linked = saved.find((c) => c.code === to.code);
+    if (linked) setOpenId(linked.id);
+  }, []);
+  const load = useCallback((linked = true) => listContracts().then((out) => {
       const saved = out.data.map(toManaged);
       setList(saved);
+      setAsks(out.proposals ?? []);
       setRemindersOn(out.reminders);
       setLoadError(null);
       for (const d of out.drafts) if (d.checkState === 'PENDING') checking.current.add(d.id);
       dispatch({ t: 'add', files: out.drafts.map((d) => ({ id: d.id, ready: true, scan: scanOf(d) })) });
-      // a link from the assistant's message carries the record code after #
-      const code = decodeURIComponent(window.location.hash.slice(1));
-      const linked = code && saved.find((c) => c.code === code);
-      if (linked) setOpenId(linked.id);
-    }, (e) => setLoadError({ text: message(e), status: e instanceof ContractsError ? e.status : 0 })), []);
+      if (linked) follow(saved, out.drafts.map((d) => d.id), out.proposals ?? []);
+    }, (e) => setLoadError({ text: message(e), status: e instanceof ContractsError ? e.status : 0 })), [follow]);
   useEffect(() => { void load(); }, [load]);
   // the assistant's link opened while this page is already up only changes what follows #
   useEffect(() => {
-    const onHash = () => {
-      const code = decodeURIComponent(window.location.hash.slice(1));
-      const linked = code && list?.find((c) => c.code === code);
-      if (linked) setOpenId(linked.id);
-    };
+    const onHash = () => follow(list ?? [], q.files.map((f) => f.id), asks);
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
-  }, [list]);
+  }, [follow, list, q.files, asks]);
 
   // The history of a contract is read when it is opened.
   useEffect(() => {
@@ -240,6 +270,11 @@ export function ContractsWorkspace({ today, paper, recipient }: ContractsWorkspa
   }, [all, today]);
   const shown = useMemo(() => byUrgency(all, today).filter((c) => (filter === 'ALL' || bucketOf(c, today) === filter) && matches(c, search)), [all, today, filter, search]);
   const open = all.find((c) => c.id === openId) ?? null;
+  const asksOf = useMemo(() => {
+    const by = new Map<string, Proposal[]>();
+    for (const p of asks) by.set(p.contractId, [...(by.get(p.contractId) ?? []), p]);
+    return by;
+  }, [asks]);
   const current = q.files.find((f) => f.id === q.at) ?? null;
   const put = (r: ContractRow) => {
     const c = toManaged(r);
@@ -284,6 +319,19 @@ export function ContractsWorkspace({ today, paper, recipient }: ContractsWorkspa
   const handle = async (id: string, input: Parameters<typeof handleContract>[1]) => {
     try { put(await handleContract(id, input)); return null; } catch (e) { return message(e); }
   };
+  // Duyệt makes the change on the server, by this person; Bỏ leaves the contract as it is. Pressed twice or by two people, it is done once.
+  const decideAsk = useCallback(async (p: Proposal, approve: boolean) => {
+    try {
+      put((await decideProposal(p.id, approve)).data);
+      setAsks((prev) => prev.filter((x) => x.id !== p.id));
+      setNotice({ kind: 'info', text: approve ? `Đã duyệt: ${p.text}.` : `Đã bỏ đề xuất ${p.text}.` });
+    } catch (e) {
+      setNotice({ kind: 'warn', text: `Chưa ${approve ? 'duyệt' : 'bỏ'} được đề xuất. ${message(e)}` });
+      // someone else decided it meanwhile: show the list as it is now
+      if (e instanceof ContractsError && (e.status === 404 || e.status === 409)) void load(false);
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [load]);
 
   if (!list) {
     return (
@@ -356,7 +404,7 @@ export function ContractsWorkspace({ today, paper, recipient }: ContractsWorkspa
                 : <StateBlock kind="empty" title="Không có hợp đồng nào khớp" message="Đổi nút lọc hoặc từ khóa tìm." />
             ) : (
               <ul className="ct-rows">
-                {shown.slice(0, limit).map((c) => <Row key={c.id} c={c} today={today} fresh={fresh.includes(c.id)} onOpen={setOpenId} />)}
+                {shown.slice(0, limit).map((c) => <Row key={c.id} c={c} today={today} fresh={fresh.includes(c.id)} asks={asksOf.get(c.id)} onOpen={setOpenId} onDecide={decideAsk} />)}
                 {shown.length > limit && (
                   <li><button type="button" className="ct-more" onClick={() => setLimit((n) => n + PAGE)}>Hiện thêm {Math.min(PAGE, shown.length - limit)} hợp đồng, còn {shown.length - limit}</button></li>
                 )}

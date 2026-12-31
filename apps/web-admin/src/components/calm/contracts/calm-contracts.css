@@ -103,6 +103,9 @@
 .ct-state { display: flex; }
 .ct-more { all: unset; box-sizing: border-box; display: block; width: 100%; padding: 14px 20px; border-top: 1px solid var(--calm-line); color: var(--calm-navy); font-weight: 600; text-align: center; cursor: pointer; }
 .ct-more:hover { background: var(--calm-canvas); }
+/* a change asked for on Zalo, waiting under the contract's line for Duyệt or Bỏ */
+.ct-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 20px 10px; padding: 8px 12px; border: 1px solid var(--ct-yellow-line); border-radius: 8px; background: var(--ct-yellow-soft); color: #1B1B1B; font-size: 14px; line-height: 20px; }
+.ct-ask-text { flex: 1 1 280px; min-width: 0; }
 .ct-fresh .ct-row { box-shadow: inset 3px 0 0 var(--calm-navy); animation: ct-fresh 2.4s ease-out 1; }
 @keyframes ct-fresh { from { background: var(--calm-navy-tint); } to { background: transparent; } }
 .ct-foot { margin: 0; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 16px; color: var(--calm-ink-subtle); font-size: 13px; line-height: 18px; }
@@ -290,6 +293,7 @@
   .ct-cols { display: none; }
   .ct-rows > li { contain-intrinsic-size: auto 65px; }
   .ct-rows > li:first-child .ct-row { border-top: 0; }
+  .ct-ask { margin: 0 12px 10px; }
   /* two short lines: name and the box, then partner, date and the label */
   .ct-row { grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "name name left" "party date state"; gap: 4px 8px; min-height: 64px; padding: 10px 12px; }
   .ct-name { display: contents; }
