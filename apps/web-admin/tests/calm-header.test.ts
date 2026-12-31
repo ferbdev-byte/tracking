@@ -39,6 +39,7 @@ assert.deepEqual(ROUTE_TITLES, {
   '/audit-log': 'Nhật ký',
   '/website': 'Website',
   '/gallery': 'Thư viện ảnh',
+  '/contracts': 'Hồ sơ và hợp đồng',
   '/help': 'Hướng dẫn',
   '/it-guides': 'Hướng dẫn kỹ thuật',
   '/sessions': 'Phiên đăng nhập',

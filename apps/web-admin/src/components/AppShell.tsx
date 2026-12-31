@@ -3,7 +3,7 @@ import DeveloperRouteBoundary from './DeveloperRouteBoundary';
 
 import { useEffect, useSyncExternalStore } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
-import { isAuthenticated } from '../lib/auth';
+import { CONTRACTS_HOME, getUserInfo, isAuthenticated, isContractsOnly } from '../lib/auth';
 import { PUNCH_TOKEN_KEY } from '../lib/chamCong';
 import { warmMainSections } from '../lib/routeData';
 
@@ -14,6 +14,7 @@ import { useControlMotion } from '@/hooks/useControlMotion';
 import { CalmRail } from './calm/CalmRail';
 import { CalmHeader } from './calm/CalmHeader';
 import { CalmBottomTabBar } from './calm/CalmBottomTabBar';
+import { StateBlock } from './calm/StateBlock';
 import { LucianCommandPalette } from './navigation/LucianCommandPalette';
 import WelcomeOverlay from './three/WelcomeOverlay';
 import { useGfxQuality } from './three/hooks/useGfxQuality';
@@ -35,6 +36,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   );
 
   const isAuthed = isClient ? isAuthenticated() : false;
+  // B266: Quản lý has only Hồ sơ và hợp đồng on the web; any other address goes there before its page mounts and reads
+  const offSection = isAuthed && !isPublic && isContractsOnly(getUserInfo()?.role) && !pathname.startsWith(CONTRACTS_HOME);
   useControlMotion(shellRef, isAuthed && !isPublic, pathname);
 
   // Cursor tracking for ambient light
@@ -53,6 +56,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       router.replace(localStorage.getItem(PUNCH_TOKEN_KEY) ? '/cham-cong' : '/login');
     }
   }, [isPublic, isClient, isAuthed, router]);
+  useEffect(() => { if (offSection) router.replace(CONTRACTS_HOME); }, [offSection, router]);
 
   // B255: a moment after sign-in, while the first page is on screen, the main sections' first reads start (lib/routeData)
   const signedIn = !isPublic && isAuthed;
@@ -67,23 +71,16 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     return <><DeveloperRouteBoundary>{children}</DeveloperRouteBoundary></>;
   }
 
-  // Private routes: show loading until auth is confirmed
-  if (!isClient || !isAuthed) {
+  // Private routes: until the sign-in is known, the frame of the page (rail, sheet) with placeholder bars (demo 3, 19a96f5e)
+  if (!isClient || !isAuthed || offSection) {
     return (
-      <div
-        className="fp-calm flex h-full w-full items-center justify-center flex-col gap-3"
-        style={{ background: 'var(--fp-bg-base)' }}
-      >
-        <div
-          className="w-12 h-12 rounded-xl flex items-center justify-center animate-fp-spin-slow"
-          style={{
-            border: '2px solid var(--fp-border-strong)',
-            borderTopColor: 'var(--fp-accent)',
-          }}
-        />
-        <p style={{ color: 'var(--fp-text-muted)', fontSize: '13px', fontWeight: 600 }}>
-          Đang xác thực...
-        </p>
+      <div className="fp-calm calm-shell flex flex-col md:flex-row w-full h-full overflow-hidden relative">
+        <div className="calm-rail expanded" aria-hidden="true" />
+        <div className="calm-main-sheet flex-1 h-full overflow-hidden relative min-w-0 min-h-0 z-[2] p-4 md:p-6">
+          <div style={{ maxWidth: 640 }}>
+            <StateBlock kind="loading" lines={4} />
+          </div>
+        </div>
       </div>
     );
   }
