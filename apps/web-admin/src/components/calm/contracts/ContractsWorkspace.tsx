@@ -124,16 +124,18 @@ export function ContractsWorkspace({ today, paper, recipient }: ContractsWorkspa
     return () => { live = false; };
   }, [openId]);
 
-  // A file the server is checking a second time is asked about again until the check is back.
+  // Files the server is still checking are asked about again until the check is back: one list call for all of them, so a drop of
+  // many files stays well under the server's limit of calls a minute.
   useEffect(() => {
     const ids = q.files.filter((f) => f.ready && !f.editId && checking.current.has(f.id)).map((f) => f.id);
     if (!ids.length) return;
     const timer = setTimeout(async () => {
-      for (const id of ids) {
-        const r = await getContract(id).catch(() => null);
-        if (!r || r.checkState === 'PENDING') continue;
+      const drafts = (await listContracts().catch(() => null))?.drafts;
+      for (const id of drafts ? ids : []) {
+        const r = drafts!.find((d) => d.id === id);
+        if (r?.checkState === 'PENDING') continue;
         checking.current.delete(id);
-        if (r.status !== 'DRAFT') continue;
+        if (!r) continue;
         const file = q.files.find((f) => f.id === id);
         if (!file) continue;
         const scan = laterReading(file.scan, scanOf(r), edits.current.get(id));

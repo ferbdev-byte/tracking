@@ -50,7 +50,8 @@ router.get("/reminders", run(async (req, res) => {
   const day = typeof req.query.day === "string" ? req.query.day : new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
   res.json({ on: records.remindersOn(), day, data: (await records.due(prisma, req.org!, day)).map(withLink) });
 }));
-router.get("/:id", run(async (req, res) => res.json({ data: withLink(await records.get(prisma, req.org!, req.params.id)) })));
+/** One contract; a paper sent again was not kept, and its id answers with the saved twin (`sameAs` set). */
+router.get("/:id", run(async (req, res) => res.json({ data: withLink(await records.getOrTwin(prisma, req.org!, req.params.id)) })));
 /** A link to the file, good for one hour, for the assistant to fetch and send in the private chat. */
 router.get("/:id/file", run(async (req, res) => res.json({ data: await records.fileLink(prisma, req.org!, req.params.id) })));
 /** A paper sent on Zalo: read and saved at once, not confirmed. Answers the saved contract (the assistant writes the summary). */

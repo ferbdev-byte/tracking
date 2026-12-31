@@ -294,6 +294,19 @@ TRẢ VỀ DUY NHẤT một JSON, không chữ thừa, không markdown. Mỗi gi
 const API = "https://api.anthropic.com/v1/messages";
 const headers = () => ({ "x-api-key": process.env.ANTHROPIC_API_KEY ?? "", "anthropic-version": "2023-06-01", "content-type": "application/json" });
 type Block = Record<string, unknown>;
+/** The fixed rules, cached (owner 31/12/2026: save API money). Caches are per model, so each model reuses only its own copy. */
+const sys = (text: string) => [{ type: "text", text, cache_control: { type: "ephemeral" } }];
+/** What the readings of one file cost, in USD, summed by the caller into the month's spend. */
+export type Bill = { usd: number };
+/** USD per call from its usage: Haiku 5.5, Sonnet 5.5, else Opus 5.5 prices; cache write 1.25x, cache read 0.1x (an upper bound). */
+export function costOf(model: string, u: any): number {
+  const [i, o] = /haiku/.test(model) ? [0.1, 0.5] : /sonnet/.test(model) ? [2, 10] : [4, 20];
+  return ((u?.input_tokens ?? 0) * i + (u?.cache_creation_input_tokens ?? 0) * i * 1.25 + (u?.cache_read_input_tokens ?? 0) * i * 0.1 + (u?.output_tokens ?? 0) * o) / 1e6;
+}
+const charge = (bill: Bill | undefined, model: string, u: any) => {
+  if (bill) bill.usd += costOf(model, u);
+  console.log(`[contracts] ${model} tokens in=${u?.input_tokens ?? 0} cacheRead=${u?.cache_read_input_tokens ?? 0} cacheWrite=${u?.cache_creation_input_tokens ?? 0} out=${u?.output_tokens ?? 0}`);
+};
 const fileBlock = (buf: Buffer, type: string): Block =>
   ({ type: type === "application/pdf" ? "document" : "image", source: { type: "base64", media_type: type, data: buf.toString("base64") } });
 
@@ -313,16 +326,17 @@ export function fieldInStream(buf: string, k: string): unknown {
   return undefined;
 }
 
-async function haikuStream(blocks: Block[], wanted: Truong[]) {
+async function haikuStream(blocks: Block[], wanted: Truong[], bill?: Bill) {
   const ask = wanted.length < TRUONG.length ? `Chỉ cần các trường: ${wanted.join(", ")}. Các trường khác BỎ HẲN khỏi JSON (không ghi ra).` : "Đọc giấy này và trả JSON theo đúng luật.";
   const res = await fetch(API, {
     method: "POST", headers: headers(),
-    body: JSON.stringify({ model: FAST_MODEL, max_tokens: 1500, stream: true, ...(/haiku/.test(FAST_MODEL) ? { thinking: { type: "disabled" } } : {}), system: LUAT_NHANH, messages: [{ role: "user", content: [...blocks, { type: "text", text: ask }] }] }),
+    body: JSON.stringify({ model: FAST_MODEL, max_tokens: 1500, stream: true, ...(/haiku/.test(FAST_MODEL) ? { thinking: { type: "disabled" } } : {}), system: sys(LUAT_NHANH), messages: [{ role: "user", content: [...blocks, { type: "text", text: ask }] }] }),
     signal: AbortSignal.timeout(30_000),
   });
   if (!res.ok || !res.body) throw new Error(`reader ${res.status}`);
   const dec = new TextDecoder();
   let rest = "", text = "";
+  let usage: any = {};
   for await (const part of res.body as unknown as AsyncIterable<Uint8Array>) {
     rest += dec.decode(part, { stream: true });
     let n;
@@ -333,8 +347,11 @@ async function haikuStream(blocks: Block[], wanted: Truong[]) {
       let e: any;
       try { e = JSON.parse(line.slice(5)); } catch { continue; }
       if (e.type === "content_block_delta" && e.delta?.type === "text_delta") text += e.delta.text;
+      else if (e.type === "message_start") usage = { ...e.message?.usage };
+      else if (e.type === "message_delta" && e.usage) usage = { ...usage, ...e.usage };
     }
   }
+  charge(bill, FAST_MODEL, usage);
   const m = text.match(/\{[\s\S]*\}/);
   if (!m) throw new Error("reader: no JSON");
   return JSON.parse(m[0]);
@@ -343,7 +360,7 @@ async function haikuStream(blocks: Block[], wanted: Truong[]) {
 const pair = (a: unknown): O => ({ gia_tri: Array.isArray(a) ? (a[0] ?? null) : null, do_chac: "cao", trich: Array.isArray(a) ? (a[1] ?? null) : null });
 
 /** The fast reading: rules on a PDF's text first, then Haiku for what is left. */
-export async function readFast(buf: Buffer, type: string): Promise<Checked[]> {
+export async function readFast(buf: Buffer, type: string, bill?: Bill): Promise<Checked[]> {
   const raw: { loai: string; truong: Partial<Record<Truong, O>> } = { loai: "hop_dong", truong: {} };
   let blocks: Block[] = [fileBlock(buf, type)];
   if (type === "application/pdf") {
@@ -358,7 +375,7 @@ export async function readFast(buf: Buffer, type: string): Promise<Checked[]> {
   if (left.length === 0) return [afterCheck(raw)];
   // the fields left, in two Haiku calls side by side: the dates together (the start often is the signing day), the rest together
   const groups = left.length <= 3 ? [left] : [["ngay_ky", "ngay_hieu_luc", "ngay_ket_thuc", "thoi_han"], ["ten", "so_hd", "doi_tac", "gia_tri"]].map((g) => g.filter((k) => left.includes(k as Truong)) as Truong[]).filter((g) => g.length);
-  const answers = await Promise.all(groups.map((g) => haikuStream(blocks, g)));
+  const answers = await Promise.all(groups.map((g) => haikuStream(blocks, g, bill)));
   const lists = answers.map((r) => (Array.isArray(r?.cac) && r.cac.length ? r.cac : [r]));
   const papers = lists[0].map((c: any, j: number) => ({
     loai: c.loai,
@@ -373,17 +390,18 @@ export async function readFast(buf: Buffer, type: string): Promise<Checked[]> {
 }
 
 /** One answer from a model that is not streamed; busy answers are tried again twice. */
-async function askOnce(model: string, system: string, content: Block[], maxTokens: number, ms: number, attempt = 0): Promise<string> {
+async function askOnce(model: string, system: string, content: Block[], maxTokens: number, ms: number, bill?: Bill, attempt = 0): Promise<string> {
   const res = await fetch(API, {
     method: "POST", headers: headers(),
-    body: JSON.stringify({ model, max_tokens: maxTokens, system, messages: [{ role: "user", content }] }),
+    body: JSON.stringify({ model, max_tokens: maxTokens, system: sys(system), messages: [{ role: "user", content }] }),
     signal: AbortSignal.timeout(ms),
   });
   if (!res.ok) {
-    if (attempt < 2 && [429, 500, 502, 503, 529].includes(res.status)) { await new Promise((r) => setTimeout(r, 3000 * (attempt + 1))); return askOnce(model, system, content, maxTokens, ms, attempt + 1); }
+    if (attempt < 2 && [429, 500, 502, 503, 529].includes(res.status)) { await new Promise((r) => setTimeout(r, 3000 * (attempt + 1))); return askOnce(model, system, content, maxTokens, ms, bill, attempt + 1); }
     throw new Error(`check ${res.status}`);
   }
   const j: any = await res.json();
+  charge(bill, model, j?.usage);
   return (j?.content ?? []).filter((c: any) => c.type === "text").map((c: any) => c.text).join("");
 }
 const papersOf = (text: string): Checked[] => {
@@ -394,23 +412,19 @@ const papersOf = (text: string): Checked[] => {
 };
 
 /** Sonnet reads the whole file with the measured prompt: the result the admin shows. */
-export async function readCheck(buf: Buffer, type: string): Promise<Checked[]> {
-  return papersOf(await askOnce(CHECK_MODEL, LUAT, [fileBlock(buf, type), { type: "text", text: "Đọc giấy này và trả JSON theo đúng luật." }], 4000, 90_000));
+export async function readCheck(buf: Buffer, type: string, bill?: Bill): Promise<Checked[]> {
+  return papersOf(await askOnce(CHECK_MODEL, LUAT, [fileBlock(buf, type), { type: "text", text: "Đọc giấy này và trả JSON theo đúng luật." }], 4000, 90_000, bill));
 }
 
 const CHEP = `TRƯỚC KHI đọc các trường: chép lại NGUYÊN VĂN mọi chữ nhìn thấy trên giấy, từ trên xuống dưới, giữ đúng từng dấu tiếng Việt, số và dấu câu; chữ mờ đoán không ra thì ghi [?], không sửa cho "đúng". Đặt bản chép giữa <chu> và </chu>. Sau </chu> mới trả JSON các trường theo luật dưới.\n\n`;
 /**
- * The second reading, on its own: another model, another prompt. For a paper with no text layer it first copies out every word it
- * sees, the text the quotes are looked for in; for a PDF with text that text is the PDF's own.
+ * The second reading, on its own: another model, another prompt, only for a photo or a scan (a PDF with text is read once, owner
+ * 31/12/2026 06:52). It first copies out every word it sees, the text the quotes are looked for in.
  */
-export async function readSecond(buf: Buffer, type: string): Promise<{ papers: Checked[]; text: string; from: "pdf" | "copy" }> {
-  const own = type === "application/pdf" ? await pdfText(buf) : "";
-  if (own.replace(/\s/g, "").length > 400) {
-    return { papers: papersOf(await askOnce(SECOND_MODEL, LUAT, [fileBlock(buf, type), { type: "text", text: "Hãy tự đọc kỹ từng chữ trên giấy, rồi trả JSON theo đúng luật." }], 4000, 150_000)), text: own, from: "pdf" };
-  }
-  const out = await askOnce(SECOND_MODEL, CHEP + LUAT, [fileBlock(buf, type), { type: "text", text: "Chép chữ trên giấy giữa <chu></chu>, rồi trả JSON theo đúng luật." }], 12000, 180_000);
+export async function readSecond(buf: Buffer, type: string, bill?: Bill): Promise<{ papers: Checked[]; text: string }> {
+  const out = await askOnce(SECOND_MODEL, CHEP + LUAT, [fileBlock(buf, type), { type: "text", text: "Chép chữ trên giấy giữa <chu></chu>, rồi trả JSON theo đúng luật." }], 12000, 180_000, bill);
   const copy = /<chu>([\s\S]*?)<\/chu>/.exec(out);
-  return { papers: papersOf(copy ? out.slice(copy.index + copy[0].length) : out), text: copy?.[1] ?? "", from: "copy" };
+  return { papers: papersOf(copy ? out.slice(copy.index + copy[0].length) : out), text: copy?.[1] ?? "" };
 }
 
 // ---- comparing the two readings ----
@@ -425,15 +439,61 @@ export function agree(f: Field, a: string, b: string): boolean {
 export const quoteOnPaper = (quote: string | undefined, text: string) => !!quote && !!loose(quote) && ` ${loose(text)} `.includes(` ${loose(quote)} `);
 
 /**
- * The result: Sonnet's values. A field is yellow when Sonnet was not sure, the second reading reads it otherwise (or finds another
- * count of contracts), or its quote is not found in the paper's words. Only a field that passes all three stays green.
+ * The result: Sonnet's values. A field is yellow when Sonnet was not sure, the second reading (photos and scans only; `null` for a
+ * PDF with text) reads it otherwise or finds another count of contracts, its quote is not found in the paper's words, or it does not
+ * fit the other fields. Only a field that passes every check stays green.
  */
-export function verify(main: Checked[], second: Checked[], text: string): { reading: Reading; differ: Field[]; noQuote: Field[] } {
+export function verify(main: Checked[], second: Checked[] | null, text: string): { reading: Reading; differ: Field[]; noQuote: Field[]; logic: Field[] } {
   const a = toReading(main);
-  const b = toReading(second);
-  const differ = a.count !== b.count || a.notContract !== b.notContract ? [...FIELDS] : FIELDS.filter((f) => !agree(f, a.values[f], b.values[f]));
+  const b = second ? toReading(second) : null;
+  const differ = !b ? [] : a.count !== b.count || a.notContract !== b.notContract ? [...FIELDS] : FIELDS.filter((f) => !agree(f, a.values[f], b.values[f]));
   const noQuote = FIELDS.filter((f) => a.values[f] && !quoteOnPaper(a.quotes[f], text));
-  return { reading: { ...a, unsure: FIELDS.filter((f) => a.unsure.includes(f) || differ.includes(f) || noQuote.includes(f)) }, differ, noQuote };
+  const logic = crossCheck(a.values, a.endComputed, a.quotes, text);
+  return { reading: { ...a, unsure: FIELDS.filter((f) => a.unsure.includes(f) || differ.includes(f) || noQuote.includes(f) || logic.includes(f)) }, differ, noQuote, logic };
+}
+
+// ---- the fields checked against each other (owner 31/12/2026 06:50): a value that does not fit the others turns yellow ----
+const SO: Record<string, number> = { "không": 0, "một": 1, "mốt": 1, "hai": 2, "ba": 3, "bốn": 4, "tư": 4, "năm": 5, "lăm": 5, "nhăm": 5, "sáu": 6, "bảy": 7, "tám": 8, "chín": 9 };
+const NHAN: Record<string, number> = { "nghìn": 1e3, "ngàn": 1e3, "triệu": 1e6, "tỷ": 1e9, "tỉ": 1e9 };
+/** An amount in Vietnamese words ("Ba trăm hai mươi lăm triệu đồng") as a number; null when a word is not a number word. */
+export function wordsToNumber(s: string): number | null {
+  let total = 0, part = 0, digit = 0, any = false;
+  for (const w of s.normalize("NFC").toLowerCase().replace(/[^\p{L}\s]+/gu, " ").split(/\s+/).filter(Boolean)) {
+    if (w in SO) { digit = SO[w]; any = true; }
+    else if (w === "mười") { part += 10; digit = 0; any = true; }
+    else if (w === "mươi") { part += digit * 10; digit = 0; }
+    else if (w === "trăm") { part += digit * 100; digit = 0; }
+    else if (w === "lẻ" || w === "linh") continue;
+    else if (w in NHAN) { total += (part + digit) * NHAN[w]; part = 0; digit = 0; }
+    else if (w === "đồng" || w === "chẵn") break;
+    else return null;
+  }
+  return any ? total + part + digit : null;
+}
+/** The amount written in words after "Bằng chữ", in the value's quote or just after the value on the paper; null when there is none. */
+export function valueInWords(value: string, quote: string | undefined, text: string): number | null {
+  const after = (s: string) => /bằng chữ\s*:?\s*([^)]{3,200})/iu.exec(s)?.[1] ?? null;
+  const grouped = value.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  const at = text.indexOf(grouped);
+  const words = after(quote ?? "") ?? (at >= 0 ? after(text.slice(at, at + grouped.length + 300)) : null);
+  return words ? wordsToNumber(words) : null;
+}
+const dayNumber = (iso: string) => Date.parse(`${iso}T00:00:00Z`) / 86400000;
+/**
+ * Fields that do not fit together: the start on or after the end; an end date that is not start + term (or the day before, "đến
+ * hết"); the value in figures not the value in words; signed more than 30 days after the start.
+ */
+export function crossCheck(v: Record<Field, string>, endComputed: boolean, quotes: Partial<Record<Field, string>>, text: string): Field[] {
+  const out = new Set<Field>();
+  if (v.startDate && v.endDate && v.startDate >= v.endDate) { out.add("startDate"); out.add("endDate"); }
+  const t = /^(\d+)\s*(ngày|tháng|năm)$/.exec(v.term);
+  if (t && v.startDate && v.endDate && !endComputed) {
+    const end = endFromTerm(v.startDate, { so: Number(t[1]), don_vi: kDon[t[2]] });
+    if (end && v.endDate !== end && dayNumber(v.endDate) !== dayNumber(end) - 1) { out.add("endDate"); out.add("term"); }
+  }
+  if (v.value) { const w = valueInWords(v.value, quotes.value, text); if (w !== null && String(w) !== v.value) out.add("value"); }
+  if (v.signedDate && v.startDate && dayNumber(v.signedDate) - dayNumber(v.startDate) > 30) out.add("signedDate");
+  return FIELDS.filter((f) => out.has(f));
 }
 
 /** A HEIC photo (iPhone) as a JPEG, for the reader and for the admin to show; null when it cannot be decoded. */
@@ -448,7 +508,7 @@ export async function heicToJpeg(buf: Buffer): Promise<Buffer | null> {
   }
 }
 
-export type ReadError = "OFF" | "HEIC" | "TOO_BIG" | "TYPE";
+export type ReadError = "OFF" | "HEIC" | "TOO_BIG" | "TYPE" | "BUDGET";
 /** The reading service takes a picture up to 5 MB. */
 export const IMAGE_READ_MAX = 5 * 1024 * 1024;
 export function cannotRead(buf: Buffer): ReadError | null {

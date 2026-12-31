@@ -5,7 +5,7 @@
  *   npx tsx tests/contract-reader.test.ts
  */
 import assert from 'node:assert/strict';
-import { afterCheck, agree, cannotRead, endFromTerm, fieldInStream, heicToJpeg, pdfText, quoteOnPaper, textRules, toReading, verify } from '../src/services/contracts/reader';
+import { afterCheck, agree, cannotRead, costOf, crossCheck, endFromTerm, fieldInStream, heicToJpeg, pdfText, quoteOnPaper, textRules, toReading, valueInWords, verify, wordsToNumber } from '../src/services/contracts/reader';
 
 const T = (gia_tri: unknown, trich: string | null, do_chac = 'cao') => ({ gia_tri, trich, do_chac });
 const empty = () => Object.fromEntries(['ten', 'so_hd', 'doi_tac', 'ngay_ky', 'ngay_hieu_luc', 'ngay_ket_thuc', 'thoi_han', 'gia_tri'].map((k) => [k, T(null, null)]));
@@ -106,11 +106,48 @@ const ok = (name: string, fn: () => void | Promise<void>) => Promise.resolve(fn(
     assert.ok(off.reading.unsure.includes('number'));
     assert.ok(!off.reading.unsure.includes('title'));
   });
+  await ok('a PDF with text read once: no second reading, nothing differs, the quotes are still looked for in its text', () => {
+    const paper = 'HỢP ĐỒNG A\nSố: 07/HĐ\nBÊN B: CÔNG TY X THỬ\nngày 03/01/2026';
+    const main = [read({ ten: T('HỢP ĐỒNG A', 'HỢP ĐỒNG A'), so_hd: T('07/HĐ', 'Số: 07/HĐ'), doi_tac: T('CÔNG TY X THỬ', 'BÊN B: CÔNG TY X THỨ') })];
+    const v = verify(main, null, paper);
+    assert.deepEqual(v.differ, []);
+    assert.deepEqual(v.noQuote, ['party']);
+    assert.ok(!v.reading.unsure.includes('title') && v.reading.unsure.includes('party'));
+  });
+  await ok('what a reading costs: Haiku, Sonnet and Opus prices; cache writes 1.25x, cache reads 0.1x; no usage costs nothing', () => {
+    const u = { input_tokens: 1e6, output_tokens: 1e5, cache_read_input_tokens: 1e6, cache_creation_input_tokens: 1e6 };
+    assert.equal(costOf('claude-sonnet-5-5', u).toFixed(4), (2 + 1 + 0.2 + 2.5).toFixed(4));
+    assert.equal(costOf('claude-opus-5-5', u).toFixed(4), (4 + 2 + 0.4 + 5).toFixed(4));
+    assert.equal(costOf('claude-haiku-5-5', { input_tokens: 1e6, output_tokens: 1e6 }).toFixed(4), '0.6000');
+    assert.equal(costOf('claude-sonnet-5-5', undefined), 0);
+  });
   await ok('a different count of contracts in the file leaves every field yellow', () => {
     const one = read({ ten: T('HỢP ĐỒNG A', 'HỢP ĐỒNG A') });
     const v = verify([one], [one, one], 'HỢP ĐỒNG A');
     assert.equal(v.differ.length, 8);
     assert.equal(v.reading.unsure.length, 8);
+  });
+  await ok('an amount in Vietnamese words becomes its number; a word that is not a number word gives nothing', () => {
+    assert.equal(wordsToNumber('Ba trăm hai mươi lăm triệu đồng'), 325000000);
+    assert.equal(wordsToNumber('Tám mươi sáu triệu bốn trăm nghìn đồng chẵn'), 86400000);
+    assert.equal(wordsToNumber('Hai tỷ không trăm năm mươi triệu đồng'), 2050000000);
+    assert.equal(wordsToNumber('Một triệu không trăm linh năm nghìn đồng'), 1005000);
+    assert.equal(wordsToNumber('Mười lăm triệu đồng'), 15000000);
+    assert.equal(wordsToNumber('Hai mươi mốt nghìn'), 21000);
+    assert.equal(wordsToNumber('xem phụ lục'), null);
+  });
+  await ok('fields that do not fit together turn yellow: start after end, end not start + term, figures not the words, signed long after the start', () => {
+    const v = { title: 'HỢP ĐỒNG A', number: '', party: 'X', signedDate: '2026-01-10', startDate: '2026-01-15', term: '12 tháng', endDate: '2027-01-14', value: '325000000' };
+    const text = 'Tổng giá trị hợp đồng là 325.000.000 đồng (Bằng chữ: Ba trăm hai mươi lăm\ntriệu đồng).';
+    assert.deepEqual(crossCheck(v, false, {}, text), [], 'end the day before start + 12 months is right ("đến hết")');
+    assert.deepEqual(crossCheck({ ...v, endDate: '2027-01-15' }, false, {}, text), [], 'end on start + 12 months is right too');
+    assert.deepEqual(crossCheck({ ...v, endDate: '2027-03-14' }, false, {}, text), ['term', 'endDate']);
+    assert.deepEqual(crossCheck({ ...v, endDate: '2027-03-14' }, true, {}, text), [], 'a worked-out end date is already yellow');
+    assert.deepEqual(crossCheck({ ...v, startDate: '2027-02-01', term: '' }, false, {}, text), ['startDate', 'endDate']);
+    assert.deepEqual(crossCheck({ ...v, value: '352000000' }, false, {}, text.replace('325.000.000', '352.000.000')), ['value']);
+    assert.deepEqual(crossCheck({ ...v, value: '352000000' }, false, { value: 'là 352.000.000 đồng (Bằng chữ: Ba trăm hai mươi lăm triệu đồng)' }, ''), ['value']);
+    assert.deepEqual(crossCheck({ ...v, signedDate: '2026-03-01' }, false, {}, text), ['signedDate']);
+    assert.equal(valueInWords('120000000', undefined, 'Tổng giá trị 120.000.000 đồng.'), null, 'no words on the paper: nothing to compare');
   });
   await ok('a file that is not a HEIC photo is not turned into a JPEG', async () => {
     assert.equal(await heicToJpeg(Buffer.from('not a picture')), null);
@@ -139,6 +176,6 @@ const ok = (name: string, fn: () => void | Promise<void>) => Promise.resolve(fn(
     assert.equal((await pdfText(Buffer.from(out, 'latin1'))).replace(/ +/g, ' '), 'Line one left right\nLine two');
     assert.equal(await pdfText(Buffer.from('%PDF-1.4 broken')), '');
   });
-  console.log(`\n${n}/16 passed`);
-  process.exit(n === 16 ? 0 : 1);
+  console.log(`\n${n}/20 passed`);
+  process.exit(n === 20 ? 0 : 1);
 })().catch((e) => { console.log('❌ FAIL:', e); process.exit(1); });

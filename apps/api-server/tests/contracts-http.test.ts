@@ -42,10 +42,13 @@ let secondPaper: Record<string, F> | null = null;
 let checkDelay = 0;
 let checkFails = false;
 let calls = { fast: 0, check: 0, second: 0 };
+/** Calls whose fixed rules were sent without a cache marker (owner 31/12/2026: prompt caching on every reading). */
+let uncached = 0;
 const realFetch = globalThis.fetch;
 globalThis.fetch = (async (input: any, init?: any) => {
   if (new URL(String(input?.url ?? input)).hostname !== 'api.anthropic.com') return realFetch(input, init);
   const body = JSON.parse(String(init?.body ?? '{}'));
+  if (!(Array.isArray(body.system) && body.system.at(-1)?.cache_control?.type === 'ephemeral')) uncached++;
   if (body.stream) {
     calls.fast++;
     const text = JSON.stringify({ cac: [{ loai: 'hop_dong', truong: paper }] });
@@ -91,6 +94,19 @@ const KEY = process.env.CONTRACTS_ASSISTANT_KEY!;
 const ask = async (method: string, p: string, body?: unknown, key = KEY) =>
   parse(await fetch(root() + '/assistant/contracts' + p, { method, headers: { 'content-type': 'application/json', 'x-assistant-key': key }, body: body === undefined ? undefined : JSON.stringify(body) }));
 const jpeg = () => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), randomBytes(300)]);
+/** A tiny PDF with a text layer of these lines (ASCII), the way the reader test makes one. */
+const textPdf = (lines: string[]) => {
+  const stream = lines.map((l, i) => `BT /F1 10 Tf 40 ${760 - i * 14} Td (${l}) Tj ET`).join(' ');
+  const objs = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
+    `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'];
+  let out = '%PDF-1.4\n';
+  const at: number[] = [];
+  objs.forEach((o, i) => { at.push(out.length); out += `${i + 1} 0 obj\n${o}\nendobj\n`; });
+  const xref = out.length;
+  out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${at.map((x) => `${String(x).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+  return Buffer.from(out, 'latin1');
+};
 const form = (file: Buffer, name: string, fields: Record<string, string> = {}) => {
   const f = new FormData();
   for (const [k, v] of Object.entries(fields)) f.append(k, v);
@@ -213,9 +229,41 @@ async function main() {
     assert.equal(after.party, 'CÔNG TY MẪU KHÁC HẲN THỬ');
     assert.deepEqual(after.unsure, ['party']);
     assert.ok(calls.second >= 1);
+    assert.equal(uncached, 0, 'every reading sends its fixed rules with a cache marker');
     checkPaper = null;
     secondPaper = null;
     assert.equal((await call(t.ad, 'DELETE', `/contracts/${r.json.data.id}`)).status, 200);
+  });
+
+  await test('PDF có chữ: chỉ một lần đọc kỹ (Sonnet), không gọi lần đọc thứ hai; chữ trích vẫn so với chữ của PDF', async () => {
+    paper = lease(65);
+    calls = { fast: 0, check: 0, second: 0 };
+    const lines = [`Ma tep ${randomUUID()}`, ...Array.from({ length: 12 }, (_, i) => `Dieu ${i + 1}: noi dung hop dong mau de kiem mot lan doc, khong co so lieu that.`)];
+    const r = await upload(t.ad, textPdf(lines), 'hop-dong.pdf');
+    assert.equal(r.status, 201, r.text);
+    await until(async () => (await row(r.json.data.id)).checkState === 'DONE');
+    assert.equal(calls.check, 1);
+    assert.equal(calls.second, 0);
+    // the made-up quotes are not in this PDF's words, so every filled field is yellow
+    assert.ok((await row(r.json.data.id)).unsure.includes('party'));
+    assert.equal(uncached, 0);
+    assert.equal((await call(t.ad, 'DELETE', `/contracts/${r.json.data.id}`)).status, 200);
+  });
+
+  await test('Tiền đọc của tháng: mỗi lần đọc cộng vào; tới mức trần thì tệp vẫn lưu, máy không đọc, ghi rõ lý do', async () => {
+    const key = `contracts.readerSpendUsd.${vnDay().slice(0, 7)}`;
+    const spent = async () => ((await db.$queryRawUnsafe(`SELECT "value" #>> '{}' AS "v" FROM "SystemSetting" WHERE "organizationId"=$1 AND "key"=$2`, orgA, key)) as any[])[0]?.v;
+    assert.ok(Number(await spent()) > 0, 'the readings so far are counted');
+    await db.$executeRawUnsafe(`UPDATE "SystemSetting" SET "value"=to_jsonb(5) WHERE "organizationId"=$1 AND "key"=$2`, orgA, key);
+    calls = { fast: 0, check: 0, second: 0 };
+    const r = await upload(t.sa, jpeg());
+    assert.equal(r.status, 201, r.text);
+    assert.equal(r.json.data.readState, 'OFF');
+    assert.equal(r.json.data.checkState, 'OFF');
+    assert.match(r.json.data.note, /hết tiền đọc/);
+    assert.equal(calls.fast + calls.check + calls.second, 0);
+    assert.equal((await call(t.sa, 'DELETE', `/contracts/${r.json.data.id}`)).status, 200);
+    await db.$executeRawUnsafe(`DELETE FROM "SystemSetting" WHERE "organizationId"=$1 AND "key"=$2`, orgA, key);
   });
 
   let code1 = '';
@@ -391,6 +439,52 @@ async function main() {
     assert.deepEqual([...after.unsure].sort(), ['endDate', 'number', 'party', 'signedDate', 'startDate', 'term', 'title', 'value']);
     const v = { title: after.title, number: after.number, party: after.party, signedDate: after.signedDate, startDate: after.startDate, term: after.term, endDate: after.endDate, value: after.value };
     assert.equal((await call(t.ad, 'POST', `/contracts/${r.json.data.id}/save`, { values: v })).status, 200);
+  });
+
+  let codeA = '';
+  let twinId = '';
+  await test('Trùng: cùng số, đối tác và ngày ký với hợp đồng đã lưu thì báo trùng, không lưu bản thứ hai; lịch sử ghi ô người sửa', async () => {
+    paper = lease(70);
+    const a = (await upload(t.sa, jpeg())).json.data.id;
+    twinId = a;
+    await until(async () => (await row(a)).checkState === 'DONE');
+    const got = (await call(t.sa, 'GET', `/contracts/${a}`)).json.data;
+    const v = { title: got.title, number: got.number, party: got.party, signedDate: got.signedDate, startDate: got.startDate, term: got.term, endDate: got.endDate, value: '125000000' };
+    const s = await call(t.sa, 'POST', `/contracts/${a}/save`, { values: v });
+    assert.equal(s.status, 200, s.text);
+    codeA = s.json.data.code;
+    const h = (await call(t.sa, 'GET', `/contracts/${a}`)).json.data.history.map((e: any) => e.text);
+    assert.ok(h.some((x: string) => x.includes(`mã ${codeA}. Sửa so với máy đọc: giá trị 120.000.000 đ thành 125.000.000 đ.`)), h.join(' | '));
+    const edits = ((await db.$queryRawUnsafe(`SELECT "reading"->'edits' AS "e" FROM "ContractRecord" WHERE "id"=$1`, a)) as any[])[0].e;
+    assert.deepEqual(edits.map((e: any) => [e.field, e.before, e.after, e.by, e.draft]), [['value', '120000000', '125000000', 'Người dùng SA', true]]);
+    // another file of the same paper: the draft says where it already is, and saving it is refused
+    const b = (await upload(t.ad, jpeg())).json.data.id;
+    await until(async () => (await row(b)).checkState === 'DONE');
+    assert.ok(String((await call(t.ad, 'GET', `/contracts/${b}`)).json.data.note).includes(codeA));
+    const dup = await call(t.ad, 'POST', `/contracts/${b}/save`, { values: { ...v, value: '120000000' } });
+    assert.equal(dup.status, 409, dup.text);
+    assert.equal(dup.json.code, 'DUPLICATE');
+    assert.equal(dup.json.twin, codeA);
+    assert.equal((await row(b)).status, 'DRAFT');
+    assert.equal((await call(t.ad, 'DELETE', `/contracts/${b}`)).status, 200);
+  });
+
+  await test('Trùng qua Zalo: giấy gửi lại không thành bản mới; hỏi mã cũ thì trợ lý nhận hợp đồng đã có (sameAs)', async () => {
+    checkDelay = 400;
+    const z = await zaloUpload(jpeg(), 'gui-lai.jpg');
+    assert.equal(z.status, 201, z.text);
+    const zid = z.json.data.id;
+    const key = (await row(zid)).fileKey as string;
+    checkDelay = 0;
+    await until(async () => !(await row(zid)));
+    assert.ok(!fs.existsSync(path.join(store, 'contracts', key)), 'its file is gone too');
+    const g = await ask('GET', `/${zid}`);
+    assert.equal(g.status, 200, g.text);
+    assert.equal(g.json.data.code, codeA);
+    assert.equal(g.json.data.sameAs, zid);
+    assert.ok(g.json.data.history.some((e: any) => e.text.includes('Trùng hợp đồng đã có')));
+    assert.equal(await events(twinId, 'CHECK'), 1);
+    assert.equal((await ask('GET', `/${randomUUID()}`)).status, 404);
   });
 }
 

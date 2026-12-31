@@ -8,7 +8,7 @@ import { createHash, randomUUID } from "crypto";
 import { Prisma } from "@prisma/client";
 import { AccountingError } from "../accounting/rules";
 import { deleteStorageObject, getSignedUrl, uploadPrivateFile } from "../../utils/storage";
-import { FIELDS, cannotRead, fileType, heicToJpeg, readCheck, readFast, readSecond, toReading, verify, type Field, type ReadError } from "./reader";
+import { FIELDS, agree, cannotRead, fileType, heicToJpeg, pdfText, readCheck, readFast, readSecond, toReading, verify, type Bill, type Field, type ReadError } from "./reader";
 
 type Tx = Prisma.TransactionClient;
 type DB = Pick<Tx, "$queryRaw" | "$executeRaw">;
@@ -30,9 +30,26 @@ const READ_NOTE: Record<ReadError, string> = {
   HEIC: "Máy chưa mở được ảnh HEIC này. Nhập các ô theo giấy, hoặc gửi ảnh JPG.",
   TOO_BIG: "Ảnh lớn quá 5 MB nên máy chưa đọc. Nhập các ô theo giấy.",
   TYPE: "Máy chưa đọc được tệp này. Nhập các ô theo giấy.",
+  BUDGET: "Máy đọc tạm nghỉ vì đã hết tiền đọc của tháng này. Nhập các ô theo giấy.",
 };
 /** A check not back after this (the server restarted half-way) counts as failed, so Lưu is never locked for good. */
 const CHECK_GIVE_UP = Prisma.sql`interval '5 minutes'`;
+/**
+ * What the reader spent this month (owner 31/12/2026 06:52: 5 USD a month for reading contracts). At the cap a file is still
+ * kept, unread, for a person to fill in. shortcut: counted per organisation while the API credit is one account; fine with one org.
+ */
+const SPEND_KEY = () => `contracts.readerSpendUsd.${vnToday().slice(0, 7)}`;
+const READ_BUDGET_USD = () => Number(process.env.CONTRACT_READ_BUDGET_USD || 5);
+export async function readerSpend(db: DB, org: string) {
+  const r = await db.$queryRaw<{ v: string | null }[]>`SELECT "value" #>> '{}' AS "v" FROM "SystemSetting" WHERE "organizationId"=${org} AND "key"=${SPEND_KEY()}`;
+  return Number(r[0]?.v ?? 0);
+}
+async function addSpend(db: DB, org: string, bill: Bill) {
+  if (!(bill.usd > 0)) return;
+  await db.$executeRaw`INSERT INTO "SystemSetting" ("id","organizationId","key","value","updatedAt") VALUES (${randomUUID()},${org},${SPEND_KEY()},to_jsonb(${bill.usd}::numeric),NOW())
+    ON CONFLICT ("organizationId","key") DO UPDATE SET "value"=to_jsonb(("SystemSetting"."value" #>> '{}')::numeric + ${bill.usd}::numeric),"updatedAt"=NOW()`;
+}
+const recordSpend = (db: DB, org: string, bill: Bill) => addSpend(db, org, bill).catch(() => console.error("[contracts] spend not recorded"));
 
 const COLS = Prisma.sql`c."id",c."status",c."code",c."title",c."number",c."party",to_char(c."signedDate",'YYYY-MM-DD') AS "signedDate",
   to_char(c."startDate",'YYYY-MM-DD') AS "startDate",c."term",to_char(c."endDate",'YYYY-MM-DD') AS "endDate",c."value"::text AS "value",
@@ -97,9 +114,27 @@ const setValues = (v: Record<Field, string>) => Prisma.sql`"title"=${v.title},"n
 const valuesOf = (r: Row): Record<Field, string> => Object.fromEntries(FIELDS.map((f) => [f, (r as any)[f] ?? ""])) as Record<Field, string>;
 
 /** The next record code of this year, under a lock so two saves at once never get the same one. */
+/** One saver at a time per organisation: record codes and the duplicate check below both rely on it. */
+const lockOrg = (tx: DB, org: string) => tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"ContractRecord:code:" + org}))`;
+/** Another saved contract with the same number, partner and signing day (owner 31/12/2026 06:50): the same paper again. */
+async function twinOf(db: DB, org: string, id: string, v: Record<Field, string>): Promise<{ id: string; code: string } | null> {
+  if (!v.number || !v.party || !v.signedDate) return null;
+  const rows = await db.$queryRaw<{ id: string; code: string; number: string; party: string }[]>`SELECT "id","code","number","party" FROM "ContractRecord"
+    WHERE "organizationId"=${org} AND "status"='SAVED' AND "id"<>${id} AND "signedDate"=${v.signedDate}::date`;
+  const t = rows.find((r) => agree("number", r.number, v.number) && agree("party", r.party, v.party));
+  return t ? { id: t.id, code: t.code } : null;
+}
+const twinNote = (code: string) => `Hợp đồng này đã có ở ${code}, cùng số, đối tác và ngày ký. Bỏ tệp này nếu là cùng một giấy.`;
+/** A field's value as the history shows it. */
+const shownValue = (f: Field, s: string) => (!s ? "trống" : f.endsWith("Date") ? dmy(s) : f === "value" ? `${s.replace(/\B(?=(\d{3})+(?!\d))/g, ".")} đ` : `"${s.slice(0, 80)}"`);
+/** What a person changed, kept on the record (who, when, each field before and after) to measure the reader on real papers. */
+const editsOf = (by: By, before: Record<Field, string>, after: Record<Field, string>, fields: Field[], draft: boolean) =>
+  fields.map((field) => ({ at: new Date().toISOString(), by: by.name, byId: by.id, field, before: before[field] ?? "", after: after[field] ?? "", draft }));
+const addEdits = (edits: unknown[]) => Prisma.sql`jsonb_build_object('edits',COALESCE("reading"->'edits','[]'::jsonb)||${JSON.stringify(edits)}::jsonb)`;
+
 async function nextCode(tx: DB, org: string) {
   const year = vnToday().slice(0, 4);
-  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"ContractRecord:code:" + org}))`;
+  await lockOrg(tx, org);
   const r = await tx.$queryRaw<{ n: number }[]>`SELECT COALESCE(MAX(substring("code" from 9)::int),0)+1 AS "n" FROM "ContractRecord"
     WHERE "organizationId"=${org} AND "code" LIKE ${`HS-${year}-%`}`;
   return `HS-${year}-${String(r[0].n).padStart(4, "0")}`;
@@ -111,27 +146,37 @@ const noteOf = (r: { notContract: boolean; count: number }) =>
   r.notContract ? "Giấy này không giống hợp đồng. Kiểm lại trước khi lưu." : r.count > 1 ? `Tệp có ${r.count} hợp đồng. Máy điền hợp đồng đầu tiên.` : null;
 
 /**
- * The two background readings, once both are back, for a record still as the machine left it: Sonnet's values, yellow wherever
- * Sonnet was not sure, the second reading reads otherwise, or the quote is not on the paper. A person's values are never
+ * The background readings, once back, for a record still as the machine left it: Sonnet's values, yellow wherever Sonnet was not
+ * sure, the second reading of a photo or scan reads otherwise, the quote is not on the paper, or the fields do not fit. A person's values are never
  * overwritten. A check that fails leaves every field of an unconfirmed record yellow.
  */
 async function applyCheck(db: Client, org: string, id: string, buf: Buffer, type: string) {
-  let out: ReturnType<typeof verify>;
-  let second: Record<Field, string>;
-  let from: string;
+  const bill: Bill = { usd: 0 };
+  let out: ReturnType<typeof verify> | null = null;
+  let second: Record<Field, string> | null = null;
+  let from = "copy";
   try {
-    const [main, other] = await Promise.all([readCheck(buf, type), readSecond(buf, type)]);
-    out = verify(main, other.papers, other.text);
-    second = toReading(other.papers).values;
-    from = other.from;
+    // a PDF with text is read once and its quotes looked for in that text; a photo or a scan is read twice (owner 31/12/2026 06:52)
+    const own = type === "application/pdf" ? await pdfText(buf) : "";
+    const once = own.replace(/\s/g, "").length > 400;
+    const [main, other] = await Promise.allSettled([readCheck(buf, type, bill), once ? Promise.resolve(null) : readSecond(buf, type, bill)]);
+    if (main.status === "rejected") throw main.reason;
+    if (other.status === "rejected") throw other.reason;
+    out = verify(main.value, other.value?.papers ?? null, other.value ? other.value.text : own);
+    second = other.value ? toReading(other.value.papers).values : null;
+    from = other.value ? "copy" : "pdf";
   } catch (error: any) {
     console.error("[contracts] check failed:", /^check \d+$/.test(String(error?.message)) ? error.message : "error");
+  }
+  await recordSpend(db, org, bill);
+  if (!out) {
     await db.$executeRaw`UPDATE "ContractRecord" SET "checkState"='FAILED',"unsure"=CASE WHEN "status"='DRAFT' OR NOT "confirmed" THEN ${JSON.stringify(FIELDS)}::jsonb ELSE "unsure" END,
       "updatedAt"=NOW() WHERE "id"=${id} AND "organizationId"=${org}`;
     return;
   }
-  const { reading, differ, noQuote } = out;
-  const kept = { check: reading, second, differ, noQuote, from, ...(noteOf(reading) ? { note: noteOf(reading) } : {}) };
+  const { reading, differ, noQuote, logic } = out;
+  const kept: Record<string, unknown> = { check: reading, second, differ, noQuote, logic, from, ...(noteOf(reading) ? { note: noteOf(reading) } : {}) };
+  let dropped: string | null = null;
   await db.$transaction(async (tx) => {
     const r = await one(tx, org, id, true);
     if (!r) return;
@@ -141,6 +186,16 @@ async function applyCheck(db: Client, org: string, id: string, buf: Buffer, type
       const v = { ...reading.values };
       for (const f of fixed as Field[]) v[f] = valuesOf(r)[f];
       if (v.endDate && v.startDate && v.endDate < v.startDate) v.endDate = "";
+      await lockOrg(tx, org);
+      const twin = await twinOf(tx, org, id, v);
+      if (twin && r.source === "ZALO") {
+        // the same paper sent again on Zalo is not kept twice: the saved one notes it; the assistant asking for this id gets that one
+        dropped = (await tx.$queryRaw<{ k: string }[]>`SELECT "fileKey" AS "k" FROM "ContractRecord" WHERE "id"=${id}`)[0]?.k ?? null;
+        await tx.$executeRaw`DELETE FROM "ContractRecord" WHERE "id"=${id} AND "organizationId"=${org}`;
+        await event(tx, { organizationId: org, id: null, name: r.uploadedByName }, twin.id, "CHECK", `${r.uploadedByName} gửi lại giấy này qua Zalo. Trùng hợp đồng đã có, không tạo bản mới.`, `dup:${id}`);
+        return;
+      }
+      if (twin) Object.assign(kept, { note: twinNote(twin.code), twin: twin.code });
       const unsure = reading.unsure.filter((f) => !fixed.includes(f));
       await tx.$executeRaw`UPDATE "ContractRecord" SET ${setValues(v)},"unsure"=${JSON.stringify(unsure)}::jsonb,"quotes"=${JSON.stringify(reading.quotes)}::jsonb,
         "endComputed"=${reading.endComputed},"checkState"='DONE',"reading"="reading"||${JSON.stringify(kept)}::jsonb,"updatedAt"=NOW() WHERE "id"=${id}`;
@@ -153,6 +208,7 @@ async function applyCheck(db: Client, org: string, id: string, buf: Buffer, type
       if (doubt.length) await event(tx, { organizationId: org, id: null, name: "Máy đọc" }, id, "CHECK", `Lần đọc kỹ thấy khác ở: ${doubt.map((f) => LABEL[f].toLowerCase()).join(", ")}. Cần xem lại.`);
     }
   });
+  if (dropped) await deleteStorageObject(BUCKET, dropped).catch(() => undefined);
 }
 export const LABEL: Record<Field, string> = { title: "Tên hợp đồng", number: "Số hợp đồng", party: "Đối tác", signedDate: "Ngày ký", startDate: "Ngày hiệu lực", term: "Thời hạn", endDate: "Ngày kết thúc", value: "Giá trị" };
 
@@ -175,12 +231,14 @@ export async function upload(db: Client, by: By, input: { id?: unknown; buffer: 
   if (jpg) { buf = jpg; type = "image/jpeg"; }
 
   const key = `${by.organizationId}/${id}${EXT[type]}`;
-  const why = cannotRead(buf);
+  const why = cannotRead(buf) ?? ((await readerSpend(db, by.organizationId)) >= READ_BUDGET_USD() ? "BUDGET" : null);
+  const bill: Bill = { usd: 0 };
   // the file goes up while the machine reads it
   const [stored, fast] = await Promise.allSettled([
     uploadPrivateFile(BUCKET, key, buf, MIME[type] ?? type),
-    why ? Promise.resolve(null) : readFast(buf, type).then(toReading),
+    why ? Promise.resolve(null) : readFast(buf, type, bill).then(toReading),
   ]);
+  await recordSpend(db, by.organizationId, bill);
   if (stored.status === "rejected") throw new AccountingError("Chưa lưu được tệp. Thử lại.", 502);
   const reading = fast.status === "fulfilled" ? fast.value : null;
   if (fast.status === "rejected") console.error("[contracts] reading failed:", /^reader \d+$/.test(String(fast.reason?.message)) ? fast.reason.message : "error");
@@ -190,7 +248,7 @@ export async function upload(db: Client, by: By, input: { id?: unknown; buffer: 
   if (v.endDate && v.startDate && v.endDate < v.startDate) v.endDate = "";
   const unsure = reading ? reading.unsure : (["title", "party", "endDate"] as Field[]);
   const name = (input.originalname || "hop-dong").split(/[\\/]/).pop()!.replace(/[^\p{L}\p{N} ._()-]/gu, "").slice(0, 150).replace(/\.hei[cf]$/i, (ext) => (jpg ? ".jpg" : ext)) || "hop-dong";
-  const readState = why === "OFF" ? "OFF" : reading ? "READ" : "FAILED";
+  const readState = why === "OFF" || why === "BUDGET" ? "OFF" : reading ? "READ" : "FAILED";
   const checkState = why ? "OFF" : "PENDING";
   const zalo = source === "ZALO";
   let inserted = false;
@@ -233,6 +291,17 @@ export async function drafts(db: DB, org: string, userId: string): Promise<Row[]
   return db.$queryRaw<Row[]>`SELECT ${COLS} FROM "ContractRecord" c LEFT JOIN "User" u ON u."id"=c."uploadedBy"
     WHERE c."organizationId"=${org} AND c."status"='DRAFT' AND c."uploadedBy"=${userId} ORDER BY c."createdAt" LIMIT 50`;
 }
+/** For the assistant: a paper sent again on Zalo was not kept; its id answers with the saved contract it is a twin of (`sameAs`). */
+export async function getOrTwin(db: DB, org: string, id: string): Promise<Contract & { sameAs?: string }> {
+  try {
+    return await get(db, org, id);
+  } catch (error) {
+    if (!(error instanceof AccountingError) || error.status !== 404) throw error;
+    const t = (await db.$queryRaw<{ c: string }[]>`SELECT "contractId" AS "c" FROM "ContractRecordEvent" WHERE "organizationId"=${org} AND "remindKey"=${"dup:" + id} LIMIT 1`)[0];
+    if (!t) throw error;
+    return { ...(await get(db, org, t.c)), sameAs: id };
+  }
+}
 export async function get(db: DB, org: string, id: string): Promise<Contract> {
   const r = await one(db, org, id);
   if (!r) throw notFound();
@@ -258,17 +327,23 @@ export async function save(tx: Tx, by: By, id: string, input: any) {
   if (r.checkState === "PENDING") throw stillChecking();
   const same = FIELDS.every((f) => (valuesOf(r)[f] ?? "") === v[f]);
   if (r.status === "SAVED" && same && r.confirmed && r.unsure.length === 0) return { contract: r, changed: false };
+  await lockOrg(tx, by.organizationId);
+  const twin = await twinOf(tx, by.organizationId, id, v);
+  if (twin) throw new AccountingError(`Hợp đồng này đã có ở ${twin.code}, cùng số, đối tác và ngày ký.`, 409, { code: "DUPLICATE", twin: twin.code });
   const endMoved = v.endDate !== (r.endDate ?? "");
+  const before = valuesOf(r);
+  const changed = FIELDS.filter((f) => (before[f] ?? "") !== v[f]);
+  const edits = addEdits(editsOf(by, before, v, changed, r.status === "DRAFT"));
+  const diff = changed.map((f) => `${LABEL[f].toLowerCase()} ${shownValue(f, before[f] ?? "")} thành ${shownValue(f, v[f])}`).join("; ");
   if (r.status === "DRAFT") {
     const code = await nextCode(tx, by.organizationId);
     await tx.$executeRaw`UPDATE "ContractRecord" SET ${setValues(v)},"status"='SAVED',"code"=${code},"savedAt"=NOW(),"confirmed"=TRUE,"unsure"='[]'::jsonb,
-      "endComputed"=("endComputed" AND NOT ${endMoved}),"updatedAt"=NOW() WHERE "id"=${id}`;
-    await event(tx, by, id, "SAVE", `${by.name} kiểm và lưu, mã ${code}.`);
+      "endComputed"=("endComputed" AND NOT ${endMoved}),"reading"="reading"||${edits},"updatedAt"=NOW() WHERE "id"=${id}`;
+    await event(tx, by, id, "SAVE", `${by.name} kiểm và lưu, mã ${code}. ${changed.length ? `Sửa so với máy đọc: ${diff}.` : "Giữ nguyên các ô máy đọc."}`);
   } else {
     await tx.$executeRaw`UPDATE "ContractRecord" SET ${setValues(v)},"confirmed"=TRUE,"unsure"='[]'::jsonb,"endComputed"=("endComputed" AND NOT ${endMoved}),
-      "reminded"=CASE WHEN ${endMoved} THEN 0 ELSE "reminded" END,"updatedAt"=NOW() WHERE "id"=${id}`;
-    const changed = FIELDS.filter((f) => (valuesOf(r)[f] ?? "") !== v[f]);
-    await event(tx, by, id, "SAVE", changed.length ? `${by.name} kiểm lại, sửa ${changed.map((f) => LABEL[f].toLowerCase()).join(", ")}.` : `${by.name} kiểm lại và xác nhận.`);
+      "reminded"=CASE WHEN ${endMoved} THEN 0 ELSE "reminded" END,"reading"="reading"||${edits},"updatedAt"=NOW() WHERE "id"=${id}`;
+    await event(tx, by, id, "SAVE", changed.length ? `${by.name} kiểm lại, sửa ${diff}.` : `${by.name} kiểm lại và xác nhận.`);
   }
   return { contract: (await one(tx, by.organizationId, id))!, changed: true };
 }
@@ -335,9 +410,9 @@ export async function fix(tx: Tx, by: By, id: string, input: any) {
   await tx.$executeRaw`UPDATE "ContractRecord" SET ${setValues(v)},
     "unsure"=COALESCE((SELECT jsonb_agg(x) FROM jsonb_array_elements_text("unsure") x WHERE x<>${field}),'[]'::jsonb),
     "endComputed"=("endComputed" AND NOT ${endMoved}),"reminded"=CASE WHEN ${endMoved} THEN 0 ELSE "reminded" END,
-    "reading"=jsonb_set("reading",'{fixed}',COALESCE("reading"->'fixed','[]'::jsonb)||${JSON.stringify([field])}::jsonb),"updatedAt"=NOW() WHERE "id"=${id}`;
-  const shown = !value ? "để trống" : field.endsWith("Date") ? dmy(value) : value;
-  await event(tx, by, id, "FIX", `${by.name} sửa qua Zalo: ${LABEL[field].toLowerCase()} ${shown}.`);
+    "reading"=jsonb_set("reading",'{fixed}',COALESCE("reading"->'fixed','[]'::jsonb)||${JSON.stringify([field])}::jsonb)||${addEdits(editsOf(by, valuesOf(r), v, [field], false))},
+    "updatedAt"=NOW() WHERE "id"=${id}`;
+  await event(tx, by, id, "FIX", `${by.name} sửa qua Zalo: ${LABEL[field].toLowerCase()} ${shownValue(field, valuesOf(r)[field] ?? "")} thành ${shownValue(field, value)}.`);
   return { contract: (await one(tx, by.organizationId, id))!, changed: true };
 }
 
