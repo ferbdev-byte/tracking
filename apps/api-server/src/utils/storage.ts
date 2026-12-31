@@ -7,6 +7,13 @@ const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
 /** Local directory used by the mock storage; tests point it at a temp folder via TEST_MOCK_STORAGE_ROOT. */
 const mockUploadsRoot = () => process.env.TEST_MOCK_STORAGE_ROOT || path.join(__dirname, '../../uploads');
+/** A mock-storage file path that cannot climb out of the bucket's folder (an object key with ".." is refused). */
+const mockObjectPath = (bucket: string, objectKey: string) => {
+  const root = path.resolve(mockUploadsRoot(), bucket);
+  const target = path.resolve(root, objectKey);
+  if (!target.startsWith(root + path.sep)) throw new Error('Invalid storage object key.');
+  return target;
+};
 
 let supabase: any = null;
 if (supabaseUrl && supabaseKey) {
@@ -117,7 +124,7 @@ export const getSignedUrl = async (bucket: string, objectKey: string, expiresInS
 
 export const deleteStorageObject = async (bucket: string, objectKey: string): Promise<void> => {
   if (process.env.TEST_MODE_MOCK_STORAGE === 'true') {
-    const targetPath = path.join(mockUploadsRoot(), bucket, objectKey);
+    const targetPath = mockObjectPath(bucket, objectKey);
     if (fs.existsSync(targetPath)) {
       fs.unlinkSync(targetPath);
     }
@@ -144,7 +151,7 @@ const privateBuckets = new Set<string>();
  */
 export const uploadPrivateFile = async (bucket: string, objectKey: string, fileBuffer: Buffer, mimeType: string): Promise<void> => {
   if (process.env.TEST_MODE_MOCK_STORAGE === 'true') {
-    const targetPath = path.join(mockUploadsRoot(), bucket, objectKey);
+    const targetPath = mockObjectPath(bucket, objectKey);
     fs.mkdirSync(path.dirname(targetPath), { recursive: true });
     fs.writeFileSync(targetPath, fileBuffer);
     return;
