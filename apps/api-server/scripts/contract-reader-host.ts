@@ -37,7 +37,13 @@ const gate = (path: string, body?: unknown) =>
 async function allowed() {
   const [log, cap] = await ledger;
   const month = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 7);
-  const spent = Number(log.tongTheoThang(month).theoViec?.doc?.usd ?? 0);
+  // real calls only: an estimated line (uoc) is spend from before the ledger, already in its balance; han-muc-api leaves it out too
+  let spent = 0;
+  for (const line of fs.readFileSync(log.TEP, "utf8").split("\n")) {
+    let x: any;
+    try { x = JSON.parse(line); } catch { continue; }
+    if (x?.viec === "doc" && !x.uoc && Number.isFinite(x.usd) && Number.isFinite(Date.parse(x.t)) && new Date(Date.parse(x.t) + 7 * 3600e3).toISOString().slice(0, 7) === month) spent += x.usd;
+  }
   return { ok: spent < MONTH_USD && cap.choPhep("doc").ok === true, spent };
 }
 
