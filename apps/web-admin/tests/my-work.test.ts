@@ -136,4 +136,13 @@ test("Cần xử lý (B257): a salary advance waiting for its transfer is one jo
   const server = t.groups.filter((r) => r.id !== "PAYROLL_ADJUSTMENT_WAITING").reduce((n, r) => n + r.total, 0);
   assert.equal(page, 4, "REVIEW 1 + PAYMENT 1 + the two advances");
   assert.equal(server + menuExtra(t, e, false), page);
+});
+
+test("Cần xử lý (B257 + B259): an employee's request for a salary advance sits where the server puts it, before the money still to pay and the approved advances' transfer", () => {
+  const ask = (id: string) => item({ id, title: "Đề nghị ứng lương", action: { label: "Duyệt", target: { type: "SALARY_ADVANCE_REQUEST", id } } });
+  const t = tasks([g("CONTRACT_ENDING"), g("SALARY_ADVANCE_REQUEST", 2, [ask("r1"), ask("r2")]), g("PAYMENT")]);
+  const x = { feed: null, papers: null, advances: [{ state: "WAITING_TRANSFER", amount: "1000000", employeeName: "An", entryId: "a1" }], payroll: null, month: "2026-12" };
+  assert.deepEqual(queueFor(t, x, false).map((r) => [r.id, r.total]), [["CONTRACT_ENDING", 1], ["SALARY_ADVANCE_REQUEST", 2], ["PAYMENT", 1], ["SALARY_TRANSFER", 1]]);
+  // the requests are a group of /tasks, so the server's count has them: the menu adds only the transfer row this page adds
+  assert.equal(menuExtra(t, x, false), 1);
 });console.log(`\n${passed} passed`);

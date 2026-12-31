@@ -173,7 +173,7 @@ export function queueRows(x: QueueExtras, owner: boolean): TaskGroup[] {
 }
 /** The server's order (ORDER in routes/accounting.ts) with each added row beside its kind of work; a group not listed here goes last. */
 const QUEUE_ORDER = ["PAYROLL_ADJUSTMENT_REVIEW", "REVIEW", "BIG_SPEND", "ENTRY_ADJUSTMENT", "IMPORT_STATEMENT", "FUNDING_CONFIRM", "FEED_WAITING", "BANK_UNCLASSIFIED", "BANK_TO_BOOK",
-  "BANK_NOT_ON_STATEMENT", "PAPERS_READ", "MISSING_DOCUMENT", "PAPER_EXPIRING", "CONTRACT_ENDING", "PAYMENT", "SALARY_TRANSFER", "PAYROLL_TO_BOOK", "SETTLEMENT", "DEBT_DUE", "RETURNED", "DRAFT"];
+  "BANK_NOT_ON_STATEMENT", "PAPERS_READ", "MISSING_DOCUMENT", "PAPER_EXPIRING", "CONTRACT_ENDING", "SALARY_ADVANCE_REQUEST", "PAYMENT", "SALARY_TRANSFER", "PAYROLL_TO_BOOK", "SETTLEMENT", "DEBT_DUE", "RETURNED", "DRAFT"];
 /**
  * A salary advance waiting for its transfer is booked as an approved record (salaryAdvance.ts), so the server also counts it under
  * PAYMENT until it is fully paid, which makes the advance TRANSFERRED (salaryAdvanceHook.ts). One job, so only its own row keeps it:
