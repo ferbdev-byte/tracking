@@ -6,6 +6,8 @@
  * /reader/*: the contract reader on the Host takes the files waiting to be read and sends back what it read (records.claim).
  * Who may send papers or get a file is the assistant's own rule (it knows the Zalo people); every write here names the person in
  * the history. Reminders are listed always, but `on` stays false and nothing is recorded as sent until CONTRACT_REMINDERS=on.
+ * Owner 31/12/2026 13:54: the assistant reads, finds and sends saved contracts, turns a paper into a DRAFT, and turns "renew / correct
+ * / end" into a request; it never saves, confirms, changes or deletes a contract (no such call here). Each answer has the direct link.
  */
 import { Router, type Request, type Response, type NextFunction } from "express";
 import multer from "multer";
@@ -42,11 +44,18 @@ const run = (fn: (req: Req, res: Response) => Promise<unknown>) => (req: Req, re
 };
 /** The person on Zalo the assistant writes for, as the history shows them. */
 const by = (req: Req): records.By => ({ organizationId: req.org!, id: null, name: `${String(req.body?.senderName ?? "").trim().slice(0, 80) || "Trợ lý"} (Zalo)` });
-const withLink = (c: records.Contract) => ({ ...c, link: c.code ? `${records.ADMIN_URL}/contracts#${encodeURIComponent(c.code)}` : null });
+// the direct link on the admin: a saved contract by its code, a draft to check, a request to approve (one tap opens it)
+const withLink = <T extends records.Contract>(c: T) => ({ ...c, link: `${records.ADMIN_URL}/contracts#${c.code ? encodeURIComponent(c.code) : `nhap-${c.id}`}` });
+const askLink = (p: records.Proposal) => ({ ...p, link: `${records.ADMIN_URL}/contracts#de-xuat-${p.id}` });
 const one = multer({ storage: multer.memoryStorage(), limits: { fileSize: records.FILE_MAX, files: 1 } });
 
-/** Every saved contract: what tra_hop_dong searches. A field in `unsure` (or any field while `confirmed` is false) is not confirmed. */
-router.get("/", run(async (req, res) => res.json({ data: (await records.list(prisma, req.org!)).map(withLink) })));
+/** Every saved contract: what tra_hop_dong searches. A field in `unsure` is not confirmed; `proposals`: its requests still waiting. */
+router.get("/", run(async (req, res) => {
+  const [saved, waiting] = await Promise.all([records.list(prisma, req.org!), records.proposals(prisma, req.org!)]);
+  res.json({ data: saved.map((c) => withLink({ ...c, proposals: waiting.filter((p) => p.contractId === c.id).map(askLink) })) });
+}));
+/** The change requests: waiting (default), or ALL with the ones approved or dropped. */
+router.get("/proposals", run(async (req, res) => res.json({ data: (await records.proposals(prisma, req.org!, req.query.state === "ALL" ? "ALL" : "PENDING")).map(askLink) })));
 /** The reminders due this morning (day=YYYY-MM-DD, default today in Vietnam). */
 router.get("/reminders", run(async (req, res) => {
   const day = typeof req.query.day === "string" ? req.query.day : new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
@@ -67,10 +76,13 @@ router.post("/reader/claim", run(async (req, res) => {
 router.post("/reader/:id/fast", run(async (req, res) => ((await records.hostFast(prisma, req.org!, req.params.id, req.body?.papers)) ? res.json({ ok: true }) : res.status(404).json({ error: "Không tìm thấy." }))));
 router.post("/reader/:id/check", run(async (req, res) => ((await records.hostCheck(prisma, req.org!, req.params.id, req.body)) ? res.json({ ok: true }) : res.status(404).json({ error: "Không tìm thấy." }))));
 /** One contract; a paper sent again was not kept, and its id answers with the saved twin (`sameAs` set). */
-router.get("/:id", run(async (req, res) => res.json({ data: withLink(await records.getOrTwin(prisma, req.org!, req.params.id)) })));
+router.get("/:id", run(async (req, res) => {
+  const c = await records.getOrTwin(prisma, req.org!, req.params.id);
+  res.json({ data: withLink({ ...c, proposals: (c as { proposals?: records.Proposal[] }).proposals?.map(askLink) ?? [] }) });
+}));
 /** A link to the file, good for one hour, for the assistant to fetch and send in the private chat. */
 router.get("/:id/file", run(async (req, res) => res.json({ data: await records.fileLink(prisma, req.org!, req.params.id) })));
-/** A paper sent on Zalo: read and saved at once, not confirmed. Answers the saved contract (the assistant writes the summary). */
+/** A paper sent on Zalo: read, and kept as a draft for a person to check and save on the admin. Answers the draft and its link. */
 router.post(
   "/",
   (req, res, next) => one.single("file")(req, res, (error) => (error ? res.status(400).json({ error: "Mỗi tệp tối đa 15 MB." }) : next())),
@@ -81,12 +93,16 @@ router.post(
     res.status(out.already ? 200 : 201).json({ data: withLink(out.contract), already: out.already });
   }),
 );
-router.post("/:id/confirm", run(async (req, res) => res.json({ data: withLink((await prisma.$transaction((tx) => records.confirm(tx, by(req), req.params.id))).contract) })));
-router.post("/:id/fix", run(async (req, res) => res.json({ data: withLink((await prisma.$transaction((tx) => records.fix(tx, by(req), req.params.id, req.body))).contract) })));
-router.post("/:id/handle", run(async (req, res) => res.json({ data: withLink((await prisma.$transaction((tx) => records.handle(tx, by(req), req.params.id, req.body))).contract) })));
+/** "Gia hạn / sửa / kết thúc" on Zalo: a request waiting on the admin (Duyệt / Bỏ); the contract stays as it is. */
+router.post("/:id/proposals", run(async (req, res) => {
+  const out = await records.propose(prisma, by(req), req.params.id, req.body);
+  res.status(out.already ? 200 : 201).json({ data: askLink(out.proposal), already: out.already });
+}));
 router.post("/:id/reminded", run(async (req, res) => {
   if (!records.remindersOn()) return res.status(409).json({ error: "Nhắc hợp đồng đang tắt.", code: "REMINDERS_OFF" });
   res.json({ data: withLink((await prisma.$transaction((tx) => records.reminded(tx, { ...by(req), name: "Trợ lý" }, req.params.id, req.body))).contract) });
 }));
+// nothing else behind this key: an unknown call (save, confirm, delete...) ends here, never in another router
+router.use((_req: Req, res: Response) => res.status(404).json({ error: "Không tìm thấy." }));
 
 export default router;

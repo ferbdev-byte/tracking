@@ -353,39 +353,116 @@ async function main() {
     assert.ok(r.json.data.every((x: any) => x.status === 'SAVED'));
   });
 
-  await test('Sếp gửi giấy qua Zalo: trợ lý lưu ngay, có mã, Chưa xác nhận; sửa ngắn một ô; trả lời đúng thì xác nhận', async () => {
+  // what a person does on the admin with a draft once checked: Lưu with the values as read
+  const saveAsRead = async (token: string, id: string) => {
+    const g = (await call(token, 'GET', `/contracts/${id}`)).json.data;
+    const values = { title: g.title, number: g.number, party: g.party, signedDate: g.signedDate, startDate: g.startDate, term: g.term, endDate: g.endDate, value: g.value };
+    return call(token, 'POST', `/contracts/${id}/save`, { values });
+  };
+  let zaloId = '';
+  await test('Giấy gửi qua Zalo thành bản nháp, link thẳng tới bản nháp; ai trên admin cũng thấy và lưu được; cổng trợ lý không lưu, không xác nhận, không sửa, không xử lý', async () => {
     paper = { ...lease(30), ngay_ket_thuc: [null, null], thoi_han: [{ so: 12, don_vi: 'thang' }, 'Thời hạn hợp đồng là 12 tháng'] };
     const r = await zaloUpload(jpeg());
     assert.equal(r.status, 201, r.text);
     const c = r.json.data;
-    assert.equal(c.status, 'SAVED');
-    assert.equal(c.code, `HS-${year}-0004`);
-    assert.equal(c.confirmed, false);
-    assert.equal(c.source, 'ZALO');
+    zaloId = c.id;
+    assert.deepEqual([c.status, c.code, c.confirmed, c.source, c.uploadedByName], ['DRAFT', null, false, 'ZALO', 'Người gửi mẫu (Zalo)']);
+    assert.equal(c.link, `https://admin.baolongscrap.vn/contracts#nhap-${c.id}`);
     assert.equal(c.term, '12 tháng');
-    assert.equal(c.endComputed, true);
     assert.ok(c.unsure.includes('endDate'), 'end date worked out from the term is yellow');
-    assert.equal(c.uploadedByName, 'Người gửi mẫu (Zalo)');
+    assert.ok(!(await ask('GET', '/')).json.data.some((x: any) => x.id === c.id), 'a draft is not a saved contract');
+    for (const k of ['sa', 'ad', 'mgr'] as const) assert.ok((await call(t[k], 'GET', '/contracts')).json.drafts.some((d: any) => d.id === c.id), `${k} sees the Zalo draft`);
+    assert.ok(!(await call(t.sab, 'GET', '/contracts')).json.drafts.some((d: any) => d.id === c.id), 'not another company');
+    for (const p of ['confirm', 'fix', 'handle']) { const x = await ask('POST', `/${c.id}/${p}`, { field: 'endDate', value: '15/2/2027', action: 'END', senderName: 'Người gửi mẫu' }); assert.equal(x.status, 404, p + ' ' + x.status + ' ' + x.text); }
+    assert.equal((await ask('DELETE', `/${c.id}`)).status, 404, 'the assistant deletes nothing');
+    assert.equal((await ask('POST', `/${c.id}/save`, { values: { title: 'A', party: 'B' } })).status, 404);
     await until(async () => (await row(c.id)).checkState === 'DONE');
-    const f = await ask('POST', `/${c.id}/fix`, { field: 'endDate', value: '15/2/2027', senderName: 'Người gửi mẫu' });
-    assert.equal(f.status, 200, f.text);
-    assert.equal(f.json.data.endDate, '2027-02-15');
-    assert.ok(!f.json.data.unsure.includes('endDate'));
-    assert.equal((await ask('POST', `/${c.id}/fix`, { field: 'giaTri', value: '1' })).status, 400);
-    const ok = await ask('POST', `/${c.id}/confirm`, { senderName: 'Người gửi mẫu' });
-    assert.equal(ok.json.data.confirmed, true);
-    assert.deepEqual(ok.json.data.unsure, []);
-    assert.equal((await ask('POST', `/${c.id}/confirm`, {})).status, 200);
-    assert.equal(await events(c.id, 'CONFIRM'), 1);
+    assert.deepEqual([(await row(c.id)).status, await events(c.id, 'FIX'), await events(c.id, 'CONFIRM')], ['DRAFT', 0, 0]);
+    // Lan opens the link and presses Lưu: the record code comes now
+    const s = await saveAsRead(t.ad, c.id);
+    assert.equal(s.status, 200, s.text);
+    assert.match(s.json.data.code, new RegExp(`^HS-${year}-\\d{4}$`));
+    const g = await ask('GET', `/${c.id}`);
+    assert.equal(g.json.data.link, `https://admin.baolongscrap.vn/contracts#${s.json.data.code}`);
     assert.equal((await ask('GET', `/${c.id}/file`)).json.data.expiresIn, 3600);
-    const h = (await ask('GET', `/${c.id}`)).json.data.history.map((e: any) => e.text);
-    assert.ok(h.some((x: string) => x.includes('gửi qua Zalo')) && h.some((x: string) => x.includes('xác nhận qua Zalo')));
+    const h = g.json.data.history.map((e: any) => e.text);
+    assert.ok(h.some((x: string) => x.includes('Người gửi mẫu (Zalo) gửi qua Zalo. Bản nháp chờ')) && h.some((x: string) => x.includes('Người dùng AD kiểm và lưu')), h.join(' | '));
+  });
+
+  await test('Gia hạn, sửa, kết thúc qua Zalo chỉ là đề xuất: hợp đồng không đổi tới khi người trên admin bấm Duyệt; Bỏ thì thôi; bấm hai lần, sai vai, khác công ty', async () => {
+    const before = await row(zaloId);
+    const renewTo = vnDay(500);
+    // the request: nothing changes on the contract, the answer has the link to it
+    const a = await ask('POST', `/${zaloId}/proposals`, { kind: 'RENEW', endDate: renewTo.split('-').reverse().join('/'), senderName: 'Người gửi mẫu', note: 'theo phụ lục 2' });
+    assert.equal(a.status, 201, a.text);
+    const pid = a.json.data.id;
+    assert.deepEqual([a.json.data.state, a.json.data.kind, a.json.data.value, a.json.data.askedByName], ['PENDING', 'RENEW', renewTo, 'Người gửi mẫu (Zalo)']);
+    assert.equal(a.json.data.link, `https://admin.baolongscrap.vn/contracts#de-xuat-${pid}`);
+    assert.equal((await row(zaloId)).endDate, before.endDate);
+    // the same ask again (another id), or the same id again: the one request
+    const again = await ask('POST', `/${zaloId}/proposals`, { kind: 'RENEW', endDate: renewTo, senderName: 'Người gửi mẫu' });
+    assert.deepEqual([again.status, again.json.data.id, again.json.already], [200, pid, true]);
+    const same = await ask('POST', `/${zaloId}/proposals`, { id: pid, kind: 'RENEW', endDate: renewTo });
+    assert.deepEqual([same.status, same.json.data.id], [200, pid]);
+    // wrong asks are answered at once
+    assert.equal((await ask('POST', `/${zaloId}/proposals`, { kind: 'RENEW', endDate: vnDay(-3) })).status, 400, 'a past date');
+    assert.equal((await ask('POST', `/${zaloId}/proposals`, { kind: 'RENEW' })).status, 400, 'no date');
+    assert.equal((await ask('POST', `/${zaloId}/proposals`, { kind: 'FIX', field: 'giaTri', value: '1' })).status, 400, 'no such field');
+    assert.equal((await ask('POST', `/${zaloId}/proposals`, { kind: 'DELETE' })).status, 400);
+    assert.equal((await ask('POST', `/${randomUUID()}/proposals`, { kind: 'END' })).status, 404);
+    paper = lease(90, 'CÔNG TY MẪU NHÁP');
+    const draft = (await upload(t.ad, jpeg())).json.data.id;
+    assert.equal((await ask('POST', `/${draft}/proposals`, { kind: 'END' })).status, 404, 'a draft has no requests');
+    // where it shows: the assistant's list and the contract, the admin's list
+    assert.deepEqual((await ask('GET', '/proposals')).json.data.map((p: any) => p.id), [pid]);
+    assert.deepEqual((await ask('GET', '/')).json.data.find((x: any) => x.id === zaloId).proposals.map((p: any) => p.id), [pid]);
+    const adminList = (await call(t.mgr, 'GET', '/contracts')).json;
+    assert.deepEqual(adminList.proposals.map((p: any) => [p.id, p.contractId, p.text]), [[pid, zaloId, `gia hạn đến ${renewTo.split('-').reverse().join('/')}`]]);
+    assert.equal((await call(t.sab, 'GET', '/contracts')).json.proposals.length, 0, 'not another company');
+    // only a signed-in person with the right role decides, in their company
+    assert.equal((await call(t.kt, 'POST', `/contracts/proposals/${pid}/approve`)).status, 403);
+    assert.equal((await call(t.e1, 'POST', `/contracts/proposals/${pid}/drop`)).status, 403);
+    assert.equal((await call(t.sab, 'POST', `/contracts/proposals/${pid}/approve`)).status, 404);
+    assert.equal((await ask('POST', `/proposals/${pid}/approve`)).status, 404, 'the assistant cannot approve');
+    // Duyệt pressed twice at once: the change is made once, by the person
+    const [x, y] = await Promise.all([call(t.ad, 'POST', `/contracts/proposals/${pid}/approve`), call(t.ad, 'POST', `/contracts/proposals/${pid}/approve`)]);
+    assert.deepEqual([x.status, y.status], [200, 200], x.text + y.text);
+    assert.deepEqual([x.json.changed, y.json.changed].sort(), [false, true]);
+    assert.equal((await row(zaloId)).endDate, renewTo);
+    assert.equal(await events(zaloId, 'RENEW'), 1);
+    assert.deepEqual(x.json.data.proposals, []);
+    assert.equal((await call(t.ad, 'POST', `/contracts/proposals/${pid}/drop`)).status, 409, 'approved: no Bỏ');
+    // a correction dropped: the contract stays
+    const f = await ask('POST', `/${zaloId}/proposals`, { kind: 'FIX', field: 'value', value: '130.000.000', senderName: 'Người gửi mẫu' });
+    assert.equal(f.status, 201, f.text);
+    const d1 = await call(t.sa, 'POST', `/contracts/proposals/${f.json.data.id}/drop`);
+    assert.deepEqual([d1.status, d1.json.changed], [200, true], d1.text);
+    assert.deepEqual([(await call(t.sa, 'POST', `/contracts/proposals/${f.json.data.id}/drop`)).json.changed, (await call(t.sa, 'POST', `/contracts/proposals/${f.json.data.id}/approve`)).status], [false, 409]);
+    assert.equal(d1.json.data.value, '120000000');
+    // a correction approved, then the end
+    const f2 = (await ask('POST', `/${zaloId}/proposals`, { kind: 'FIX', field: 'party', value: 'CÔNG TY MẪU AN BÌNH THỬ MỚI', senderName: 'Người gửi mẫu' })).json.data.id;
+    assert.equal((await call(t.it, 'POST', `/contracts/proposals/${f2}/approve`)).json.data.party, 'CÔNG TY MẪU AN BÌNH THỬ MỚI');
+    // the same ask sent twice at the same moment (two Zalo messages): one request
+    const [e1, e2] = await Promise.all([ask('POST', `/${zaloId}/proposals`, { kind: 'END', senderName: 'Người gửi mẫu' }), ask('POST', `/${zaloId}/proposals`, { kind: 'END', senderName: 'Người gửi mẫu' })]);
+    assert.deepEqual([e1.json.data.id, [e1.status, e2.status].sort()], [e2.json.data.id, [200, 201]], e1.text + e2.text);
+    const e = e1.json.data.id;
+    assert.equal((await row(zaloId)).ended, false);
+    const done = await call(t.ad, 'POST', `/contracts/proposals/${e}/approve`);
+    assert.equal(done.json.data.ended, true);
+    assert.equal((await ask('POST', `/${zaloId}/proposals`, { kind: 'END' })).status, 409, 'ended already');
+    const h = done.json.data.history.map((l: any) => l.text);
+    for (const want of ['Người gửi mẫu (Zalo) đề xuất gia hạn đến', '(theo phụ lục 2)', 'Người dùng AD duyệt đề xuất gia hạn', 'Người dùng SA bỏ đề xuất sửa giá trị thành 130.000.000 đ',
+      'Người dùng IT duyệt đề xuất sửa đối tác', 'Người dùng AD duyệt đề xuất ghi kết thúc'])
+      assert.ok(h.some((l: string) => l.includes(want)), `${want} | ${h.join(' | ')}`);
+    assert.deepEqual((await ask('GET', '/proposals?state=ALL')).json.data.map((p: any) => p.state), ['APPROVED', 'DROPPED', 'APPROVED', 'APPROVED']);
+    assert.equal((await call(t.ad, 'DELETE', `/contracts/${draft}`)).status, 200);
   });
 
   await test('Nhắc: ngày hết hạn và 2 sáng sau; đang tắt thì không ghi đã gửi; bật thì ghi một lần; xử lý xong thì thôi', async () => {
     paper = lease(0, 'CÔNG TY MẪU HẾT HẠN HÔM NAY');
     const id = (await zaloUpload(jpeg(), 'het-han.jpg')).json.data.id;
     await until(async () => (await row(id)).checkState === 'DONE');
+    assert.equal((await saveAsRead(t.ad, id)).status, 200);
     const today = await ask('GET', `/reminders?day=${vnDay()}`);
     assert.equal(today.json.on, false);
     assert.equal(today.json.data.find((x: any) => x.id === id)?.n, 1);
@@ -400,7 +477,7 @@ async function main() {
     assert.equal((await ask('GET', `/reminders?day=${vnDay(1)}`)).json.data.find((r: any) => r.id === id)?.n, 2);
     assert.equal((await ask('GET', `/reminders?day=${vnDay(2)}`)).json.data.find((r: any) => r.id === id)?.n, 3);
     assert.ok(!(await ask('GET', `/reminders?day=${vnDay(3)}`)).json.data.some((r: any) => r.id === id), 'three mornings only');
-    const end = await ask('POST', `/${id}/handle`, { action: 'END', senderName: 'Người gửi mẫu' });
+    const end = await call(t.ad, 'POST', `/contracts/${id}/handle`, { action: 'END' });
     assert.equal(end.json.data.ended, true);
     assert.ok(!(await ask('GET', `/reminders?day=${vnDay(1)}`)).json.data.some((r: any) => r.id === id), 'ended: no more reminders');
     assert.equal((await ask('POST', `/${id}/reminded`, { n: 2, endDate: vnDay() })).status, 409);

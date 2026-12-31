@@ -1,7 +1,8 @@
 /**
  * B266 phase 2, Hồ sơ và hợp đồng: the stored contracts. A file uploaded on the admin is read at once and waits as a DRAFT until a
  * person checks it and presses Lưu, which gives it its record code (HS-YYYY-NNNN, the year it is saved). A file the assistant got
- * on Zalo is saved at once, "not confirmed" until the person answers. Every change is in ContractRecordEvent.
+ * on Zalo waits as a draft too, for anyone on the admin (owner 31/12/2026 13:54). A change asked for on Zalo is a request
+ * (ContractChangeRequest) until a signed-in person presses Duyệt. Every change is in ContractRecordEvent.
  * The file is in the private bucket; a link to it works for one hour. Nothing here is money.
  */
 import { createHash, randomUUID } from "crypto";
@@ -220,7 +221,8 @@ export const LABEL: Record<Field, string> = { title: "Tên hợp đồng", numbe
 
 /**
  * Store one file and read it (the fast reading; the check follows in the background). The same bytes again, or the same id again,
- * return the first record (`already`), nothing is stored twice. From the admin it waits as a DRAFT; from Zalo it is saved at once.
+ * return the first record (`already`), nothing is stored twice. It waits as a DRAFT until a person presses Lưu on the admin; one
+ * sent on Zalo too (owner 31/12/2026 13:54: the assistant creates drafts, it never saves or confirms).
  */
 export async function upload(db: Client, by: By, input: { id?: unknown; buffer: Buffer; originalname: string }, source: "ADMIN" | "ZALO") {
   let buf = input.buffer;
@@ -263,17 +265,16 @@ export async function upload(db: Client, by: By, input: { id?: unknown; buffer: 
   let inserted = false;
   try {
     await db.$transaction(async (tx) => {
-      const code = zalo ? await nextCode(tx, by.organizationId) : null;
       const n = await tx.$executeRaw`INSERT INTO "ContractRecord" ("id","organizationId","status","code","title","number","party","signedDate","startDate","term","endDate","value",
           "endComputed","unsure","quotes","reading","readState","checkState","confirmed","source","uploadedBy","uploadedByName","fileKey","fileName","fileMime","fileSize","sha256","savedAt")
-        VALUES (${id},${by.organizationId},${zalo ? "SAVED" : "DRAFT"},${code},${v.title.slice(0, 300)},${v.number.slice(0, 100)},${v.party.slice(0, 300)},${v.signedDate || null}::date,
+        VALUES (${id},${by.organizationId},'DRAFT',NULL,${v.title.slice(0, 300)},${v.number.slice(0, 100)},${v.party.slice(0, 300)},${v.signedDate || null}::date,
           ${v.startDate || null}::date,${v.term.slice(0, 50)},${v.endDate || null}::date,${v.value || null}::bigint,${reading?.endComputed ?? false},${JSON.stringify(unsure)}::jsonb,
           ${JSON.stringify(reading?.quotes ?? {})}::jsonb,${JSON.stringify({ fast: reading, note, ...(queued ? { queue: true } : {}) })}::jsonb,${readState},${checkState},FALSE,${source},${by.id},${by.name.slice(0, 120)},
-          ${key},${name},${MIME[type] ?? type},${buf.length},${sha256},${zalo ? Prisma.sql`NOW()` : null})
+          ${key},${name},${MIME[type] ?? type},${buf.length},${sha256},NULL)
         ON CONFLICT DO NOTHING`;
       if (!n) return;
       inserted = true;
-      await event(tx, by, id, "UPLOAD", zalo ? `${by.name} gửi qua Zalo. Trợ lý lưu, chưa xác nhận.` : `${by.name} tải lên từ admin.`);
+      await event(tx, by, id, "UPLOAD", zalo ? `${by.name} gửi qua Zalo. Bản nháp chờ người kiểm và bấm Lưu trên admin.` : `${by.name} tải lên từ admin.`);
     });
   } catch (error) {
     await deleteStorageObject(BUCKET, key).catch(() => undefined);
@@ -345,10 +346,10 @@ export async function list(db: DB, org: string): Promise<Row[]> {
   return db.$queryRaw<Row[]>`SELECT ${COLS} FROM "ContractRecord" c LEFT JOIN "User" u ON u."id"=c."uploadedBy"
     WHERE c."organizationId"=${org} AND c."status"='SAVED' ORDER BY c."endDate" ASC NULLS LAST, c."code"`;
 }
-/** The files this person dropped and has not saved yet: the Chờ kiểm queue survives a reload. */
+/** The files this person dropped and has not saved yet, and every draft sent on Zalo (anyone may check it): the Chờ kiểm queue. */
 export async function drafts(db: DB, org: string, userId: string): Promise<Row[]> {
   return db.$queryRaw<Row[]>`SELECT ${COLS} FROM "ContractRecord" c LEFT JOIN "User" u ON u."id"=c."uploadedBy"
-    WHERE c."organizationId"=${org} AND c."status"='DRAFT' AND c."uploadedBy"=${userId} ORDER BY c."createdAt" LIMIT 50`;
+    WHERE c."organizationId"=${org} AND c."status"='DRAFT' AND (c."uploadedBy"=${userId} OR c."source"='ZALO') ORDER BY c."createdAt" LIMIT 50`;
 }
 /** For the assistant: a paper sent again on Zalo was not kept; its id answers with the saved contract it is a twin of (`sameAs`). */
 export async function getOrTwin(db: DB, org: string, id: string): Promise<Contract & { sameAs?: string }> {
@@ -361,12 +362,22 @@ export async function getOrTwin(db: DB, org: string, id: string): Promise<Contra
     return { ...(await get(db, org, t.c)), sameAs: id };
   }
 }
-export async function get(db: DB, org: string, id: string): Promise<Contract> {
+export async function get(db: DB, org: string, id: string): Promise<Contract & { proposals: Proposal[] }> {
   const r = await one(db, org, id);
   if (!r) throw notFound();
-  const history = await db.$queryRaw<{ at: string; text: string }[]>`SELECT to_char("at" AT TIME ZONE 'Asia/Ho_Chi_Minh','YYYY-MM-DD HH24:MI') AS "at","text"
-    FROM "ContractRecordEvent" WHERE "organizationId"=${org} AND "contractId"=${id} ORDER BY "at"`;
-  return { ...r, history };
+  const [events, all] = await Promise.all([
+    db.$queryRaw<{ t: Date; text: string }[]>`SELECT "at" AS "t","text" FROM "ContractRecordEvent" WHERE "organizationId"=${org} AND "contractId"=${id}`,
+    db.$queryRaw<(Ask & { asked: Date; decided: Date | null })[]>`SELECT ${ASK_COLS},p."askedAt" AS "asked",p."decidedAt" AS "decided" FROM "ContractChangeRequest" p
+      JOIN "ContractRecord" c ON c."id"=p."contractId" WHERE p."organizationId"=${org} AND p."contractId"=${id}`,
+  ]);
+  // the history with the requests in it: who asked on Zalo, who pressed Duyệt or Bỏ
+  const lines = [
+    ...events,
+    ...all.map((p) => ({ t: p.asked, text: `${p.askedByName} đề xuất ${askText(p)}${p.note ? ` (${p.note})` : ""}. Chờ duyệt trên admin.` })),
+    ...all.filter((p) => p.decided).map((p) => ({ t: p.decided!, text: `${p.decidedByName} ${p.state === "APPROVED" ? "duyệt" : "bỏ"} đề xuất ${askText(p)} của ${p.askedByName}.` })),
+  ].sort((a, b) => +a.t - +b.t);
+  const history = lines.map((l) => ({ at: new Date(+l.t + 7 * 3600000).toISOString().slice(0, 16).replace("T", " "), text: l.text }));
+  return { ...r, history, proposals: all.filter((p) => p.state === "PENDING").map(({ asked, decided, ...p }) => withText(p)) };
 }
 export async function fileLink(db: DB, org: string, id: string) {
   const r = await db.$queryRaw<{ fileKey: string; fileName: string; fileMime: string; status: string }[]>`SELECT "fileKey","fileName","fileMime","status" FROM "ContractRecord" WHERE "organizationId"=${org} AND "id"=${id}`;
@@ -407,12 +418,12 @@ export async function save(tx: Tx, by: By, id: string, input: any) {
   return { contract: (await one(tx, by.organizationId, id))!, changed: true };
 }
 
-/** Bỏ tệp này: only a file nobody saved yet, and only by whoever dropped it. */
+/** Bỏ tệp này: only a file nobody saved yet, by whoever dropped it, or by anyone on the admin for one sent on Zalo. */
 export async function remove(db: Client, by: By, id: string) {
   const r = await one(db, by.organizationId, id);
   if (!r) throw notFound();
   if (r.status !== "DRAFT") throw new AccountingError("Hợp đồng đã lưu thì không bỏ được.", 409);
-  if (r.uploadedBy !== by.id) throw new AccountingError("Chỉ người tải tệp lên mới bỏ được.", 403);
+  if (r.uploadedBy !== by.id && r.source !== "ZALO") throw new AccountingError("Chỉ người tải tệp lên mới bỏ được.", 403);
   const key = (await db.$queryRaw<{ k: string }[]>`SELECT "fileKey" AS "k" FROM "ContractRecord" WHERE "id"=${id} AND "organizationId"=${by.organizationId}`)[0]?.k;
   const n = await db.$executeRaw`DELETE FROM "ContractRecord" WHERE "id"=${id} AND "organizationId"=${by.organizationId} AND "status"='DRAFT'`;
   if (n && key) await deleteStorageObject(BUCKET, key).catch(() => undefined);
@@ -434,45 +445,107 @@ export async function handle(tx: Tx, by: By, id: string, input: any) {
   }
   if (input?.action !== "RENEW") throw new AccountingError("Chọn Gia hạn hoặc Kết thúc.", 400);
   const end = clean("endDate", input?.endDate);
-  if (!end) throw new AccountingError("Nhập ngày kết thúc mới, ví dụ 15/02/2027.", 400, { field: "endDate" });
   if (end === r.endDate && !r.ended) return { contract: r, changed: false };
-  if (r.endDate && end <= r.endDate) throw new AccountingError(`Ngày mới phải sau ngày kết thúc cũ, ${dmy(r.endDate)}.`, 400, { field: "endDate" });
-  if (end < vnToday()) throw new AccountingError("Ngày kết thúc mới đã qua.", 400, { field: "endDate" });
+  renewable(r, end);
   await tx.$executeRaw`UPDATE "ContractRecord" SET "endDate"=${end}::date,"endComputed"=FALSE,"ended"=FALSE,"reminded"=0,
     "unsure"=COALESCE((SELECT jsonb_agg(x) FROM jsonb_array_elements_text("unsure") x WHERE x<>'endDate'),'[]'::jsonb),"updatedAt"=NOW() WHERE "id"=${id}`;
   await event(tx, by, id, "RENEW", r.endDate ? `${by.name} ghi gia hạn: ngày kết thúc ${dmy(r.endDate)} đổi thành ${dmy(end)}.` : `${by.name} ghi gia hạn đến ${dmy(end)}.`);
   return { contract: (await one(tx, by.organizationId, id))!, changed: true };
 }
 
-/** The person answered the assistant's summary with "đúng": every field is confirmed. */
-export async function confirm(tx: Tx, by: By, id: string) {
-  const r = await one(tx, by.organizationId, id, true);
-  if (!r || r.status !== "SAVED") throw notFound();
-  if (r.confirmed && r.unsure.length === 0) return { contract: r, changed: false };
-  if (r.checkState === "PENDING") throw stillChecking();
-  await tx.$executeRaw`UPDATE "ContractRecord" SET "confirmed"=TRUE,"unsure"='[]'::jsonb,"updatedAt"=NOW() WHERE "id"=${id}`;
-  await event(tx, by, id, "CONFIRM", `${by.name} xác nhận qua Zalo.`);
-  return { contract: (await one(tx, by.organizationId, id))!, changed: true };
+/** A new end date for a renewal: given, after the old one, not past. */
+function renewable(r: Row, end: string) {
+  if (!end) throw new AccountingError("Nhập ngày kết thúc mới, ví dụ 15/02/2027.", 400, { field: "endDate" });
+  if (r.endDate && end <= r.endDate) throw new AccountingError(`Ngày mới phải sau ngày kết thúc cũ, ${dmy(r.endDate)}.`, 400, { field: "endDate" });
+  if (end < vnToday()) throw new AccountingError("Ngày kết thúc mới đã qua.", 400, { field: "endDate" });
 }
-
-/** The person corrected one field in a short answer ("hết hạn 15/2/2027"): that field is set and confirmed; the others stay as they were. */
-export async function fix(tx: Tx, by: By, id: string, input: any) {
+/** One field corrected: which one, its new value as stored, and the contract's values with it (the dates still in order). */
+function fixed(r: Row, input: any) {
   const field = input?.field as Field;
   if (!FIELDS.includes(field)) throw new AccountingError("Không rõ ô cần sửa.", 400);
   const value = clean(field, input?.value);
   if ((field === "title" || field === "party") && !value) throw new AccountingError(`Nhập ${LABEL[field].toLowerCase()}.`, 400, { field });
-  const r = await one(tx, by.organizationId, id, true);
-  if (!r || r.status !== "SAVED") throw notFound();
   const v = { ...valuesOf(r), [field]: value };
   if (v.endDate && v.startDate && v.endDate < v.startDate) throw new AccountingError("Ngày kết thúc phải sau ngày hiệu lực.", 400, { field });
+  return { field, value, v };
+}
+
+/** One field of a saved contract corrected (a change request approved on the admin): set and confirmed; the others stay. */
+async function fix(tx: Tx, by: By, id: string, input: any) {
+  const r = await one(tx, by.organizationId, id, true);
+  if (!r || r.status !== "SAVED") throw notFound();
+  const { field, value, v } = fixed(r, input);
   const endMoved = field === "endDate" && value !== (r.endDate ?? "");
   await tx.$executeRaw`UPDATE "ContractRecord" SET ${setValues(v)},
     "unsure"=COALESCE((SELECT jsonb_agg(x) FROM jsonb_array_elements_text("unsure") x WHERE x<>${field}),'[]'::jsonb),
     "endComputed"=("endComputed" AND NOT ${endMoved}),"reminded"=CASE WHEN ${endMoved} THEN 0 ELSE "reminded" END,
     "reading"=jsonb_set("reading",'{fixed}',COALESCE("reading"->'fixed','[]'::jsonb)||${JSON.stringify([field])}::jsonb)||${addEdits(editsOf(by, valuesOf(r), v, [field], false))},
     "updatedAt"=NOW() WHERE "id"=${id}`;
-  await event(tx, by, id, "FIX", `${by.name} sửa qua Zalo: ${LABEL[field].toLowerCase()} ${shownValue(field, valuesOf(r)[field] ?? "")} thành ${shownValue(field, value)}.`);
+  await event(tx, by, id, "FIX", `${by.name} sửa ${LABEL[field].toLowerCase()} ${shownValue(field, valuesOf(r)[field] ?? "")} thành ${shownValue(field, value)}.`);
   return { contract: (await one(tx, by.organizationId, id))!, changed: true };
+}
+
+// ---- changes asked for on Zalo (owner 31/12/2026 13:54): a request, made only when a signed-in person presses Duyệt ----
+type Ask = { id: string; contractId: string; contractCode: string | null; kind: "RENEW" | "FIX" | "END"; field: Field | null; value: string; note: string;
+  state: "PENDING" | "APPROVED" | "DROPPED"; askedByName: string; askedAt: string; decidedByName: string | null; decidedAt: string | null };
+export type Proposal = Ask & { text: string };
+const ASK_COLS = Prisma.sql`p."id",p."contractId",c."code" AS "contractCode",p."kind",p."field",p."value",p."note",p."state",p."askedByName",
+  to_char(p."askedAt" AT TIME ZONE 'Asia/Ho_Chi_Minh','YYYY-MM-DD HH24:MI') AS "askedAt",p."decidedByName",
+  to_char(p."decidedAt" AT TIME ZONE 'Asia/Ho_Chi_Minh','YYYY-MM-DD HH24:MI') AS "decidedAt"`;
+/** What the request asks, in the words the admin line and the history use. */
+const askText = (p: Pick<Ask, "kind" | "field" | "value">) =>
+  p.kind === "END" ? "ghi kết thúc" : p.kind === "RENEW" ? `gia hạn đến ${dmy(p.value)}` : `sửa ${LABEL[p.field!].toLowerCase()} thành ${shownValue(p.field!, p.value)}`;
+const withText = (p: Ask): Proposal => ({ ...p, text: askText(p) });
+const asks = async (db: DB, org: string, where: Prisma.Sql) =>
+  (await db.$queryRaw<Ask[]>`SELECT ${ASK_COLS} FROM "ContractChangeRequest" p JOIN "ContractRecord" c ON c."id"=p."contractId"
+    WHERE p."organizationId"=${org} AND ${where} ORDER BY p."askedAt"`).map(withText);
+/** The requests of the organisation: those waiting (state PENDING), or all of them. */
+export const proposals = (db: DB, org: string, state: "PENDING" | "ALL" = "PENDING") =>
+  asks(db, org, state === "ALL" ? Prisma.sql`TRUE` : Prisma.sql`p."state"='PENDING'`);
+
+/**
+ * The assistant asks, for the person on Zalo, to renew, correct a field or end a saved contract. Nothing on the contract changes.
+ * Checked as Duyệt will check it, so a wrong date is answered now. The same request sent again, or the same id, is the first one.
+ */
+export async function propose(db: DB, by: By, contractId: string, input: any): Promise<{ proposal: Proposal; already: boolean }> {
+  const r = await one(db, by.organizationId, contractId);
+  if (!r || r.status !== "SAVED") throw notFound();
+  const kind = input?.kind;
+  let field: Field | null = null, value = "";
+  if (kind === "RENEW") { value = clean("endDate", input?.endDate); renewable(r, value); }
+  else if (kind === "FIX") ({ field, value } = fixed(r, input));
+  else if (kind === "END") { if (r.ended) throw new AccountingError("Hợp đồng này đã ghi kết thúc.", 409, { code: "ENDED" }); }
+  else throw new AccountingError("Chọn gia hạn, sửa một ô hoặc kết thúc.", 400);
+  const id = typeof input?.id === "string" && UUID.test(input.id) ? input.id.toLowerCase() : randomUUID();
+  const note = String(input?.note ?? "").trim().slice(0, 300);
+  const n = await db.$executeRaw`INSERT INTO "ContractChangeRequest" ("id","organizationId","contractId","kind","field","value","note","askedByName","askedAt")
+    VALUES (${id},${by.organizationId},${contractId},${kind},${field},${value},${note},${by.name.slice(0, 120)},clock_timestamp()) ON CONFLICT DO NOTHING`;
+  const found = await asks(db, by.organizationId, n ? Prisma.sql`p."id"=${id}`
+    : Prisma.sql`(p."id"=${id} OR (p."contractId"=${contractId} AND p."kind"=${kind} AND COALESCE(p."field",'')=${field ?? ""} AND p."value"=${value} AND p."state"='PENDING'))`);
+  const p = found.find((x) => x.id === id) ?? found[0];
+  // an id already used for another contract's request is not this one
+  if (!p || p.contractId !== contractId) throw new AccountingError("Mã đề xuất đã dùng cho việc khác.", 409);
+  return { proposal: p, already: !n };
+}
+
+/**
+ * Duyệt (the change is made, by the person who pressed it, as on the admin) or Bỏ. Pressing the same twice changes nothing the
+ * second time; a request already decided the other way is refused. A change that no longer fits (a date passed) is refused and waits.
+ */
+export async function decide(tx: Tx, by: By, id: string, approve: boolean) {
+  const p = (await tx.$queryRaw<{ contractId: string; kind: string; field: string | null; value: string; state: string }[]>`SELECT "contractId","kind","field","value","state"
+    FROM "ContractChangeRequest" WHERE "id"=${id} AND "organizationId"=${by.organizationId} FOR UPDATE`)[0];
+  if (!p) throw new AccountingError("Không tìm thấy đề xuất.", 404);
+  const to = approve ? "APPROVED" : "DROPPED";
+  if (p.state === to) return { contractId: p.contractId, changed: false };
+  if (p.state !== "PENDING") throw new AccountingError(p.state === "APPROVED" ? "Đề xuất này đã được duyệt." : "Đề xuất này đã bị bỏ.", 409, { code: "DECIDED" });
+  if (approve) {
+    if (p.kind === "FIX") await fix(tx, by, p.contractId, { field: p.field, value: p.value });
+    else await handle(tx, by, p.contractId, p.kind === "END" ? { action: "END" } : { action: "RENEW", endDate: p.value });
+  }
+  await tx.$executeRaw`UPDATE "ContractChangeRequest" SET "state"=${to},"decidedBy"=${by.id},"decidedByName"=${by.name.slice(0, 120)},"decidedAt"=clock_timestamp()
+    WHERE "id"=${id} AND "organizationId"=${by.organizationId}`;
+  return { contractId: p.contractId, changed: true };
 }
 
 // ---- reminders: 8:00 on the end date and the two mornings after, until someone marks it handled ----
