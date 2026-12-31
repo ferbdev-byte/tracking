@@ -31,7 +31,9 @@ const PAGE = 200;
 /** Files read at the same time; the rest wait their turn (the server takes 30 a minute per person). */
 const AT_ONCE = 3;
 const FILE_MAX = 15 * 1024 * 1024;
-const POLL_MS = 2000;
+// one list call a second for every file still being checked: the reading shows and Lưu opens at most 1 s after the server has it
+// (owner 31/12 13:00), 60 calls a minute against the server's 300 per person
+const POLL_MS = 1000;
 const RETRY_MS = 15000;
 type Filter = Bucket | 'ALL';
 const FILTERS: [Filter, string, string?][] = [
