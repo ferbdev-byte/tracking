@@ -320,8 +320,11 @@ TRẢ VỀ DUY NHẤT một JSON, không chữ thừa, không markdown. Mỗi gi
  "gia_tri":{"gia_tri":null,"do_chac":"cao","trich":null}},
  "ghi_chu":"một câu nếu giấy khó đọc hay có điều lạ, không thì chuỗi rỗng"}]}`;
 
-const API = "https://api.anthropic.com/v1/messages";
-const headers = () => ({ "x-api-key": process.env.ANTHROPIC_API_KEY ?? "", "anthropic-version": "2023-06-01", "content-type": "application/json" });
+// the Host's test runs go through the test key's own endpoint (READER_TEST_BASE_URL); Render sets none
+const API = () => `${(process.env.ANTHROPIC_BASE_URL || "https://api.anthropic.com").replace(/\/+$/, "")}/v1/messages`;
+const headers = () => ({ "x-api-key": process.env.ANTHROPIC_API_KEY ?? "", "anthropic-version": "2023-06-01", "content-type": "application/json",
+  // the test key's endpoint was confirmed with both headers (B265a-2, 31/12 12:46); api.anthropic.com gets x-api-key only
+  ...(process.env.ANTHROPIC_BASE_URL ? { authorization: `Bearer ${process.env.ANTHROPIC_API_KEY ?? ""}` } : {}) });
 type Block = Record<string, unknown>;
 /** The fixed rules, cached (owner 31/12/2026: save API money). Caches are per model, so each model reuses only its own copy. */
 const sys = (text: string) => [{ type: "text", text, cache_control: { type: "ephemeral" } }];
@@ -358,7 +361,7 @@ export function fieldInStream(buf: string, k: string): unknown {
 
 async function haikuStream(blocks: Block[], wanted: Truong[], bill?: Bill) {
   const ask = wanted.length < TRUONG.length ? `Chỉ cần các trường: ${wanted.join(", ")}. Các trường khác BỎ HẲN khỏi JSON (không ghi ra).` : "Đọc giấy này và trả JSON theo đúng luật.";
-  const res = await fetch(API, {
+  const res = await fetch(API(), {
     method: "POST", headers: headers(),
     body: JSON.stringify({ model: FAST_MODEL, max_tokens: 1500, stream: true, ...(/haiku/.test(FAST_MODEL) ? { thinking: { type: "disabled" } } : {}), system: sys(LUAT_NHANH), messages: [{ role: "user", content: [...blocks, { type: "text", text: ask }] }] }),
     signal: AbortSignal.timeout(30_000),
@@ -421,7 +424,7 @@ export async function readFast(buf: Buffer, type: string, bill?: Bill, given?: s
 
 /** One answer from a model that is not streamed; busy answers are tried again twice. */
 async function askOnce(model: string, system: string, content: Block[], maxTokens: number, ms: number, bill?: Bill, attempt = 0): Promise<string> {
-  const res = await fetch(API, {
+  const res = await fetch(API(), {
     method: "POST", headers: headers(),
     body: JSON.stringify({ model, max_tokens: maxTokens, system: sys(system), messages: [{ role: "user", content }] }),
     signal: AbortSignal.timeout(ms),
