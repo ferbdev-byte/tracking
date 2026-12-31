@@ -39,6 +39,10 @@ if (TEST) {
   const base = (process.env.READER_TEST_BASE_URL || (fs.existsSync(urlFile) ? fs.readFileSync(urlFile, "utf8") : "")).trim();
   if (!/^https:\/\/[^\s]+$/.test(base)) { console.error("test run: no test key address (READER_TEST_BASE_URL or claude-test.url, https)"); process.exit(2); }
   if ([FAST_MODEL, CHECK_MODEL, SECOND_MODEL].some((m) => !/sonnet|haiku/.test(m))) { console.error("test run: the test key takes Sonnet and Haiku only; set CONTRACT_SECOND_MODEL"); process.exit(2); }
+  // owner 31/12 12:31: a test run that finds the operating key (copied into the test file by mistake) stops and says so
+  const opFile = process.env.READER_CLAUDE_ENV || "C:/Orca/bi-mat/anthropic.env";
+  const op = fs.existsSync(opFile) ? fs.readFileSync(opFile, "utf8").split(/\r?\n/).find((l) => /^\s*ANTHROPIC_API_KEY\s*=/.test(l))?.split("=").slice(1).join("=").trim() : "";
+  if (op && op === CLAUDE) { console.error("test run: the test key file holds the operating key; stopped"); process.exit(2); }
   process.env.ANTHROPIC_BASE_URL = base;
 } else delete process.env.ANTHROPIC_BASE_URL; // the operating key goes to api.anthropic.com only
 process.env.ANTHROPIC_API_KEY = CLAUDE;

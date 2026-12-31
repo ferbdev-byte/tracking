@@ -44,5 +44,12 @@ r = run({ ...base, READER_TEST_BASE_URL: 'https://example.invalid' });
 assert.equal(r.status, 2, r.stderr);
 assert.match(r.stderr, /Sonnet and Haiku only/, 'Opus is the default second reading: refused on the test key');
 console.log('✅ PASS: test key: no endpoint set, or an Opus reading, stops before any call');
+// the operating key copied into the test key file: stopped, even with an address and Sonnet set
+const copied = path.join(dir, 'copied.key');
+fs.writeFileSync(copied, 'o'.repeat(40));
+r = run({ READER_API: 'http://127.0.0.1:9', READER_TEST_KEY_FILE: copied, READER_TEST_BASE_URL: 'https://example.invalid', CONTRACT_SECOND_MODEL: 'claude-sonnet-5-5' });
+assert.equal(r.status, 2, r.stderr);
+assert.match(r.stderr, /holds the operating key; stopped/);
+console.log('✅ PASS: a test run that finds the operating key stops');
 fs.rmSync(dir, { recursive: true, force: true });
-console.log('\n4/4 passed');
+console.log('\n5/5 passed');
