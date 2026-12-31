@@ -62,6 +62,7 @@ assert.deepEqual(reminderPlan(make({ endDate: '2026-12-10' }), TODAY).map((s) =>
 assert.deepEqual(reminderPlan(make({ endDate: '' }), TODAY), [], 'no end date, no reminders');
 assert.deepEqual([1, 2].map((n) => slotLabel({ n, day: TODAY, state: 'PLANNED' })), ['Sẽ gửi', 'Nếu chưa xong']);
 assert.deepEqual((['SENT', 'OFF', 'PAST'] as const).map((state) => slotLabel({ n: 1, day: TODAY, state })), ['Đã gửi', 'Thôi nhắc', 'Không gửi']);
+assert.deepEqual([slotLabel({ n: 1, day: TODAY, state: 'PLANNED' }, false), slotLabel({ n: 1, day: TODAY, state: 'SENT' }, false)], ['Chưa bật nhắc', 'Đã gửi'], 'reminders off: nothing is promised; what was sent stays sent');
 assert.deepEqual([TODAY, '2026-12-31', '2026-12-29', '2027-01-15'].map((day) => dayWord(day, TODAY)), ['Hôm nay', 'Ngày mai', 'Hôm qua', 'Thứ Sáu, 15/01']);
 assert.deepEqual(['2027-12-29', '2027-12-30', '2028-12-30'].map((day) => dayWord(day, TODAY)), ['Thứ Tư, 29/12', 'Thứ Năm, 30/12/2027', 'Thứ Bảy, 30/12/2028'], 'a year or more away: with the year');
 console.log('PASS 3: three reminder mornings; sent / planned / off / past; no end date means no reminder');
@@ -195,6 +196,12 @@ assert.deepEqual([fileKindOf('a.pdf'), fileKindOf('A.PDF'), fileKindOf('tep', 'a
 assert.deepEqual([fileKindOf('hop-dong.docx'), fileKindOf('bang.xlsx', 'application/vnd.ms-excel'), fileKindOf('khong-duoi')], [null, null, null], 'anything else is not taken');
 assert.deepEqual(Object.keys(valuesOf(c)), [...CONTRACT_FIELDS]);
 assert.deepEqual([whenLabel('2026-12-30 09:26'), whenLabel('2026-12-30 ')], ['30/12/2026 09:26', '30/12/2026']);
+// nothing spins while a file is read, nor while the page comes up (demo 3: 68ab74e6, 19a96f5e)
+const screens = join(__dirname, '..', 'src', 'components', 'calm', 'contracts');
+for (const name of readdirSync(screens).filter((file) => /\.(tsx?|css)$/.test(file))) assert.doesNotMatch(readFileSync(join(screens, name), 'utf8'), /rotate\(360deg\)|ct-spin|spinner/i, `${name}: no spinner`);
+const shell = readFileSync(join(__dirname, '..', 'src', 'components', 'AppShell.tsx'), 'utf8');
+const waiting = shell.slice(shell.indexOf('if (!isClient || !isAuthed'), shell.indexOf('// Authenticated'));
+assert.ok(waiting.includes('<StateBlock kind="loading"') && !/spin|Đang xác thực/.test(waiting), 'the admin frame before the sign-in is known: placeholder bars, nothing spins');
 console.log('PASS 9: checks before saving; typed dates; same number twice; PDF and pictures only');
 
 // 10. Term ("12 tháng", "2 năm"): a paper that gives a term and no end date ends on start date + term, and says so

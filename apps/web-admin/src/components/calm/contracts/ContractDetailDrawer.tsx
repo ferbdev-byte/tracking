@@ -144,7 +144,7 @@ export function ContractDetailDrawer({ contract: c, today, recipient, paper, onC
                     <li key={s.n} className={`ct-tl ct-tl--${s.state.toLowerCase()}`}>
                       <span className="ct-tl-dot" aria-hidden="true" />
                       <span className="ct-tl-day">{dateLabel(s.day)}</span>
-                      <span className="ct-tl-state">{slotLabel(s)}</span>
+                      <span className="ct-tl-state">{slotLabel(s, remindersOn)}</span>
                     </li>
                   ))}
                 </ol>
@@ -181,7 +181,7 @@ export function ContractDetailDrawer({ contract: c, today, recipient, paper, onC
           onClose={() => setMarking(false)}
           onRenew={async (newEnd) => {
             const error = await onRenew(c.id, newEnd);
-            if (!error) { setMarking(false); setDone(`Đã ghi gia hạn đến ${dateLabel(newEnd)}. Trợ lý nhắc lại lúc 8:00 ngày đó.`); }
+            if (!error) { setMarking(false); setDone(`Đã ghi gia hạn đến ${dateLabel(newEnd)}.${remindersOn ? ' Trợ lý nhắc lại lúc 8:00 ngày đó.' : ''}`); }
             return error;
           }}
           onEnd={async () => {

@@ -161,8 +161,8 @@ function CheckForm({ file, code, duplicate, onField, onSave, onRemove, onEdit }:
       </div>
       <div className="ct-form-foot">
         <p className={shownProblem ? 'hr-reject-line ct-foot-text' : 'hr-note ct-foot-text'} role={shownProblem ? 'alert' : 'status'}>
-          {!ready ? <><span className="ct-spin" aria-hidden="true" />Trợ lý đang đọc tệp này</>
-            : checking ? <><span className="ct-spin" aria-hidden="true" />Đang kiểm lại từng ô với giấy. Lưu mở khi kiểm xong.</>
+          {!ready ? 'Trợ lý đang đọc tệp này'
+            : checking ? 'Đang kiểm lại từng ô với giấy. Lưu mở khi kiểm xong.'
             : shownProblem ?? (twin ? `Số hợp đồng này đã có ở ${twin}.` : scan.note || (yellow.length ? `${yellow.length} ô vàng: so với giấy rồi lưu.` : 'Trợ lý đọc rõ các ô.'))}
         </p>
         <button type="button" className="hr-link" onClick={onRemove}>{file.editId ? 'Để sau' : 'Bỏ tệp này'}</button>

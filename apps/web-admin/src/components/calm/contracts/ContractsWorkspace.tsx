@@ -235,7 +235,7 @@ export function ContractsWorkspace({ today, paper, recipient }: ContractsWorkspa
   const current = q.files.find((f) => f.id === q.at) ?? null;
   const put = (r: ContractRow) => {
     const c = toManaged(r);
-    setList((prev) => (prev ?? []).some((x) => x.id === c.id) ? (prev ?? []).map((x) => (x.id === c.id ? { ...c, history: x.history } : x)) : [...(prev ?? []), c]);
+    setList((prev) => (prev ?? []).some((x) => x.id === c.id) ? (prev ?? []).map((x) => (x.id === c.id ? { ...c, history: r.history ? c.history : x.history } : x)) : [...(prev ?? []), c]);
     return c;
   };
 

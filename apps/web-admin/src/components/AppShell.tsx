@@ -14,6 +14,7 @@ import { useControlMotion } from '@/hooks/useControlMotion';
 import { CalmRail } from './calm/CalmRail';
 import { CalmHeader } from './calm/CalmHeader';
 import { CalmBottomTabBar } from './calm/CalmBottomTabBar';
+import { StateBlock } from './calm/StateBlock';
 import { LucianCommandPalette } from './navigation/LucianCommandPalette';
 import WelcomeOverlay from './three/WelcomeOverlay';
 import { useGfxQuality } from './three/hooks/useGfxQuality';
@@ -70,23 +71,16 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     return <><DeveloperRouteBoundary>{children}</DeveloperRouteBoundary></>;
   }
 
-  // Private routes: show loading until auth is confirmed
+  // Private routes: until the sign-in is known, the frame of the page (rail, sheet) with placeholder bars (demo 3, 19a96f5e)
   if (!isClient || !isAuthed || offSection) {
     return (
-      <div
-        className="fp-calm flex h-full w-full items-center justify-center flex-col gap-3"
-        style={{ background: 'var(--fp-bg-base)' }}
-      >
-        <div
-          className="w-12 h-12 rounded-xl flex items-center justify-center animate-fp-spin-slow"
-          style={{
-            border: '2px solid var(--fp-border-strong)',
-            borderTopColor: 'var(--fp-accent)',
-          }}
-        />
-        <p style={{ color: 'var(--fp-text-muted)', fontSize: '13px', fontWeight: 600 }}>
-          Đang xác thực...
-        </p>
+      <div className="fp-calm calm-shell flex flex-col md:flex-row w-full h-full overflow-hidden relative">
+        <div className="calm-rail expanded" aria-hidden="true" />
+        <div className="calm-main-sheet flex-1 h-full overflow-hidden relative min-w-0 min-h-0 z-[2] p-4 md:p-6">
+          <div style={{ maxWidth: 640 }}>
+            <StateBlock kind="loading" lines={4} />
+          </div>
+        </div>
       </div>
     );
   }

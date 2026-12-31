@@ -29,7 +29,8 @@ export function ContractPaper({ id, kind, url, name }: { id: string; kind: FileK
   const link = url ?? (got?.id === id ? got.url : undefined);
   if (!link) return <p className="hr-note ct-file-wait">{got?.id === id && got.error ? `Chưa mở được giấy gốc. ${got.error}` : 'Đang mở giấy gốc'}</p>;
   // eslint-disable-next-line @next/next/no-img-element -- a private file behind a one-hour link, not an image Next can optimise
-  return kind === 'PDF' ? <iframe className="ct-file-frame" src={link} title={`Giấy gốc ${name}`} /> : <img className="ct-file-img" src={link} alt={`Giấy gốc ${name}`} />;
+  // the page fills the frame: no side panel of page thumbnails, fit to the frame's width (Chrome and Edge PDF viewer)
+  return kind === 'PDF' ? <iframe className="ct-file-frame" src={`${link}#navpanes=0&view=FitH`} title={`Giấy gốc ${name}`} /> : <img className="ct-file-img" src={link} alt={`Giấy gốc ${name}`} />;
 }
 
 export default ContractPaper;

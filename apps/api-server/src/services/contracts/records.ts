@@ -26,11 +26,11 @@ const MIME: Record<string, string> = { heic: "image/heic" };
 const vnToday = () => new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const READ_NOTE: Record<ReadError, string> = {
-  OFF: "Máy đọc chưa bật. Nhập các ô theo giấy.",
+  OFF: "Trợ lý chưa bật đọc. Nhập các ô theo giấy.",
   HEIC: "Máy chưa mở được ảnh HEIC này. Nhập các ô theo giấy, hoặc gửi ảnh JPG.",
   TOO_BIG: "Ảnh lớn quá 5 MB nên máy chưa đọc. Nhập các ô theo giấy.",
   TYPE: "Máy chưa đọc được tệp này. Nhập các ô theo giấy.",
-  BUDGET: "Máy đọc tạm nghỉ vì đã hết tiền đọc của tháng này. Nhập các ô theo giấy.",
+  BUDGET: "Trợ lý tạm nghỉ đọc vì đã hết tiền đọc của tháng này. Nhập các ô theo giấy.",
 };
 /** A check not back after this (the server restarted half-way) counts as failed, so Lưu is never locked for good. */
 const CHECK_GIVE_UP = Prisma.sql`interval '5 minutes'`;
@@ -205,7 +205,7 @@ async function applyCheck(db: Client, org: string, id: string, buf: Buffer, type
       const doubt = FIELDS.filter((f) => reading.values[f] !== now[f]);
       await tx.$executeRaw`UPDATE "ContractRecord" SET "unsure"=(SELECT COALESCE(jsonb_agg(DISTINCT x),'[]'::jsonb) FROM jsonb_array_elements_text("unsure"||${JSON.stringify(doubt)}::jsonb) x),
         "checkState"='DONE',"reading"="reading"||${JSON.stringify(kept)}::jsonb,"updatedAt"=NOW() WHERE "id"=${id}`;
-      if (doubt.length) await event(tx, { organizationId: org, id: null, name: "Máy đọc" }, id, "CHECK", `Lần đọc kỹ thấy khác ở: ${doubt.map((f) => LABEL[f].toLowerCase()).join(", ")}. Cần xem lại.`);
+      if (doubt.length) await event(tx, { organizationId: org, id: null, name: "Trợ lý" }, id, "CHECK", `Lần đọc kỹ thấy khác ở: ${doubt.map((f) => LABEL[f].toLowerCase()).join(", ")}. Cần xem lại.`);
     }
   });
   if (dropped) await deleteStorageObject(BUCKET, dropped).catch(() => undefined);
@@ -339,7 +339,7 @@ export async function save(tx: Tx, by: By, id: string, input: any) {
     const code = await nextCode(tx, by.organizationId);
     await tx.$executeRaw`UPDATE "ContractRecord" SET ${setValues(v)},"status"='SAVED',"code"=${code},"savedAt"=NOW(),"confirmed"=TRUE,"unsure"='[]'::jsonb,
       "endComputed"=("endComputed" AND NOT ${endMoved}),"reading"="reading"||${edits},"updatedAt"=NOW() WHERE "id"=${id}`;
-    await event(tx, by, id, "SAVE", `${by.name} kiểm và lưu, mã ${code}. ${changed.length ? `Sửa so với máy đọc: ${diff}.` : "Giữ nguyên các ô máy đọc."}`);
+    await event(tx, by, id, "SAVE", `${by.name} kiểm và lưu, mã ${code}. ${changed.length ? `Sửa so với trợ lý đọc: ${diff}.` : "Giữ nguyên các ô trợ lý đọc."}`);
   } else {
     await tx.$executeRaw`UPDATE "ContractRecord" SET ${setValues(v)},"confirmed"=TRUE,"unsure"='[]'::jsonb,"endComputed"=("endComputed" AND NOT ${endMoved}),
       "reminded"=CASE WHEN ${endMoved} THEN 0 ELSE "reminded" END,"reading"="reading"||${edits},"updatedAt"=NOW() WHERE "id"=${id}`;

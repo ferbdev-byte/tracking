@@ -50,9 +50,9 @@
 .ct-queue-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ct-dot { flex: none; box-sizing: border-box; width: 10px; height: 10px; border-radius: 50%; }
 .ct-dot--ready { background: var(--calm-success-text); }
-.ct-dot--reading, .ct-spin { border: 2px solid var(--calm-line); border-top-color: var(--calm-navy); animation: ct-spin 0.8s linear infinite; }
-.ct-spin { display: inline-block; box-sizing: border-box; width: 14px; height: 14px; margin-right: 8px; border-radius: 50%; vertical-align: -2px; }
-@keyframes ct-spin { to { transform: rotate(360deg); } }
+/* still being read: a hollow dot that fades in and out. Nothing spins (demo 3, 68ab74e6). */
+.ct-dot--reading { border: 2px solid var(--calm-ink-subtle); animation: ct-pulse 1.2s ease-in-out infinite; }
+@keyframes ct-pulse { 50% { opacity: 0.35; } }
 
 /* ── The list: one contract, one line ── */
 .ct-list { overflow: hidden; }
@@ -334,6 +334,5 @@
   .ct-foot-demo a.hr-link { display: inline-flex; align-items: center; min-height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ct-dot--reading, .ct-spin { animation-duration: 2.4s; }
-  .ct-input--reading, .ct-fresh .ct-row { animation: none; }
+  .ct-dot--reading, .ct-input--reading, .ct-fresh .ct-row { animation: none; }
 }

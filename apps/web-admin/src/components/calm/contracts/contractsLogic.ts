@@ -134,10 +134,12 @@ export function reminderPlan(c: ManagedContract, today: string): ReminderSlot[] 
     return { n: i + 1, day, state };
   });
 }
-export function slotLabel(slot: ReminderSlot): string {
+/** `on`: the assistant's Zalo reminders are switched on; until then a planned one is not promised. */
+export function slotLabel(slot: ReminderSlot, on = true): string {
   if (slot.state === 'SENT') return 'Đã gửi';
   if (slot.state === 'OFF') return 'Thôi nhắc';
   if (slot.state === 'PAST') return 'Không gửi';
+  if (!on) return 'Chưa bật nhắc';
   return slot.n === 1 ? 'Sẽ gửi' : 'Nếu chưa xong';
 }
 

@@ -53,7 +53,9 @@ router.post("/:id/save", safe(async (req, res) => {
 }));
 router.post("/:id/handle", safe(async (req, res) => {
   const who = await by(req);
-  res.json({ data: (await prisma.$transaction((tx) => records.handle(tx, who, req.params.id, req.body))).contract });
+  await prisma.$transaction((tx) => records.handle(tx, who, req.params.id, req.body));
+  // with its history, so the open drawer shows the new line at once
+  res.json({ data: await records.get(prisma, org(req), req.params.id) });
 }));
 router.delete("/:id", safe(async (req, res) => res.json(await records.remove(prisma, await by(req), req.params.id))));
 

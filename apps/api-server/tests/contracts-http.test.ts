@@ -335,6 +335,7 @@ async function main() {
     assert.equal(b.status, 200, b.text);
     assert.equal((await row(draftId)).endDate, vnDay(400));
     assert.equal(await events(draftId, 'RENEW'), 1);
+    assert.ok(b.json.data.history.some((h: { text: string }) => /gia hạn/.test(h.text)), 'the answer carries the history with the new line');
     assert.equal((await call(t.kt, 'POST', `/contracts/${draftId}/handle`, { action: 'END' })).status, 403);
   });
 
@@ -454,7 +455,7 @@ async function main() {
     assert.equal(s.status, 200, s.text);
     codeA = s.json.data.code;
     const h = (await call(t.sa, 'GET', `/contracts/${a}`)).json.data.history.map((e: any) => e.text);
-    assert.ok(h.some((x: string) => x.includes(`mã ${codeA}. Sửa so với máy đọc: giá trị 120.000.000 đ thành 125.000.000 đ.`)), h.join(' | '));
+    assert.ok(h.some((x: string) => x.includes(`mã ${codeA}. Sửa so với trợ lý đọc: giá trị 120.000.000 đ thành 125.000.000 đ.`)), h.join(' | '));
     const edits = ((await db.$queryRawUnsafe(`SELECT "reading"->'edits' AS "e" FROM "ContractRecord" WHERE "id"=$1`, a)) as any[])[0].e;
     assert.deepEqual(edits.map((e: any) => [e.field, e.before, e.after, e.by, e.draft]), [['value', '120000000', '125000000', 'Người dùng SA', true]]);
     // another file of the same paper: the draft says where it already is, and saving it is refused
