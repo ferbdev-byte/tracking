@@ -17,7 +17,7 @@ fs.writeFileSync(operating, `ANTHROPIC_API_KEY=${'o'.repeat(40)}\n`);
 const script = path.join(__dirname, '..', 'scripts', 'contract-reader-host.ts');
 const run = (env: Record<string, string>, args: string[] = []) =>
   spawnSync(process.execPath, [...process.execArgv, script, ...args], {
-    env: { ...process.env, READER_GATE_KEY_FILE: gate, READER_CLAUDE_ENV: operating, READER_LEDGER_DIR: dir, READER_TEST_KEY_FILE: path.join(dir, 'missing.key'), ...env },
+    env: { ...process.env, READER_GATE_KEY_FILE: gate, READER_CLAUDE_ENV: operating, READER_LEDGER_DIR: dir, READER_TEST_KEY_FILE: path.join(dir, 'missing.key'), READER_TEST_URL_FILE: path.join(dir, 'missing.url'), READER_TEST_BASE_URL: '', ...env },
     encoding: 'utf8', timeout: 60_000,
   });
 
@@ -39,7 +39,7 @@ fs.writeFileSync(testKey, 't'.repeat(40));
 const base = { READER_API: 'http://127.0.0.1:9', READER_TEST_KEY_FILE: testKey };
 let r = run(base);
 assert.equal(r.status, 2, r.stderr);
-assert.match(r.stderr, /set READER_TEST_BASE_URL/);
+assert.match(r.stderr, /no test key address/);
 r = run({ ...base, READER_TEST_BASE_URL: 'https://example.invalid' });
 assert.equal(r.status, 2, r.stderr);
 assert.match(r.stderr, /Sonnet and Haiku only/, 'Opus is the default second reading: refused on the test key');

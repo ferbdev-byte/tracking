@@ -9,7 +9,8 @@
  * Env: READER_API (https://...), READER_GATE_KEY_FILE (the Host's hub key), READER_CLAUDE_ENV (a file with ANTHROPIC_API_KEY=...),
  *      READER_LEDGER_DIR (folder of ai-chi-phi-nhat-ky.mjs and han-muc-api.mjs), READER_MONTH_USD, READER_AT_ONCE (default 3).
  *      Test runs (READER_KEY=thu, --once, or a local API): READER_TEST_KEY_FILE (default C:/Orca/bi-mat/claude-test.key) instead of
- *      READER_CLAUDE_ENV; ledger lines carry khoa "thu" or "van_hanh".
+ *      READER_CLAUDE_ENV, sent to READER_TEST_BASE_URL or the address in READER_TEST_URL_FILE (default C:/Orca/bi-mat/claude-test.url);
+ *      Sonnet and Haiku only. Ledger lines carry khoa "thu" or "van_hanh".
  * Bundled for the Host with esbuild (one .cjs file, see the B266-2 report); `--once` takes one file and stops (for a check).
  */
 import fs from "node:fs";
@@ -33,8 +34,10 @@ const CLAUDE = (raw.split(/\r?\n/).find((l) => /^\s*ANTHROPIC_API_KEY\s*=/.test(
 if (GATE.length < 32 || CLAUDE.length < 20) { console.error("a key file is empty or too short"); process.exit(2); }
 if (TEST) {
   // the test key works through its own endpoint, with Sonnet and Haiku only (owner 31/12/2026 12:31)
-  const base = process.env.READER_TEST_BASE_URL ?? "";
-  if (!/^https:\/\//.test(base)) { console.error("test run: set READER_TEST_BASE_URL (https) for the test key"); process.exit(2); }
+  // the address B265a-1 confirmed with one call and wrote next to the key (owner 31/12 12:31), unless the caller gives one
+  const urlFile = process.env.READER_TEST_URL_FILE || "C:/Orca/bi-mat/claude-test.url";
+  const base = (process.env.READER_TEST_BASE_URL || (fs.existsSync(urlFile) ? fs.readFileSync(urlFile, "utf8") : "")).trim();
+  if (!/^https:\/\/[^\s]+$/.test(base)) { console.error("test run: no test key address (READER_TEST_BASE_URL or claude-test.url, https)"); process.exit(2); }
   if ([FAST_MODEL, CHECK_MODEL, SECOND_MODEL].some((m) => !/sonnet|haiku/.test(m))) { console.error("test run: the test key takes Sonnet and Haiku only; set CONTRACT_SECOND_MODEL"); process.exit(2); }
   process.env.ANTHROPIC_BASE_URL = base;
 } else delete process.env.ANTHROPIC_BASE_URL; // the operating key goes to api.anthropic.com only
