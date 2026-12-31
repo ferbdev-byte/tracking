@@ -14,6 +14,12 @@ export interface ContractRow {
   note: string | null; createdAt: string; history?: { at: string; text: string }[];
 }
 
+/** A change asked for on Zalo (renew, correct one field, end), waiting for Duyệt or Bỏ; `text` says it in words. */
+export interface Proposal {
+  id: string; contractId: string; contractCode: string | null; kind: 'RENEW' | 'FIX' | 'END'; text: string; note: string;
+  askedByName: string; askedAt: string;
+}
+
 export class ContractsError extends Error {
   constructor(message: string, readonly status: number) { super(message); }
 }
@@ -36,7 +42,7 @@ export function toManaged(r: ContractRow): ManagedContract {
   };
 }
 
-export const listContracts = () => call<{ data: ContractRow[]; drafts: ContractRow[]; reminders: boolean }>('');
+export const listContracts = () => call<{ data: ContractRow[]; drafts: ContractRow[]; proposals: Proposal[]; reminders: boolean }>('');
 export const getContract = (id: string) => call<{ data: ContractRow }>(`/${encodeURIComponent(id)}`).then((b) => b.data);
 /** `id` is made on the screen, so sending the same file again never makes a second record. */
 export function uploadContract(id: string, file: File) {
@@ -48,6 +54,9 @@ export function uploadContract(id: string, file: File) {
 export const saveContract = (id: string, values: ContractValues) => call<{ data: ContractRow }>(`/${encodeURIComponent(id)}/save`, post({ values })).then((b) => b.data);
 export const handleContract = (id: string, input: { action: 'RENEW'; endDate: string } | { action: 'END' }) =>
   call<{ data: ContractRow }>(`/${encodeURIComponent(id)}/handle`, post(input)).then((b) => b.data);
+/** Duyệt makes the change, by the person pressing it; Bỏ leaves the contract as it is. Answers the contract with its history. */
+export const decideProposal = (id: string, approve: boolean) =>
+  call<{ data: ContractRow; changed: boolean }>(`/proposals/${encodeURIComponent(id)}/${approve ? 'approve' : 'drop'}`, post({}));
 export const removeDraft = (id: string) => call<{ removed: boolean }>(`/${encodeURIComponent(id)}`, { method: 'DELETE' });
 /** A link to the original file, good for one hour. */
 export const fileLink = (id: string) => call<{ data: { url: string; mime: string } }>(`/${encodeURIComponent(id)}/file`).then((b) => b.data);

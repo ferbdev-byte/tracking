@@ -296,6 +296,16 @@ export function notFoundText(query: string, nearest: ManagedContract | null): st
 // ── List order, search, checks before saving ──
 export const matches = (c: ContractValues & { code: string }, q: string): boolean => !q.trim() || plain(`${c.title} ${c.party} ${c.number} ${c.code}`).includes(plain(q.trim()));
 
+/** What a link from the assistant points at, after #: a draft to check (nhap-<id>), a request to approve (de-xuat-<id>), or a saved contract by its code. */
+export function linkTarget(hash: string): { draft: string } | { ask: string } | { code: string } | null {
+  let at = '';
+  try { at = decodeURIComponent(hash.replace(/^#/, '')).trim(); } catch { return null; }
+  if (!at) return null;
+  if (at.startsWith('nhap-')) return { draft: at.slice(5) };
+  if (at.startsWith('de-xuat-')) return { ask: at.slice(8) };
+  return { code: at };
+}
+
 const ORDER: Record<Bucket, number> = { OVERDUE: 0, SOON: 1, ACTIVE: 2, CLOSED: 3 };
 /** Most urgent first; ended contracts last, newest end date first. */
 export function byUrgency(list: ManagedContract[], today: string): ManagedContract[] {

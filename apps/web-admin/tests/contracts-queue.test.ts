@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { laterReading, queueReducer, rebase, sameScan, type Queue } from '../src/components/calm/contracts/contractsQueue';
 import { toManaged, valuesOfRow, type ContractRow } from '../src/components/calm/contracts/contractsApi';
-import { statusOf, type ContractScan } from '../src/components/calm/contracts/contractsLogic';
+import { linkTarget, statusOf, type ContractScan } from '../src/components/calm/contracts/contractsLogic';
 
 let passed = 0;
 const test = (name: string, fn: () => void) => { fn(); passed++; console.log(`PASS: ${name}`); };
@@ -84,6 +84,16 @@ test('a record from the API: empty fields are "", a paper saved from Zalo and no
   assert.deepEqual([c.fileKind, c.code, c.history], ['PHOTO', 'HS-2026-0001', []]);
   assert.equal(statusOf(c, '2026-12-31').label, 'Chưa xác nhận');
   assert.equal(statusOf({ ...c, confirmed: true }, '2026-12-31').label, 'Còn hạn');
+});
+
+test("the assistant's links: a draft to check, a request to approve, a saved contract by its code; a broken link opens nothing", () => {
+  assert.deepEqual(linkTarget('#nhap-0b6f1c2e'), { draft: '0b6f1c2e' });
+  assert.deepEqual(linkTarget('#de-xuat-7a9d'), { ask: '7a9d' });
+  assert.deepEqual(linkTarget('#HS-2026-0007'), { code: 'HS-2026-0007' });
+  assert.deepEqual(linkTarget(`#${encodeURIComponent('HĐ 12/2026')}`), { code: 'HĐ 12/2026' });
+  assert.equal(linkTarget(''), null);
+  assert.equal(linkTarget('#'), null);
+  assert.equal(linkTarget('#%E0%A4%A'), null);
 });
 
 console.log(`\n${passed} passed (contracts queue)`);
