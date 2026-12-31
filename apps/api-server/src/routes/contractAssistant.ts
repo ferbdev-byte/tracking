@@ -1,7 +1,9 @@
 /**
  * B266 phase 2: the gate the Zalo assistant on the Host uses for Hồ sơ và hợp đồng, /api/v1/assistant/contracts.
- * The caller is the assistant's server holding CONTRACTS_ASSISTANT_KEY (header x-assistant-key), not a signed-in person; off
- * (404 for every call) until the key is set to at least 32 characters. The organisation is the hub's (HUB_ORG_ID, else the only one).
+ * The caller is a server on the Host, not a signed-in person, with the key the Host already holds for its hub gates (owner 31/12/2026
+ * 11:30: no new variable on Render): CONTRACTS_ASSISTANT_KEY when set, else HUB_WRITE_TOKEN, in x-assistant-key or Authorization:
+ * Bearer. Off (404 for every call) until one is 32+ characters. The organisation is the hub's (HUB_ORG_ID, else the only one).
+ * /reader/*: the contract reader on the Host takes the files waiting to be read and sends back what it read (records.claim).
  * Who may send papers or get a file is the assistant's own rule (it knows the Zalo people); every write here names the person in
  * the history. Reminders are listed always, but `on` stays false and nothing is recorded as sent until CONTRACT_REMINDERS=on.
  */
@@ -14,17 +16,17 @@ import * as records from "../services/contracts/records";
 import { utf8Name } from "../services/accounting/files";
 import { AccountingError } from "../services/accounting/rules";
 import { hubOrg } from "./hubAccounting";
+import { gateKey } from "../services/contracts/reader";
 import { logUnexpected } from "../utils/safeErrorLog";
 
 const router = Router();
 const sha = (v: string) => createHash("sha256").update(v).digest();
-export const assistantKey = (env: NodeJS.ProcessEnv = process.env) => ((env.CONTRACTS_ASSISTANT_KEY ?? "").length >= 32 ? env.CONTRACTS_ASSISTANT_KEY! : "");
 type Req = Request & { org?: string };
 
 router.use(rateLimit({ windowMs: 60000, limit: 240, standardHeaders: true, legacyHeaders: false, message: { error: "Đang có quá nhiều thao tác." } }));
 router.use(async (req: Req, res: Response, next: NextFunction) => {
-  const key = assistantKey();
-  const given = String(req.headers["x-assistant-key"] ?? "");
+  const key = gateKey();
+  const given = String(req.headers["x-assistant-key"] ?? "") || (/^Bearer (\S+)$/.exec(String(req.headers.authorization ?? ""))?.[1] ?? "");
   if (!key || !given || !timingSafeEqual(sha(key), sha(given))) return res.status(404).json({ error: "Không tìm thấy." });
   const org = await hubOrg().catch(() => null);
   if (!org) return res.status(404).json({ error: "Không tìm thấy." });
@@ -50,6 +52,19 @@ router.get("/reminders", run(async (req, res) => {
   const day = typeof req.query.day === "string" ? req.query.day : new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
   res.json({ on: records.remindersOn(), day, data: (await records.due(prisma, req.org!, day)).map(withLink) });
 }));
+/** The next file for the Host's reader (204: none waiting), then its fast reading and its check; 404 once nobody waits for them. */
+// ?wait=N (up to 25 s): the answer waits for a file, so the Host asks a few times a minute, well under the API's rate limit
+router.post("/reader/claim", run(async (req, res) => {
+  const until = Date.now() + Math.min(Math.max(Number(req.query.wait) || 0, 0), 25) * 1000;
+  let job = await records.claim(prisma, req.org!);
+  while (!job && Date.now() < until && !req.socket.destroyed) {
+    await new Promise((r) => setTimeout(r, 1000));
+    job = await records.claim(prisma, req.org!);
+  }
+  return job ? res.json({ data: job }) : res.status(204).end();
+}));
+router.post("/reader/:id/fast", run(async (req, res) => ((await records.hostFast(prisma, req.org!, req.params.id, req.body?.papers)) ? res.json({ ok: true }) : res.status(404).json({ error: "Không tìm thấy." }))));
+router.post("/reader/:id/check", run(async (req, res) => ((await records.hostCheck(prisma, req.org!, req.params.id, req.body)) ? res.json({ ok: true }) : res.status(404).json({ error: "Không tìm thấy." }))));
 /** One contract; a paper sent again was not kept, and its id answers with the saved twin (`sameAs` set). */
 router.get("/:id", run(async (req, res) => res.json({ data: withLink(await records.getOrTwin(prisma, req.org!, req.params.id)) })));
 /** A link to the file, good for one hour, for the assistant to fetch and send in the private chat. */

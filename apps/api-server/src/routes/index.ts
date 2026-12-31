@@ -85,7 +85,7 @@ router.get('/files/local/:bucket/*', serveLocalFile);
 // Google Drive of the company (Kế toán › Thiết lập › Lưu trữ): Google's return after the SUPER_ADMIN's sign-in; the signed state is the check.
 router.get('/storage/google/callback', rateLimit({ windowMs: 15 * 60 * 1000, max: 30, standardHeaders: true, legacyHeaders: false }), googleDriveCallback);
 
-// B266: the Zalo assistant's gate to Hồ sơ và hợp đồng, its own key (CONTRACTS_ASSISTANT_KEY); off until the key is set
+// B266: the Host's gate to Hồ sơ và hợp đồng (the Zalo assistant and the contract reader), the Host's key (CONTRACTS_ASSISTANT_KEY, else HUB_WRITE_TOKEN); off until a key is set
 router.use('/assistant/contracts', contractAssistantRouter);
 
 // Apply authentication middleware to all routes below this line

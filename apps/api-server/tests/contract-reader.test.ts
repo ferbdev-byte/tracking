@@ -5,7 +5,7 @@
  *   npx tsx tests/contract-reader.test.ts
  */
 import assert from 'node:assert/strict';
-import { afterCheck, agree, cannotRead, costOf, crossCheck, endFromTerm, fieldInStream, heicToJpeg, pdfText, quoteOnPaper, textRules, toReading, valueInWords, verify, wordsToNumber } from '../src/services/contracts/reader';
+import { afterCheck, agree, cannotRead, costOf, crossCheck, endFromTerm, fieldInStream, fromHost, heicToJpeg, pdfText, quoteOnPaper, textRules, toReading, valueInWords, verify, wordsToNumber } from '../src/services/contracts/reader';
 
 const T = (gia_tri: unknown, trich: string | null, do_chac = 'cao') => ({ gia_tri, trich, do_chac });
 const empty = () => Object.fromEntries(['ten', 'so_hd', 'doi_tac', 'ngay_ky', 'ngay_hieu_luc', 'ngay_ket_thuc', 'thoi_han', 'gia_tri'].map((k) => [k, T(null, null)]));
@@ -37,6 +37,9 @@ const ok = (name: string, fn: () => void | Promise<void>) => Promise.resolve(fn(
     assert.equal(r.values.term, '12 tháng');
     assert.ok(r.unsure.includes('endDate'));
     assert.equal(r.endComputed, true);
+    // papers sent back by the reader on the Host go through the rules again and keep the worked-out end date (B266-2)
+    assert.deepEqual(fromHost([k]), [k]);
+    assert.throws(() => fromHost('x'));
     const none = read({ thoi_han: T({ so: 12, don_vi: 'thang' }, '12 tháng') });
     assert.equal(none.truong.ngay_ket_thuc.gia_tri, null);
     assert.ok(toReading([none]).unsure.includes('endDate'));

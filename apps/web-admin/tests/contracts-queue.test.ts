@@ -5,7 +5,7 @@
  *   npx tsx tests/contracts-queue.test.ts
  */
 import assert from 'node:assert/strict';
-import { laterReading, queueReducer, sameScan, type Queue } from '../src/components/calm/contracts/contractsQueue';
+import { laterReading, queueReducer, rebase, sameScan, type Queue } from '../src/components/calm/contracts/contractsQueue';
 import { toManaged, valuesOfRow, type ContractRow } from '../src/components/calm/contracts/contractsApi';
 import { statusOf, type ContractScan } from '../src/components/calm/contracts/contractsLogic';
 
@@ -56,6 +56,17 @@ test('a later reading takes every field the person did not change; their fields 
   assert.equal(sameScan(first, checked), false);
 });
 
+test('reader on the Host: a field typed before the fast reading stays the person\'s through the check; the others take each reading', () => {
+  const blank = scan('a', { values: Object.fromEntries(Object.keys(values).map((k) => [k, ''])) as typeof values, checking: true });
+  const edits = new Map([['a', { ...blank.values, title: 'TÊN GÕ TAY' }]]);
+  const owned = new Set<string>();
+  const fast = laterReading(blank, scan('a', { values: { ...values, title: 'TÊN ĐỌC NHANH' }, checking: true }), edits.get('a'), owned);
+  rebase(edits, 'a', fast);
+  assert.deepEqual([fast.values.title, fast.values.party], ['TÊN GÕ TAY', values.party]);
+  // nobody typed again before the check
+  const checked = laterReading(fast, scan('a', { values: { ...values, title: 'TÊN KIỂM', party: 'ĐỐI TÁC KIỂM' }, checking: false }), edits.get('a'), owned);
+  assert.deepEqual([checked.values.title, checked.values.party, checked.checking], ['TÊN GÕ TAY', 'ĐỐI TÁC KIỂM', false]);
+});
 test('the check coming back with the same values still counts: the greyed form opens and Lưu unlocks', () => {
   const waiting = scan('a', { checking: true });
   const done = scan('a', { checking: false });

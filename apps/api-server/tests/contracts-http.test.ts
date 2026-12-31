@@ -406,12 +406,80 @@ async function main() {
     delete process.env.CONTRACT_REMINDERS;
   });
 
+  await test('Bộ đọc trên Host (Render không có khoá Claude): tệp chờ, Host lấy một lần bằng khoá Hub, gửi đọc nhanh rồi kiểm; API tự xét lại', async () => {
+    const k = process.env.ANTHROPIC_API_KEY!;
+    const a = process.env.CONTRACTS_ASSISTANT_KEY!;
+    delete process.env.ANTHROPIC_API_KEY;
+    delete process.env.CONTRACTS_ASSISTANT_KEY;
+    const HUB = (process.env.HUB_WRITE_TOKEN = 'khoa-hub-gia-lap-0123456789-abcdefghijklmnopq');
+    const host = async (p: string, body: unknown = {}, key = HUB) =>
+      parse(await fetch(root() + '/assistant/contracts/reader' + p, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` }, body: JSON.stringify(body) }));
+    const draft = async (id: string) => (await call(t.ad, 'GET', '/contracts')).json.drafts.find((d: any) => d.id === id);
+    // what the reader on the Host runs: the same reader code, its Claude calls answered by the fake service
+    const reader = require('../src/services/contracts/reader');
+    const onHost = async <T,>(fn: () => Promise<T>) => { process.env.ANTHROPIC_API_KEY = k; try { return await fn(); } finally { delete process.env.ANTHROPIC_API_KEY; } };
+    try {
+      calls = { fast: 0, check: 0, second: 0 };
+      paper = lease(70, 'CÔNG TY MẪU HÀNG ĐỢI');
+      checkPaper = null;
+      const file = jpeg();
+      const r = await upload(t.ad, file);
+      assert.equal(r.status, 201, r.text);
+      const id = r.json.data.id;
+      assert.deepEqual([r.json.data.readState, r.json.data.checkState, r.json.data.title], ['READING', 'PENDING', '']);
+      assert.equal(calls.fast + calls.check + calls.second, 0, 'the API calls no reading service');
+      assert.equal((await host('/claim', {}, 'khoa-sai-0123456789-abcdefghijklmnopqrstuv')).status, 404);
+      assert.equal((await ask('GET', '/', undefined, a)).status, 404, 'the unset assistant key opens nothing');
+      assert.equal((await parse(await fetch(root() + '/assistant/contracts', { headers: { authorization: `Bearer ${HUB}` } }))).status, 200, 'the Hub key opens the assistant gate');
+      const job = await host('/claim');
+      assert.equal(job.status, 200, job.text);
+      assert.deepEqual([job.json.data.id, job.json.data.type, job.json.data.once], [id, 'image/jpeg', false]);
+      assert.ok(Buffer.from(job.json.data.file, 'base64').equals(file), 'the bytes stored');
+      assert.equal((await host('/claim')).status, 204, 'handed out once: never read and paid twice');
+
+      const fast = await onHost(() => reader.readFast(file, 'image/jpeg'));
+      assert.equal((await host(`/${id}/fast`, { papers: 'không phải giấy' })).status, 400);
+      assert.equal((await host(`/${id}/fast`, { papers: fast })).status, 200);
+      let d = await draft(id);
+      assert.deepEqual([d.party, d.readState, d.checkState], ['CÔNG TY MẪU HÀNG ĐỢI', 'READ', 'PENDING'], 'the fast reading shows, Lưu still waits');
+      assert.equal((await host(`/${id}/fast`, { papers: fast })).status, 404, 'a second fast reading is not taken');
+      assert.equal((await call(t.ad, 'POST', `/contracts/${id}/save`, { values: { title: 'A', party: 'B' } })).status, 409, 'Lưu waits for the check');
+
+      // a value the Host sends without its words on the paper is dropped by the API's own rules
+      const main = await onHost(() => reader.readCheck(file, 'image/jpeg'));
+      const second = await onHost(() => reader.readSecond(file, 'image/jpeg'));
+      const forged = JSON.parse(JSON.stringify(main));
+      forged[0].truong.gia_tri = { gia_tri: 999000000, do_chac: 'cao', trich: null, tu_tinh: false };
+      assert.equal((await host(`/${id}/check`, { main: forged, second: second.papers, text: second.text })).status, 200);
+      d = await draft(id);
+      assert.deepEqual([d.checkState, d.value, d.party], ['DONE', null, 'CÔNG TY MẪU HÀNG ĐỢI']);
+      assert.equal((await host(`/${id}/check`, { main, second: second.papers, text: second.text })).status, 404, 'checked once');
+      assert.equal(calls.fast + calls.check + calls.second > 0, true);
+
+      // at the Host's money cap: kept unread, the reason shown, Lưu open
+      const b = await upload(t.ad, jpeg());
+      assert.equal((await host('/claim')).json.data.id, b.json.data.id);
+      assert.equal((await host(`/${b.json.data.id}/check`, { failed: 'BUDGET' })).status, 200);
+      d = await draft(b.json.data.id);
+      assert.deepEqual([d.readState, d.checkState], ['OFF', 'OFF']);
+      assert.match(d.note, /hết tiền đọc/);
+      for (const x of [id, b.json.data.id]) assert.equal((await call(t.ad, 'DELETE', `/contracts/${x}`)).status, 200);
+    } finally {
+      process.env.ANTHROPIC_API_KEY = k;
+      process.env.CONTRACTS_ASSISTANT_KEY = a;
+      delete process.env.HUB_WRITE_TOKEN;
+    }
+  });
+
   await test('Máy đọc chưa bật: tệp vẫn lưu, các ô trống để người nhập, ghi rõ lý do', async () => {
     const k = process.env.ANTHROPIC_API_KEY;
+    const a = process.env.CONTRACTS_ASSISTANT_KEY;
     delete process.env.ANTHROPIC_API_KEY;
+    delete process.env.CONTRACTS_ASSISTANT_KEY; // and no Host to read it
     calls = { fast: 0, check: 0, second: 0 };
     const r = await upload(t.sa, jpeg());
     process.env.ANTHROPIC_API_KEY = k;
+    process.env.CONTRACTS_ASSISTANT_KEY = a;
     assert.equal(r.status, 201, r.text);
     assert.equal(r.json.data.readState, 'OFF');
     assert.equal(r.json.data.title, '');

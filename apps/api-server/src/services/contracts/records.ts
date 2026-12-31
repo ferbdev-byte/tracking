@@ -7,8 +7,8 @@
 import { createHash, randomUUID } from "crypto";
 import { Prisma } from "@prisma/client";
 import { AccountingError } from "../accounting/rules";
-import { deleteStorageObject, getSignedUrl, uploadPrivateFile } from "../../utils/storage";
-import { FIELDS, agree, cannotRead, fileType, heicToJpeg, pdfText, readCheck, readFast, readSecond, toReading, verify, type Bill, type Field, type ReadError } from "./reader";
+import { deleteStorageObject, downloadPrivateFile, getSignedUrl, uploadPrivateFile } from "../../utils/storage";
+import { FIELDS, agree, cannotRead, fileType, fromHost, heicToJpeg, hostReads, pdfText, readCheck, readFast, readSecond, toReading, verify, type Bill, type Checked, type Field, type ReadError } from "./reader";
 
 type Tx = Prisma.TransactionClient;
 type DB = Pick<Tx, "$queryRaw" | "$executeRaw">;
@@ -56,7 +56,7 @@ const recordSpend = (db: DB, org: string, bill: Bill) => addSpend(db, org, bill)
 const COLS = Prisma.sql`c."id",c."status",c."code",c."title",c."number",c."party",to_char(c."signedDate",'YYYY-MM-DD') AS "signedDate",
   to_char(c."startDate",'YYYY-MM-DD') AS "startDate",c."term",to_char(c."endDate",'YYYY-MM-DD') AS "endDate",c."value"::text AS "value",
   c."endComputed",c."unsure",c."quotes",c."readState",
-  CASE WHEN c."checkState"='PENDING' AND (c."createdAt" < ${BOOT} OR c."createdAt" < NOW() - ${CHECK_GIVE_UP}) THEN 'FAILED' ELSE c."checkState" END AS "checkState",c."confirmed",c."ended",c."reminded",c."source",c."uploadedBy",
+  CASE WHEN c."checkState"='PENDING' AND ((c."createdAt" < ${BOOT} AND c."reading"->>'queue' IS NULL) OR c."createdAt" < NOW() - ${CHECK_GIVE_UP}) THEN 'FAILED' ELSE c."checkState" END AS "checkState",c."confirmed",c."ended",c."reminded",c."source",c."uploadedBy",
   COALESCE(NULLIF(TRIM(u."fullName"),''),u."username",c."uploadedByName") AS "uploadedByName",c."fileName",c."fileMime",c."fileSize",
   c."reading"->>'note' AS "note",to_char(c."createdAt" AT TIME ZONE 'Asia/Ho_Chi_Minh','YYYY-MM-DD HH24:MI') AS "createdAt"`;
 type Row = {
@@ -154,9 +154,7 @@ const noteOf = (r: { notContract: boolean; count: number }) =>
  */
 async function applyCheck(db: Client, org: string, id: string, buf: Buffer, type: string) {
   const bill: Bill = { usd: 0 };
-  let out: ReturnType<typeof verify> | null = null;
-  let second: Record<Field, string> | null = null;
-  let from = "copy";
+  let found: Found = null;
   try {
     // a PDF with text is read once and its quotes looked for in that text; a photo or a scan is read twice (owner 31/12/2026 06:52)
     const own = type === "application/pdf" ? await pdfText(buf) : "";
@@ -164,19 +162,24 @@ async function applyCheck(db: Client, org: string, id: string, buf: Buffer, type
     const [main, other] = await Promise.allSettled([readCheck(buf, type, bill), once ? Promise.resolve(null) : readSecond(buf, type, bill)]);
     if (main.status === "rejected") throw main.reason;
     if (other.status === "rejected") throw other.reason;
-    out = verify(main.value, other.value?.papers ?? null, other.value ? other.value.text : own);
-    second = other.value ? toReading(other.value.papers).values : null;
-    from = other.value ? "copy" : "pdf";
+    found = checked(main.value, other.value?.papers ?? null, other.value ? other.value.text : own);
   } catch (error: any) {
     console.error("[contracts] check failed:", /^check \d+$/.test(String(error?.message)) ? error.message : "error");
   }
   await recordSpend(db, org, bill);
-  if (!out) {
+  await storeCheck(db, org, id, found);
+}
+type Found = { out: ReturnType<typeof verify>; second: Record<Field, string> | null; from: string } | null;
+const checked = (main: Checked[], second: Checked[] | null, text: string): Found =>
+  ({ out: verify(main, second, text), second: second ? toReading(second).values : null, from: second ? "copy" : "pdf" });
+/** The check's result stored on the record, whoever read it (this process, or the reader on the Host); null: the check failed. */
+async function storeCheck(db: Client, org: string, id: string, found: Found) {
+  if (!found) {
     await db.$executeRaw`UPDATE "ContractRecord" SET "checkState"='FAILED',"unsure"=CASE WHEN "status"='DRAFT' OR NOT "confirmed" THEN ${JSON.stringify(FIELDS)}::jsonb ELSE "unsure" END,
       "updatedAt"=NOW() WHERE "id"=${id} AND "organizationId"=${org}`;
     return;
   }
-  const { reading, differ, noQuote, logic } = out;
+  const { out: { reading, differ, noQuote, logic }, second, from } = found;
   const kept: Record<string, unknown> = { check: reading, second, differ, noQuote, logic, from, ...(noteOf(reading) ? { note: noteOf(reading) } : {}) };
   let dropped: string | null = null;
   await db.$transaction(async (tx) => {
@@ -233,12 +236,15 @@ export async function upload(db: Client, by: By, input: { id?: unknown; buffer: 
   if (jpg) { buf = jpg; type = "image/jpeg"; }
 
   const key = `${by.organizationId}/${id}${EXT[type]}`;
-  const why = cannotRead(buf) ?? ((await readerSpend(db, by.organizationId)) >= READ_BUDGET_USD() ? "BUDGET" : null);
+  // with no Claude key here the reader on the Host reads it, under the Host's money cap (owner 31/12/2026 11:30)
+  const queue = hostReads();
+  const why = cannotRead(buf) ?? (!queue && (await readerSpend(db, by.organizationId)) >= READ_BUDGET_USD() ? "BUDGET" : null);
+  const queued = queue && !why;
   const bill: Bill = { usd: 0 };
   // the file goes up while the machine reads it
   const [stored, fast] = await Promise.allSettled([
     uploadPrivateFile(BUCKET, key, buf, MIME[type] ?? type),
-    why ? Promise.resolve(null) : readFast(buf, type, bill).then(toReading),
+    why || queued ? Promise.resolve(null) : readFast(buf, type, bill).then(toReading),
   ]);
   await recordSpend(db, by.organizationId, bill);
   if (stored.status === "rejected") throw new AccountingError("Chưa lưu được tệp. Thử lại.", 502);
@@ -250,7 +256,7 @@ export async function upload(db: Client, by: By, input: { id?: unknown; buffer: 
   if (v.endDate && v.startDate && v.endDate < v.startDate) v.endDate = "";
   const unsure = reading ? reading.unsure : (["title", "party", "endDate"] as Field[]);
   const name = (input.originalname || "hop-dong").split(/[\\/]/).pop()!.replace(/[^\p{L}\p{N} ._()-]/gu, "").slice(0, 150).replace(/\.hei[cf]$/i, (ext) => (jpg ? ".jpg" : ext)) || "hop-dong";
-  const readState = why === "OFF" || why === "BUDGET" ? "OFF" : reading ? "READ" : "FAILED";
+  const readState = why === "OFF" || why === "BUDGET" ? "OFF" : reading ? "READ" : queued ? "READING" : "FAILED";
   const checkState = why ? "OFF" : "PENDING";
   const zalo = source === "ZALO";
   let inserted = false;
@@ -261,7 +267,7 @@ export async function upload(db: Client, by: By, input: { id?: unknown; buffer: 
           "endComputed","unsure","quotes","reading","readState","checkState","confirmed","source","uploadedBy","uploadedByName","fileKey","fileName","fileMime","fileSize","sha256","savedAt")
         VALUES (${id},${by.organizationId},${zalo ? "SAVED" : "DRAFT"},${code},${v.title.slice(0, 300)},${v.number.slice(0, 100)},${v.party.slice(0, 300)},${v.signedDate || null}::date,
           ${v.startDate || null}::date,${v.term.slice(0, 50)},${v.endDate || null}::date,${v.value || null}::bigint,${reading?.endComputed ?? false},${JSON.stringify(unsure)}::jsonb,
-          ${JSON.stringify(reading?.quotes ?? {})}::jsonb,${JSON.stringify({ fast: reading, note })}::jsonb,${readState},${checkState},FALSE,${source},${by.id},${by.name.slice(0, 120)},
+          ${JSON.stringify(reading?.quotes ?? {})}::jsonb,${JSON.stringify({ fast: reading, note, ...(queued ? { queue: true } : {}) })}::jsonb,${readState},${checkState},FALSE,${source},${by.id},${by.name.slice(0, 120)},
           ${key},${name},${MIME[type] ?? type},${buf.length},${sha256},${zalo ? Prisma.sql`NOW()` : null})
         ON CONFLICT DO NOTHING`;
       if (!n) return;
@@ -279,8 +285,55 @@ export async function upload(db: Client, by: By, input: { id?: unknown; buffer: 
     if (!first) throw new AccountingError("Chưa lưu được tệp. Thử lại.", 409);
     return { contract: (await one(db, by.organizationId, first))!, already: true };
   }
-  if (!why) void applyCheck(db, by.organizationId, id, buf, type).catch(() => undefined);
+  if (!why && !queued) void applyCheck(db, by.organizationId, id, buf, type).catch(() => undefined);
   return { contract: (await one(db, by.organizationId, id))!, already: false };
+}
+
+// ---- the reader on the Host (owner 31/12/2026 11:30: no Claude key on Render) ----
+const QUEUED = Prisma.sql`"checkState"='PENDING' AND "reading"->>'queue'='true'`;
+const badPapers = () => new AccountingError("Kết quả đọc sai dạng.", 400);
+const papersFrom = (list: unknown) => { try { return fromHost(list); } catch { throw badPapers(); } };
+/**
+ * The oldest file waiting for the reader on the Host, with its bytes and a PDF's text. Each file is handed out once, so it is never
+ * paid for twice; a reader that dies leaves it to the 5-minute give-up (every field yellow, Lưu open).
+ */
+export async function claim(db: Client, org: string) {
+  const r = (await db.$queryRaw<{ id: string; fileKey: string; fileMime: string }[]>`UPDATE "ContractRecord" SET "reading"="reading"||jsonb_build_object('taken',NOW()),"updatedAt"=NOW()
+    WHERE "id"=(SELECT "id" FROM "ContractRecord" WHERE "organizationId"=${org} AND ${QUEUED} AND "reading"->>'taken' IS NULL AND "createdAt" > NOW() - ${CHECK_GIVE_UP}
+      ORDER BY "createdAt" LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING "id","fileKey","fileMime"`)[0];
+  if (!r) return null;
+  try {
+    const buf = await downloadPrivateFile(BUCKET, r.fileKey);
+    const text = r.fileMime === "application/pdf" ? await pdfText(buf) : "";
+    // as applyCheck: a PDF with text is read once and its quotes looked for in that text
+    return { id: r.id, type: r.fileMime, once: text.replace(/\s/g, "").length > 400, text, file: buf.toString("base64") };
+  } catch (error) {
+    await storeCheck(db, org, r.id, null);
+    throw error;
+  }
+}
+/** The Host's fast reading fills a file nobody has confirmed yet; Lưu still waits for the check. false: not waiting for it (any more). */
+export async function hostFast(db: DB, org: string, id: string, papers: unknown) {
+  const reading = toReading(papersFrom(papers));
+  const v = reading.values;
+  if (v.endDate && v.startDate && v.endDate < v.startDate) v.endDate = "";
+  Object.assign(v, { title: v.title.slice(0, 300), number: v.number.slice(0, 100), party: v.party.slice(0, 300), term: v.term.slice(0, 50) });
+  const n = await db.$executeRaw`UPDATE "ContractRecord" SET ${setValues(v)},"unsure"=${JSON.stringify(reading.unsure)}::jsonb,"quotes"=${JSON.stringify(reading.quotes)}::jsonb,
+    "endComputed"=${reading.endComputed},"readState"='READ',"reading"="reading"||${JSON.stringify({ fast: reading, note: noteOf(reading) })}::jsonb,"updatedAt"=NOW()
+    WHERE "id"=${id} AND "organizationId"=${org} AND ${QUEUED} AND "readState"='READING' AND ("status"='DRAFT' OR NOT "confirmed") AND "reading"->'fixed' IS NULL`;
+  return n > 0;
+}
+/** The Host's two readings (or that it did not read: `failed`, "BUDGET" at the money cap), stored as this process's own check is. */
+export async function hostCheck(db: Client, org: string, id: string, body: any) {
+  if (!(await db.$queryRaw<{ id: string }[]>`SELECT "id" FROM "ContractRecord" WHERE "id"=${id} AND "organizationId"=${org} AND ${QUEUED}`).length) return false;
+  if (body?.failed === "BUDGET") {
+    await db.$executeRaw`UPDATE "ContractRecord" SET "readState"='OFF',"checkState"='OFF',"reading"="reading"||${JSON.stringify({ note: READ_NOTE.BUDGET })}::jsonb,"updatedAt"=NOW()
+      WHERE "id"=${id} AND "organizationId"=${org}`;
+    return true;
+  }
+  const found = body?.failed ? null : checked(papersFrom(body?.main), body?.second == null ? null : papersFrom(body.second), String(body?.text ?? "").slice(0, 200000));
+  await storeCheck(db, org, id, found);
+  return true;
 }
 
 // ---- reading the records ----

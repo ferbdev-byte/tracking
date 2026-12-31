@@ -175,6 +175,14 @@ export const uploadPrivateFile = async (bucket: string, objectKey: string, fileB
     throw new Error(`Supabase upload failed: ${error.message}`);
   }
 };
+/** B266: the bytes of a private file (the Host's contract reader gets them through its gate). */
+export const downloadPrivateFile = async (bucket: string, objectKey: string): Promise<Buffer> => {
+  if (process.env.TEST_MODE_MOCK_STORAGE === 'true') return fs.readFileSync(mockObjectPath(bucket, objectKey));
+  if (!supabase) throw new Error('Supabase Storage is not configured.');
+  const { data, error } = await supabase.storage.from(bucket).download(objectKey);
+  if (error || !data) throw new Error(`Supabase download failed: ${error?.message ?? 'no data'}`);
+  return Buffer.from(await data.arrayBuffer());
+};
 
 export const SALARY_STORAGE_BUCKET = process.env.SUPABASE_SALARY_BUCKET || 'salary-slips';
 

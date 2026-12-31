@@ -24,12 +24,19 @@ export function queueReducer(s: Queue, a: QueueAction): Queue {
   const rest = s.files.filter((f) => f.id !== a.id);
   return { files: rest, at: s.at === a.id ? (to?.id ?? (rest[i] ?? rest[0])?.id ?? null) : s.at };
 }
-/** A later reading of a file, kept apart from what the person already changed: their fields stay theirs and are no longer yellow. */
-export function laterReading(scan: ContractScan, next: ContractScan, edited?: ContractValues): ContractScan {
+/**
+ * A later reading of a file, kept apart from what the person already changed: their fields stay theirs and are no longer yellow.
+ * `owned` remembers those fields across readings (a fast reading, then the check), so a field typed before the first one stays theirs;
+ * the caller then keeps the merged values as what the person has (see `rebase`).
+ */
+export function laterReading(scan: ContractScan, next: ContractScan, edited?: ContractValues, owned?: Set<string>): ContractScan {
   if (!edited) return { ...next, url: scan.url };
-  const mine = CONTRACT_FIELDS.filter((f) => edited[f] !== scan.values[f]);
+  const mine = CONTRACT_FIELDS.filter((f) => edited[f] !== scan.values[f] || owned?.has(f));
+  for (const f of mine) owned?.add(f);
   const values = { ...next.values };
   for (const f of mine) values[f] = edited[f];
   return { ...next, url: scan.url, values, unsure: next.unsure.filter((f) => !mine.includes(f)) };
 }
+/** After a later reading the form shows the merged values: they are what the person has now, their own fields kept in `owned`. */
+export const rebase = (edits: Map<string, ContractValues>, id: string, scan: ContractScan) => { if (edits.has(id)) edits.set(id, scan.values); };
 export const sameScan = (a: ContractScan, b: ContractScan) => CONTRACT_FIELDS.every((f) => a.values[f] === b.values[f]) && a.unsure.join() === b.unsure.join() && a.note === b.note && !!a.checking === !!b.checking;

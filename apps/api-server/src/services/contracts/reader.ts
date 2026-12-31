@@ -152,6 +152,15 @@ export function afterCheck(raw: any): Checked {
   return kq;
 }
 
+/**
+ * Papers a reader on the Host sent back, put through the same hard rules again: the API decides, not the caller. An end date the
+ * rules worked out (from start + term) is left out so it is worked out again here, and marked so, as on the first pass.
+ */
+export function fromHost(list: unknown): Checked[] {
+  if (!Array.isArray(list) || list.length < 1 || list.length > 10) throw new Error("papers");
+  return list.map((c: any) => afterCheck({ ...c, truong: { ...c?.truong, ngay_ket_thuc: c?.truong?.ngay_ket_thuc?.tu_tinh ? null : c?.truong?.ngay_ket_thuc } }));
+}
+
 const TERM_WORD = { ngay: "ngày", thang: "tháng", nam: "năm" } as const;
 /** The checked reading in the admin's shape. */
 export function toReading(list: Checked[]): Reading {
@@ -297,7 +306,7 @@ type Block = Record<string, unknown>;
 /** The fixed rules, cached (owner 31/12/2026: save API money). Caches are per model, so each model reuses only its own copy. */
 const sys = (text: string) => [{ type: "text", text, cache_control: { type: "ephemeral" } }];
 /** What the readings of one file cost, in USD, summed by the caller into the month's spend. */
-export type Bill = { usd: number };
+export type Bill = { usd: number; log?: (model: string, usage: any) => void };
 /** USD per call from its usage: Haiku 5.5, Sonnet 5.5, else Opus 5.5 prices; cache write 1.25x, cache read 0.1x (an upper bound). */
 export function costOf(model: string, u: any): number {
   const [i, o] = /haiku/.test(model) ? [0.1, 0.5] : /sonnet/.test(model) ? [2, 10] : [4, 20];
@@ -305,6 +314,7 @@ export function costOf(model: string, u: any): number {
 }
 const charge = (bill: Bill | undefined, model: string, u: any) => {
   if (bill) bill.usd += costOf(model, u);
+  bill?.log?.(model, u);
   console.log(`[contracts] ${model} tokens in=${u?.input_tokens ?? 0} cacheRead=${u?.cache_read_input_tokens ?? 0} cacheWrite=${u?.cache_creation_input_tokens ?? 0} out=${u?.output_tokens ?? 0}`);
 };
 const fileBlock = (buf: Buffer, type: string): Block =>
@@ -359,12 +369,12 @@ async function haikuStream(blocks: Block[], wanted: Truong[], bill?: Bill) {
 
 const pair = (a: unknown): O => ({ gia_tri: Array.isArray(a) ? (a[0] ?? null) : null, do_chac: "cao", trich: Array.isArray(a) ? (a[1] ?? null) : null });
 
-/** The fast reading: rules on a PDF's text first, then Haiku for what is left. */
-export async function readFast(buf: Buffer, type: string, bill?: Bill): Promise<Checked[]> {
+/** The fast reading: rules on a PDF's text first, then Haiku for what is left. `given`: the PDF's text, pulled out by the API already. */
+export async function readFast(buf: Buffer, type: string, bill?: Bill, given?: string): Promise<Checked[]> {
   const raw: { loai: string; truong: Partial<Record<Truong, O>> } = { loai: "hop_dong", truong: {} };
   let blocks: Block[] = [fileBlock(buf, type)];
   if (type === "application/pdf") {
-    const text = await pdfText(buf);
+    const text = given ?? (await pdfText(buf));
     if (text.replace(/\s/g, "").length > 400) {
       const rules = textRules(text);
       if (rules) for (const k of TRUONG) if (rules[k]) raw.truong[k] = { gia_tri: rules[k]!.gia_tri ?? null, do_chac: "cao", trich: rules[k]!.trich ?? null };
@@ -511,8 +521,15 @@ export async function heicToJpeg(buf: Buffer): Promise<Buffer | null> {
 export type ReadError = "OFF" | "HEIC" | "TOO_BIG" | "TYPE" | "BUDGET";
 /** The reading service takes a picture up to 5 MB. */
 export const IMAGE_READ_MAX = 5 * 1024 * 1024;
+/**
+ * Owner 31/12/2026 11:30: Render holds no Claude key. With none here and the Host's gate key set, files wait in a queue and the
+ * reader on the Host (scripts/contract-reader-host.ts) reads them with the Host's key, under the Host's money cap.
+ */
+export const gateKey = (env: NodeJS.ProcessEnv = process.env) =>
+  [env.CONTRACTS_ASSISTANT_KEY, env.HUB_WRITE_TOKEN].find((k) => (k ?? "").length >= 32) ?? "";
+export const hostReads = () => !readerEnabled() && gateKey() !== "";
 export function cannotRead(buf: Buffer): ReadError | null {
-  if (!readerEnabled()) return "OFF";
+  if (!readerEnabled() && !hostReads()) return "OFF";
   const t = fileType(buf);
   if (!t) return "TYPE";
   if (t === "heic") return "HEIC";
