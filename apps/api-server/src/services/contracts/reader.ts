@@ -322,7 +322,9 @@ TRẢ VỀ DUY NHẤT một JSON, không chữ thừa, không markdown. Mỗi gi
 
 // the Host's test runs go through the test key's own endpoint (READER_TEST_BASE_URL); Render sets none
 const API = () => `${(process.env.ANTHROPIC_BASE_URL || "https://api.anthropic.com").replace(/\/+$/, "")}/v1/messages`;
-const headers = () => ({ "x-api-key": process.env.ANTHROPIC_API_KEY ?? "", "anthropic-version": "2023-06-01", "content-type": "application/json" });
+const headers = () => ({ "x-api-key": process.env.ANTHROPIC_API_KEY ?? "", "anthropic-version": "2023-06-01", "content-type": "application/json",
+  // the test key's endpoint was confirmed with both headers (B265a-2, 31/12 12:46); api.anthropic.com gets x-api-key only
+  ...(process.env.ANTHROPIC_BASE_URL ? { authorization: `Bearer ${process.env.ANTHROPIC_API_KEY ?? ""}` } : {}) });
 type Block = Record<string, unknown>;
 /** The fixed rules, cached (owner 31/12/2026: save API money). Caches are per model, so each model reuses only its own copy. */
 const sys = (text: string) => [{ type: "text", text, cache_control: { type: "ephemeral" } }];
