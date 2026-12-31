@@ -335,10 +335,11 @@ export function costOf(model: string, u: any): number {
   const [i, o] = /haiku/.test(model) ? [0.1, 0.5] : /sonnet/.test(model) ? [2, 10] : [4, 20];
   return ((u?.input_tokens ?? 0) * i + (u?.cache_creation_input_tokens ?? 0) * i * 1.25 + (u?.cache_read_input_tokens ?? 0) * i * 0.1 + (u?.output_tokens ?? 0) * o) / 1e6;
 }
-const charge = (bill: Bill | undefined, model: string, u: any) => {
+const charge = (bill: Bill | undefined, model: string, u: any, t0?: number) => {
   if (bill) bill.usd += costOf(model, u);
   bill?.log?.(model, u);
-  console.log(`[contracts] ${model} tokens in=${u?.input_tokens ?? 0} cacheRead=${u?.cache_read_input_tokens ?? 0} cacheWrite=${u?.cache_creation_input_tokens ?? 0} out=${u?.output_tokens ?? 0}`);
+  // ms: how long the call took, request to last byte (owner 31/12 13:00: measure each step)
+  console.log(`[contracts] ${model} tokens in=${u?.input_tokens ?? 0} cacheRead=${u?.cache_read_input_tokens ?? 0} cacheWrite=${u?.cache_creation_input_tokens ?? 0} out=${u?.output_tokens ?? 0}${t0 ? ` ms=${Date.now() - t0}` : ""}`);
 };
 const fileBlock = (buf: Buffer, type: string): Block =>
   ({ type: type === "application/pdf" ? "document" : "image", source: { type: "base64", media_type: type, data: buf.toString("base64") } });
@@ -361,6 +362,7 @@ export function fieldInStream(buf: string, k: string): unknown {
 
 async function haikuStream(blocks: Block[], wanted: Truong[], bill?: Bill) {
   const ask = wanted.length < TRUONG.length ? `Chỉ cần các trường: ${wanted.join(", ")}. Các trường khác BỎ HẲN khỏi JSON (không ghi ra).` : "Đọc giấy này và trả JSON theo đúng luật.";
+  const t0 = Date.now();
   const res = await fetch(API(), {
     method: "POST", headers: headers(),
     body: JSON.stringify({ model: FAST_MODEL, max_tokens: 1500, stream: true, ...(/haiku/.test(FAST_MODEL) ? { thinking: { type: "disabled" } } : {}), system: sys(LUAT_NHANH), messages: [{ role: "user", content: [...blocks, { type: "text", text: ask }] }] }),
@@ -384,7 +386,7 @@ async function haikuStream(blocks: Block[], wanted: Truong[], bill?: Bill) {
       else if (e.type === "message_delta" && e.usage) usage = { ...usage, ...e.usage };
     }
   }
-  charge(bill, FAST_MODEL, usage);
+  charge(bill, FAST_MODEL, usage, t0);
   const m = text.match(/\{[\s\S]*\}/);
   if (!m) throw new Error("reader: no JSON");
   return JSON.parse(m[0]);
@@ -424,6 +426,7 @@ export async function readFast(buf: Buffer, type: string, bill?: Bill, given?: s
 
 /** One answer from a model that is not streamed; busy answers are tried again twice. */
 async function askOnce(model: string, system: string, content: Block[], maxTokens: number, ms: number, bill?: Bill, attempt = 0): Promise<string> {
+  const t0 = Date.now();
   const res = await fetch(API(), {
     method: "POST", headers: headers(),
     body: JSON.stringify({ model, max_tokens: maxTokens, system: sys(system), messages: [{ role: "user", content }] }),
@@ -434,7 +437,7 @@ async function askOnce(model: string, system: string, content: Block[], maxToken
     throw new Error(`check ${res.status}`);
   }
   const j: any = await res.json();
-  charge(bill, model, j?.usage);
+  charge(bill, model, j?.usage, t0);
   return (j?.content ?? []).filter((c: any) => c.type === "text").map((c: any) => c.text).join("");
 }
 const papersOf = (text: string): Checked[] => {

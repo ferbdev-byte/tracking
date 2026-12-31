@@ -5,6 +5,7 @@
  * The file is in the private bucket; a link to it works for one hour. Nothing here is money.
  */
 import { createHash, randomUUID } from "crypto";
+import { EventEmitter } from "events";
 import { Prisma } from "@prisma/client";
 import { AccountingError } from "../accounting/rules";
 import { deleteStorageObject, downloadPrivateFile, getSignedUrl, uploadPrivateFile } from "../../utils/storage";
@@ -286,10 +287,13 @@ export async function upload(db: Client, by: By, input: { id?: unknown; buffer: 
     return { contract: (await one(db, by.organizationId, first))!, already: true };
   }
   if (!why && !queued) void applyCheck(db, by.organizationId, id, buf, type).catch(() => undefined);
+  if (queued) fileQueued.emit("file");
   return { contract: (await one(db, by.organizationId, id))!, already: false };
 }
 
 // ---- the reader on the Host (owner 31/12/2026 11:30: no Claude key on Render) ----
+/** A file just queued here: a claim waiting in this process takes it at once instead of on its next 1-second look (owner 31/12 13:00). */
+export const fileQueued = new EventEmitter().setMaxListeners(0);
 const QUEUED = Prisma.sql`"checkState"='PENDING' AND "reading"->>'queue'='true'`;
 const badPapers = () => new AccountingError("Kết quả đọc sai dạng.", 400);
 const papersFrom = (list: unknown) => { try { return fromHost(list); } catch { throw badPapers(); } };
