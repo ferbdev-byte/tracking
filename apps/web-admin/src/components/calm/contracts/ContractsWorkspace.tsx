@@ -164,8 +164,9 @@ export function ContractsWorkspace({ today, paper, recipient }: ContractsWorkspa
       if (!kind) { refused.push(file.name); continue; }
       if (file.size > FILE_MAX) { big.push(file.name); continue; }
       const id = crypto.randomUUID();
-      const url = URL.createObjectURL(file);
-      urls.current.push(url);
+      // the browser cannot draw HEIC: the paper waits for the server's JPEG copy instead
+      const url = /\.hei[cf]$/i.test(file.name) || /hei[cf]/i.test(file.type) ? undefined : URL.createObjectURL(file);
+      if (url) urls.current.push(url);
       added.push({ file, f: { id, ready: false, scan: { id, fileName: file.name, fileKind: kind, pages: 0, values: EMPTY, unsure: [], url } } });
     }
     const said = [refused.length && `Không nhận ${refused.join(', ')}. Chỉ nhận tệp PDF hoặc ảnh.`, big.length && `${big.join(', ')} quá 15 MB.`].filter(Boolean).join(' ');

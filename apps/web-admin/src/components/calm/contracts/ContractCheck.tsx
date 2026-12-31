@@ -238,7 +238,10 @@ export function ContractCheck({ queue, current, code, paper, duplicate, onPick, 
             <button type="button" className="ct-tool ct-tool--phone" onClick={() => setTall((t) => !t)} aria-pressed={tall}><Maximize2 size={16} aria-hidden="true" />{tall ? 'Thu gọn' : 'Xem cả trang'}</button>
           </div>
           <div className={`ct-viewer${ready ? '' : ' ct-viewer--reading'}`} ref={viewerRef} data-active={active ?? undefined} tabIndex={0} role="group" aria-label="Giấy gốc">
-            <div style={{ zoom: scan.fileKind === 'PDF' ? 1 : zoom }}>{paper(reading, scan.fileKind, { id: scan.id, url: scan.url })}</div>
+            {/* a picture is zoomed by its width, the pane scrolls; a file with no copy on this computer (HEIC) shows the server's once stored */}
+            <div className={scan.fileKind === 'PDF' ? undefined : 'ct-zoom'} style={scan.fileKind === 'PDF' ? undefined : { width: `${zoom * 100}%` }}>
+              {scan.url || ready ? paper(reading, scan.fileKind, { id: scan.id, url: scan.url }) : <p className="hr-note ct-file-wait">Đang mở giấy gốc</p>}
+            </div>
           </div>
         </div>
         <CheckForm
