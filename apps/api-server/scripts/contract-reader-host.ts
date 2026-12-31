@@ -53,6 +53,9 @@ const AT_ONCE = Math.max(1, Number(process.env.READER_AT_ONCE || 3));
 const esm = new Function("s", "return import(s)") as (s: string) => Promise<any>;
 const ledgerDir = need("READER_LEDGER_DIR").replace(/[\\/]+$/, "");
 const ledger = Promise.all([esm(pathToFileURL(`${ledgerDir}/ai-chi-phi-nhat-ky.mjs`).href), esm(pathToFileURL(`${ledgerDir}/han-muc-api.mjs`).href)]);
+// a test run also counts against the test key's own book, shared with B265a-1 (ngan-sach.mjs: 100 USD a key, owner 31/12 12:31)
+const testBook = TEST ? esm(pathToFileURL(`${ledgerDir}/ngan-sach.mjs`).href) : null;
+const bookFile = process.env.READER_TEST_BOOK || undefined; // a replay keeps its pretend spend out of the real book
 
 const at = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 19);
 const say = (s: string) => console.log(`${at()} ${s}`);
@@ -71,7 +74,7 @@ async function allowed() {
     // each key has its own month (lines from before the split are the operating key's)
     if (x?.viec === "doc" && !x.uoc && (x.khoa ?? "van_hanh") === KIND && Number.isFinite(x.usd) && Number.isFinite(Date.parse(x.t)) && new Date(Date.parse(x.t) + 7 * 3600e3).toISOString().slice(0, 7) === month) spent += x.usd;
   }
-  return { ok: spent < MONTH_USD && cap.choPhep("doc").ok === true, spent };
+  return { ok: spent < MONTH_USD && cap.choPhep("doc").ok === true && (!testBook || (await testBook).conThu(undefined, bookFile) === true), spent };
 }
 
 async function readOne(job: { id: string; type: string; once: boolean; text: string; file: string }) {
@@ -100,6 +103,7 @@ async function readOne(job: { id: string; type: string; once: boolean; text: str
     say(`${id} check failed: ${/^check \d+$/.test(String(e?.message)) ? e.message : "error"}`);
     await gate(`/${job.id}/check`, { failed: "ERROR" }).catch(() => undefined);
   }
+  if (testBook && bill.usd > 0) (await testBook).ghiTieuThu(bill.usd, bookFile);
 }
 
 let busy = 0;
