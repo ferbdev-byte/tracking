@@ -10,7 +10,7 @@
  *     agree exactly (tone marks count) and its quote is found word for word in the PDF text or that copy (`verify`).
  * Hard rules, in code (`afterCheck`): a field not on the paper stays empty, a value without the words it was read from is dropped,
  * a date or amount that is not in those words is marked unsure, a term must be written on the paper; an end date worked out from
- * start date + term is always yellow. Nothing here writes to the database.
+ * start date + term, or a term worked out from the two dates when the paper writes none, is always yellow. Nothing here writes to the database.
  * The prompts are the measured ones, word for word; change them only with a new measurement.
  */
 import { pathToFileURL } from "url";
@@ -39,6 +39,8 @@ export interface Reading {
   /** the words on the paper each value was read from */
   quotes: Partial<Record<Field, string>>;
   endComputed: boolean;
+  /** the paper gives both dates and no term: the term was worked out from them */
+  termComputed: boolean;
   /** the paper does not look like a contract */
   notContract: boolean;
   /** contracts found in the file; above 1 the first one is filled in */
@@ -91,6 +93,17 @@ export function endFromTerm(start: string, th: Term | null): string | null {
   }
   return null;
 }
+/** Term = whole months from start to end (or to the day after it, "đến hết"); otherwise the days between. null when the end is not after the start. */
+export function termFromDates(start: string, end: string): Term | null {
+  if (!ngayHopLe(start) || !ngayHopLe(end) || end <= start) return null;
+  const e = dayNumber(end);
+  for (let n = 1; n <= 1200; n++) {
+    const m = dayNumber(congThang(start, n));
+    if (m === e || m === e + 1) return { so: n, don_vi: "thang" };
+    if (m > e + 1) break;
+  }
+  return { so: e - dayNumber(start), don_vi: "ngay" };
+}
 
 export function afterCheck(raw: any): Checked {
   const canhBao: string[] = [];
@@ -142,6 +155,11 @@ export function afterCheck(raw: any): Checked {
   if (loai === "hop_dong" && T.ngay_ket_thuc.gia_tri === null && T.thoi_han.gia_tri && T.ngay_hieu_luc.gia_tri) {
     const het = endFromTerm(T.ngay_hieu_luc.gia_tri, T.thoi_han.gia_tri);
     if (het) { T.ngay_ket_thuc = { gia_tri: het, do_chac: "vua", trich: T.thoi_han.trich, tu_tinh: true }; kq.ket_thuc_tu_tinh = true; }
+  } else if (loai === "hop_dong" && T.thoi_han.gia_tri === null && T.ngay_hieu_luc.gia_tri && T.ngay_ket_thuc.gia_tri) {
+    // owner 30/12/2026 23:29: no term on the paper but both dates: the term is worked out from them, always yellow
+    const th = termFromDates(T.ngay_hieu_luc.gia_tri, T.ngay_ket_thuc.gia_tri);
+    const from = [...new Set([T.ngay_hieu_luc.trich, T.ngay_ket_thuc.trich].filter(Boolean))].join(" … ");
+    if (th) T.thoi_han = { gia_tri: th, do_chac: "vua", trich: from || null, tu_tinh: true };
   }
   const them = (truong: string, ly: string) => kq.can_kiem.push({ truong, ly });
   if (loai === "khac") them("loai", "not a contract");
@@ -154,11 +172,13 @@ export function afterCheck(raw: any): Checked {
 
 /**
  * Papers a reader on the Host sent back, put through the same hard rules again: the API decides, not the caller. An end date the
- * rules worked out (from start + term) is left out so it is worked out again here, and marked so, as on the first pass.
+ * rules worked out (from start + term) or a term worked out (from the two dates) is left out so it is worked out again here, and
+ * marked so, as on the first pass.
  */
 export function fromHost(list: unknown): Checked[] {
   if (!Array.isArray(list) || list.length < 1 || list.length > 10) throw new Error("papers");
-  return list.map((c: any) => afterCheck({ ...c, truong: { ...c?.truong, ngay_ket_thuc: c?.truong?.ngay_ket_thuc?.tu_tinh ? null : c?.truong?.ngay_ket_thuc } }));
+  const own = (o: any) => (o?.tu_tinh ? null : o);
+  return list.map((c: any) => afterCheck({ ...c, truong: { ...c?.truong, ngay_ket_thuc: own(c?.truong?.ngay_ket_thuc), thoi_han: own(c?.truong?.thoi_han) } }));
 }
 
 const TERM_WORD = { ngay: "ngày", thang: "tháng", nam: "năm" } as const;
@@ -175,7 +195,7 @@ export function toReading(list: Checked[]): Reading {
     if (o.trich) quotes[f] = o.trich.slice(0, 300);
   }
   const unsure = [...new Set(c.can_kiem.map((x) => TO_FIELD[x.truong as Truong]).filter(Boolean))];
-  return { values, unsure, quotes, endComputed: c.ket_thuc_tu_tinh, notContract: c.loai !== "hop_dong", count: list.filter((x) => x.loai === "hop_dong").length };
+  return { values, unsure, quotes, endComputed: c.ket_thuc_tu_tinh, termComputed: !!c.truong.thoi_han.tu_tinh, notContract: c.loai !== "hop_dong", count: list.filter((x) => x.loai === "hop_dong").length };
 }
 
 // ---- rules on the text of a PDF ----

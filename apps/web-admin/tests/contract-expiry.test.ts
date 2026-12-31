@@ -4,7 +4,7 @@ import { join, relative, sep } from 'node:path';
 import {
   BUCKET_LABEL, CONTRACT_FIELDS, CONTRACT_ROLES, NO_NUMBER, NOT_ON_PAPER, SECTION_NAME, SOON_DAYS, addMonths, answerText, askWhichText, askedWords, bucketOf, byUrgency,
   confirmedText, correctedText, dayWord, daysBox, daysLeft, endContract, endFromTerm, endedText, fieldText, fileKindOf, lookupContracts, matches, nextRecordCode, notFoundText,
-  parseDay, recordCode, reminderPlan, reminderText, renewContract, renewProblem, renewedText, reviewProblem, sameNumber, slotLabel, statusOf, suggestedRenewal, termMonths,
+  parseDay, recordCode, reminderPlan, reminderText, renewContract, renewProblem, renewedText, reviewProblem, sameNumber, slotLabel, statusOf, suggestedRenewal, termFromDates, termMonths,
   timeLeftText, uploadSummaryText, valuesOf, whenLabel, type ManagedContract,
 } from '../src/components/calm/contracts/contractsLogic';
 import { DEMO_QUESTIONS, demoContracts, demoScans } from '../src/app/contracts/demoData';
@@ -215,6 +215,10 @@ assert.equal(addMonths('2027-01-15', -12), '2026-01-15', 'backwards');
 assert.equal(endFromTerm('2026-01-01', '12 tháng'), '2027-01-01', 'start date + term');
 assert.equal(endFromTerm('2026-03-15', '2 năm'), '2028-03-15');
 assert.deepEqual([endFromTerm('', '12 tháng'), endFromTerm('2026-01-01', ''), endFromTerm('2026-01-01', 'theo vụ')], ['', '', ''], 'no start date or no readable term: no end date');
+// both dates and no term (owner 30/12 23:29): the term worked out the way the API does it
+assert.deepEqual([termFromDates('2026-06-06', '2027-06-05'), termFromDates('2026-06-06', '2027-06-06'), termFromDates('2026-08-31', '2027-02-28'), termFromDates('2026-06-06', '2026-09-20')],
+  ['12 tháng', '12 tháng', '6 tháng', '106 ngày'], 'term from the two dates: "đến hết" the day before counts, else days');
+assert.deepEqual([termFromDates('', '2027-06-05'), termFromDates('2027-06-05', '2026-06-06')], ['', ''], 'one date missing or the end before the start: no term');
 assert.match(uploadSummaryText(make({ unsure: ['endDate'], endComputed: true })), /\nThời hạn: 12 tháng\nNgày kết thúc: 31\/12\/2026 \(tự tính từ thời hạn, chưa chắc\)\n/);
 assert.doesNotMatch(uploadSummaryText(make({ endComputed: true })), /tự tính|chưa chắc/, 'once a person has checked it the flag is gone');
 assert.match(uploadSummaryText(make({ term: '' })), /\nThời hạn: Giấy không ghi\n/);
