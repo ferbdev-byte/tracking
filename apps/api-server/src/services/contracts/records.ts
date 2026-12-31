@@ -160,7 +160,7 @@ async function applyCheck(db: Client, org: string, id: string, buf: Buffer, type
     // a PDF with text is read once and its quotes looked for in that text; a photo or a scan is read twice (owner 31/12/2026 06:52)
     const own = type === "application/pdf" ? await pdfText(buf) : "";
     const once = own.replace(/\s/g, "").length > 400;
-    const [main, other] = await Promise.allSettled([readCheck(buf, type, bill), once ? Promise.resolve(null) : readSecond(buf, type, bill)]);
+    const [main, other] = await Promise.allSettled([readCheck(buf, type, bill, own), once ? Promise.resolve(null) : readSecond(buf, type, bill)]);
     if (main.status === "rejected") throw main.reason;
     if (other.status === "rejected") throw other.reason;
     found = checked(main.value, other.value?.papers ?? null, other.value ? other.value.text : own);

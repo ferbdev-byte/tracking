@@ -448,8 +448,14 @@ const papersOf = (text: string): Checked[] => {
 };
 
 /** Sonnet reads the whole file with the measured prompt: the result the admin shows. */
-export async function readCheck(buf: Buffer, type: string, bill?: Bill): Promise<Checked[]> {
-  return papersOf(await askOnce(CHECK_MODEL, LUAT, [fileBlock(buf, type), { type: "text", text: "Đọc giấy này và trả JSON theo đúng luật." }], 4000, 90_000, bill));
+/**
+ * The check reading. A PDF with text (`text`, the one its quotes are looked for in) is sent as that text, not as page pictures: fewer
+ * tokens, a shorter wait (owner 31/12 13:00, idea 3). A text past 60,000 characters is still sent as the file, so nothing is cut off.
+ */
+export async function readCheck(buf: Buffer, type: string, bill?: Bill, text = ""): Promise<Checked[]> {
+  const asText = type === "application/pdf" && text.replace(/\s/g, "").length > 400 && text.length <= 60_000;
+  const paper: Block = asText ? { type: "text", text: "CHỮ RÚT TỪ PDF (có thể xáo thứ tự cột):\n" + text } : fileBlock(buf, type);
+  return papersOf(await askOnce(CHECK_MODEL, LUAT, [paper, { type: "text", text: "Đọc giấy này và trả JSON theo đúng luật." }], 4000, 90_000, bill));
 }
 
 const CHEP = `TRƯỚC KHI đọc các trường: chép lại NGUYÊN VĂN mọi chữ nhìn thấy trên giấy, từ trên xuống dưới, giữ đúng từng dấu tiếng Việt, số và dấu câu; chữ mờ đoán không ra thì ghi [?], không sửa cho "đúng". Đặt bản chép giữa <chu> và </chu>. Sau </chu> mới trả JSON các trường theo luật dưới.\n\n`;
