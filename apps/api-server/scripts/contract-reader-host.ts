@@ -91,7 +91,7 @@ async function readOne(job: { id: string; type: string; once: boolean; text: str
     .then((papers) => gate(`/${job.id}/fast`, { papers }).then((r) => say(`${id} fast ${((Date.now() - t0) / 1000).toFixed(1)} s (${r.status})`)))
     .catch((e) => say(`${id} fast failed: ${/^reader \d+$/.test(String(e?.message)) ? e.message : "error"}`));
   try {
-    const [main, other] = await Promise.all([readCheck(buf, job.type, bill), job.once ? Promise.resolve(null) : readSecond(buf, job.type, bill)]);
+    const [main, other] = await Promise.all([readCheck(buf, job.type, bill, job.text), job.once ? Promise.resolve(null) : readSecond(buf, job.type, bill)]);
     await fast;
     const r = await gate(`/${job.id}/check`, { main, second: other?.papers ?? null, text: other ? other.text : job.text });
     say(`${id} checked ${((Date.now() - t0) / 1000).toFixed(1)} s, ${bill.usd.toFixed(3)} USD (${r.status})`);

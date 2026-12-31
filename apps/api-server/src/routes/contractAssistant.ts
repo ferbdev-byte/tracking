@@ -58,7 +58,8 @@ router.post("/reader/claim", run(async (req, res) => {
   const until = Date.now() + Math.min(Math.max(Number(req.query.wait) || 0, 0), 25) * 1000;
   let job = await records.claim(prisma, req.org!);
   while (!job && Date.now() < until && !req.socket.destroyed) {
-    await new Promise((r) => setTimeout(r, 1000));
+    // woken by an upload in this process, else a look every second (another process may have queued it)
+    await new Promise<void>((r) => { const done = () => { clearTimeout(t); records.fileQueued.off("file", done); r(); }; const t = setTimeout(done, 1000); records.fileQueued.once("file", done); });
     job = await records.claim(prisma, req.org!);
   }
   return job ? res.json({ data: job }) : res.status(204).end();

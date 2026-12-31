@@ -466,7 +466,16 @@ async function main() {
       d = await draft(b.json.data.id);
       assert.deepEqual([d.readState, d.checkState], ['OFF', 'OFF']);
       assert.match(d.note, /hết tiền đọc/);
-      for (const x of [id, b.json.data.id]) assert.equal((await call(t.ad, 'DELETE', `/contracts/${x}`)).status, 200);
+
+      // a Host already waiting gets the upload at once, not at its next look a second later (owner 31/12 13:00, idea 6)
+      const waiting = host('/claim?wait=5').then((x) => ({ x, at: Date.now() }));
+      await new Promise((r) => setTimeout(r, 300));
+      const c = await upload(t.ad, jpeg());
+      const sent = Date.now();
+      const got = await waiting;
+      assert.equal(got.x.json.data.id, c.json.data.id);
+      assert.ok(got.at - sent < 300, `claim answered ${got.at - sent} ms after the upload`);
+      for (const x of [id, b.json.data.id, c.json.data.id]) assert.equal((await call(t.ad, 'DELETE', `/contracts/${x}`)).status, 200);
     } finally {
       process.env.ANTHROPIC_API_KEY = k;
       process.env.CONTRACTS_ASSISTANT_KEY = a;

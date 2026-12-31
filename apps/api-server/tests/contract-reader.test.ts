@@ -5,7 +5,7 @@
  *   npx tsx tests/contract-reader.test.ts
  */
 import assert from 'node:assert/strict';
-import { afterCheck, agree, cannotRead, costOf, crossCheck, endFromTerm, fieldInStream, fromHost, heicToJpeg, pdfText, quoteOnPaper, textRules, toReading, valueInWords, verify, wordsToNumber } from '../src/services/contracts/reader';
+import { afterCheck, agree, cannotRead, costOf, crossCheck, endFromTerm, fieldInStream, fromHost, heicToJpeg, pdfText, quoteOnPaper, readCheck, textRules, toReading, valueInWords, verify, wordsToNumber } from '../src/services/contracts/reader';
 
 const T = (gia_tri: unknown, trich: string | null, do_chac = 'cao') => ({ gia_tri, trich, do_chac });
 const empty = () => Object.fromEntries(['ten', 'so_hd', 'doi_tac', 'ngay_ky', 'ngay_hieu_luc', 'ngay_ket_thuc', 'thoi_han', 'gia_tri'].map((k) => [k, T(null, null)]));
@@ -203,6 +203,27 @@ const ok = (name: string, fn: () => void | Promise<void>) => Promise.resolve(fn(
     assert.equal((await pdfText(Buffer.from(out, 'latin1'))).replace(/ +/g, ' '), 'Line one left right\nLine two');
     assert.equal(await pdfText(Buffer.from('%PDF-1.4 broken')), '');
   });
-  console.log(`\n${n}/21 passed`);
-  process.exit(n === 21 ? 0 : 1);
+  await ok('the check reading gets a PDF with text as that text, not page pictures; a photo or a very long text as the file', async () => {
+    const real = globalThis.fetch;
+    const key = process.env.ANTHROPIC_API_KEY;
+    const sent: string[] = [];
+    process.env.ANTHROPIC_API_KEY = 'khoa-gia-lap';
+    globalThis.fetch = (async (_u: unknown, init: any) => {
+      sent.push(JSON.parse(init.body).messages[0].content[0].type);
+      return new Response(JSON.stringify({ content: [{ type: 'text', text: JSON.stringify({ loai: 'hop_dong', truong: empty() }) }], usage: {} }), { status: 200 });
+    }) as typeof fetch;
+    try {
+      const words = 'Hợp đồng thuê kho số 12/2026/HĐ giữa hai bên. '.repeat(20);
+      await readCheck(Buffer.from('%PDF-1.4'), 'application/pdf', undefined, words);
+      await readCheck(Buffer.from('%PDF-1.4'), 'application/pdf', undefined, words.repeat(70));
+      await readCheck(Buffer.from([0xff, 0xd8, 0xff]), 'image/jpeg', undefined, words);
+      await readCheck(Buffer.from('%PDF-1.4'), 'application/pdf');
+      assert.deepEqual(sent, ['text', 'document', 'image', 'document']);
+    } finally {
+      globalThis.fetch = real;
+      if (key === undefined) delete process.env.ANTHROPIC_API_KEY; else process.env.ANTHROPIC_API_KEY = key;
+    }
+  });
+  console.log(`\n${n}/22 passed`);
+  process.exit(n === 22 ? 0 : 1);
 })().catch((e) => { console.log('❌ FAIL:', e); process.exit(1); });
