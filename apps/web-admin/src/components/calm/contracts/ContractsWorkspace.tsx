@@ -42,7 +42,7 @@ const EMPTY = Object.fromEntries(CONTRACT_FIELDS.map((f) => [f, ''])) as Contrac
 const scanOf = (r: ContractRow, url?: string): ContractScan => ({
   id: r.id, fileName: r.fileName, fileKind: fileKindOfMime(r.fileMime), pages: 0, values: valuesOfRow(r), quotes: r.quotes ?? {}, endComputed: r.endComputed, url,
   unsure: r.checkState === 'FAILED' ? [...CONTRACT_FIELDS] : r.unsure ?? [], checking: r.checkState === 'PENDING',
-  note: r.note ?? (r.checkState === 'FAILED' ? 'Máy chưa kiểm lại được tệp này. So từng ô với giấy rồi lưu.' : null),
+  note: r.note ?? (r.checkState === 'FAILED' ? 'Trợ lý chưa kiểm lại được tệp này. So từng ô với giấy rồi lưu.' : null),
 });
 const message = (e: unknown) => (e instanceof Error ? e.message : 'Máy chủ đang bận. Thử lại.');
 

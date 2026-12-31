@@ -27,9 +27,9 @@ const vnToday = () => new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const READ_NOTE: Record<ReadError, string> = {
   OFF: "Trợ lý chưa bật đọc. Nhập các ô theo giấy.",
-  HEIC: "Máy chưa mở được ảnh HEIC này. Nhập các ô theo giấy, hoặc gửi ảnh JPG.",
-  TOO_BIG: "Ảnh lớn quá 5 MB nên máy chưa đọc. Nhập các ô theo giấy.",
-  TYPE: "Máy chưa đọc được tệp này. Nhập các ô theo giấy.",
+  HEIC: "Trợ lý chưa mở được ảnh HEIC này. Nhập các ô theo giấy, hoặc gửi ảnh JPG.",
+  TOO_BIG: "Ảnh lớn quá 5 MB nên trợ lý chưa đọc. Nhập các ô theo giấy.",
+  TYPE: "Trợ lý chưa đọc được tệp này. Nhập các ô theo giấy.",
   BUDGET: "Trợ lý tạm nghỉ đọc vì đã hết tiền đọc của tháng này. Nhập các ô theo giấy.",
 };
 /** A check not back after this (the server restarted half-way) counts as failed, so Lưu is never locked for good. */
@@ -72,7 +72,7 @@ const one = async (db: DB, org: string, id: string, lock = false): Promise<Row |
     WHERE c."organizationId"=${org} AND c."id"=${id} ${lock ? Prisma.sql`FOR UPDATE OF c` : Prisma.empty}`)[0] ?? null;
 const notFound = () => new AccountingError("Không tìm thấy hợp đồng.", 404);
 /** Lưu (and "đúng" on Zalo) waits until both background readings are back (owner 31/12/2026 06:25). */
-const stillChecking = () => new AccountingError("Máy đang kiểm lại tệp này. Đợi kiểm xong rồi lưu.", 409, { code: "CHECKING" });
+const stillChecking = () => new AccountingError("Trợ lý đang kiểm lại tệp này. Đợi kiểm xong rồi lưu.", 409, { code: "CHECKING" });
 const event = (db: DB, by: By, id: string, kind: string, text: string, remindKey: string | null = null) =>
   db.$executeRaw`INSERT INTO "ContractRecordEvent" ("id","organizationId","contractId","at","actorId","actorName","kind","text","remindKey")
     VALUES (${randomUUID()},${by.organizationId},${id},clock_timestamp(),${by.id},${by.name.slice(0, 120)},${kind},${text},${remindKey})
@@ -145,7 +145,7 @@ async function nextCode(tx: DB, org: string) {
 // ---- upload ----
 /** What the reading says about the file as a whole, told to the person checking it. */
 const noteOf = (r: { notContract: boolean; count: number }) =>
-  r.notContract ? "Giấy này không giống hợp đồng. Kiểm lại trước khi lưu." : r.count > 1 ? `Tệp có ${r.count} hợp đồng. Máy điền hợp đồng đầu tiên.` : null;
+  r.notContract ? "Giấy này không giống hợp đồng. Kiểm lại trước khi lưu." : r.count > 1 ? `Tệp có ${r.count} hợp đồng. Trợ lý điền hợp đồng đầu tiên.` : null;
 
 /**
  * The background readings, once back, for a record still as the machine left it: Sonnet's values, yellow wherever Sonnet was not

@@ -230,12 +230,15 @@ export function ContractCheck({ queue, current, code, paper, duplicate, onPick, 
             <span className="ct-file-icon" aria-hidden="true"><FileText size={16} /></span>
             <span className="ct-file-name">{scan.fileName}</span>
             <span className="hr-spacer" />
-            <button type="button" className="ct-tool ct-tool--desk" onClick={() => setZoom((z) => Math.max(0.75, z - 0.25))} aria-label="Thu nhỏ giấy" disabled={zoom <= 0.75}><ZoomOut size={18} aria-hidden="true" /></button>
-            <button type="button" className="ct-tool ct-tool--desk" onClick={() => setZoom((z) => Math.min(1.5, z + 0.25))} aria-label="Phóng to giấy" disabled={zoom >= 1.5}><ZoomIn size={18} aria-hidden="true" /></button>
+            {/* a PDF is zoomed with the browser's own PDF tools: CSS zoom on its frame narrows the page instead (B266 08:3x) */}
+            {scan.fileKind !== 'PDF' && <>
+              <button type="button" className="ct-tool ct-tool--desk" onClick={() => setZoom((z) => Math.max(0.75, z - 0.25))} aria-label="Thu nhỏ giấy" disabled={zoom <= 0.75}><ZoomOut size={18} aria-hidden="true" /></button>
+              <button type="button" className="ct-tool ct-tool--desk" onClick={() => setZoom((z) => Math.min(1.5, z + 0.25))} aria-label="Phóng to giấy" disabled={zoom >= 1.5}><ZoomIn size={18} aria-hidden="true" /></button>
+            </>}
             <button type="button" className="ct-tool ct-tool--phone" onClick={() => setTall((t) => !t)} aria-pressed={tall}><Maximize2 size={16} aria-hidden="true" />{tall ? 'Thu gọn' : 'Xem cả trang'}</button>
           </div>
           <div className={`ct-viewer${ready ? '' : ' ct-viewer--reading'}`} ref={viewerRef} data-active={active ?? undefined} tabIndex={0} role="group" aria-label="Giấy gốc">
-            <div style={{ zoom }}>{paper(reading, scan.fileKind, { id: scan.id, url: scan.url })}</div>
+            <div style={{ zoom: scan.fileKind === 'PDF' ? 1 : zoom }}>{paper(reading, scan.fileKind, { id: scan.id, url: scan.url })}</div>
           </div>
         </div>
         <CheckForm
