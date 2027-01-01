@@ -13,7 +13,8 @@ import { Animated, Pressable, StyleProp, StyleSheet, Text, View, ViewStyle } fro
 import { ShieldCheck, CloudOff, Banknote, FileSpreadsheet, CalendarDays, CalendarCheck, PenLine, Users, MapPinOff, FileText, ListChecks, Bell, Clock, Camera, ChevronDown, ChevronUp, Eye, EyeOff } from 'lucide-react-native';
 import LiveClock from './LiveClock';
 import AnimatedButton from '../AnimatedButton';
-import { Button, Card, Chip, ChipTone, CountUp, FigureTile, HeroFigure, ListRow, LivePulse, PearlRing, Skeleton, StateView } from '../ui';
+import { Button, Card, Chip, ChipTone, CountUp, FigureTile, HeroFigure, ListRow, LivePulse, Skeleton, StateView } from '../ui';
+import PearlRing from '../ui/PearlRing';
 import ScreenReveal from '../ui/ScreenReveal';
 import { SHIFT_HOURS, SHIFT_TIMES, privacyDay, trackingWindowOpen } from '../../services/ShiftPrivacy';
 import { clockSkewMessage } from '../../services/ClockSkew';
