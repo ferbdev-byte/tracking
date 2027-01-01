@@ -15,31 +15,35 @@ import {
 import { Card, ScreenHeader, StateView, errorStatus } from '../components/ui';
 import { theme, UI_KIEU } from '../theme';
 import { hapticFeedback } from '../utils/haptics';
+import { T } from '../components/look/bloom';
+import { bloomLook as B } from '../theme/bloom';
+import { UI_HUONG } from '../theme/uiHuong';
 import { Kv, PayBlock, PayIconButton, StatusChip, days, fmtDate, isOffline, payErrorState } from './PayrollListScreen';
 
 const c = theme.colors;
 const KIEU_D = UI_KIEU === 'd'; // kiểu D · Vòng Ngọc (B270)
+const BLOOM = KIEU_D && UI_HUONG === 'h';
 
 /** Body of a loaded timesheet (no money: MP-082). */
 export function PayrollDetailBody({ slip }: { slip: PayrollSlipDetail }) {
   const paid = slip.effectiveWorkDays != null ? String(slip.effectiveWorkDays) : '--';
   return (
     <View style={styles.stack}>
-      <Card>
+      <Card style={BLOOM ? styles.hLead : undefined} padding={BLOOM ? 'xl' : undefined}>
         <View style={styles.cardBody}>
           <View style={styles.head}>
             <View style={styles.headText}>
-              <Text style={styles.title} numberOfLines={KIEU_D ? 2 : 1}>Bảng công tháng {slip.month}/{slip.year}</Text>
-              <Text style={styles.caption} numberOfLines={1}>{periodLine(slip.periodName)}</Text>
+              <Text style={[styles.title, BLOOM && styles.hOn]} numberOfLines={KIEU_D ? 2 : 1}>Bảng công tháng {slip.month}/{slip.year}</Text>
+              <Text style={[styles.caption, BLOOM && styles.hMute]} numberOfLines={1}>{periodLine(slip.periodName)}</Text>
             </View>
             <StatusChip isNew={false} />
           </View>
           <View>
-            <Text style={styles.overline}>{KIEU_D ? 'Công tính trong tháng' : 'CÔNG TÍNH TRONG THÁNG'}</Text>
-            <Text style={styles.figure}>{paid}<Text style={styles.unit}> công</Text></Text>
-            <Text style={styles.caption}>min(công thực tế, công chuẩn)</Text>
+            <Text style={[styles.overline, BLOOM && styles.hMute]}>{KIEU_D ? 'Công tính trong tháng' : 'CÔNG TÍNH TRONG THÁNG'}</Text>
+            <Text style={[styles.figure, BLOOM && styles.hOn]}>{paid}<Text style={[styles.unit, BLOOM && styles.hMute]}> công</Text></Text>
+            <Text style={[styles.caption, BLOOM && styles.hMute]}>min(công thực tế, công chuẩn)</Text>
           </View>
-          {slip.publishedAt ? <Text style={styles.caption}>Ngày phát hành: {fmtDate(slip.publishedAt)}</Text> : null}
+          {slip.publishedAt ? <Text style={[styles.caption, BLOOM && styles.hMute]}>Ngày phát hành: {fmtDate(slip.publishedAt)}</Text> : null}
         </View>
       </Card>
 
@@ -165,4 +169,23 @@ const styles = StyleSheet.create({
   unit: { ...theme.typography.body, color: c.inkMuted },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm },
   note: { ...theme.typography.body, color: c.ink, backgroundColor: c.navyTint, borderRadius: theme.radius.sm, padding: KIEU_D ? theme.spacing.s3 : theme.spacing.sm },
+  hLead: {},
+  hOn: {},
+  hMute: {},
+  // hướng H (B270-2o): the month's count on a violet field round 44, the count huge; the blocks under it quiet (PayBlock);
+  // the over-standard note a sun block; no word under 15
+  ...(BLOOM ? {
+    stack: { gap: 16 },
+    cardBody: { gap: 14 },
+    title: { ...T.title, color: B.ink },
+    text: { ...T.body, color: B.ink },
+    caption: { ...T.small, color: B.mute },
+    overline: { ...T.body, color: B.mute },
+    figure: { ...T.huge, color: B.ink },
+    unit: { ...T.title, color: B.mute },
+    note: { ...T.body, color: B.hue.sun.on, backgroundColor: B.hue.sun.bg, borderRadius: 24, padding: 16, overflow: 'hidden' },
+    hLead: { borderRadius: 44, backgroundColor: B.hue.violet.bg },
+    hOn: { color: B.hue.violet.on },
+    hMute: { color: B.hue.violet.mute },
+  } as const : {}),
 });

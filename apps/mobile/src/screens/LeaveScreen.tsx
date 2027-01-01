@@ -10,7 +10,10 @@ import { theme } from '../theme';
 import DatePickerModal, { formatDay, formatVnTime } from '../components/DatePickerModal';
 import { useFocusEffect } from '@react-navigation/native';
 import { Button, ChipTone, ScreenHeader, Sheet, StateView, Toast, ToastType, errorStateKind, errorStatus } from '../components/ui';
-import { BigKey, Dock, DOCK_ROOM, Entry, Tile, Tiles } from '../components/look/parts';
+import { BigKey, Dock, DOCK_ROOM, Entry, Lead, Tile, Tiles } from '../components/look/parts';
+import { T } from '../components/look/bloom';
+import { bloomLook as B } from '../theme/bloom';
+import { UI_HUONG } from '../theme/uiHuong';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { TEAM_ROLES } from '../navigation/AppNavigator';
 import { hapticFeedback } from '../utils/haptics';
@@ -141,7 +144,7 @@ export function ApprovalCard({ item, selected, onToggle, onApprove, onReject, di
           accessibilityLabel={`Chọn đơn của ${name}`}
           disabled={disabled}
         >
-          <View style={[styles.checkbox, selected && styles.checkboxOn]}>{selected ? <Check size={20} color={theme.colors.onNavy} strokeWidth={3} /> : null}</View>
+          <View style={[styles.checkbox, selected && styles.checkboxOn]}>{selected ? <Check size={20} color={H ? B.key.on : theme.colors.onNavy} strokeWidth={3} /> : null}</View>
         </TouchableOpacity>
         <View style={styles.askWho}>
           <Text style={styles.askName}>{name}</Text>
@@ -438,8 +441,16 @@ export default function LeaveScreen({ navigation, route }: any) {
 
   const bulk = tab === 'approve' && selectedInQueue.length > 0;
 
+  // the request sent last (the server's order is not relied on)
+  const sentAt = (l: any) => Date.parse(l.createdAt || l.startDate) || 0;
+  const last = mine.reduce<any>((a, l) => (!a || sentAt(l) > sentAt(a) ? l : a), null);
   const header = (
     <View style={styles.top}>
+      {/* hướng H (B270-2o): the screen's fact first on a field of colour: how many of my requests still wait, the latest one's state */}
+      {H && tab === 'mine' ? (
+        <Lead tone={ownPending ? 'fill' : 'plain'} top="Đơn của tôi" word={ownPending ? `${ownPending} đơn chờ duyệt` : mine.length ? `${mine.length} đơn` : 'Chưa có đơn'}
+          note={last ? `Mới nhất: ${(LEAVE_STATUS[last.status] || { label: last.status }).label} · ${LEAVE_TYPES[last.type] || last.type} từ ${formatDay(last.startDate)}` : 'Cần nghỉ thì bấm Tạo đơn xin nghỉ ở cuối màn.'} />
+      ) : null}
       {approver ? (
         <Tiles tabs a11y="Chọn danh sách đơn">
           <Tile tab n={mine.length} label="Đơn của tôi" on={tab === 'mine'} onPress={() => { hapticFeedback.selection(); setTabChoice('mine'); }} a11y={`Đơn của tôi, ${mine.length} đơn`} />
@@ -680,7 +691,10 @@ export default function LeaveScreen({ navigation, route }: any) {
 }
 
 const c = theme.colors;
-const toneInk = (t: ChipTone) => (t === 'ok' ? c.successText : t === 'warn' ? c.warningText : t === 'danger' ? c.dangerText : c.inkMuted);
+// hướng H (B270-2o): the same plates drawn round and heavy (look/bloom), the words in Google Sans Flex at H's sizes
+const H = UI_HUONG === 'h';
+const toneInk = (t: ChipTone) => (H ? (t === 'ok' ? B.good : t === 'danger' ? B.bad : B.ink)
+  : t === 'ok' ? c.successText : t === 'warn' ? c.warningText : t === 'danger' ? c.dangerText : c.inkMuted);
 // room the list keeps under the bulk block: its line of words, two keys and "Bỏ chọn"
 const BULK_ROOM = 250;
 const styles = StyleSheet.create({
@@ -734,4 +748,29 @@ const styles = StyleSheet.create({
   sheetText: { ...theme.typography.body, color: c.ink, marginBottom: theme.spacing.sm },
   sheetKeys: { marginTop: theme.spacing.md, marginBottom: theme.spacing.md },
   stack: { gap: theme.spacing.sm, marginTop: theme.spacing.md, marginBottom: theme.spacing.md },
+  // hướng H: the plates above drawn round and heavy, at look/bloom's sizes and colours (same names, so the markup is shared)
+  ...(H ? {
+    hint: { ...T.small, color: B.mute },
+    state: { ...T.title },
+    kind: { ...T.strong, color: B.ink },
+    dates: { ...T.body, color: B.ink },
+    reason: { ...T.body, color: B.mute },
+    meta: { ...T.small, color: B.mute },
+    ask: { padding: 20, borderRadius: 36, backgroundColor: B.hue.plain.bg, borderWidth: 3, borderColor: B.hue.plain.bg, gap: 8, marginBottom: 12 },
+    askOn: { borderColor: B.key.bg },
+    askName: { ...T.title, color: B.ink },
+    checkbox: { width: 40, height: 40, borderRadius: 14, borderWidth: 3, borderColor: B.fieldLine, backgroundColor: B.field, alignItems: 'center', justifyContent: 'center' },
+    checkboxOn: { backgroundColor: B.key.bg, borderColor: B.key.bg },
+    bulkText: { ...T.strong, color: B.ink },
+    label: { ...T.strong, color: B.ink, marginBottom: 8, marginTop: 16 },
+    pick: { flexGrow: 1, flexBasis: '40%', minHeight: 64, paddingHorizontal: 18, borderRadius: 28, backgroundColor: B.hue.plain.bg, borderWidth: 3, borderColor: B.hue.plain.bg, justifyContent: 'center' },
+    pickOn: { backgroundColor: B.key.bg, borderColor: B.key.bg },
+    pickText: { ...T.key, color: B.ink },
+    pickTextOn: { color: B.key.on },
+    day: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingHorizontal: 18, borderRadius: 24, backgroundColor: B.field, marginBottom: 8 },
+    dayLabel: { ...T.body, color: B.mute, width: 84 },
+    dayValue: { ...T.title, color: B.ink, flex: 1 },
+    input: { borderWidth: 3, borderColor: B.field, borderRadius: 24, paddingHorizontal: 18, paddingVertical: 16, minHeight: 64, ...T.body, backgroundColor: B.field, color: B.ink },
+    inputOn: { borderColor: B.key.bg, borderWidth: 3 },
+  } as const : {}),
 });

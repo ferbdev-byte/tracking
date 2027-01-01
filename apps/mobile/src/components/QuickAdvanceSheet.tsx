@@ -11,8 +11,12 @@ import { askAdvance, cancelAdvanceRequest, formatDong, getMyAdvanceRequests, MyA
 import { digitsOf, groupDigits } from '../api/accountingEntry';
 import { theme, UI_KIEU } from '../theme';
 import { hapticFeedback } from '../utils/haptics';
+import { T } from './look/bloom';
+import { bloomLook as B } from '../theme/bloom';
+import { UI_HUONG } from '../theme/uiHuong';
 
 const KIEU_D = UI_KIEU === 'd'; // kiểu D · Vòng Ngọc (B270)
+const BLOOM = KIEU_D && UI_HUONG === 'h';
 
 // D: the field being typed in wears the action colour, 2 px (he-thong.md 7.5); the state ends with the field
 function Field(p: React.ComponentProps<typeof TextInput>) {
@@ -127,4 +131,18 @@ const s = StyleSheet.create({
   hint: { ...theme.typography.bodyLg, color: c.inkMuted },
   error: { ...theme.typography.bodyLg, color: c.dangerText },
   done: { ...theme.typography.sectionTitle, color: c.successText, paddingVertical: theme.spacing.md },
+  // hướng H (B270-2o): the waiting request a quiet block round 36, fields round 22 with a heavy line, the amount in the
+  // money size; no word under 15
+  ...(BLOOM ? {
+    wait: { gap: 14, padding: 20, borderRadius: 36, backgroundColor: B.hue.plain.bg },
+    title: { ...T.title, color: B.ink },
+    label: { ...T.small, color: B.mute },
+    input: { minHeight: 64, borderWidth: 2, borderColor: B.fieldLine, borderRadius: 22, paddingHorizontal: 18, ...T.body, color: B.ink, backgroundColor: B.field },
+    inputOn: { borderColor: B.key.bg, borderWidth: 3 },
+    amount: { flex: 1, minWidth: 0, ...T.money },
+    unit: { ...T.title, color: B.mute },
+    hint: { ...T.body, color: B.mute },
+    error: { ...T.body, color: B.bad },
+    done: { ...T.title, color: B.good, paddingVertical: 16 },
+  } as const : {}),
 });

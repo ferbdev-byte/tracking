@@ -19,6 +19,9 @@ import { useReduceMotion } from '../theme/motion';
 import type { HubTint } from '../accounting/hub';
 import { PAY_TINTS } from '../accounting/payTints';
 import { hapticFeedback } from '../utils/haptics';
+import { T } from '../components/look/bloom';
+import { bloomLook as B } from '../theme/bloom';
+import { UI_HUONG } from '../theme/uiHuong';
 import { PayrollSection, SlipList, SlipListCopy, SlipTarget, fmtDate } from './PayrollListScreen';
 import { salaryBreakdown } from './SalaryDetailScreen';
 
@@ -26,6 +29,7 @@ export { LAST_SEEN_SALARY_SLIP_KEY };
 
 const c = theme.colors;
 const KIEU_A = UI_KIEU === 'a', KIEU_B = UI_KIEU === 'b', KIEU_C = UI_KIEU === 'c', KIEU_D = UI_KIEU === 'd';
+const BLOOM = KIEU_D && UI_HUONG === 'h';
 // D: each weight is its own font file, so a weight stacked on a type role is drawn as a fake bold; the other looks keep theirs
 const W = (w: '700' | '800') => (KIEU_D ? null : { fontWeight: w });
 // B240b kiểu B: the newest slip is a solid white card (reads in sun) with cobalt marks; the other looks keep the cobalt card.
@@ -332,4 +336,29 @@ const styles = StyleSheet.create({
   monthBadgeTop: { ...(KIEU_D ? theme.typography.captionBold : null), fontSize: 13, lineHeight: 15, ...W('800'), color: fresh.teal },
   monthBadgeNum: { ...(KIEU_D ? theme.typography.bodyStrong : null), fontSize: 16, lineHeight: 18, ...W('800'), color: fresh.teal },
   monthTitle: { ...theme.typography.bodyStrong, ...W('800'), color: c.ink },
+  // hướng H (B270-2o): the same blocks round and heavy (look/bloom): the newest slip a violet field 44, its cells 28, the parts
+  // switch a round plate with the action key, the older months on quiet blocks with a sky month disc; no word under 15
+  ...(BLOOM ? {
+    tabs: { flexDirection: 'row', gap: 6, marginHorizontal: 16, marginBottom: 10, padding: 6, borderRadius: 36, backgroundColor: B.hue.plain.bg },
+    tab: { flex: 1, minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, borderRadius: 28, paddingHorizontal: 6 },
+    tabSelected: { backgroundColor: B.key.bg },
+    tabText: { ...T.key, color: B.ink, flexShrink: 1 },
+    tabTextSelected: { color: B.key.on },
+    purposeIcon: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+    purposeText: { ...T.small, flex: 1, minWidth: 0, color: B.mute },
+    caption: { ...T.small, color: B.mute },
+    hero: { borderRadius: 44, backgroundColor: H.bg, padding: 24, gap: 14, overflow: 'hidden' },
+    heroTitle: { ...T.title, color: H.on },
+    heroCaption: { ...T.small, color: H.muted },
+    heroNew: { ...T.small, overflow: 'hidden', paddingHorizontal: 14, paddingVertical: 6, borderRadius: 999, backgroundColor: B.hue.lime.bg, color: B.hue.lime.on },
+    eye: { width: 56, height: 56, borderRadius: 28, backgroundColor: H.eye, alignItems: 'center', justifyContent: 'center' },
+    heroCell: { flex: 1, minWidth: 0, borderRadius: 28, backgroundColor: H.cell, paddingHorizontal: 16, paddingVertical: 12, gap: 2 },
+    heroCellLabel: { ...T.small, color: H.muted },
+    heroCellValue: { ...T.strong, color: H.on },
+    olderTitle: { ...T.title, color: B.ink, marginTop: 8 },
+    monthBadge: { width: 60, height: 60, borderRadius: 30, backgroundColor: B.hue.sky.bg, alignItems: 'center', justifyContent: 'center' },
+    monthBadgeTop: { ...T.small, color: B.hue.sky.mute },
+    monthBadgeNum: { ...T.title, color: B.hue.sky.on },
+    monthTitle: { ...T.strong, color: B.ink },
+  } as const : {}),
 });
