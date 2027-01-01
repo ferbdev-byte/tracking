@@ -35,6 +35,7 @@ import { gonTabs } from '../navigation/roleGroups';
 import { UI_GON } from '../navigation/uiGon';
 import { vnd } from '../api/finance';
 import { hapticFeedback } from '../utils/haptics';
+import { DESK_H, Pay, Person, Tile, Tiles } from '../components/look/bloomDesk';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL || 'https://tracking-ih70.onrender.com';
 // Kiểu D · Vòng Ngọc (B270-3): groups are mist cards with no outline, icon cells are round, and Tôi gets the row "Giao diện"
@@ -268,6 +269,16 @@ export default function ProfileScreen({ navigation, route }: any) {
   const pushCopy = PUSH_COPY[push];
   const pushChip = <Chip tone={pushCopy.tone} label={pushCopy.chip} accessibilityLabel={`Thông báo đẩy: ${pushCopy.chip}`} />;
   const loadKind = loadError ? errorStateKind(loadError) : null;
+  const code = `Mã nhân viên: ${(profile?.employeeCode || profile?.id || 'N/A').toUpperCase()}`;
+  const avatar = <AvatarHalo><View style={st.avatar}>
+    {profile?.avatarUrl ? (
+      <Image accessibilityIgnoresInvertColors source={{ uri: profile.avatarUrl + (profile.avatarUrl.includes('token=') ? '' : (profile.avatarUrl.includes('?') ? '&' : '?') + 'v=' + (profile.avatarVersion || '1')) }} style={st.avatarImage} />
+    ) : <Text style={st.avatarText}>{initials}</Text>}
+  </View></AvatarHalo>;
+  const chips = <View style={st.chips}>
+    <Chip tone="info" label={label} accessibilityLabel={`Vai trò: ${label}`} />
+    {isDeveloper ? <Chip tone="mute" label="developer" /> : null}
+  </View>;
 
   return (
     <SafeAreaView style={st.container} edges={['top', 'left', 'right']}>
@@ -281,25 +292,30 @@ export default function ProfileScreen({ navigation, route }: any) {
             message={loadKind === 'error' ? 'Đang hiện thông tin lưu trên máy từ lần trước. Kiểm tra mạng rồi thử lại.' : undefined}
             onRetry={() => void reloadProfile()} /> : null}
 
-          {slim ? null : !profile && loading ? <StateView kind="loading" title="Đang tải hồ sơ..." style={st.block} /> : (
+          {slim ? null : !profile && loading ? <StateView kind="loading" title="Đang tải hồ sơ..." style={st.block} /> : DESK_H ? (
+            <Person avatar={avatar} name={name} code={code} chips={chips} />
+          ) : (
             <View style={[st.card, st.profile]}>
-              <AvatarHalo><View style={st.avatar}>
-                {profile?.avatarUrl ? (
-                  <Image accessibilityIgnoresInvertColors source={{ uri: profile.avatarUrl + (profile.avatarUrl.includes('token=') ? '' : (profile.avatarUrl.includes('?') ? '&' : '?') + 'v=' + (profile.avatarVersion || '1')) }} style={st.avatarImage} />
-                ) : <Text style={st.avatarText}>{initials}</Text>}
-              </View></AvatarHalo>
+              {avatar}
               <View style={st.who}>
                 <Text style={st.name}>{name}</Text>
-                <Text style={st.code}>Mã nhân viên: {(profile?.employeeCode || profile?.id || 'N/A').toUpperCase()}</Text>
-                <View style={st.chips}>
-                  <Chip tone="info" label={label} accessibilityLabel={`Vai trò: ${label}`} />
-                  {isDeveloper ? <Chip tone="mute" label="developer" /> : null}
-                </View>
+                <Text style={st.code}>{code}</Text>
+                {chips}
               </View>
             </View>
           )}
 
           {slim ? <>
+            {/* H: the pay is a mint field, and the three things Tôi is opened for are tiles of colour */}
+            {DESK_H ? <>
+              <Pay label="Lương tháng này" value={pay ?? '•••••• ₫'} hint={pay ? 'Chạm để ẩn' : 'Chạm để xem'} onPress={() => void togglePay()}
+                a11y={pay ? `Lương tháng này: ${pay}. Chạm để ẩn` : 'Lương tháng này, số tiền đang ẩn. Chạm để xem'} />
+              <Tiles>
+                <Tile hue="sky" icon={CalendarDays} label="Xin nghỉ" onPress={() => setQuick('leave')} />
+                <Tile hue="sun" icon={Banknote} label="Ứng lương" onPress={() => setQuick('advance')} />
+                <Tile wide hue="violet" icon={FileSpreadsheet} label={hasUnreadSalarySlip || hasUnreadSlip ? 'Phiếu lương & bảng công · Mới' : 'Phiếu lương & bảng công'} onPress={() => go('SalaryList')} />
+              </Tiles>
+            </> : <>
             <TouchableOpacity accessibilityRole="button" onPress={() => void togglePay()} style={[st.grp, gs.pay]}
               accessibilityLabel={pay ? `Lương tháng này: ${pay}. Chạm để ẩn` : 'Lương tháng này, số tiền đang ẩn. Chạm để xem'}>
               <Text style={gs.payLabel}>Lương tháng này</Text>
@@ -312,6 +328,7 @@ export default function ProfileScreen({ navigation, route }: any) {
               <Button size="lg" variant="secondary" title={hasUnreadSalarySlip || hasUnreadSlip ? 'Phiếu lương & bảng công · Mới' : 'Phiếu lương & bảng công'}
                 icon={<FileSpreadsheet size={22} color={c.ink} />} onPress={() => go('SalaryList')} />
             </View>
+            </>}
             <Group>
               <Row icon={Bell} title="Thông báo" onPress={() => go('Notifications')} />
               <Row icon={Settings} title="Cài đặt & tài khoản" onPress={() => go('ProfileSettings', { settings: true })} />

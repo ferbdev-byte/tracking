@@ -11,7 +11,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View, type 
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowLeft } from 'lucide-react-native';
 import { keypadLook, dockTop } from '../../theme';
-import { bloomLook as B } from '../../theme/bloom';
+import { bloomLook as B, type BloomHue } from '../../theme/bloom';
 import { UI_HUONG } from '../../theme/uiHuong';
 import { Cookie, Rise, Spin, T } from '../look/bloom';
 import ScreenPurpose from '../ui/ScreenPurpose';
@@ -112,14 +112,18 @@ export function Band({ left, title, sub, value, good, keyLabel, keyTone, onKey, 
 }) {
   const bad = tone === 'bad', lime = tone === 'live' || (H && tone === 'mark');
   const ink = on ? PICK.on : bad ? P.onBad : lime ? P.onLive : P.ink, mute = on ? PICK.on : bad ? P.onBad : lime ? P.onLiveMute : P.mute;
+  // H: the round type is wider, so beside an hour or a long name the amount goes under the words, not squeezing them
+  const under = H && !!value && (left != null || (title?.length ?? 0) + value.length > 22);
+  const amount = value ? <Text style={[d.value, bigValue && d.valueBig, under && d.valueUnder, { color: good && !on && !(H && lime) ? P.good : ink }]}>{value}</Text> : null;
   const body = <>
     <View style={d.row}>
       {left != null ? <Text style={[d.left, { color: mute }]}>{left}</Text> : null}
       <View style={d.words}>
         {title ? <Text style={[d.title, { color: ink }]}>{title}</Text> : null}
         {sub ? <Text style={[d.sub, { color: mute }]}>{sub}</Text> : null}
+        {under ? amount : null}
       </View>
-      {value ? <Text style={[d.value, bigValue && d.valueBig, { color: good && !on && !(H && lime) ? P.good : ink }]}>{value}</Text> : null}
+      {under ? null : amount}
       {keyLabel && onKey ? <Key label={keyLabel} tone={keyTone} onPress={onKey} a11y={keyA11y} testID={keyTestID} disabled={keyDisabled} loading={keyLoading} style={d.key} /> : null}
     </View>
     {children}
@@ -132,16 +136,19 @@ export function Band({ left, title, sub, value, good, keyLabel, keyTone, onKey, 
 
 // H: an amount as large as fits one line of a phone held at arm's length (the web build does not shrink text)
 const moneySize = (text: string) => (text.length <= 9 ? 44 : text.length <= 12 ? 40 : text.length <= 15 ? 34 : 28);
-/** A figure line: what it is on the left, the number on the right in the heavy face. H: a round block, the number under its name. */
-export function Fig({ label, value, good, bad, note }: { label: string; value: string; good?: boolean; bad?: boolean; note?: string | null }) {
-  const size = moneySize(value);
+/**
+ * A figure line: what it is on the left, the number on the right in the heavy face. H: a round block, the number under its
+ * name; `hue` makes it a field of that colour (he-thong.md §5: mint money in, coral money out, sun cash), E draws no hue.
+ */
+export function Fig({ label, value, good, bad, note, hue }: { label: string; value: string; good?: boolean; bad?: boolean; note?: string | null; hue?: BloomHue }) {
+  const size = moneySize(value), c = H && hue ? B.hue[hue] : null;
   return (
-    <View style={f.fig}>
+    <View style={[f.fig, c && { backgroundColor: c.bg }]}>
       <View style={f.line}>
-        <Text style={f.label}>{label}</Text>
-        <Text style={[f.value, H && { fontSize: size, lineHeight: Math.round(size * 1.15) }, good && { color: P.good }, bad && { color: P.bad }]} numberOfLines={H ? 1 : undefined}>{value}</Text>
+        <Text style={[f.label, c && { color: c.mute }]}>{label}</Text>
+        <Text style={[f.value, H && { fontSize: size, lineHeight: Math.round(size * 1.15) }, good && { color: P.good }, bad && { color: P.bad }, c && { color: c.on }]} numberOfLines={H ? 1 : undefined}>{value}</Text>
       </View>
-      {note ? <Text style={tx.mute}>{note}</Text> : null}
+      {note ? <Text style={[tx.mute, c && { color: c.mute }]}>{note}</Text> : null}
     </View>
   );
 }
@@ -305,6 +312,7 @@ const d = H ? StyleSheet.create({
   sub: T.body,
   value: { ...T.title, fontSize: 22, lineHeight: 28, fontVariant: TAB, textAlign: 'right', flexShrink: 0 },
   valueBig: { fontSize: 30, lineHeight: 36 },
+  valueUnder: { textAlign: 'left', marginTop: 2 },
   key: { minWidth: 104, maxWidth: 150 },
 }) : StyleSheet.create({
   band: { minHeight: 88, justifyContent: 'center', gap: 10, paddingHorizontal: 20, paddingVertical: 12, borderBottomWidth: RULE, borderColor: P.rule, backgroundColor: P.ground },
@@ -317,6 +325,7 @@ const d = H ? StyleSheet.create({
   sub: { fontSize: 16, lineHeight: 22, fontWeight: '500' },
   value: { fontSize: 22, lineHeight: 28, fontWeight: '800', fontVariant: TAB, textAlign: 'right', flexShrink: 0 },
   valueBig: { fontSize: 30, lineHeight: 38 },
+  valueUnder: {},
   key: { minWidth: 104, maxWidth: 150 },
 });
 const f = H ? StyleSheet.create({

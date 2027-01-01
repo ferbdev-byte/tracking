@@ -75,6 +75,8 @@ async function profileScenario({ stored, server, serverError, push, developer = 
     '../services/TextSizeService': { applyTextSize: async key => { calls.textSize = key; return 'reopen'; }, applyUiSac: async sac => { calls.look = sac; return 'reopen'; } },
     '../services/CompanyWifi': { saveThisWifi: async () => ({ ok: true, message: '' }) }, // B254: the Wi-Fi row for admins; not under test here
     '../components/FirstRunGuide': { openFirstRunGuide: () => { calls.guide = (calls.guide || 0) + 1; } },
+    // hướng H (B270-3o): the pieces Tôi draws when the web demo or a build picks 'h'; this file checks the build's own look
+    '../components/look/bloomDesk': { DESK_H: false, Pay: 'Pay', Person: 'Person', Tile: 'Tile', Tiles: 'Tiles' },
   }, { navigation: { navigate: route => calls.navigate.push(route), dispatch: () => { calls.dispatch++; } } });
   storage.map.set('last_seen_salary_slip_id', 's1');
   await h.flush();
