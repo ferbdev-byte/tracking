@@ -462,7 +462,8 @@ export default function HomeScreen({ navigation }: any) {
   // hướng H (B270-2o): the bento carries the shift as its largest block and the shift's keys right under it, in the page like F
   // (a band floating over the tab bar covered the list, Claude chat 02/01 01:46)
   const keys = gon && UI_HUONG === 'e';
-  const showStub = !(gon && (UI_HUONG === 'f' || UI_HUONG === 'h')) && (!gon || !gonTabs(profile?.role)?.includes('flow') || shiftStatus === 'NO_SHIFT' || endOpen);
+  // H pins nothing on the full Hôm nay either: HomeDashboard draws the same keys in the page (pinnedAction off)
+  const showStub = !(UI_HUONG === 'h' || (gon && UI_HUONG === 'f')) && (!gon || !gonTabs(profile?.role)?.includes('flow') || shiftStatus === 'NO_SHIFT' || endOpen);
   const gonHours = planHours || `${SHIFT_HOURS.start} – ${SHIFT_HOURS.end}`;
 
   // Cùng luồng với tab Ca làm: TrackingScreen nhận yêu cầu và chạy handleStartShift (quyền → GPS → API → lưu).
@@ -514,7 +515,7 @@ export default function HomeScreen({ navigation }: any) {
           finance={finance} financeError={financeError} onRetryFinance={loadFinance}
           cards={homeCards(profile?.role)} teamRoute={teamRoute(profile?.role)}
           onCheckin={handleCheckinPress} timeline={timeline} route={route} routeCheckins={routeCheckins} weekStarts={weekStarts}
-          pinnedAction onStart={handleStartPress} onRefresh={refresh} onNavigate={route => { hapticFeedback.touch(); navigation.navigate(route); }} scrollY={scrollY} />}
+          pinnedAction={showStub} onStart={handleStartPress} onRefresh={refresh} onNavigate={route => { hapticFeedback.touch(); navigation.navigate(route); }} scrollY={scrollY} />}
       </Animated.View>
     </Animated.ScrollView>
     {/* Đề xuất B240: the one action of Hôm nay as a ticket stub in the thumb zone, standing on the dock's top edge */}

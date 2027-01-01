@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import * as Updates from 'expo-updates';
 import Constants from 'expo-constants';
-import { theme } from '../theme';
+import { theme, UI_KIEU } from '../theme';
 import { AppUpdateAction } from './AppUpdateNotice';
 import { runningUpdate } from '../services/UpdateService';
 
@@ -27,10 +27,13 @@ export default function AppReleaseInfo() {
 }
 
 const c = theme.colors;
+// Kiểu D · Vòng Ngọc (B270-3): a mist card with no outline; the two boxes inside take the small inner radius
+const KIEU_D = UI_KIEU === 'd';
 const s = StyleSheet.create({
-  card: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.line, borderRadius: theme.radius.card, paddingVertical: theme.spacing.s3, paddingHorizontal: 14, gap: theme.spacing.sm },
+  card: KIEU_D ? { backgroundColor: c.surface, borderRadius: theme.radius.card, padding: theme.spacing.md, gap: theme.spacing.sm }
+    : { backgroundColor: c.surface, borderWidth: 1, borderColor: c.line, borderRadius: theme.radius.card, paddingVertical: theme.spacing.s3, paddingHorizontal: 14, gap: theme.spacing.sm },
   grid: { flexDirection: 'row', gap: theme.spacing.sm },
-  kv: { flex: 1, gap: 2, padding: theme.spacing.sm, borderRadius: theme.radius.control, backgroundColor: c.surfaceSunken },
+  kv: { flex: 1, gap: 2, padding: theme.spacing.sm, borderRadius: KIEU_D ? 16 : theme.radius.control, backgroundColor: c.surfaceSunken },
   cap: { ...theme.typography.caption, color: c.inkMuted },
   value: { ...theme.typography.amount, color: c.ink },
   link: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },

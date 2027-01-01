@@ -15,10 +15,10 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, TextInput, Image, Linking, AppState } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CommonActions, useFocusEffect } from '@react-navigation/native';
-import { CalendarClock, Landmark, CalendarDays, FileText, History, Contact, Banknote, FileSpreadsheet, UserCog, Lock, Smartphone, Bell, ShieldCheck, LifeBuoy, Wrench, Calendar, ChevronRight, ALargeSmall, BookOpen, Settings, Wifi } from 'lucide-react-native';
+import { CalendarClock, Landmark, CalendarDays, FileText, History, Contact, Banknote, FileSpreadsheet, UserCog, Lock, Smartphone, Bell, ShieldCheck, LifeBuoy, Wrench, Calendar, ChevronRight, ALargeSmall, BookOpen, Settings, Wifi, SunMoon } from 'lucide-react-native';
 import { saveThisWifi, WifiFor } from '../services/CompanyWifi';
 import { TEXT_SIZE, TEXT_SIZES, TextSizeKey } from '../theme/textScale';
-import { applyTextSize } from '../services/TextSizeService';
+import { applyTextSize, applyUiSac } from '../services/TextSizeService';
 import { openFirstRunGuide } from '../components/FirstRunGuide';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
@@ -27,7 +27,7 @@ import { getMyPayrollSlips, getMySalarySlips } from '../api/payroll';
 import EditProfileModal from './EditProfileModal';
 import ExemptDaysModal from './ExemptDaysModal';
 import SupportModal from './SupportModal';
-import { theme, TAB_BAR_HEIGHT, UI_KIEU } from '../theme';
+import { theme, TAB_BAR_HEIGHT, UI_KIEU, UI_SAC } from '../theme';
 import { Button, Chip, Sheet, ScreenHeader, StateView, errorStateKind, errorStatus } from '../components/ui';
 import { tabsForRole } from '../navigation/AppNavigator';
 import { DIRECTORY_ROLES } from '../navigation/roleGroups';
@@ -35,8 +35,17 @@ import { gonTabs } from '../navigation/roleGroups';
 import { UI_GON } from '../navigation/uiGon';
 import { vnd } from '../api/finance';
 import { hapticFeedback } from '../utils/haptics';
+import { DESK_H, Pay, Person, Tile, Tiles } from '../components/look/bloomDesk';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL || 'https://tracking-ih70.onrender.com';
+// Kiểu D · Vòng Ngọc (B270-3): groups are mist cards with no outline, icon cells are round, and Tôi gets the row "Giao diện"
+// (Nền sáng / Nền tối; only kiểu D has a dark ground).
+const KIEU_D = UI_KIEU === 'd';
+// D sets no word in capitals (he-thong.md mục 6) and marks "new" with the unread dot, not the cross of a failure; the other looks keep the old badge
+const NEW_CHIP = KIEU_D
+  ? <Chip tone="danger" label="Mới" icon={<View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: theme.colors.dangerText }} />} />
+  : <Chip tone="danger" label="MỚI" />;
+const LOOKS = [['sang', 'Nền sáng'], ['toi', 'Nền tối']] as const;
 
 // MS-077: the server sends the effective role in upper case (rbacRole.name or legacy role).
 const ROLE_LABELS: Record<string, string> = {
@@ -64,10 +73,10 @@ const PUSH_COPY: Record<Push, { chip: string; tone: 'ok' | 'warn' | 'mute'; sub:
 
 type IconType = typeof Bell;
 // Hook-free row helpers: a tappable row (chevron) or a read-only label/value row.
-function Row({ icon: Icon, title, subtitle, onPress, right, label }: { icon?: IconType; title: string; subtitle?: string; onPress?: () => void; right?: React.ReactNode; label?: string }) {
+function Row({ icon: Icon, title, subtitle, onPress, right, below, label }: { icon?: IconType; title: string; subtitle?: string; onPress?: () => void; right?: React.ReactNode; below?: React.ReactNode; label?: string }) {
   const body = <>
     {Icon ? <View style={st.ri}><Icon size={20} color={c.navy} /></View> : null}
-    <View style={st.rt}><Text style={st.rowTitle}>{title}</Text>{subtitle ? <Text style={st.cap}>{subtitle}</Text> : null}</View>
+    <View style={st.rt}><Text style={st.rowTitle}>{title}</Text>{subtitle ? <Text style={st.cap}>{subtitle}</Text> : null}{below}</View>
     {right}
     {onPress ? <ChevronRight size={18} color={c.inkSubtle} /> : null}
   </>;
@@ -90,7 +99,7 @@ function Group({ title, children }: { title?: string; children: React.ReactNode 
 export default function ProfileScreen({ navigation, route }: any) {
   const isDeveloper = useDeveloperAccess();
   const [developerToolsVisible, setDeveloperToolsVisible] = useState(false);
-  const [sheet, setSheet] = useState<null | 'password' | 'privacy' | 'logout' | 'sessions' | 'edit' | 'exempt' | 'support' | 'text'>(null);
+  const [sheet, setSheet] = useState<null | 'password' | 'privacy' | 'logout' | 'sessions' | 'edit' | 'exempt' | 'support' | 'text' | 'look'>(null);
   const [textNote, setTextNote] = useState<string | null>(null);
   const sizeNow = TEXT_SIZES.find(z => z.key === TEXT_SIZE)!;
   const pickSize = async (key: TextSizeKey) => {
@@ -98,6 +107,13 @@ export default function ProfileScreen({ navigation, route }: any) {
     const result = await applyTextSize(key);
     if (result === 'reopen') setTextNote('Đã lưu. Tắt app rồi mở lại để thấy chữ mới.');
     if (result === 'no-store') setTextNote('Bản app này chưa lưu được cỡ chữ. Cập nhật app rồi thử lại.');
+  };
+  // Giao diện (B270): kept on this phone, then the app restarts itself, the same way and with the same answers as Cỡ chữ
+  const pickLook = async (sac: 'sang' | 'toi') => {
+    if (sac === UI_SAC) { setSheet(null); return; }
+    const result = await applyUiSac(sac);
+    if (result === 'reopen') setTextNote('Đã lưu. Tắt app rồi mở lại để thấy màu mới.');
+    if (result === 'no-store') setTextNote('Bản app này chưa lưu được lựa chọn này. Cập nhật app rồi thử lại.');
   };
   useEffect(() => { if (!isDeveloper) setDeveloperToolsVisible(false); }, [isDeveloper]);
   const [profile, setProfile] = useState<any>(null);
@@ -251,7 +267,18 @@ export default function ProfileScreen({ navigation, route }: any) {
   const name = profile?.fullName || profile?.username || 'Chưa cập nhật';
   const initials = initialsOf(profile?.fullName || profile?.username);
   const pushCopy = PUSH_COPY[push];
+  const pushChip = <Chip tone={pushCopy.tone} label={pushCopy.chip} accessibilityLabel={`Thông báo đẩy: ${pushCopy.chip}`} />;
   const loadKind = loadError ? errorStateKind(loadError) : null;
+  const code = `Mã nhân viên: ${(profile?.employeeCode || profile?.id || 'N/A').toUpperCase()}`;
+  const avatar = <AvatarHalo><View style={st.avatar}>
+    {profile?.avatarUrl ? (
+      <Image accessibilityIgnoresInvertColors source={{ uri: profile.avatarUrl + (profile.avatarUrl.includes('token=') ? '' : (profile.avatarUrl.includes('?') ? '&' : '?') + 'v=' + (profile.avatarVersion || '1')) }} style={st.avatarImage} />
+    ) : <Text style={st.avatarText}>{initials}</Text>}
+  </View></AvatarHalo>;
+  const chips = <View style={st.chips}>
+    <Chip tone="info" label={label} accessibilityLabel={`Vai trò: ${label}`} />
+    {isDeveloper ? <Chip tone="mute" label="developer" /> : null}
+  </View>;
 
   return (
     <SafeAreaView style={st.container} edges={['top', 'left', 'right']}>
@@ -265,25 +292,30 @@ export default function ProfileScreen({ navigation, route }: any) {
             message={loadKind === 'error' ? 'Đang hiện thông tin lưu trên máy từ lần trước. Kiểm tra mạng rồi thử lại.' : undefined}
             onRetry={() => void reloadProfile()} /> : null}
 
-          {slim ? null : !profile && loading ? <StateView kind="loading" title="Đang tải hồ sơ..." style={st.block} /> : (
+          {slim ? null : !profile && loading ? <StateView kind="loading" title="Đang tải hồ sơ..." style={st.block} /> : DESK_H ? (
+            <Person avatar={avatar} name={name} code={code} chips={chips} />
+          ) : (
             <View style={[st.card, st.profile]}>
-              <AvatarHalo><View style={st.avatar}>
-                {profile?.avatarUrl ? (
-                  <Image accessibilityIgnoresInvertColors source={{ uri: profile.avatarUrl + (profile.avatarUrl.includes('token=') ? '' : (profile.avatarUrl.includes('?') ? '&' : '?') + 'v=' + (profile.avatarVersion || '1')) }} style={st.avatarImage} />
-                ) : <Text style={st.avatarText}>{initials}</Text>}
-              </View></AvatarHalo>
+              {avatar}
               <View style={st.who}>
                 <Text style={st.name}>{name}</Text>
-                <Text style={st.code}>Mã nhân viên: {(profile?.employeeCode || profile?.id || 'N/A').toUpperCase()}</Text>
-                <View style={st.chips}>
-                  <Chip tone="info" label={label} accessibilityLabel={`Vai trò: ${label}`} />
-                  {isDeveloper ? <Chip tone="mute" label="developer" /> : null}
-                </View>
+                <Text style={st.code}>{code}</Text>
+                {chips}
               </View>
             </View>
           )}
 
           {slim ? <>
+            {/* H: the pay is a mint field, and the three things Tôi is opened for are tiles of colour */}
+            {DESK_H ? <>
+              <Pay label="Lương tháng này" value={pay ?? '•••••• ₫'} hint={pay ? 'Chạm để ẩn' : 'Chạm để xem'} onPress={() => void togglePay()}
+                a11y={pay ? `Lương tháng này: ${pay}. Chạm để ẩn` : 'Lương tháng này, số tiền đang ẩn. Chạm để xem'} />
+              <Tiles>
+                <Tile hue="sky" icon={CalendarDays} label="Xin nghỉ" onPress={() => setQuick('leave')} />
+                <Tile hue="sun" icon={Banknote} label="Ứng lương" onPress={() => setQuick('advance')} />
+                <Tile wide hue="violet" icon={FileSpreadsheet} label={hasUnreadSalarySlip || hasUnreadSlip ? 'Phiếu lương & bảng công · Mới' : 'Phiếu lương & bảng công'} onPress={() => go('SalaryList')} />
+              </Tiles>
+            </> : <>
             <TouchableOpacity accessibilityRole="button" onPress={() => void togglePay()} style={[st.grp, gs.pay]}
               accessibilityLabel={pay ? `Lương tháng này: ${pay}. Chạm để ẩn` : 'Lương tháng này, số tiền đang ẩn. Chạm để xem'}>
               <Text style={gs.payLabel}>Lương tháng này</Text>
@@ -296,6 +328,7 @@ export default function ProfileScreen({ navigation, route }: any) {
               <Button size="lg" variant="secondary" title={hasUnreadSalarySlip || hasUnreadSlip ? 'Phiếu lương & bảng công · Mới' : 'Phiếu lương & bảng công'}
                 icon={<FileSpreadsheet size={22} color={c.ink} />} onPress={() => go('SalaryList')} />
             </View>
+            </>}
             <Group>
               <Row icon={Bell} title="Thông báo" onPress={() => go('Notifications')} />
               <Row icon={Settings} title="Cài đặt & tài khoản" onPress={() => go('ProfileSettings', { settings: true })} />
@@ -321,11 +354,11 @@ export default function ProfileScreen({ navigation, route }: any) {
             <View style={st.grp}>
               <Row icon={Banknote} title="Phiếu lương của tôi" subtitle="Xem chi tiết phiếu lương hàng tháng từ kế toán"
                 label={'Phiếu lương của tôi' + (hasUnreadSalarySlip ? ', có mục mới' : '')}
-                right={hasUnreadSalarySlip ? <Chip tone="danger" label="MỚI" /> : null} onPress={() => go('SalaryList')} />
+                right={hasUnreadSalarySlip ? NEW_CHIP : null} onPress={() => go('SalaryList')} />
               <View style={st.sep}>
                 <Row icon={FileSpreadsheet} title="Bảng công của tôi" subtitle="Xem chi tiết ngày công, nghỉ & tăng ca"
                   label={'Bảng công của tôi' + (hasUnreadSlip ? ', có mục mới' : '')}
-                  right={hasUnreadSlip ? <Chip tone="danger" label="MỚI" /> : null} onPress={() => go('PayrollList')} />
+                  right={hasUnreadSlip ? NEW_CHIP : null} onPress={() => go('PayrollList')} />
               </View>
             </View>
           </View>
@@ -362,8 +395,10 @@ export default function ProfileScreen({ navigation, route }: any) {
           <Group title="Cài đặt ứng dụng">
             <View>
               <Row icon={ALargeSmall} title="Cỡ chữ" subtitle={`Đang dùng: ${sizeNow.title}`} onPress={() => { setTextNote(null); setSheet('text'); }} />
-            <Row icon={BookOpen} title="Xem lại hướng dẫn" subtitle="Hướng dẫn 1 phút khi mới dùng app" onPress={openFirstRunGuide} />
-            <Row icon={Bell} title="Thông báo đẩy" subtitle={pushCopy.sub} right={<Chip tone={pushCopy.tone} label={pushCopy.chip} accessibilityLabel={`Thông báo đẩy: ${pushCopy.chip}`} />} />
+              {/* D: these rows share one block, so each takes the group's cut itself; the push chip sits under its words (beside them it squeezed the title) */}
+              {KIEU_D ? <View style={st.sep}><Row icon={SunMoon} title="Giao diện" subtitle={`Đang dùng: ${LOOKS.find(l => l[0] === UI_SAC)![1]}`} onPress={() => { setTextNote(null); setSheet('look'); }} /></View> : null}
+            <View style={KIEU_D ? st.sep : undefined}><Row icon={BookOpen} title="Xem lại hướng dẫn" subtitle="Hướng dẫn 1 phút khi mới dùng app" onPress={openFirstRunGuide} /></View>
+            <View style={KIEU_D ? st.sep : undefined}><Row icon={Bell} title="Thông báo đẩy" subtitle={pushCopy.sub} right={KIEU_D ? undefined : pushChip} below={KIEU_D ? pushChip : undefined} /></View>
               {push === 'off' ? <View style={st.rowAction}><Button variant="secondary" title="Mở cài đặt thông báo của máy" onPress={() => { void Linking.openSettings(); }} /></View> : null}
             </View>
             <Row icon={ShieldCheck} title="Quyền riêng tư" subtitle="Bảo vệ vị trí sau giờ làm" onPress={() => setSheet('privacy')} />
@@ -409,7 +444,7 @@ export default function ProfileScreen({ navigation, route }: any) {
                 secureTextEntry autoComplete={auto} value={value} onChangeText={set} />
             </View>
           ))}
-          <Button title="Cập nhật mật khẩu" onPress={handleChangePassword} loading={passwordLoading} />
+          <Button title="Cập nhật mật khẩu" pearl={KIEU_D} onPress={handleChangePassword} loading={passwordLoading} />
           <Text style={st.cap}>Tối thiểu 8 ký tự, khác mật khẩu cũ; tối đa 5 lần thử / 10 phút. Thiết bị khác vẫn giữ đăng nhập; đăng xuất từng phiên ở "Thiết bị & phiên đăng nhập".</Text>
         </ScrollView>
       </Sheet>
@@ -422,6 +457,15 @@ export default function ProfileScreen({ navigation, route }: any) {
           {textNote ? <Text style={st.body} accessibilityRole="alert">{textNote}</Text> : null}
         </View>
       </Sheet>
+
+      {KIEU_D ? <Sheet visible={sheet === 'look'} onClose={() => setSheet(null)} title="Giao diện" closeLabel="Đóng giao diện">
+        <View style={st.sheetBody}>
+          <Text style={st.body}>Chọn nền sáng hoặc nền tối. App sẽ tự mở lại để đổi màu.</Text>
+          {LOOKS.map(([key, title]) => <Button key={key} title={title} variant={key === UI_SAC ? 'primary' : 'secondary'}
+            accessibilityLabel={key === UI_SAC ? `${title}, đang dùng` : title} onPress={() => void pickLook(key)} />)}
+          {textNote ? <Text style={st.body} accessibilityRole="alert">{textNote}</Text> : null}
+        </View>
+      </Sheet> : null}
 
       <Sheet visible={sheet === 'privacy'} onClose={() => setSheet(null)} title="Quyền riêng tư" closeLabel="Đóng quyền riêng tư">
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={st.sheetBody}>
@@ -458,7 +502,7 @@ export default function ProfileScreen({ navigation, route }: any) {
 const c = theme.colors;
 // B240f: the pay card of the slimmed Tôi
 const gs = StyleSheet.create({
-  pay: { marginHorizontal: theme.spacing.md, marginTop: theme.spacing.md, padding: theme.spacing.lg, gap: 4, minHeight: 120 },
+  pay: { marginHorizontal: UI_KIEU === 'd' ? 0 : theme.spacing.md, marginTop: theme.spacing.md, padding: theme.spacing.lg, gap: 4, minHeight: 120 },
   payLabel: { ...theme.typography.bodyLg, color: c.inkMuted },
   payValue: { ...theme.typography.figureLg, color: c.ink },
   payHint: { ...theme.typography.bodyLg, color: c.navy },
@@ -480,18 +524,19 @@ const st = StyleSheet.create({
   profile: { alignItems: 'center', gap: 12, padding: 20 },
   avatar: { width: 76, height: 76, borderRadius: 38, backgroundColor: c.navyTint, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   avatarImage: { width: '100%', height: '100%' },
-  avatarText: { fontSize: 24, fontWeight: '700', color: c.navy },
+  // D: the figure role names its own face, so no weight is stacked on it
+  avatarText: KIEU_D ? { ...theme.typography.figure, color: c.navy } : { fontSize: 24, fontWeight: '700', color: c.navy },
   name: { ...theme.typography.pageTitle, color: c.ink, textAlign: 'center' },
   code: { ...theme.typography.caption, color: c.inkMuted, fontVariant: ['tabular-nums'], textAlign: 'center' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'center' },
   section: { gap: theme.spacing.sm },
   sec: { ...theme.typography.sectionTitle, color: c.ink, paddingHorizontal: theme.spacing.xs, marginTop: theme.spacing.md },
   secNote: { paddingHorizontal: theme.spacing.xs },
-  grp: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.line, borderRadius: theme.radius.card, overflow: 'hidden' },
+  grp: { backgroundColor: c.surface, borderWidth: KIEU_D ? 0 : 1, borderColor: c.line, borderRadius: theme.radius.card, overflow: 'hidden' },
   sep: { borderTopWidth: 3, borderTopColor: c.canvas },
   row: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.s3, minHeight: 64, paddingVertical: theme.spacing.s3, paddingHorizontal: theme.spacing.md },
   rowAction: { paddingHorizontal: theme.spacing.md, paddingBottom: theme.spacing.s3 },
-  ri: { width: 40, height: 40, borderRadius: 16, backgroundColor: c.navyTint, alignItems: 'center', justifyContent: 'center' },
+  ri: { width: 40, height: 40, borderRadius: KIEU_D ? 20 : 16, backgroundColor: c.navyTint, alignItems: 'center', justifyContent: 'center' },
   rt: { flex: 1, minWidth: 0, gap: 2 },
   who: { alignItems: 'center', gap: 4 },
   rowTitle: { ...theme.typography.bodyStrong, color: c.ink },
@@ -499,13 +544,14 @@ const st = StyleSheet.create({
   cap: { ...theme.typography.caption, color: c.inkMuted },
   body: { ...theme.typography.body, color: c.inkMuted },
   error: { ...theme.typography.body, color: c.dangerText },
-  logout: { minHeight: 56, borderRadius: theme.radius.pill, borderWidth: 1, borderColor: c.dangerText, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center', paddingVertical: theme.spacing.sm, marginTop: theme.spacing.sm },
+  // D: a dangerous action is a pale red pill with no outline, like the system's `danger` button
+  logout: { minHeight: 56, borderRadius: theme.radius.pill, borderWidth: KIEU_D ? 0 : 1, borderColor: c.dangerText, backgroundColor: KIEU_D ? c.dangerTint : c.surface, alignItems: 'center', justifyContent: 'center', paddingVertical: theme.spacing.sm, marginTop: theme.spacing.sm },
   logoutTitle: { ...theme.typography.bodyStrong, color: c.dangerText },
   logoutSub: { ...theme.typography.caption, color: c.dangerText },
   sheetBody: { gap: theme.spacing.s3, paddingBottom: theme.spacing.md },
   field: { gap: 6 },
   label: { ...theme.typography.bodyStrong, color: c.ink },
-  input: { minHeight: 48, borderWidth: 1, borderColor: c.borderControl, borderRadius: theme.radius.control, paddingHorizontal: theme.spacing.s3, fontSize: 16, color: c.ink, backgroundColor: c.surface },
+  input: { ...(KIEU_D ? theme.typography.body : { fontSize: 16 }), minHeight: KIEU_D ? 52 : 48, borderWidth: 1, borderColor: c.borderControl, borderRadius: theme.radius.control, paddingHorizontal: theme.spacing.s3, color: c.ink, backgroundColor: c.surface },
   terms: { gap: theme.spacing.s3 },
   pair: { flexDirection: 'row', gap: theme.spacing.sm },
   half: { flex: 1 },

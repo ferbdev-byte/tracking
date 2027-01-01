@@ -7,13 +7,20 @@ import MorphStart from '../home/MorphStart';
 import HoldPlate from '../home/HoldPlate';
 import { Button, Card, Chip } from '../ui';
 import PearlRing from '../ui/PearlRing';
+import { BloomKey, Cookie, Spin, T, s as bs } from '../look/bloom';
+import { BLOOM_HOLD } from '../look/bloomShift';
 import { SHIFT_HOURS } from '../../services/ShiftPrivacy';
 import { theme, fresh, stateBlocks, UI_KIEU } from '../../theme';
+import { bloomLook as B } from '../../theme/bloom';
+import { UI_HUONG } from '../../theme/uiHuong';
 import { ringModel } from '../../utils/homeToday';
 
 // Kiểu D · Vòng Ngọc (B270): the start card is the state's block — lime while the hold is open ("your move"), mist while it
 // is not — with the day ring beside the clock.
 const KIEU_D = UI_KIEU === 'd';
+// Hướng H (chosen 02/01/2027 01:45): a violet block with the clock set giant and Hôm nay's lime hold inside it; closed, the
+// block goes quiet and the rule stands on coral. The same words, the same one action.
+const BLOOM = KIEU_D && UI_HUONG === 'h';
 
 // The start card is the web's white card (owner 09/11/2026: the web's look, an attendance app's language): the shift and
 // its hours, then the one action as a full-width navy button; the hours and privacy rules below read as a short list.
@@ -31,6 +38,38 @@ export default function ShiftStartPanel({ loading, loadingStep, allowTrackingWit
     ['Kết thúc', `${H.end} · ca tự kết thúc, GPS dừng`, Flag],
     ['Tăng ca', `đăng ký ${H.overtime}, GPS ghi tới ${H.overtimeEnd}`, Moon],
   ];
+  const note = isIT ? 'Vai trò IT không bị giới hạn khung vào ca; GPS vẫn chỉ ghi trong khung giờ.' : 'Cần quyền vị trí "Luôn cho phép" để vào ca trong giờ GPS; app hỏi quyền khi bấm. Ngoại tuyến: yêu cầu vào ca được lưu trên máy và gửi khi có mạng.';
+  const closed = `Chỉ được bắt đầu ca từ ${H.admission.replace('–', ' đến ')}. Trường hợp ngoại lệ cần quản lý đối soát.`;
+  const privacy = allowTrackingWithoutShift ? `Tài khoản của bạn được bật theo dõi không cần ca: hệ thống tự động theo dõi vị trí trong ${H.morning} và ${H.afternoon} kể cả khi chưa vào ca; ngoài các khung này GPS luôn tắt.` : 'Hệ thống định vị hiện đang tắt. Vị trí của bạn chỉ được ghi nhận trong ca làm việc.';
+  if (BLOOM) {
+    const h = B.hue[canStart && !loading ? 'violet' : 'plain'];
+    return <View style={[s.page, { paddingBottom: bottomInset + 24 }]}>
+      {ended && <View style={[bs.block, { backgroundColor: B.hue.mint.bg }]}>
+        <Text style={[T.small, { color: B.hue.mint.mute }]}>Đã kết thúc</Text>
+        <Text style={[T.title, { color: B.hue.mint.on }]} accessibilityRole="header">Ca gần nhất đã kết thúc</Text>
+        {onHistory && <BloomKey tone="ink" label="Xem lịch sử check-in & ca" onPress={onHistory} />}
+      </View>}
+      <View style={[bs.hero, x.start, { backgroundColor: h.bg }]}>
+        <Spin style={bs.heroShape}><Cookie size={230} color={h.shape} /></Spin>
+        <Text style={[T.small, { color: h.mute }]}>Bây giờ · ca {H.morning.split('–')[0]} – {H.end}</Text>
+        <LiveClock style={[T.giant, { color: h.on }]} secondsStyle={[T.title, { color: h.mute }]} />
+        <Text style={[T.title, { color: h.on }]} accessibilityRole="header">Bắt đầu ca khi bạn sẵn sàng.</Text>
+        <HoldPlate skin={BLOOM_HOLD} label={loading ? loadingStep || 'Đang xử lý…' : 'Giữ để vào ca'} sub="Giữ nút khoảng 1 giây" onComplete={onStart} disabled={loading || !canStart} accessibilityLabel="Bắt đầu ca làm" />
+        {canStart ? <Text style={[T.small, { color: h.mute }]}>{note}</Text> : <Text style={[T.strong, x.warn]} accessibilityRole="alert">{closed}</Text>}
+      </View>
+      <View style={[bs.block, { backgroundColor: B.hue.plain.bg }]} testID="shift-privacy-card">
+        <Text style={[T.title, { color: B.ink }]} accessibilityRole="header">Ca làm & quyền riêng tư</Text>
+        {rows.map(([k, v, Icon]) => <View key={k} style={s.kv}>
+          <View style={[x.icon, { backgroundColor: B.tint }]}><Icon size={22} color={B.ink} strokeWidth={2.4} /></View>
+          <View style={x.grow}><Text style={[T.small, { color: B.mute }]}>{k}</Text><Text style={[T.body, { color: B.ink }]}>{v}</Text></View>
+        </View>)}
+        <View style={s.kv}>
+          <View style={[x.icon, { backgroundColor: B.hue.mint.bg }]}><ShieldCheck size={22} color={B.hue.mint.on} strokeWidth={2.4} /></View>
+          <View style={x.grow}><Text style={[T.strong, { color: B.ink }]}>Bảo vệ quyền riêng tư</Text><Text style={[T.body, { color: B.mute }]}>{privacy}</Text></View>
+        </View>
+      </View>
+    </View>;
+  }
   const tone = KIEU_D ? stateBlocks[canStart && !loading ? 'before' : 'ended'] : null;
   const ink = tone && { color: tone.on }, muted = tone && { color: tone.onMuted };
   const day = tone ? ringModel(ended ? 'ENDED' : 'NO_SHIFT', Date.now(), false) : null;
@@ -52,8 +91,8 @@ export default function ShiftStartPanel({ loading, loadingStep, allowTrackingWit
       {UI_KIEU === 'a' ? <MorphStart label={loading ? loadingStep || 'Đang xử lý…' : 'Giữ để vào ca'} sub="Giữ nút khoảng 1 giây" onComplete={onStart} disabled={loading || !canStart} accessibilityLabel="Bắt đầu ca làm" />
         : UI_KIEU === 'c' || KIEU_D ? <HoldPlate label={loading ? loadingStep || 'Đang xử lý…' : 'Giữ để vào ca'} sub="Giữ nút khoảng 1 giây" onComplete={onStart} disabled={loading || !canStart} accessibilityLabel="Bắt đầu ca làm" />
         : <SlideToStart label={loading ? loadingStep || 'Đang xử lý…' : 'Trượt để vào ca'} onComplete={onStart} disabled={loading || !canStart} accessibilityLabel="Bắt đầu ca làm" />}
-      {canStart ? <Text style={[s.startNote, muted]}>{isIT ? 'Vai trò IT không bị giới hạn khung vào ca; GPS vẫn chỉ ghi trong khung giờ.' : 'Cần quyền vị trí "Luôn cho phép" để vào ca trong giờ GPS; app hỏi quyền khi bấm. Ngoại tuyến: yêu cầu vào ca được lưu trên máy và gửi khi có mạng.'}</Text>
-        : <Text style={s.warn} accessibilityRole="alert">Chỉ được bắt đầu ca từ {H.admission.replace('–', ' đến ')}. Trường hợp ngoại lệ cần quản lý đối soát.</Text>}
+      {canStart ? <Text style={[s.startNote, muted]}>{note}</Text>
+        : <Text style={s.warn} accessibilityRole="alert">{closed}</Text>}
     </View>
     <Card><View style={s.stack} testID="shift-privacy-card">
       <Text style={s.h2} accessibilityRole="header">Ca làm & quyền riêng tư</Text>
@@ -62,7 +101,7 @@ export default function ShiftStartPanel({ loading, loadingStep, allowTrackingWit
         <View style={{ flex: 1, minWidth: 0 }}><Text style={s.k}>{k}</Text><Text style={s.v}>{v}</Text></View>
       </View>)}
       <View style={[s.row, s.divider]}><View style={[s.kvIcon, { backgroundColor: theme.tints.green.bg }]}><ShieldCheck size={18} color={theme.tints.green.fg} /></View><View style={{ flex: 1 }}><Text style={s.bodyStrong}>Bảo vệ quyền riêng tư</Text>
-        <Text style={s.sub}>{allowTrackingWithoutShift ? `Tài khoản của bạn được bật theo dõi không cần ca: hệ thống tự động theo dõi vị trí trong ${H.morning} và ${H.afternoon} kể cả khi chưa vào ca; ngoài các khung này GPS luôn tắt.` : 'Hệ thống định vị hiện đang tắt. Vị trí của bạn chỉ được ghi nhận trong ca làm việc.'}</Text></View></View>
+        <Text style={s.sub}>{privacy}</Text></View></View>
     </View></Card>
   </View>;
 }
@@ -87,4 +126,11 @@ const s = StyleSheet.create({
   kvIcon: { width: 38, height: 38, borderRadius: KIEU_D ? 19 : 13, backgroundColor: c.navyTint, alignItems: 'center', justifyContent: 'center' },
   k: { ...t.captionBold, color: c.inkMuted }, v: { ...t.dense, color: c.ink },
   divider: { borderTopWidth: 1, borderColor: c.line, paddingTop: sp.s3, alignItems: 'flex-start', gap: sp.s3 },
+});
+// hướng H
+const x = StyleSheet.create({
+  start: { gap: 12 },
+  warn: { color: B.hue.coral.on, backgroundColor: B.hue.coral.bg, borderRadius: 22, paddingHorizontal: 16, paddingVertical: 12, overflow: 'hidden' },
+  icon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  grow: { flex: 1, minWidth: 0, gap: 2 },
 });

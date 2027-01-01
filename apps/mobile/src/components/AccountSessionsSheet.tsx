@@ -4,7 +4,10 @@ import { Button, Sheet, StateView } from './ui';
 import { AccountSession, readAccountSessions, revokeAccountSession } from '../services/AccountSessions';
 import { getDeveloperGeneration } from '../services/DeveloperAccessState';
 import { logout } from '../services/SyncService';
-import { theme } from '../theme';
+import { theme, UI_KIEU } from '../theme';
+
+// Kiểu D · Vòng Ngọc (B270-3): the sheet's ground is white, so each session is a mist card with no outline
+const KIEU_D = UI_KIEU === 'd';
 
 export default function AccountSessionsSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const [rows, setRows] = useState<AccountSession[]>([]);
@@ -69,10 +72,11 @@ const s = StyleSheet.create({
   link: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
   linkText: { ...theme.typography.bodyStrong, color: c.navy },
   error: { ...theme.typography.body, color: c.dangerText, backgroundColor: c.dangerTint, padding: theme.spacing.s3, borderRadius: theme.radius.control },
-  card: { padding: theme.spacing.s3, borderRadius: theme.radius.card, borderWidth: 1, borderColor: c.line, gap: 6 },
+  card: KIEU_D ? { padding: theme.spacing.md, borderRadius: theme.radius.card, backgroundColor: c.surface, gap: 6 }
+    : { padding: theme.spacing.s3, borderRadius: theme.radius.card, borderWidth: 1, borderColor: c.line, gap: 6 },
   title: { ...theme.typography.bodyStrong, color: c.ink },
   current: { color: c.navy },
-  confirm: { padding: 10, borderRadius: theme.radius.control, backgroundColor: c.surfaceSunken, gap: theme.spacing.sm },
+  confirm: { padding: KIEU_D ? theme.spacing.s3 : 10, borderRadius: KIEU_D ? 16 : theme.radius.control, backgroundColor: KIEU_D ? c.canvas : c.surfaceSunken, gap: theme.spacing.sm },
   pair: { flexDirection: 'row', gap: theme.spacing.sm },
   half: { flex: 1 },
   start: { alignSelf: 'flex-start' },

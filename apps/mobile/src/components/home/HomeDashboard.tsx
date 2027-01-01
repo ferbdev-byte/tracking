@@ -25,7 +25,8 @@ import type { HomeCard } from '../../navigation/roleGroups';
 import ScreenPurpose from '../ui/ScreenPurpose';
 import { UI_HUONG } from '../../theme/uiHuong';
 import { bloomLook as B, type BloomHue } from '../../theme/bloom';
-import { Cookie, Spin, T as BT } from '../look/bloom';
+import { BloomKey, Cookie, Spin, T as BT } from '../look/bloom';
+import { BLOOM_HOLD } from '../look/bloomShift';
 import { Vui } from '../look/bloomVui';
 
 interface Notice { id: string; title: string; body?: string; kind?: string; onPress: () => void }
@@ -172,6 +173,18 @@ export function HomeAction(p: ShiftProps & { style?: StyleProp<ViewStyle>; onHei
     {action === 'checkin' && <Button title="Mở Ca làm" variant={side} onPress={() => p.onNavigate('TrackingTab')} accessibilityLabel="Mở Ca làm" style={s.stubSide} />}
   </View>;
   const startHint = 'Kiểm tra quyền vị trí, lấy GPS, gửi máy chủ rồi mở Ca làm';
+  // H: the keys stand in the page under the shift block (HomeScreen pins nothing): the attendance card already says the state,
+  // and a band over the tab bar covered the list (Claude chat 02/01 01:46). The same actions, words and conditions.
+  if (BLOOM) return <View style={s.bloomKeys}>
+    {ending ? <HoldPlate skin={BLOOM_HOLD} label="Giữ để kết thúc ca" sub="Giữ nút khoảng 1 giây" onComplete={p.onEnd!} accessibilityLabel="Kết thúc ca" accessibilityHint="Lấy vị trí, gửi máy chủ rồi kết thúc ca" />
+      : action === 'checkin' ? <>
+        <BloomKey big icon={Camera} label={p.hours ? 'Chụp ảnh check-in' : 'Check-in ảnh'} onPress={p.onCheckin || (() => p.onNavigate('TrackingTab'))} a11y="Check-in ảnh tại điểm" hint="Mở Ca làm và bật camera" />
+        <BloomKey tone="plain" label="Mở Ca làm" onPress={() => p.onNavigate('TrackingTab')} />
+      </>
+      : action === 'resume' ? <BloomKey big label="Mở Ca làm để tiếp tục" onPress={() => p.onNavigate('TrackingTab')} />
+      : action === 'history' ? <BloomKey big tone="plain" label="Xem lịch sử check-in & ca" onPress={() => p.onNavigate('CheckinHistory')} />
+      : <HoldPlate skin={BLOOM_HOLD} label={p.loading ? 'Đang tải…' : 'Giữ để vào ca'} sub="Giữ nút khoảng 1 giây" onComplete={p.onStart} disabled={p.loading || !p.canStart} accessibilityLabel="Bắt đầu ca" accessibilityHint={startHint} />}
+  </View>;
   return <ActionStub shape={action} live={live} head={head} style={p.style} onHeight={p.onHeight} fill={tone?.bg}>
     {ending ? <HoldPlate tone="lime" label="Giữ để kết thúc ca" sub="Giữ nút khoảng 1 giây" onComplete={p.onEnd!} accessibilityLabel="Kết thúc ca" accessibilityHint="Lấy vị trí, gửi máy chủ rồi kết thúc ca" />
       : action === 'checkin' ? <Button title={p.hours ? 'Chụp ảnh check-in' : 'Check-in ảnh'} variant={main} size="lg" pearl={KIEU_D ? Camera : undefined} icon={<Camera size={20} color={stubMainIcon} />} onPress={p.onCheckin || (() => p.onNavigate('TrackingTab'))} accessibilityLabel="Check-in ảnh tại điểm" accessibilityHint="Mở Ca làm và bật camera" />
@@ -510,6 +523,7 @@ const s = StyleSheet.create({
   pillIconBloom: { width: 'auto', height: 'auto' },
   pillTextBloom: { ...BT.key, flex: 0 },
   punchBloom: { borderRadius: 44, padding: 24, overflow: 'hidden' },
+  bloomKeys: { gap: 8 },
   punchShape: { position: 'absolute', right: -80, top: -70 },
   unread: { width: 10, height: 10, borderRadius: 5, backgroundColor: fresh.badge, borderWidth: 2, borderColor: c.surface, position: 'absolute', top: 10, right: 10 },
 });
