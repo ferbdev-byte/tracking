@@ -17,12 +17,16 @@ import { Card, Chip, StateView, ScreenHeader, errorStatus } from '../components/
 import type { StateKind } from '../components/ui';
 import { theme, TAB_BAR_HEIGHT, UI_KIEU } from '../theme';
 import { hapticFeedback } from '../utils/haptics';
+import { T } from '../components/look/bloom';
+import { bloomLook as B } from '../theme/bloom';
+import { UI_HUONG } from '../theme/uiHuong';
 
 // M-PAY building blocks shared by the four pay screens (Bảng công here; Lương shell, slip and
 // timesheet details import from this file). Artboards: MobilePay, MobilePayDetail.
 
 const c = theme.colors;
 const KIEU_D = UI_KIEU === 'd'; // kiểu D · Vòng Ngọc (B270)
+const BLOOM = KIEU_D && UI_HUONG === 'h';
 
 export const PAY_OFFLINE = {
   title: 'Cần mạng để xem lương',
@@ -74,7 +78,7 @@ export function Kv({ label, value, tone }: { label: string; value: string; tone?
 export function PayBlock({ title, children }: { title: string; children: React.ReactNode }) {
   const head = <Text style={styles.sectionTitle} accessibilityRole="header">{title}</Text>;
   if (!KIEU_D) return <Card><View style={styles.cardBody}>{head}{children}</View></Card>;
-  return <View style={styles.block}>{head}<Card><View style={styles.cardBody}>{children}</View></Card></View>;
+  return <View style={styles.block}>{head}<Card style={BLOOM ? styles.hCard : undefined} padding={BLOOM ? 'xl' : undefined}><View style={styles.cardBody}>{children}</View></Card></View>;
 }
 
 export function CardFooter({ left }: { left: string }) {
@@ -242,7 +246,7 @@ export function PayrollCard({ item, isNew, onPress }: { item: PayrollSlipSummary
   const title = `Bảng công tháng ${item.month}/${item.year}`;
   const paid = item.effectiveWorkDays != null ? String(item.effectiveWorkDays) : '--';
   return (
-    <Card variant={isNew ? 'outlined' : 'surface'} onPress={onPress} accessibilityLabel={`${title}, công tính ${paid} công${isNew ? ', mới' : ''}`} accessibilityHint="Mở chi tiết bảng công">
+    <Card variant={isNew ? 'outlined' : 'surface'} style={BLOOM ? styles.hCard : undefined} padding={BLOOM ? 'xl' : undefined} onPress={onPress} accessibilityLabel={`${title}, công tính ${paid} công${isNew ? ', mới' : ''}`} accessibilityHint="Mở chi tiết bảng công">
       <View style={styles.cardBody}>
         <View style={styles.head}>
           <View style={styles.headText}>
@@ -338,4 +342,22 @@ const styles = StyleSheet.create({
   footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: theme.spacing.sm },
   footerLink: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   footerLinkText: { ...theme.typography.captionBold, color: c.navy },
+  hCard: {},
+  // hướng H (B270-2o): the same card a quiet block round 36 (the new one keeps its action-colour outline), the count big,
+  // the cells the ground showing through, round 24; no word under 15
+  ...(BLOOM ? {
+    sectionTitle: { ...T.title, color: B.ink },
+    iconButton: { width: 56, height: 56, borderRadius: 28, backgroundColor: B.hue.plain.bg, alignItems: 'center', justifyContent: 'center' },
+    hCard: { borderRadius: 36, backgroundColor: B.hue.plain.bg },
+    cardBody: { gap: 14 },
+    cardTitle: { ...T.strong, color: B.ink },
+    caption: { ...T.small, color: B.mute },
+    overline: { ...T.body, color: B.mute },
+    figure: { ...T.money, color: B.ink },
+    unit: { ...T.body, color: B.mute },
+    kv: { flexGrow: 1, flexBasis: '45%', backgroundColor: B.ground, borderRadius: 24, paddingVertical: 12, paddingHorizontal: 16, gap: 2 },
+    kvLabel: { ...T.small, color: B.mute },
+    kvValue: { ...T.strong, color: B.ink, fontVariant: ['tabular-nums'] },
+    footerLinkText: { ...T.small, color: B.key.bg },
+  } as const : {}),
 });
