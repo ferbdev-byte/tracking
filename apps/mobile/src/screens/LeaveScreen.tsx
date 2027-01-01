@@ -538,8 +538,8 @@ export default function LeaveScreen({ navigation, route }: any) {
   // the form's sheet closes itself. It steps aside while the approver's bulk bar is up.
   // B270 kiểu D: it is the screen's one pearl button (ui/Button `pearl`), still floating in the thumb zone
   const addButton = KIEU_D ? (
-    <Button pearl={Plus} title="Tạo đơn" haptic={false} onPress={() => { hapticFeedback.touch(); setShowForm(true); }} accessibilityLabel="Tạo đơn xin nghỉ mới"
-      style={[styles.fabPearl, { bottom: insets.bottom + theme.spacing.xl }]} textStyle={styles.fabPearlTitle} />
+    <Button pearl={Plus} hug title="Tạo đơn" haptic={false} onPress={() => { hapticFeedback.touch(); setShowForm(true); }} accessibilityLabel="Tạo đơn xin nghỉ mới"
+      style={[styles.fabPearl, { bottom: insets.bottom + theme.spacing.xl }]} />
   ) : (
     <AnimatedButton style={[styles.fab, { bottom: insets.bottom + theme.spacing.xl }]} onPress={() => { hapticFeedback.touch(); setShowForm(true); }}
       accessibilityRole="button" accessibilityLabel="Tạo đơn xin nghỉ mới">
@@ -724,10 +724,8 @@ const styles = StyleSheet.create({
   fab: { position: 'absolute', right: theme.spacing.md, minHeight: UI_KIEU === 'a' ? 64 : 56, paddingHorizontal: UI_KIEU === 'a' ? 24 : 20,
     borderRadius: UI_KIEU === 'a' ? 24 : UI_KIEU === 'b' ? theme.radius.full : 18, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: theme.brand.coral, ...theme.shadows.elevated },
   fabText: { ...theme.typography.bodyStrong, fontSize: UI_KIEU === 'a' ? 18 : 17, color: theme.colors.onNavy },
-  // D: the pearl button floating over the list; its words hug the pearl instead of being centred on a full-width pill
-  fabPearl: { position: 'absolute', right: theme.spacing.md, ...theme.shadows.float },
-  // the longhands keep the words on one line on the web too (there `flex: 0` alone means a zero basis that may shrink)
-  fabPearlTitle: { flex: 0, flexGrow: 0, flexShrink: 0, flexBasis: 'auto', marginRight: theme.spacing.md },
+  // D: the pearl button floating over the list (ui/Button `hug`: as wide as its words, ringed, no shadow)
+  fabPearl: { position: 'absolute', right: theme.spacing.md },
   // D: a mist track without an outline
   seg: { flexDirection: 'row', backgroundColor: c.surface, borderWidth: 1, borderColor: KIEU_D ? c.surface : c.line, borderRadius: theme.radius.pill, padding: 4 },
   segItem: { flex: 1, minHeight: 44, borderRadius: theme.radius.pill, alignItems: 'center', justifyContent: 'center' },

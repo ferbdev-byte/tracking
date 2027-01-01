@@ -437,8 +437,8 @@ export default function TasksScreen({ navigation, route }: any) {
       </ScrollView>
 
       {canAssign && KIEU_D ? (
-        <Button pearl={Plus} title="Giao việc" onPress={() => navigation.navigate('AssignTask')} accessibilityLabel="Giao việc mới"
-          style={[styles.fabPearl, { bottom: dockTop(insets.bottom) + theme.spacing.sm }]} textStyle={styles.fabPearlTitle} />
+        <Button pearl={Plus} hug title="Giao việc" onPress={() => navigation.navigate('AssignTask')} accessibilityLabel="Giao việc mới"
+          style={[styles.fabPearl, { bottom: dockTop(insets.bottom) + theme.spacing.sm }]} />
       ) : canAssign ? (
         <AnimatedButton onPress={() => navigation.navigate('AssignTask')} style={[styles.fab, { bottom: dockTop(insets.bottom) + theme.spacing.md }]} accessibilityRole="button" accessibilityLabel="Giao việc mới">
           <Plus size={20} color={theme.colors.onNavy} strokeWidth={2.6} /><Text style={styles.fabText}>Giao việc</Text>
@@ -519,8 +519,6 @@ const styles = StyleSheet.create({
   photo: { width: 96, height: 96, borderRadius: theme.radius.control, backgroundColor: c.surfaceSunken },
   fab: { position: 'absolute', right: theme.spacing.md, minHeight: 56, paddingHorizontal: 20, borderRadius: 18, backgroundColor: theme.colors.navy, flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm, ...theme.shadows.float },
   fabText: { ...theme.typography.bodyStrong, fontSize: 16, color: theme.colors.onNavy },
-  // D: the screen's one pearl button, floating over the list; its words hug the pearl instead of being centred on a full-width pill
-  fabPearl: { position: 'absolute', right: theme.spacing.md, ...theme.shadows.float },
-  // the longhands keep the words on one line on the web too (there `flex: 0` alone means a zero basis that may shrink)
-  fabPearlTitle: { flex: 0, flexGrow: 0, flexShrink: 0, flexBasis: 'auto', marginRight: theme.spacing.md },
+  // D: the screen's one pearl button, floating over the list (ui/Button `hug`: as wide as its words, ringed, no shadow)
+  fabPearl: { position: 'absolute', right: theme.spacing.md },
 });
