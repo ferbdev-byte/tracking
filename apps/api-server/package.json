@@ -21,6 +21,7 @@
     "@google/genai": "^2.32.0",
     "@prisma/client": "^5.0.0",
     "@supabase/supabase-js": "^2.117.1",
+    "@tesseract.js-data/vie": "^1.0.0",
     "@tracking/shared-types": "*",
     "@vladmandic/face-api": "^1.7.15",
     "axios": "^1.20.0",
@@ -44,6 +45,7 @@
     "pg": "^8.23.0",
     "socket.io": "^4.7.2",
     "socket.io-client": "^4.8.4",
+    "tesseract.js": "^7.0.0",
     "xss-clean": "^0.1.4",
     "zod": "^3.25.76"
   },

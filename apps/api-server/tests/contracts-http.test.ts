@@ -41,6 +41,8 @@ let checkPaper: Record<string, F> | null = null;
 let secondPaper: Record<string, F> | null = null;
 let checkDelay = 0;
 let checkFails = false;
+/** How A fails on the fast reading (owner 01/01/2027 15:09): out of money (400 credit), the network down. */
+let fastFails: null | 'credit' | 'network' = null;
 const STARTED = Date.now(); // before the app is loaded below: the API process starts after this
 let calls = { fast: 0, check: 0, second: 0 };
 /** Calls whose fixed rules were sent without a cache marker (owner 31/12/2026: prompt caching on every reading). */
@@ -52,6 +54,8 @@ globalThis.fetch = (async (input: any, init?: any) => {
   if (!(Array.isArray(body.system) && body.system.at(-1)?.cache_control?.type === 'ephemeral')) uncached++;
   if (body.stream) {
     calls.fast++;
+    if (fastFails === 'network') throw new TypeError('fetch failed');
+    if (fastFails === 'credit') return new Response(JSON.stringify({ type: 'error', error: { type: 'invalid_request_error', message: 'Your credit balance is too low to access the Anthropic API.' } }), { status: 400 });
     const text = JSON.stringify({ cac: [{ loai: 'hop_dong', truong: paper }] });
     const sse = [{ type: 'message_start', message: { usage: { input_tokens: 10 } } }, { type: 'content_block_delta', delta: { type: 'text_delta', text } }, { type: 'message_stop' }]
       .map((e) => `data: ${JSON.stringify(e)}\n\n`).join('');
@@ -252,7 +256,7 @@ async function main() {
     assert.equal((await call(t.ad, 'DELETE', `/contracts/${r.json.data.id}`)).status, 200);
   });
 
-  await test('Tiền đọc của tháng: mỗi lần đọc cộng vào; tới mức trần thì tệp vẫn lưu, máy không đọc, ghi rõ lý do', async () => {
+  await test('Tiền đọc của tháng: mỗi lần đọc cộng vào; tới mức trần thì A không đọc nữa, B (máy, không gọi API) đọc ngay, mọi ô cần kiểm', async () => {
     const key = `contracts.readerSpendUsd.${vnDay().slice(0, 7)}`;
     const spent = async () => ((await db.$queryRawUnsafe(`SELECT "value" #>> '{}' AS "v" FROM "SystemSetting" WHERE "organizationId"=$1 AND "key"=$2`, orgA, key)) as any[])[0]?.v;
     assert.ok(Number(await spent()) > 0, 'the readings so far are counted');
@@ -260,9 +264,9 @@ async function main() {
     calls = { fast: 0, check: 0, second: 0 };
     const r = await upload(t.sa, jpeg());
     assert.equal(r.status, 201, r.text);
-    assert.equal(r.json.data.readState, 'OFF');
-    assert.equal(r.json.data.checkState, 'OFF');
-    assert.match(r.json.data.note, /hết tiền đọc/);
+    assert.deepEqual([r.json.data.readState, r.json.data.checkState], ['READ', 'DONE'], 'a draft at once, Lưu open');
+    assert.match(r.json.data.note, /đọc bằng máy/);
+    assert.ok(['title', 'party', 'endDate'].every((f) => r.json.data.unsure.includes(f)));
     assert.equal(calls.fast + calls.check + calls.second, 0);
     assert.equal((await call(t.sa, 'DELETE', `/contracts/${r.json.data.id}`)).status, 200);
     await db.$executeRawUnsafe(`DELETE FROM "SystemSetting" WHERE "organizationId"=$1 AND "key"=$2`, orgA, key);
@@ -495,6 +499,7 @@ async function main() {
     const draft = async (id: string) => (await call(t.ad, 'GET', '/contracts')).json.drafts.find((d: any) => d.id === id);
     // what the reader on the Host runs: the same reader code, its Claude calls answered by the fake service
     const reader = require('../src/services/contracts/reader');
+    const records = require('../src/services/contracts/records');
     const onHost = async <T,>(fn: () => Promise<T>) => { process.env.ANTHROPIC_API_KEY = k; try { return await fn(); } finally { delete process.env.ANTHROPIC_API_KEY; } };
     try {
       calls = { fast: 0, check: 0, second: 0 };
@@ -536,14 +541,6 @@ async function main() {
       assert.equal((await host(`/${id}/check`, { main, second: second.papers, text: second.text })).status, 404, 'checked once');
       assert.equal(calls.fast + calls.check + calls.second > 0, true);
 
-      // at the Host's money cap: kept unread, the reason shown, Lưu open
-      const b = await upload(t.ad, jpeg());
-      assert.equal((await host('/claim')).json.data.id, b.json.data.id);
-      assert.equal((await host(`/${b.json.data.id}/check`, { failed: 'BUDGET' })).status, 200);
-      d = await draft(b.json.data.id);
-      assert.deepEqual([d.readState, d.checkState], ['OFF', 'OFF']);
-      assert.match(d.note, /hết tiền đọc/);
-
       // a Host already waiting gets the upload at once, not at its next look a second later (owner 31/12 13:00, idea 6)
       const waiting = host('/claim?wait=5').then((x) => ({ x, at: Date.now() }));
       await new Promise((r) => setTimeout(r, 300));
@@ -552,11 +549,124 @@ async function main() {
       const got = await waiting;
       assert.equal(got.x.json.data.id, c.json.data.id);
       assert.ok(got.at - sent < 300, `claim answered ${got.at - sent} ms after the upload`);
+
+      // at the Host's money cap: A does not read it, B (the machine) does at once, the reason shown, Lưu open
+      const b = await upload(t.ad, jpeg());
+      assert.equal((await host('/claim')).json.data.id, b.json.data.id);
+      assert.equal((await host(`/${b.json.data.id}/check`, { failed: 'BUDGET' })).status, 200);
+      d = await draft(b.json.data.id);
+      assert.deepEqual([d.readState, d.checkState], ['READ', 'DONE']);
+      assert.match(d.note, /đọc bằng máy/);
+      records.resetA();
       for (const x of [id, b.json.data.id, c.json.data.id]) assert.equal((await call(t.ad, 'DELETE', `/contracts/${x}`)).status, 200);
     } finally {
       process.env.ANTHROPIC_API_KEY = k;
       process.env.CONTRACTS_ASSISTANT_KEY = a;
       delete process.env.HUB_WRITE_TOKEN;
+    }
+  });
+
+  await test('A hỏng thì B (máy, 0 API) đọc ngay: A hết tiền trên Host (ngắt A 30 phút), A lỗi mạng trên máy chủ, A chậm quá hạn chờ; bản nháp vàng, có lịch sử', async () => {
+    const k = process.env.ANTHROPIC_API_KEY!;
+    const a = process.env.CONTRACTS_ASSISTANT_KEY!;
+    const HUB = 'khoa-hub-gia-lap-0123456789-abcdefghijklmnopq';
+    const host = async (p: string, body: unknown = {}, method = 'POST', key = HUB) =>
+      parse(await fetch(root() + '/assistant/contracts/reader' + p, { method, headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` }, body: method === 'GET' ? undefined : JSON.stringify(body) }));
+    const draft = async (id: string) => (await call(t.ad, 'GET', '/contracts')).json.drafts.find((d: any) => d.id === id);
+    const by = async (id: string) => ((await db.$queryRawUnsafe(`SELECT "reading"->>'by' AS "b","reading"->>'why' AS "w" FROM "ContractRecord" WHERE "id"=$1`, id)) as any[])[0];
+    const records = require('../src/services/contracts/records');
+    const reader = require('../src/services/contracts/reader');
+    const made: string[] = [];
+    try {
+      // 1. on the server with a key: the fast reading cannot reach A (network down): B reads it in the same request, no check follows
+      calls = { fast: 0, check: 0, second: 0 };
+      fastFails = 'network';
+      const t0 = Date.now();
+      const n = await upload(t.ad, jpeg());
+      assert.equal(n.status, 201, n.text);
+      made.push(n.json.data.id);
+      assert.deepEqual([n.json.data.readState, n.json.data.checkState], ['READ', 'DONE']);
+      assert.match(n.json.data.note, /đọc bằng máy/);
+      assert.ok(Date.now() - t0 < 20_000);
+      assert.deepEqual(await by(n.json.data.id), { b: 'B', w: 'ERROR' });
+      await new Promise((r) => setTimeout(r, 300));
+      assert.equal(calls.check + calls.second, 0, 'A is not asked for the check of a file B read');
+
+      // 2. on the Host: A out of money (400 credit balance). The Host tells the API, B fills the draft at once; A is off 30 minutes
+      delete process.env.ANTHROPIC_API_KEY;
+      delete process.env.CONTRACTS_ASSISTANT_KEY;
+      process.env.HUB_WRITE_TOKEN = HUB;
+      fastFails = 'credit';
+      const c = await upload(t.ad, jpeg());
+      made.push(c.json.data.id);
+      assert.deepEqual([c.json.data.readState, c.json.data.checkState], ['READING', 'PENDING'], 'queued for A');
+      assert.equal((await host('/claim')).json.data.id, c.json.data.id);
+      process.env.ANTHROPIC_API_KEY = k;
+      const e = await reader.readFast(jpeg(), 'image/jpeg').then(() => null, (x: unknown) => x);
+      delete process.env.ANTHROPIC_API_KEY;
+      assert.equal(reader.aDown(e), 'CREDIT', 'the Host sees A out of money');
+      assert.equal(reader.aDown(Object.assign(new Error('x'), { name: 'TimeoutError' })), 'SLOW');
+      assert.equal(reader.aDown(new Error('check 529')), 'SERVER');
+      assert.equal(reader.aDown(new Error('reader 401')), 'AUTH');
+      assert.equal(reader.aDown(new Error('reader 429')), 'BUSY');
+      assert.equal((await host(`/${c.json.data.id}/check`, { failed: 'A_DOWN', why: 'CREDIT' })).status, 200);
+      let d = await draft(c.json.data.id);
+      assert.deepEqual([d.readState, d.checkState], ['READ', 'DONE']);
+      assert.match(d.note, /đọc bằng máy/);
+      assert.deepEqual(await by(c.json.data.id), { b: 'B', w: 'CREDIT' });
+      assert.ok((await call(t.ad, 'GET', `/contracts/${c.json.data.id}`)).json.data.history.some((h: any) => /đọc bằng máy/.test(h.text)), 'the history says B read it');
+      assert.equal((await host(`/${c.json.data.id}/fast`, { papers: [{ loai: 'hop_dong', truong: {} }] })).status, 404, "A's late reading is not taken");
+      // A off: the next file is read by B in the upload itself, never queued for A
+      const off = await upload(t.ad, jpeg());
+      made.push(off.json.data.id);
+      assert.deepEqual([off.json.data.readState, off.json.data.checkState], ['READ', 'DONE']);
+      assert.equal((await host('/claim')).status, 204);
+      assert.deepEqual(await by(off.json.data.id), { b: 'B', w: 'CREDIT' });
+      // after the 30 minutes (a restart here), A is tried again
+      records.resetA();
+      fastFails = null;
+
+      // 3. A slow: no reading 15 seconds after the upload (here the wait is shortened), B fills it; A's late results are not taken
+      process.env.CONTRACT_A_WAIT_MS = '1000';
+      const s0 = Date.now();
+      const s = await upload(t.ad, jpeg());
+      made.push(s.json.data.id);
+      assert.equal(s.json.data.readState, 'READING');
+      await until(async () => (await draft(s.json.data.id))?.readState === 'READ');
+      assert.ok(Date.now() - s0 < 5000, `B after ${Date.now() - s0} ms`);
+      assert.deepEqual(await by(s.json.data.id), { b: 'B', w: 'SLOW' });
+      assert.equal((await host('/claim')).status, 204, 'nothing left for A');
+      assert.equal((await host(`/${s.json.data.id}/check`, { main: [{ loai: 'hop_dong', truong: {} }], second: null, text: '' })).status, 404);
+
+      // 4. the worker on the Host reads B's drafts again: listed with a file link, filled once, never a saved contract
+      assert.equal((await host('/review', undefined, 'GET', 'khoa-sai-0123456789-abcdefghijklmnopqrstuv')).status, 404);
+      const list = await host('/review', undefined, 'GET');
+      assert.equal(list.status, 200, list.text);
+      const mine = list.json.data.filter((x: any) => made.includes(x.id));
+      assert.equal(mine.length, 4);
+      assert.ok(mine.every((x: any) => x.readBy === 'B' && /^https?:/.test(x.url) && x.link.endsWith(`#nhap-${x.id}`) && x.due));
+      const q = (v: string) => ({ gia_tri: v, do_chac: 'cao', trich: v });
+      const papers = [{ loai: 'hop_dong', truong: { ten: q('HỢP ĐỒNG ĐỌC LẠI'), doi_tac: q('CÔNG TY MẪU ĐỌC LẠI'), ngay_ky: { gia_tri: '2026-06-06', do_chac: 'cao', trich: 'ngày 06/06/2026' } } }];
+      assert.equal((await host(`/${s.json.data.id}/review`, { papers: 'sai' })).status, 400);
+      assert.equal((await host(`/${s.json.data.id}/review`, { papers })).status, 200);
+      d = await draft(s.json.data.id);
+      assert.deepEqual([d.title, d.party, d.signedDate, d.checkState], ['HỢP ĐỒNG ĐỌC LẠI', 'CÔNG TY MẪU ĐỌC LẠI', '2026-06-06', 'DONE']);
+      assert.ok(d.unsure.includes('title') && d.unsure.includes('party'), 'B read them otherwise: still yellow, a person checks');
+      assert.equal((await host(`/${s.json.data.id}/review`, { papers })).status, 404, 'once');
+      assert.ok(!(await host('/review', undefined, 'GET')).json.data.some((x: any) => x.id === s.json.data.id));
+      // saved by a person: the worker cannot change it
+      const v = { title: 'HỢP ĐỒNG ĐÃ LƯU', party: 'CÔNG TY ĐÃ LƯU', number: `B-${randomUUID().slice(0, 6)}`, signedDate: '', startDate: '', term: '', endDate: '', value: '' };
+      assert.equal((await call(t.ad, 'POST', `/contracts/${c.json.data.id}/save`, { values: v })).status, 200);
+      assert.equal((await host(`/${c.json.data.id}/review`, { papers })).status, 404);
+      assert.equal((await call(t.ad, 'GET', `/contracts/${c.json.data.id}`)).json.data.title, 'HỢP ĐỒNG ĐÃ LƯU');
+    } finally {
+      fastFails = null;
+      records.resetA();
+      delete process.env.CONTRACT_A_WAIT_MS;
+      delete process.env.HUB_WRITE_TOKEN;
+      process.env.ANTHROPIC_API_KEY = k;
+      process.env.CONTRACTS_ASSISTANT_KEY = a;
+      for (const x of made) await call(t.ad, 'DELETE', `/contracts/${x}`);
     }
   });
 

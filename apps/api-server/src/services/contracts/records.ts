@@ -10,7 +10,7 @@ import { EventEmitter } from "events";
 import { Prisma } from "@prisma/client";
 import { AccountingError } from "../accounting/rules";
 import { deleteStorageObject, downloadPrivateFile, getSignedUrl, uploadPrivateFile } from "../../utils/storage";
-import { FIELDS, agree, cannotRead, fileType, fromHost, heicToJpeg, hostReads, pdfText, readCheck, readFast, readSecond, toReading, verify, type Bill, type Checked, type Field, type ReadError } from "./reader";
+import { FIELDS, agree, cannotRead, fileType, fromHost, heicToJpeg, hostReads, pdfText, readByMachine, readCheck, readFast, readSecond, toReading, verify, type Bill, type Checked, type Field, type ReadError, type Reading } from "./reader";
 
 type Tx = Prisma.TransactionClient;
 type DB = Pick<Tx, "$queryRaw" | "$executeRaw">;
@@ -241,26 +241,35 @@ export async function upload(db: Client, by: By, input: { id?: unknown; buffer: 
   const key = `${by.organizationId}/${id}${EXT[type]}`;
   // with no Claude key here the reader on the Host reads it, under the Host's money cap (owner 31/12/2026 11:30)
   const queue = hostReads();
-  const why = cannotRead(buf) ?? (!queue && (await readerSpend(db, by.organizationId)) >= READ_BUDGET_USD() ? "BUDGET" : null);
-  const queued = queue && !why;
+  let why = cannotRead(buf) ?? (!queue && (await readerSpend(db, by.organizationId)) >= READ_BUDGET_USD() ? "BUDGET" : null);
+  // owner 01/01/2027 15:09: A (Claude) at its money cap, or out of money in the last 30 minutes: the machine (B) reads it now
+  const byB = why === "BUDGET" ? "BUDGET" : !why && queue && aOff() ? "CREDIT" : null;
+  if (byB) why = null;
+  const queued = queue && !why && !byB;
   const bill: Bill = { usd: 0 };
   // the file goes up while the machine reads it
   const [stored, fast] = await Promise.allSettled([
     uploadPrivateFile(BUCKET, key, buf, MIME[type] ?? type),
-    why || queued ? Promise.resolve(null) : readFast(buf, type, bill).then(toReading),
+    why || queued ? Promise.resolve(null) : byB ? machineRead(buf, type, byB, id) : readFast(buf, type, bill).then(toReading),
   ]);
   await recordSpend(db, by.organizationId, bill);
   if (stored.status === "rejected") throw new AccountingError("Chưa lưu được tệp. Thử lại.", 502);
-  const reading = fast.status === "fulfilled" ? fast.value : null;
-  if (fast.status === "rejected") console.error("[contracts] reading failed:", /^reader \d+$/.test(String(fast.reason?.message)) ? fast.reason.message : "error");
-  // a readable file is always read twice more in the background, even when the fast reading did not come back
-  const note = why ? READ_NOTE[why] : reading ? noteOf(reading) : null;
+  let reading = fast.status === "fulfilled" ? fast.value : null;
+  let machine = byB;
+  if (fast.status === "rejected") {
+    console.error("[contracts] reading failed:", /^reader \d+$/.test(String(fast.reason?.message)) ? fast.reason.message : "error");
+    // A failed in this request: B reads it in the same request
+    if (!byB) { machine = "ERROR"; reading = await machineRead(buf, type, machine, id); }
+  }
+  // a file A read is read twice more in the background, even when the fast reading did not come back
+  const note = why ? READ_NOTE[why] : machine ? MACHINE_NOTE : reading ? noteOf(reading) : null;
   const v = reading?.values ?? (Object.fromEntries(FIELDS.map((f) => [f, ""])) as Record<Field, string>);
   if (v.endDate && v.startDate && v.endDate < v.startDate) v.endDate = "";
   const unsure = reading ? reading.unsure : (["title", "party", "endDate"] as Field[]);
   const name = (input.originalname || "hop-dong").split(/[\\/]/).pop()!.replace(/[^\p{L}\p{N} ._()-]/gu, "").slice(0, 150).replace(/\.hei[cf]$/i, (ext) => (jpg ? ".jpg" : ext)) || "hop-dong";
   const readState = why === "OFF" || why === "BUDGET" ? "OFF" : reading ? "READ" : queued ? "READING" : "FAILED";
-  const checkState = why ? "OFF" : "PENDING";
+  // read by machine: nothing more comes, Lưu is open once a person has checked the yellow fields
+  const checkState = why ? "OFF" : machine ? "DONE" : "PENDING";
   const zalo = source === "ZALO";
   let inserted = false;
   try {
@@ -269,7 +278,7 @@ export async function upload(db: Client, by: By, input: { id?: unknown; buffer: 
           "endComputed","unsure","quotes","reading","readState","checkState","confirmed","source","uploadedBy","uploadedByName","fileKey","fileName","fileMime","fileSize","sha256","savedAt")
         VALUES (${id},${by.organizationId},'DRAFT',NULL,${v.title.slice(0, 300)},${v.number.slice(0, 100)},${v.party.slice(0, 300)},${v.signedDate || null}::date,
           ${v.startDate || null}::date,${v.term.slice(0, 50)},${v.endDate || null}::date,${v.value || null}::bigint,${reading?.endComputed ?? false},${JSON.stringify(unsure)}::jsonb,
-          ${JSON.stringify(reading?.quotes ?? {})}::jsonb,${JSON.stringify({ fast: reading, note, ...(queued ? { queue: true } : {}) })}::jsonb,${readState},${checkState},FALSE,${source},${by.id},${by.name.slice(0, 120)},
+          ${JSON.stringify(reading?.quotes ?? {})}::jsonb,${JSON.stringify({ fast: reading, note, ...(queued ? { queue: true } : {}), ...(machine ? { by: "B", why: machine } : {}) })}::jsonb,${readState},${checkState},FALSE,${source},${by.id},${by.name.slice(0, 120)},
           ${key},${name},${MIME[type] ?? type},${buf.length},${sha256},NULL)
         ON CONFLICT DO NOTHING`;
       if (!n) return;
@@ -287,9 +296,111 @@ export async function upload(db: Client, by: By, input: { id?: unknown; buffer: 
     if (!first) throw new AccountingError("Chưa lưu được tệp. Thử lại.", 409);
     return { contract: (await one(db, by.organizationId, first))!, already: true };
   }
-  if (!why && !queued) void applyCheck(db, by.organizationId, id, buf, type).catch(() => undefined);
-  if (queued) fileQueued.emit("file");
+  if (!why && !queued && !machine) void applyCheck(db, by.organizationId, id, buf, type).catch(() => undefined);
+  if (queued) {
+    // B reads it alongside, so the draft is there at once if A fails, and 15 seconds after the upload if A has not read it by then
+    const early = readByMachine(buf, type).then((m) => m.reading, () => null);
+    waitingB.set(id, early);
+    setTimeout(() => void takeOver(db, by.organizationId, id, "SLOW").catch(() => console.error("[contracts] machine reading not stored")), A_WAIT_MS()).unref();
+    fileQueued.emit("file");
+  }
   return { contract: (await one(db, by.organizationId, id))!, already: false };
+}
+
+// ---- B, the reading by machine (owner 01/01/2027 15:09): A (Claude) first; out of money, refused, down or slow, B reads it ----
+const MACHINE_NOTE = "Trợ lý đọc bằng máy vì dịch vụ đọc chính đang lỗi. Mọi ô đều cần kiểm theo giấy trước khi lưu.";
+/** How long A has to put its fast reading on a queued file before B does (owner: 15 seconds); a test sets it shorter. */
+const A_WAIT_MS = () => Number(process.env.CONTRACT_A_WAIT_MS || 15_000);
+/** A out of money: not asked for 30 minutes, then tried once again (owner 01/01/2027 15:09). In memory: a restart tries A again. */
+const A_OFF_MS = 30 * 60_000;
+let aOffUntil = 0;
+export const aOff = () => Date.now() < aOffUntil;
+/** A asked again at once, as after a restart (the HTTP test). */
+export const resetA = () => { aOffUntil = 0; };
+export function tripA(why: string) {
+  if (why !== "CREDIT" && why !== "BUDGET") return;
+  aOffUntil = Date.now() + A_OFF_MS;
+  console.log(`[contracts] A off for 30 minutes (${why})`);
+}
+/** B's reading of a file queued for A, started at the upload. */
+const waitingB = new Map<string, Promise<Reading | null>>();
+async function machineRead(buf: Buffer, type: string, why: string, id: string) {
+  const t0 = Date.now();
+  const { reading } = await readByMachine(buf, type);
+  console.log(`[contracts] read ${id.slice(0, 8)} by B (${why}) ms=${Date.now() - t0}`);
+  return reading;
+}
+/**
+ * A did not put its reading on a queued file (it failed, or 15 seconds passed): B's reading fills it, every field yellow, and
+ * nothing more is waited for. A person's own values stay. false: A read it first, or it is gone.
+ */
+async function takeOver(db: Client, org: string, id: string, why: string) {
+  const early = waitingB.get(id);
+  waitingB.delete(id);
+  const r = (await db.$queryRaw<{ fileKey: string; fileMime: string }[]>`SELECT "fileKey","fileMime" FROM "ContractRecord"
+    WHERE "id"=${id} AND "organizationId"=${org} AND ${QUEUED} AND "readState"='READING'`)[0];
+  if (!r) return false;
+  const t0 = Date.now();
+  // a process that restarted since the upload has no early reading: the file is read from storage
+  const reading = (await early) ?? (await readByMachine(await downloadPrivateFile(BUCKET, r.fileKey), r.fileMime)).reading;
+  const v = { ...reading.values };
+  if (v.endDate && v.startDate && v.endDate < v.startDate) v.endDate = "";
+  Object.assign(v, { title: v.title.slice(0, 300), number: v.number.slice(0, 100), party: v.party.slice(0, 300), term: v.term.slice(0, 50) });
+  const done = await db.$transaction(async (tx) => {
+    const row = await one(tx, org, id, true);
+    if (!row || row.readState !== "READING" || row.checkState !== "PENDING" || (row.status !== "DRAFT" && row.confirmed)) return false;
+    const fixed = ((await tx.$queryRaw<{ f: Field[] }[]>`SELECT COALESCE("reading"->'fixed','[]'::jsonb) AS "f" FROM "ContractRecord" WHERE "id"=${id}`)[0]?.f) ?? [];
+    for (const f of fixed) v[f] = valuesOf(row)[f];
+    const n = await tx.$executeRaw`UPDATE "ContractRecord" SET ${setValues(v)},"unsure"=${JSON.stringify(reading.unsure.filter((f) => !fixed.includes(f)))}::jsonb,
+      "quotes"=${JSON.stringify(reading.quotes)}::jsonb,"endComputed"=${reading.endComputed},"readState"='READ',"checkState"='DONE',
+      "reading"="reading"||${JSON.stringify({ fast: reading, note: MACHINE_NOTE, by: "B", why })}::jsonb,"updatedAt"=NOW()
+      WHERE "id"=${id} AND "organizationId"=${org} AND ${QUEUED} AND "readState"='READING'`;
+    if (n) await event(tx, { organizationId: org, id: null, name: "Trợ lý" }, id, "CHECK", "Trợ lý đọc bằng máy (dịch vụ đọc chính lỗi hoặc chậm). Mọi ô cần kiểm theo giấy.");
+    return n > 0;
+  });
+  if (done) console.log(`[contracts] read ${id.slice(0, 8)} by B (${why}) ms=${Date.now() - t0}`);
+  return done;
+}
+
+/**
+ * For the worker on the Host that reads files again (owner 01/01/2027 15:09: within 45 minutes): drafts B read, or whose check
+ * failed, not read again yet, with a link to the file. Only drafts and papers nobody has confirmed.
+ */
+export async function toReview(db: DB, org: string) {
+  const rows = await db.$queryRaw<{ id: string; fileKey: string; fileName: string; fileMime: string; by: string | null; at: Date }[]>`SELECT "id","fileKey","fileName","fileMime",
+    "reading"->>'by' AS "by","createdAt" AS "at" FROM "ContractRecord" WHERE "organizationId"=${org} AND ("status"='DRAFT' OR NOT "confirmed")
+    AND ("reading"->>'by'='B' OR "checkState"='FAILED') AND "reading"->'review' IS NULL AND "createdAt" > NOW() - interval '2 days' ORDER BY "createdAt" LIMIT 20`;
+  return Promise.all(rows.map(async (r) => ({
+    id: r.id, fileName: r.fileName, mime: r.fileMime, readBy: r.by === "B" ? "B" : "A", due: new Date(+r.at + 45 * 60_000).toISOString(),
+    url: await getSignedUrl(BUCKET, r.fileKey, LINK_SECONDS), link: `${ADMIN_URL}/contracts#nhap-${r.id}`,
+  })));
+}
+/**
+ * That worker's reading (papers as the Host reader sends them) replaces the draft's values, once. A field is green only when it
+ * agrees with the reading already there (two readings, as for A) and the worker was sure; a person's own fields stay; Lưu is a person's.
+ */
+export async function review(db: Client, org: string, id: string, papers: unknown) {
+  const reading = toReading(papersFrom(papers));
+  const v = { ...reading.values };
+  if (v.endDate && v.startDate && v.endDate < v.startDate) v.endDate = "";
+  Object.assign(v, { title: v.title.slice(0, 300), number: v.number.slice(0, 100), party: v.party.slice(0, 300), term: v.term.slice(0, 50) });
+  return db.$transaction(async (tx) => {
+    const row = await one(tx, org, id, true);
+    if (!row || (row.status !== "DRAFT" && row.confirmed)) return false;
+    const x = (await tx.$queryRaw<{ f: Field[] | null; b: Record<Field, string> | null; ok: boolean }[]>`SELECT "reading"->'fixed' AS "f","reading"->'fast'->'values' AS "b",
+      (("reading"->>'by'='B' OR "checkState"='FAILED') AND "reading"->'review' IS NULL) AS "ok" FROM "ContractRecord" WHERE "id"=${id}`)[0];
+    if (!x?.ok) return false;
+    const fixed = x.f ?? [];
+    for (const f of fixed) v[f] = valuesOf(row)[f];
+    const unsure = FIELDS.filter((f) => !fixed.includes(f) && (reading.unsure.includes(f) || !agree(f, v[f], x.b?.[f] ?? "")));
+    await tx.$executeRaw`UPDATE "ContractRecord" SET ${setValues(v)},"unsure"=${JSON.stringify(unsure)}::jsonb,"quotes"=${JSON.stringify(reading.quotes)}::jsonb,
+      "endComputed"=${reading.endComputed},"readState"='READ',"checkState"='DONE',"updatedAt"=NOW(),
+      "reading"="reading"||${JSON.stringify({ review: { at: new Date().toISOString(), reading }, note: noteOf(reading) ?? "Trợ lý đã đọc lại tệp. Kiểm các ô vàng rồi bấm Lưu." })}::jsonb
+      WHERE "id"=${id}`;
+    await event(tx, { organizationId: org, id: null, name: "Trợ lý" }, id, "CHECK", `Trợ lý đọc lại tệp và cập nhật bản nháp${unsure.length ? `; cần kiểm: ${unsure.map((f) => LABEL[f].toLowerCase()).join(", ")}` : ""}.`);
+    console.log(`[contracts] reviewed ${id.slice(0, 8)} on the Host, ${unsure.length} yellow`);
+    return true;
+  });
 }
 
 // ---- the reader on the Host (owner 31/12/2026 11:30: no Claude key on Render) ----
@@ -326,18 +437,25 @@ export async function hostFast(db: DB, org: string, id: string, papers: unknown)
   const n = await db.$executeRaw`UPDATE "ContractRecord" SET ${setValues(v)},"unsure"=${JSON.stringify(reading.unsure)}::jsonb,"quotes"=${JSON.stringify(reading.quotes)}::jsonb,
     "endComputed"=${reading.endComputed},"readState"='READ',"reading"="reading"||${JSON.stringify({ fast: reading, note: noteOf(reading) })}::jsonb,"updatedAt"=NOW()
     WHERE "id"=${id} AND "organizationId"=${org} AND ${QUEUED} AND "readState"='READING' AND ("status"='DRAFT' OR NOT "confirmed") AND "reading"->'fixed' IS NULL`;
+  if (n) { waitingB.delete(id); console.log(`[contracts] read ${id.slice(0, 8)} by A`); }
   return n > 0;
 }
 /** The Host's two readings (or that it did not read: `failed`, "BUDGET" at the money cap), stored as this process's own check is. */
 export async function hostCheck(db: Client, org: string, id: string, body: any) {
-  if (!(await db.$queryRaw<{ id: string }[]>`SELECT "id" FROM "ContractRecord" WHERE "id"=${id} AND "organizationId"=${org} AND ${QUEUED}`).length) return false;
-  if (body?.failed === "BUDGET") {
-    await db.$executeRaw`UPDATE "ContractRecord" SET "readState"='OFF',"checkState"='OFF',"reading"="reading"||${JSON.stringify({ note: READ_NOTE.BUDGET })}::jsonb,"updatedAt"=NOW()
-      WHERE "id"=${id} AND "organizationId"=${org}`;
+  const r = (await db.$queryRaw<{ readState: string }[]>`SELECT "readState" FROM "ContractRecord" WHERE "id"=${id} AND "organizationId"=${org} AND ${QUEUED}`)[0];
+  if (!r) return false;
+  if (body?.failed) {
+    // A did not read it (the Host's money cap, out of money, refused, down, slow): B takes the file at once, with no fast reading
+    // there yet; after a fast reading, a failed check leaves every field yellow as before. `why` is A's answer, in the log.
+    const why = body.failed === "BUDGET" ? "BUDGET" : /^[A-Z]{3,10}$/.test(String(body?.why)) ? String(body.why) : "ERROR";
+    tripA(why);
+    if (r.readState === "READING") await takeOver(db, org, id, why);
+    else await storeCheck(db, org, id, null);
     return true;
   }
-  const found = body?.failed ? null : checked(papersFrom(body?.main), body?.second == null ? null : papersFrom(body.second), String(body?.text ?? "").slice(0, 200000));
+  const found = checked(papersFrom(body?.main), body?.second == null ? null : papersFrom(body.second), String(body?.text ?? "").slice(0, 200000));
   await storeCheck(db, org, id, found);
+  console.log(`[contracts] checked ${id.slice(0, 8)} by A`);
   return true;
 }
 

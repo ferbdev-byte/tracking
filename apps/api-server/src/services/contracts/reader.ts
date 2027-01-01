@@ -326,6 +326,23 @@ const headers = () => ({ "x-api-key": process.env.ANTHROPIC_API_KEY ?? "", "anth
   // the test key's endpoint was confirmed with both headers (B265a-2, 31/12 12:46); api.anthropic.com gets x-api-key only
   ...(process.env.ANTHROPIC_BASE_URL ? { authorization: `Bearer ${process.env.ANTHROPIC_API_KEY ?? ""}` } : {}) });
 type Block = Record<string, unknown>;
+/** A refused call, "reader 400" / "check 429"; `credit` when the account has no money left (a 400 that says so). */
+async function aError(step: string, res: Response) {
+  const body = await res.text().catch(() => "");
+  return Object.assign(new Error(`${step} ${res.status}`), { credit: /credit balance|billing|insufficient.*(credit|fund)/i.test(body) });
+}
+export type ADown = "CREDIT" | "AUTH" | "BUSY" | "SERVER" | "SLOW" | "NETWORK" | "OTHER";
+/** Why A did not answer (owner 01/01/2027 15:09: out of money, 400 credit, 401, 429, 5xx, over 15 seconds): for the log and the 30-minute break. */
+export function aDown(e: any): ADown {
+  const status = Number(/^(?:reader|check) (\d+)$/.exec(String(e?.message))?.[1] ?? 0);
+  if (e?.credit || status === 402) return "CREDIT";
+  if (status === 401 || status === 403) return "AUTH";
+  if (status === 429) return "BUSY";
+  if (status >= 500) return "SERVER";
+  if (e?.name === "TimeoutError" || e?.name === "AbortError") return "SLOW";
+  if (!status && (e instanceof TypeError || /fetch failed|ECONN|ENOTFOUND|socket/i.test(String(e?.message) + String(e?.cause?.code)))) return "NETWORK";
+  return "OTHER";
+}
 /** The fixed rules, cached (owner 31/12/2026: save API money). Caches are per model, so each model reuses only its own copy. */
 const sys = (text: string) => [{ type: "text", text, cache_control: { type: "ephemeral" } }];
 /** What the readings of one file cost, in USD, summed by the caller into the month's spend. */
@@ -366,9 +383,10 @@ async function haikuStream(blocks: Block[], wanted: Truong[], bill?: Bill) {
   const res = await fetch(API(), {
     method: "POST", headers: headers(),
     body: JSON.stringify({ model: FAST_MODEL, max_tokens: 1500, stream: true, ...(/haiku/.test(FAST_MODEL) ? { thinking: { type: "disabled" } } : {}), system: sys(LUAT_NHANH), messages: [{ role: "user", content: [...blocks, { type: "text", text: ask }] }] }),
-    signal: AbortSignal.timeout(30_000),
+    // owner 01/01/2027 15:09: A slower than 15 seconds is A down, the machine reads it instead
+    signal: AbortSignal.timeout(15_000),
   });
-  if (!res.ok || !res.body) throw new Error(`reader ${res.status}`);
+  if (!res.ok || !res.body) throw await aError("reader", res);
   const dec = new TextDecoder();
   let rest = "", text = "";
   let usage: any = {};
@@ -434,7 +452,7 @@ async function askOnce(model: string, system: string, content: Block[], maxToken
   });
   if (!res.ok) {
     if (attempt < 2 && [429, 500, 502, 503, 529].includes(res.status)) { await new Promise((r) => setTimeout(r, 3000 * (attempt + 1))); return askOnce(model, system, content, maxTokens, ms, bill, attempt + 1); }
-    throw new Error(`check ${res.status}`);
+    throw await aError("check", res);
   }
   const j: any = await res.json();
   charge(bill, model, j?.usage, t0);
@@ -538,6 +556,77 @@ export function crossCheck(v: Record<Field, string>, endComputed: boolean, quote
   // owner 31/12 12:58: "HĐ" read as "HD" (or a look-alike Ð) passed both readings green; a contract number with it is always checked
   if (/H\s*[DÐ]/i.test(v.number)) out.add("number");
   return FIELDS.filter((f) => out.has(f));
+}
+
+// ---- B: the reading by machine, no API at all (owner 01/01/2027 15:09), for when A (Claude) is out of money, down or slow ----
+/** The words of a photo, read on this server by Tesseract (Vietnamese, the data shipped with the package); '' when it cannot. */
+export async function ocrText(buf: Buffer): Promise<string> {
+  let w: any = null;
+  try {
+    // loaded only when the machine reads a photo: the engine is large
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { createWorker } = require("tesseract.js");
+    const data = require("path").join(require("path").dirname(require.resolve("@tesseract.js-data/vie/package.json")), "4.0.0_best_int");
+    // errorHandler: without it a photo the engine cannot open throws outside the promise and stops the whole API
+    w = await createWorker("vie", 1, { langPath: data, cachePath: require("os").tmpdir(), gzip: true, errorHandler: () => undefined });
+    return String((await w.recognize(buf))?.data?.text ?? "");
+  } catch {
+    return "";
+  } finally {
+    await w?.terminate().catch(() => undefined);
+  }
+}
+const NGAY_SO = "(\\d{1,2})[\\s.,]*[\\/.-][\\s.,]*(\\d{1,2})[\\s.,]*[\\/.-][\\s.,]*(\\d{4})(?!\\d)";
+const NGAY_CHU = "ng[àa]y\\s*(\\d{1,2})[\\s.,]*th[áa]ng\\s*(\\d{1,2})[\\s.,]*n[ăa]m\\s*(\\d{4})(?!\\d)";
+/**
+ * Fields taken from a paper's words by patterns alone, lenient with what a photo read by OCR gets wrong (tone marks, stray dots).
+ * Every value carries the words it came from; afterCheck then drops a value that does not fit them, as for a model's answer.
+ */
+export function machineRules(chu: string): Partial<Record<Truong, O>> {
+  const dong = chu.normalize("NFC").split(/\r?\n/).map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean);
+  const gop = dong.join(" ");
+  const ra: Partial<Record<Truong, O>> = {};
+  const put = (k: Truong, v: unknown, trich: string) => { if (v !== null && v !== undefined && v !== "") ra[k] = { gia_tri: v, do_chac: "thap", trich: trich.trim() }; };
+  const tieuDe = dong.slice(0, 20).find((l) => /^\W*H[ỢOƠỌỚỜ]P\s*Đ[ỒÒÔOỔỐ]NG(?![\p{L}])/iu.test(l) && l === l.toUpperCase());
+  if (tieuDe) put("ten", tieuDe.replace(/^\W+/u, "").replace(/^H\S*P\s*Đ\S*NG/u, "HỢP ĐỒNG"), tieuDe);
+  const so = dong.slice(0, 20).map((l) => /^\W*S[ỐOỔÓố]\s*[:.]\s*(\S.{0,60})$/iu.exec(l)).find(Boolean);
+  if (so && !/^[.\s…_-]+$/.test(so[1])) put("so_hd", so[1].replace(/[\s.…_,;-]+$/u, ""), so[0]);
+  const ben = dong.map((l) => /^.{0,3}?B[ÊỀEÈÉẾỂ]N\s*([AB])\s*[:.;]\s*(.+)$/iu.exec(l)).filter(Boolean) as RegExpExecArray[];
+  const kia = ben.filter((m) => !/B[ẢAÁÀ]O\s*LONG/iu.test(m[2]));
+  if (ben.length >= 2 && kia.length === 1) put("doi_tac", kia[0][2].replace(/[\s|.,;:–—-]+$/u, ""), kia[0][0]);
+  const iso2 = (m: RegExpExecArray, i: number) => iso(m[i], m[i + 1], m[i + 2]);
+  const ky = new RegExp("(?:[HhlI]?[ôo]m\\s*nay),?\\s*" + NGAY_CHU, "iu").exec(gop) ?? dong.slice(-6).map((l) => new RegExp(NGAY_CHU + "\\W*$", "iu").exec(l)).find(Boolean);
+  if (ky) put("ngay_ky", iso2(ky, 1), ky[0]);
+  const TU = "hi[ệe]u\\s*l[ựu]c?\\s*(?:k[ểếe]|t[íi]nh)\\s*t[ừu]\\s*";
+  const DEN = "[\\s,.]*đ\\S{0,2}n[\\s,.]*(?:h[ếe]t\\s*)?(?:ngày\\s*)?";
+  let m: RegExpExecArray | null;
+  if ((m = new RegExp(TU + "(?:ngày\\s*)?" + NGAY_SO + DEN + NGAY_SO, "iu").exec(gop)) || (m = new RegExp(TU + NGAY_CHU + DEN.replace("(?:ngày\\s*)?", "") + NGAY_CHU, "iu").exec(gop))) {
+    put("ngay_hieu_luc", iso2(m, 1), m[0]);
+    put("ngay_ket_thuc", iso2(m, 4), m[0]);
+  } else if (ky && (m = new RegExp(TU + "ngày\\s*k[ýy][^.]{0,30}?" + DEN + NGAY_SO, "iu").exec(gop))) {
+    put("ngay_hieu_luc", iso2(ky, 1), m[0]);
+    put("ngay_ket_thuc", iso2(m, 1), m[0]);
+  } else if ((m = new RegExp(TU + "(?:ngày\\s*)?" + NGAY_SO, "iu").exec(gop)) || (m = new RegExp("hi[ệe]u\\s*l[ựu]c?\\s*l[àa]\\s*" + NGAY_SO, "iu").exec(gop))) put("ngay_hieu_luc", iso2(m, 1), m[0]);
+  if ((m = /Th[ờo]i\s*h[ạa]n(?:\s*h[ợo]p\s*đ[ồòô]ng)?\s*(?:l[àa]|:)\s*(\d{1,3})\s*(th[áa]ng|n[ăa]m|ng[àa]y)/iu.exec(gop))) {
+    put("thoi_han", { so: Number(m[1]), don_vi: /^th/i.test(m[2]) ? "thang" : /^n/i.test(m[2]) ? "nam" : "ngay" }, m[0]);
+    if (!ra.ngay_hieu_luc && ky && /k[ểế]\s*t[ừu]\s*ngày\s*k[ýy]/iu.test(gop.slice(m.index, m.index + m[0].length + 30))) put("ngay_hieu_luc", iso2(ky, 1), gop.slice(m.index, m.index + m[0].length + 30));
+  }
+  if ((m = /T[ổo]ng\s*gi[áa]\s*tr[ịi][^.]{0,40}?(?:l[àa]|:)\s*(\d{1,3}(?:[.,]\s?\d{3})+)/iu.exec(gop))) put("gia_tri", Number(m[1].replace(/[.,\s]/g, "")), m[0]);
+  return ra;
+}
+/**
+ * B: a PDF's text layer (the strict PDF rules first, the lenient ones for what is left), or a photo's words by OCR, then the same
+ * hard rules. Every field it fills is yellow: a person checks each one (owner 01/01/2027 15:09). A scan with no text layer gets nothing.
+ */
+export async function readByMachine(buf: Buffer, type: string, given?: string): Promise<{ reading: Reading; text: string }> {
+  const text = type === "application/pdf" ? (given ?? (await pdfText(buf))) : type.startsWith("image/") ? await ocrText(buf) : "";
+  const strict = type === "application/pdf" ? textRules(text) : null;
+  const raw: { loai: string; truong: Partial<Record<Truong, O>> } = { loai: "hop_dong", truong: {} };
+  for (const k of TRUONG) if (strict?.[k]) raw.truong[k] = { gia_tri: strict[k]!.gia_tri ?? null, do_chac: "vua", trich: strict[k]!.trich ?? null };
+  const loose = machineRules(text);
+  for (const k of TRUONG) if (!(k in raw.truong) && loose[k]) raw.truong[k] = loose[k]!;
+  const r = toReading([afterCheck(raw)]);
+  return { reading: { ...r, unsure: FIELDS.filter((f) => r.values[f] !== "" || r.unsure.includes(f)) }, text };
 }
 
 /** A HEIC photo (iPhone) as a JPEG, for the reader and for the admin to show; null when it cannot be decoded. */
