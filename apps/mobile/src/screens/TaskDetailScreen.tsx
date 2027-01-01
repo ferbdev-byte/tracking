@@ -3,12 +3,12 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, StyleSheet, ScrollView, TextInput, Image, TouchableOpacity, Linking } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Check, MapPin, Play, Camera, X, Navigation } from 'lucide-react-native';
 import { directionsUrl } from '../utils/leafletHtml';
-import { theme, UI_KIEU } from '../theme';
+import { theme } from '../theme';
 import { gonOn, UI_GON } from '../navigation/uiGon';
-import { AnimatedCheck, Button, Card, Chip, ScreenHeader, StateView, Sheet, errorStatus } from '../components/ui';
+import { AnimatedCheck, Button, Chip, ScreenHeader, StateView, Sheet, errorStatus } from '../components/ui';
 import { formatVnDate, formatVnTime } from '../components/DatePickerModal';
 import { completeTask, dueLabel, isOverdue, TASK_PHOTO_MAX } from '../api/tasks';
 import { DOCUMENT_PHOTO, shrinkCheckinPhoto } from '../utils/checkinPhoto';
@@ -26,13 +26,14 @@ export function completionMode(requirePhoto: boolean | undefined, photos: number
 
 const coord = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v.toFixed(5) : '—');
 
-// D: the field being typed in wears the action colour, 2 px (he-thong.md 7.5); the state ends with the field
+// the field being typed in wears the action colour, 2 px; the state ends with the field
 function Field(p: React.ComponentProps<typeof TextInput>) {
   const [on, setOn] = useState(false);
-  return <TextInput {...p} style={[p.style, KIEU_D && on && styles.inputOn]} onFocus={() => setOn(true)} onBlur={() => setOn(false)} />;
+  return <TextInput {...p} style={[p.style, on && styles.inputOn]} onFocus={() => setOn(true)} onBlur={() => setOn(false)} />;
 }
 
 export default function TaskDetailScreen({ route, navigation }: any) {
+  const insets = useSafeAreaInsets();
   const [task, setTask] = useState<Task>(route.params.task);
   const [userId, setUserId] = useState<string | null>(route.params?.userId || null);
   const [pending, setPending] = useState<PendingTaskUpdate[]>([]);
@@ -94,6 +95,14 @@ export default function TaskDetailScreen({ route, navigation }: any) {
     const t = setTimeout(() => { setAutoAt(null); void submitDone(); }, 5000);
     return () => clearTimeout(t);
   }, [autoAt]);
+  // the 5 s wait as one big numeral, readable in the sun (a screen reader hears the sentence beside it, once)
+  const [secs, setSecs] = useState(5);
+  useEffect(() => {
+    if (!autoAt) return;
+    setSecs(5);
+    const t = setInterval(() => setSecs(s => Math.max(1, s - 1)), 1000);
+    return () => clearInterval(t);
+  }, [autoAt]);
 
   useEffect(() => {
     if (!userId) {
@@ -154,40 +163,61 @@ export default function TaskDetailScreen({ route, navigation }: any) {
   const done = points.filter(p => p.status === 'COMPLETED').length;
   const st = taskStatus(task.status);
   const taskPending = pending.some(u => u.type === 'TASK');
+  const isDone = task.status === 'COMPLETED';
+  const late = !!task.dueAt && isOverdue({ status: task.status, dueAt: task.dueAt });
+  const next = points.find(p => p.status !== 'COMPLETED'); // the point the worker is heading to
 
+  // The screen's one main action rides the bottom edge, in reach of a thumb (only one of the three shows at a time).
+  const mainAction = isDone ? null
+    : gon ? (
+      <Button title={task.requirePhoto ? 'Chụp ảnh xong việc' : 'Xong việc'} size="lg" style={styles.bigBtn}
+        icon={task.requirePhoto ? <Camera size={22} color={theme.colors.onNavy} /> : <Check size={22} color={theme.colors.onNavy} />}
+        onPress={finishNow} accessibilityLabel="Báo xong việc" />
+    ) : task.status === 'PENDING' ? (
+      <Button title="Bắt đầu làm" size="lg" style={styles.bigBtn} icon={<Play size={22} color={theme.colors.onNavy} />}
+        onPress={() => { void handleUpdateTaskStatus('IN_PROGRESS'); }} accessibilityLabel="Bắt đầu làm nhiệm vụ" />
+    ) : task.status === 'IN_PROGRESS' ? (
+      <Button title="Hoàn thành việc" size="lg" style={styles.bigBtn} icon={<Check size={22} color={theme.colors.onNavy} />}
+        onPress={() => { setDoneError(null); setDoneOpen(true); }} accessibilityLabel="Hoàn thành nhiệm vụ" />
+    ) : null;
+
+  // The route is the spine of the screen: one mark per point; the next one stands on its own plate with the big button,
+  // a reached one folds to a quiet line.
   const renderPoint = (point: TaskPoint, index: number) => {
     const isCompleted = point.status === 'COMPLETED';
     const isQueued = pending.some(u => u.type === 'POINT' && u.targetId === point.id);
+    const isNext = point.id === next?.id;
     return (
       <View key={point.id} style={styles.pointRow}>
-        <View style={styles.timelineCol}>
-          <View style={[styles.mark, isCompleted && styles.markDone]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            {isCompleted ? <Check size={16} color={theme.colors.onNavy} strokeWidth={2.4} /> : <Text style={styles.markText}>{index + 1}</Text>}
+        <View style={styles.spine}>
+          <View style={[styles.mark, isNext && styles.markNext, isCompleted && styles.markDone]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            {isCompleted ? <Check size={18} color={theme.colors.onNavy} strokeWidth={2.4} /> : <Text style={[styles.markText, isNext && styles.markTextNext]}>{index + 1}</Text>}
           </View>
-          {index < points.length - 1 && <View style={styles.timelineLine} />}
+          {index < points.length - 1 && <View style={[styles.spineLine, isCompleted && styles.spineLineDone]} />}
         </View>
-        <View style={styles.pointContent}>
-          <Text style={styles.pointName}>{point.name}</Text>
+        <View style={[styles.pointBody, isNext && styles.pointNext]}>
+          <Text style={isCompleted ? styles.pointNameDone : styles.pointName}>{point.name}</Text>
           <Text style={styles.pointCoords}>{coord(point.latitude)}, {coord(point.longitude)}</Text>
-          <View style={styles.chipRow}>
-            {isCompleted ? <Chip label="Đã đến" tone="ok" /> : null}
-            {isQueued ? <Chip label="Chờ đồng bộ" tone="warn" /> : null}
-          </View>
-          {Number.isFinite(point.latitude) && Number.isFinite(point.longitude) ? (
-            <Button title="Chỉ đường" variant="ghost" size="sm" icon={<Navigation size={16} color={theme.colors.navy} />} style={styles.pointBtn}
-              onPress={() => { Linking.openURL(directionsUrl(point.latitude, point.longitude)).catch(() => {}); }} accessibilityLabel={`Chỉ đường tới ${point.name}`} />
+          {isCompleted || isQueued ? (
+            <View style={styles.chipRow}>
+              {isCompleted ? <Chip label="Đã đến" tone="ok" /> : null}
+              {isQueued ? <Chip label="Chờ đồng bộ" tone="warn" /> : null}
+            </View>
           ) : null}
           {!isCompleted && (
             <Button
               title="Đánh dấu đã đến"
               variant="secondary"
-              size="sm"
-              icon={<MapPin size={16} color={KIEU_D ? theme.colors.ink : theme.colors.navy} />}
+              size={isNext ? 'lg' : 'md'}
+              icon={<MapPin size={20} color={theme.colors.ink} />}
               onPress={() => handleUpdatePointStatus(point.id, 'COMPLETED')}
               accessibilityLabel={`Đánh dấu đã đến điểm ${point.name}`}
-              style={styles.pointBtn}
             />
           )}
+          {Number.isFinite(point.latitude) && Number.isFinite(point.longitude) ? (
+            <Button title="Chỉ đường" variant="ghost" size={isCompleted ? 'sm' : 'md'} icon={<Navigation size={18} color={theme.colors.navy} />} style={isCompleted ? styles.guideQuiet : undefined}
+              onPress={() => { Linking.openURL(directionsUrl(point.latitude, point.longitude)).catch(() => {}); }} accessibilityLabel={`Chỉ đường tới ${point.name}`} />
+          ) : null}
         </View>
       </View>
     );
@@ -197,7 +227,7 @@ export default function TaskDetailScreen({ route, navigation }: any) {
     <ScreenReveal><SafeAreaView style={styles.container} edges={['left', 'right']}>
       <ScreenHeader guide="TaskDetail" title="Chi tiết công việc" subtitle={UI_GON ? undefined : task.name} onBack={() => navigation.goBack()} />
 
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[styles.scrollContent, { paddingBottom: (mainAction ? 124 : 32) + insets.bottom }]} showsVerticalScrollIndicator={false}>
         {failure ? (
           <StateView kind="error" title={failure.title} message="Không ghi được thao tác vào bộ nhớ máy, nên trạng thái chưa đổi. Bấm lại để thử." onRetry={failure.retry} />
         ) : null}
@@ -214,85 +244,71 @@ export default function TaskDetailScreen({ route, navigation }: any) {
           <StateView kind="offline" title={`${pending.length} thao tác đang chờ đồng bộ`} message="Ứng dụng tự gửi theo thứ tự khi có mạng." />
         ) : null}
 
-        <Card>
+        {/* What a worker needs first: by when, then what. The due time is the biggest line on the screen; no card around it. */}
+        <View style={styles.hero}>
           <View style={styles.chipRow}>
             <Chip label={st.label} tone={st.tone} />
             {taskPending ? <Chip label="Chờ đồng bộ" tone="warn" /> : null}
+            {task.requirePhoto ? <Chip label="Cần ảnh khi xong" tone="info" /> : null}
           </View>
-          <Text style={styles.taskName}>{task.name}</Text>
+          {task.dueAt ? (
+            <Text style={[styles.due, late && styles.dueLate, isDone && styles.dueQuiet]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{dueLabel({ status: task.status, dueAt: task.dueAt })}</Text>
+          ) : null}
+          <Text style={styles.taskName} accessibilityRole="header">{task.name}</Text>
           {task.description ? <Text style={styles.taskDesc}>{task.description}</Text> : null}
           <Text style={styles.meta}>{UI_GON && !points.length ? '' : `${done}/${points.length} điểm hẹn · `}Tạo {formatVnDate(task.createdAt)}{task.createdByName ? ` · ${task.createdByName} giao` : ''}</Text>
-          {task.dueAt || task.requirePhoto ? (
-            <View style={[styles.chipRow, { marginTop: theme.spacing.sm }]}>
-              {task.dueAt ? <Chip label={dueLabel({ status: task.status, dueAt: task.dueAt })} tone={isOverdue({ status: task.status, dueAt: task.dueAt }) ? 'danger' : 'warn'} /> : null}
-              {task.requirePhoto ? <Chip label="Cần ảnh khi xong" tone="info" /> : null}
+          {isDone ? (
+            <View style={styles.doneBand}>
+              <View style={styles.doneMark} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"><Check size={24} color={theme.colors.onNavy} strokeWidth={2.6} /></View>
+              <View style={styles.doneWords}>
+                <Text style={styles.doneText}>Nhiệm vụ đã hoàn thành{task.completedAt ? ` lúc ${formatVnTime(task.completedAt)}` : ''}{task.photoCount ? ` · ${task.photoCount} ảnh` : ''}.{UI_GON ? '' : ' Không có thao tác lùi trạng thái.'}</Text>
+                {task.completionNote ? <Text style={styles.taskDesc}>"{task.completionNote}"</Text> : null}
+              </View>
             </View>
           ) : null}
-
-          {/* B270 kiểu D: the task's next step is the screen's one pearl button (only one of the three shows at a time) */}
-          {gon && task.status !== 'COMPLETED' && (
-            <Button title={task.requirePhoto ? 'Chụp ảnh xong việc' : 'Xong việc'} size="lg" pearl={KIEU_D && (task.requirePhoto ? Camera : Check)} icon={task.requirePhoto ? <Camera size={20} color={theme.colors.onNavy} /> : <Check size={18} color={theme.colors.onNavy} />}
-              onPress={finishNow} accessibilityLabel="Báo xong việc" style={styles.mainBtn} />
-          )}
-          {!gon && task.status === 'PENDING' && (
-            <Button
-              title="Bắt đầu làm"
-              size="lg"
-              pearl={KIEU_D && Play} icon={<Play size={18} color={theme.colors.onNavy} />}
-              onPress={() => { void handleUpdateTaskStatus('IN_PROGRESS'); }}
-              accessibilityLabel="Bắt đầu làm nhiệm vụ"
-              style={styles.mainBtn}
-            />
-          )}
-          {!gon && task.status === 'IN_PROGRESS' && (
-            <Button
-              title="Hoàn thành việc"
-              size="lg"
-              pearl={KIEU_D && Check} icon={<Check size={18} color={theme.colors.onNavy} />}
-              onPress={() => { setDoneError(null); setDoneOpen(true); }}
-              accessibilityLabel="Hoàn thành nhiệm vụ"
-              style={styles.mainBtn}
-            />
-          )}
-          {task.status === 'COMPLETED' && <Text style={styles.meta}>Nhiệm vụ đã hoàn thành{task.completedAt ? ` lúc ${formatVnTime(task.completedAt)}` : ''}{task.photoCount ? ` · ${task.photoCount} ảnh` : ''}.{UI_GON ? '' : ' Không có thao tác lùi trạng thái.'}</Text>}
-          {task.status === 'COMPLETED' && task.completionNote ? <Text style={styles.taskDesc}>"{task.completionNote}"</Text> : null}
           {!UI_GON && <Text style={styles.note}>Chỉ người được giao mới cập nhật được. Thao tác lưu trên máy trước rồi gửi ngay; mất mạng thì vào hàng đợi.</Text>}
-        </Card>
+        </View>
 
         {UI_GON && !points.length ? null : <Text style={styles.sectionTitle} accessibilityRole="header">Các điểm cần đến ({points.length})</Text>}
         {UI_GON && !points.length ? null : points.length === 0 ? (
           <StateView kind="empty" title="Nhiệm vụ này không có điểm cần đến" message="Vẫn bắt đầu và hoàn thành được như bình thường." />
         ) : (
-          <Card>{points.map(renderPoint)}</Card>
+          <View>{points.map(renderPoint)}</View>
         )}
       </ScrollView>
 
+      {mainAction ? <View style={[styles.dock, { paddingBottom: Math.max(insets.bottom, theme.spacing.s3) }]}>{mainAction}</View> : null}
+
       <Sheet visible={doneOpen} onClose={closeDone} title="Báo xong việc">
-        <ScrollView style={{ maxHeight: 560 }} contentContainerStyle={{ gap: theme.spacing.s3, paddingBottom: theme.spacing.md }} keyboardShouldPersistTaps="handled">
-          {doneOk ? <View style={styles.doneOk}><AnimatedCheck size={64} /><Text style={styles.doneOkText} accessibilityRole="alert">Đã xong</Text></View> : <>
+        <ScrollView style={{ maxHeight: 600 }} contentContainerStyle={styles.doneBody} keyboardShouldPersistTaps="handled">
+          {doneOk ? <View style={styles.doneOk}><AnimatedCheck size={96} /><Text style={styles.doneOkText} accessibilityRole="alert">Đã xong</Text></View> : <>
           {!gon && <Text style={styles.taskDesc}>{task.requirePhoto ? 'Người giao cần ít nhất 1 ảnh.' : 'Ảnh và ghi chú không bắt buộc.'} Tối đa {TASK_PHOTO_MAX} ảnh.</Text>}
+          {/* big slots across the sheet: one photo fills the width, so what was shot can be checked in the sun */}
           <View style={styles.photos}>
             {photos.map((p, i) => (
-              <View key={p.uri}>
+              <View key={p.uri} style={styles.photoSlot}>
                 <Image source={{ uri: p.uri }} style={styles.photo} accessibilityLabel={`Ảnh ${i + 1}`} />
                 {/* vòng 2: no removing during the 5 s wait (the send already holds this photo); "Chụp lại" replaces it */}
-                {!(gon && autoAt) ? <TouchableOpacity onPress={() => setPhotos(prev => prev.filter(x => x.uri !== p.uri))} style={styles.photoX} hitSlop={KIEU_D ? 8 : undefined} accessibilityRole="button" accessibilityLabel={`Bỏ ảnh ${i + 1}`}>
-                  <X size={16} color={theme.colors.onNavy} />
+                {!(gon && autoAt) ? <TouchableOpacity onPress={() => setPhotos(prev => prev.filter(x => x.uri !== p.uri))} style={styles.photoX} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Bỏ ảnh ${i + 1}`}>
+                  <X size={20} color={theme.colors.onNavy} />
                 </TouchableOpacity> : null}
               </View>
             ))}
             {photos.length < TASK_PHOTO_MAX && !(gon && autoAt) ? (
-              <TouchableOpacity onPress={gon ? () => void shoot() : takePhoto} style={[styles.photo, styles.photoAdd]} accessibilityRole="button" accessibilityLabel="Chụp ảnh báo xong">
-                <Camera size={24} color={theme.colors.navy} /><Text style={styles.meta}>Chụp ảnh</Text>
+              <TouchableOpacity onPress={gon ? () => void shoot() : takePhoto} style={[styles.photoSlot, styles.photoAdd]} accessibilityRole="button" accessibilityLabel="Chụp ảnh báo xong">
+                <Camera size={32} color={theme.colors.navy} /><Text style={styles.photoAddText}>Chụp ảnh</Text>
               </TouchableOpacity>
             ) : null}
           </View>
           {!gon && <Field style={styles.noteInput} value={note} onChangeText={setNote} multiline maxLength={1000} placeholder="Ghi chú cho người giao (không bắt buộc)" placeholderTextColor={theme.colors.inkSubtle} accessibilityLabel="Ghi chú khi báo xong" />}
           {doneError ? <Text style={styles.error} accessibilityRole="alert">{doneError}</Text> : null}
           {gon && autoAt ? <>
-            <Text style={styles.taskDesc} accessibilityRole="alert">Tự gửi sau 5 giây.</Text>
-            <Button title={task.requirePhoto ? 'Chụp lại' : 'Hủy'} variant="secondary" size="lg" onPress={task.requirePhoto ? () => void shoot() : closeDone} />
-          </> : <Button title="Báo xong" size="lg" pearl={KIEU_D && Check} icon={<Check size={18} color={theme.colors.onNavy} />} onPress={submitDone} loading={sending} accessibilityLabel="Gửi báo xong" />}
+            <View style={styles.countRow}>
+              <View style={styles.countPlate} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"><Text style={styles.countNum}>{secs}</Text></View>
+              <Text style={styles.countText} accessibilityRole="alert">Tự gửi sau 5 giây.</Text>
+            </View>
+            <Button title={task.requirePhoto ? 'Chụp lại' : 'Hủy'} variant="secondary" size="lg" style={styles.bigBtn} onPress={task.requirePhoto ? () => void shoot() : closeDone} />
+          </> : <Button title="Báo xong" size="lg" style={styles.bigBtn} icon={<Check size={22} color={theme.colors.onNavy} />} onPress={submitDone} loading={sending} accessibilityLabel="Gửi báo xong" />}
           {!UI_GON && <Text style={styles.note}>Không ảnh, không ghi chú: lưu trên máy và gửi khi có mạng. Có ảnh hoặc ghi chú: cần mạng để gửi.</Text>}
           </>}
         </ScrollView>
@@ -302,37 +318,54 @@ export default function TaskDetailScreen({ route, navigation }: any) {
 }
 
 const c = theme.colors;
-const KIEU_D = UI_KIEU === 'd'; // kiểu D · Vòng Ngọc (B270)
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: c.canvas },
-  scrollContent: { paddingHorizontal: theme.spacing.md, paddingTop: theme.spacing.xs, paddingBottom: 100, gap: theme.spacing.s3 },
+  scrollContent: { paddingHorizontal: theme.spacing.md, paddingTop: theme.spacing.xs, gap: theme.spacing.md },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm },
-  taskName: { ...theme.typography.routeTitle, color: c.ink, marginTop: theme.spacing.sm, marginBottom: theme.spacing.xs },
-  taskDesc: { ...theme.typography.body, color: c.inkMuted, marginBottom: theme.spacing.sm },
-  meta: { ...theme.typography.caption, color: c.inkMuted, marginTop: theme.spacing.xs },
-  note: { ...theme.typography.caption, color: c.inkSubtle, marginTop: theme.spacing.s3 },
-  mainBtn: { marginTop: theme.spacing.md },
+  hero: { gap: theme.spacing.sm, paddingTop: theme.spacing.sm },
+  due: { ...theme.typography.pageTitle, color: c.ink },
+  dueLate: { color: c.dangerText },
+  dueQuiet: { ...theme.typography.bodyStrong, color: c.inkMuted },
+  taskName: { ...theme.typography.h1, color: c.ink },
+  taskDesc: { ...theme.typography.body, color: c.inkMuted },
+  meta: { ...theme.typography.caption, color: c.inkMuted },
+  note: { ...theme.typography.caption, color: c.inkSubtle },
+  doneBand: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.s3, padding: theme.spacing.md, borderRadius: theme.radius.card, backgroundColor: c.successTint },
+  doneMark: { width: 44, height: 44, borderRadius: 22, backgroundColor: c.successText, alignItems: 'center', justifyContent: 'center' },
+  doneWords: { flex: 1, gap: theme.spacing.xs },
+  doneText: { ...theme.typography.bodyStrong, color: c.successText },
   sectionTitle: { ...theme.typography.sectionTitle, color: c.ink, marginTop: theme.spacing.sm },
-  pointRow: { flexDirection: 'row', minHeight: 76 },
-  timelineCol: { width: 36, alignItems: 'center' },
-  // D: a round mark, the white ground showing through the mist tile
-  mark: KIEU_D ? { width: 28, height: 28, borderRadius: 14, borderWidth: 1, borderColor: c.canvas, backgroundColor: c.canvas, alignItems: 'center', justifyContent: 'center' }
-    : { width: 28, height: 28, borderRadius: 10, borderWidth: 1, borderColor: c.borderControl, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center' },
-  markDone: { backgroundColor: c.successText, borderColor: c.successText },
-  markText: { ...theme.typography.caption, color: c.inkMuted },
-  timelineLine: { flex: 1, width: 2, backgroundColor: c.line, marginVertical: theme.spacing.xs },
-  pointContent: { flex: 1, paddingBottom: theme.spacing.md, paddingLeft: theme.spacing.sm, gap: theme.spacing.xs },
-  pointName: { ...theme.typography.bodyStrong, color: c.ink },
+  pointRow: { flexDirection: 'row' },
+  spine: { width: 44, alignItems: 'center' },
+  mark: { width: 36, height: 36, borderRadius: 18, backgroundColor: c.surfaceSunken, alignItems: 'center', justifyContent: 'center' },
+  markNext: { backgroundColor: c.navy },
+  markDone: { backgroundColor: c.successText },
+  markText: { ...theme.typography.bodyStrong, color: c.inkMuted },
+  markTextNext: { color: c.onNavy },
+  spineLine: { flex: 1, width: 3, borderRadius: 2, backgroundColor: c.line, marginVertical: theme.spacing.xs },
+  spineLineDone: { backgroundColor: c.successText },
+  pointBody: { flex: 1, paddingLeft: theme.spacing.sm, paddingBottom: theme.spacing.lg, gap: theme.spacing.sm },
+  pointNext: { padding: theme.spacing.md, marginLeft: theme.spacing.xs, marginBottom: theme.spacing.md, borderRadius: theme.radius.card, backgroundColor: c.surface },
+  pointName: { ...theme.typography.h3, color: c.ink },
+  pointNameDone: { ...theme.typography.bodyStrong, color: c.inkMuted },
   pointCoords: { ...theme.typography.mono, color: c.inkMuted },
-  pointBtn: { alignSelf: 'flex-start', marginTop: theme.spacing.xs },
-  photos: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm },
-  photo: { width: 96, height: 96, borderRadius: theme.radius.control, backgroundColor: c.surfaceSunken },
-  // D: the "take a photo" tile is a mist tile like the cards (no dashed edge)
-  photoAdd: KIEU_D ? { alignItems: 'center', justifyContent: 'center', gap: 4, backgroundColor: c.surface } : { alignItems: 'center', justifyContent: 'center', gap: 4, borderWidth: 1, borderStyle: 'dashed', borderColor: c.borderControl },
-  photoX: { position: 'absolute', top: 4, right: 4, width: 28, height: 28, borderRadius: KIEU_D ? 14 : 10, backgroundColor: c.navy, alignItems: 'center', justifyContent: 'center' },
+  guideQuiet: { alignSelf: 'flex-start' },
+  dock: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: theme.spacing.md, paddingTop: theme.spacing.s3, backgroundColor: c.canvas, borderTopWidth: 1, borderTopColor: c.line },
+  bigBtn: { minHeight: 64 },
+  doneBody: { gap: theme.spacing.md, paddingBottom: theme.spacing.md },
+  photos: { flexDirection: 'row', gap: theme.spacing.sm, height: 168 },
+  photoSlot: { flex: 1, borderRadius: theme.radius.control, overflow: 'hidden', backgroundColor: c.surfaceSunken },
+  photo: { width: '100%', height: '100%' },
+  photoAdd: { alignItems: 'center', justifyContent: 'center', gap: theme.spacing.xs, backgroundColor: c.surface, borderWidth: 2, borderStyle: 'dashed', borderColor: c.borderControl },
+  photoAddText: { ...theme.typography.bodyStrong, color: c.navy },
+  photoX: { position: 'absolute', top: 6, right: 6, width: 40, height: 40, borderRadius: 20, backgroundColor: c.navy, alignItems: 'center', justifyContent: 'center' },
   noteInput: { ...theme.typography.body, color: c.ink, minHeight: 84, textAlignVertical: 'top', borderWidth: 1, borderColor: c.borderControl, borderRadius: theme.radius.control, padding: theme.spacing.s3, backgroundColor: c.surface },
   inputOn: { borderColor: c.navy, borderWidth: 2 },
   error: { ...theme.typography.bodyStrong, color: c.dangerText },
-  doneOk: { alignItems: 'center', gap: theme.spacing.s3, paddingVertical: theme.spacing.lg },
-  doneOkText: { ...theme.typography.bodyStrong, fontSize: 21, lineHeight: 28, color: c.successText },
+  countRow: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.md },
+  countPlate: { width: 88, height: 88, borderRadius: 44, backgroundColor: c.navyTint, alignItems: 'center', justifyContent: 'center' },
+  countNum: { ...theme.typography.display, color: c.navy },
+  countText: { ...theme.typography.bodyLg, color: c.ink, flex: 1 },
+  doneOk: { alignItems: 'center', gap: theme.spacing.md, paddingVertical: theme.spacing.xxl },
+  doneOkText: { ...theme.typography.pageTitle, color: c.successText },
 });
