@@ -43,7 +43,8 @@ export default function TimesheetExportModal({ open, onClose }: TimesheetExportM
     if (!open) return;
     const loadEmployees = async () => {
       try {
-        const res = await authFetch(`${API_URL}/api/v1/admin/employees`);
+        // all=1: the export also covers locked accounts (former staff), the team boards do not
+        const res = await authFetch(`${API_URL}/api/v1/admin/employees?all=1`);
         if (res.ok) {
           const list = await res.json();
           setEmployees(list || []);
