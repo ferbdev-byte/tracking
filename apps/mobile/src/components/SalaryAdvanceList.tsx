@@ -67,6 +67,9 @@ const styles = StyleSheet.create({
   hCard: {},
   // hướng H (B270-2o): each advance a quiet block round 36 with its amount in the money size; no word under 15
   ...(BLOOM ? {
+    // the state label above the amount, so a big amount keeps one line instead of breaking at the dot
+    row: { flexDirection: 'column-reverse', alignItems: 'flex-start', gap: 10 },
+    text: { alignSelf: 'stretch', minWidth: 0 },
     list: { padding: 16, paddingBottom: TAB_BAR_HEIGHT + 16, gap: 14 },
     amount: { ...T.money, color: B.ink },
     caption: { ...T.small, color: B.mute, marginTop: 6 },

@@ -69,7 +69,7 @@ export function Kv({ label, value, tone }: { label: string; value: string; tone?
   return (
     <View style={styles.kv}>
       <Text style={styles.kvLabel}>{label}</Text>
-      <Text style={[styles.kvValue, tone === 'warn' && { color: c.warningText }, tone === 'ok' && { color: c.successText }]}>{value}</Text>
+      <Text style={[styles.kvValue, !BLOOM && tone === 'warn' && { color: c.warningText }, !BLOOM && tone === 'ok' && { color: c.successText }]}>{value}</Text>
     </View>
   );
 }
@@ -346,6 +346,9 @@ const styles = StyleSheet.create({
   // hướng H (B270-2o): the same card a quiet block round 36 (the new one keeps its action-colour outline), the count big,
   // the cells the ground showing through, round 24; no word under 15
   ...(BLOOM ? {
+    // the state label sits above the title so the month never gets cut beside it
+    head: { flexDirection: 'column-reverse', alignItems: 'flex-start', gap: 10 },
+    headText: { alignSelf: 'stretch', minWidth: 0 },
     sectionTitle: { ...T.title, color: B.ink },
     iconButton: { width: 56, height: 56, borderRadius: 28, backgroundColor: B.hue.plain.bg, ...B.glass, alignItems: 'center', justifyContent: 'center' },
     hCard: { borderRadius: 36, backgroundColor: B.hue.plain.bg, ...B.glass },

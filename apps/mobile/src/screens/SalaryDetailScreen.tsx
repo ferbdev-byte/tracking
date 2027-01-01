@@ -121,8 +121,8 @@ export function SalaryDetailBody({ slip, linkBroken, renewing, showImage, imageL
       {/* MP-054…057, MP-079 (Chức vụ, ảnh/chữ cái đầu) */}
       <Card style={BLOOM ? styles.hLead : undefined} padding={BLOOM ? 'xl' : undefined}>
         <View style={styles.cardBody}>
-          <View style={styles.head}>
-            <View style={styles.headText}>
+          <View style={[styles.head, BLOOM && styles.hHead]}>
+            <View style={[styles.headText, BLOOM && styles.hHeadText]}>
               <Text style={[styles.strong, BLOOM && styles.hTitle]} numberOfLines={KIEU_D ? 2 : 1}>Phiếu lương tháng {slip.month}/{slip.year}</Text>
               <Text style={[styles.caption, BLOOM && styles.hMute]} numberOfLines={1}>{periodLine(slip.periodName)}</Text>
             </View>
@@ -514,10 +514,15 @@ const styles = StyleSheet.create({
   hTitle: {},
   hOn: {},
   hMute: {},
+  hHead: {},
+  hHeadText: {},
   // hướng H (B270-2o): the slip's net pay on a violet field round 44 (the person on a cell of its own shape colour), the
-  // blocks under it quiet round 36, sums on a cell of the ground, the expired-link warning a sun block, the image switch a
-  // lime pill; no word under 15
+  // blocks under it quiet round 36, sums on a cell of the ground, the expired-link warning and the image switch tint
+  // blocks; no word under 15
   ...(BLOOM ? {
+    // the state label above the month so the title is not cut beside it
+    hHead: { flexDirection: 'column-reverse', alignItems: 'flex-start', gap: 10 },
+    hHeadText: { flex: 0, alignSelf: 'stretch' },
     stack: { gap: 16 },
     cardBody: { gap: 14 },
     strong: { ...T.strong, color: B.ink },
