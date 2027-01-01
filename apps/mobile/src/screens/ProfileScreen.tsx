@@ -313,7 +313,7 @@ export default function ProfileScreen({ navigation, route }: any) {
               <Tiles>
                 <Tile hue="plain" icon={CalendarDays} label="Xin nghỉ" onPress={() => setQuick('leave')} />
                 <Tile hue="plain" icon={Banknote} label="Ứng lương" onPress={() => setQuick('advance')} />
-                <Tile wide hue={hasUnreadSalarySlip || hasUnreadSlip ? 'violet' : 'plain'} icon={FileSpreadsheet} label="Phiếu lương & bảng công" value={hasUnreadSalarySlip || hasUnreadSlip ? 'Mới' : null}
+                <Tile wide hue="plain" icon={FileSpreadsheet} label="Phiếu lương & bảng công" value={hasUnreadSalarySlip || hasUnreadSlip ? 'Mới' : null}
                   a11y={hasUnreadSalarySlip || hasUnreadSlip ? 'Phiếu lương & bảng công · Mới' : 'Phiếu lương & bảng công'} onPress={() => go('SalaryList')} />
               </Tiles>
             </> : <>

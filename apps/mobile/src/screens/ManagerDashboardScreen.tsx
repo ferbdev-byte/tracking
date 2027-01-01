@@ -15,7 +15,7 @@ import { approvalQueue } from './LeaveScreen';
 import { hapticFeedback } from '../utils/haptics';
 import { bloomLook as B } from '../theme/bloom';
 import { T } from '../components/look/bloom';
-import { DESK_H, Field, Tile, type DeskHue } from '../components/look/bloomDesk';
+import { DESK_H, Field, Tile } from '../components/look/bloomDesk';
 import EmployeeDetail, { callPhone } from '../components/team/EmployeeDetail';
 import {
   Attention, cardLine, dialable, GROUP_LABEL, onLeaveToday, SECTION_LABEL, SECTION_ORDER, teamAttention,
@@ -222,9 +222,9 @@ export function TeamGroupRow({ section, people, open, onToggle, onOpen }: {
 }
 
 /** A plain navigation row in the same style as the groups (leave queue, shortcuts). */
-function LinkRow({ label, value, Icon, onPress, hue = 'plain' }: { label: string; value?: string | null; Icon: any; onPress: () => void; hue?: DeskHue }) {
+function LinkRow({ label, value, Icon, onPress }: { label: string; value?: string | null; Icon: any; onPress: () => void }) {
   // H: a wide tile of colour with the same words and count
-  if (DESK_H) return <Tile wide hue={hue} icon={Icon} label={label} value={value} onPress={onPress} a11y={value ? `${label}, ${value}` : label} />;
+  if (DESK_H) return <Tile wide hue="plain" icon={Icon} label={label} value={value} onPress={onPress} a11y={value ? `${label}, ${value}` : label} />;
   return (
     <TouchableOpacity onPress={onPress} style={[styles.group, styles.groupHead]} accessibilityRole="button" accessibilityLabel={value ? `${label}, ${value}` : label}>
       <Icon size={18} color={c.navy} />
@@ -411,7 +411,7 @@ export default function ManagerDashboardScreen({ navigation, route }: any) {
                   ))}
                 </>
               )}
-              <LinkRow label="Đơn nghỉ chờ duyệt" hue={pendingLeaves ? 'violet' : 'plain'} value={pendingLeaves === null ? null : String(pendingLeaves)} Icon={CalendarCheck} onPress={() => go('LeaveScreen', { tab: 'approve' })} />
+              <LinkRow label="Đơn nghỉ chờ duyệt" value={pendingLeaves === null ? null : String(pendingLeaves)} Icon={CalendarCheck} onPress={() => go('LeaveScreen', { tab: 'approve' })} />
             </>
           ) : null}
           <LinkRow label="Nghỉ phép của tôi" Icon={CalendarDays} onPress={() => go('LeaveScreen', { tab: 'mine' })} />

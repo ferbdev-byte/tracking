@@ -23,9 +23,10 @@ const c = theme.colors, t = theme.typography, sp = theme.spacing;
 // Kiểu D · Vòng Ngọc (B270-3): "Xác nhận ứng lương" is the screen's pearl button; the people are rows cut from one mist card
 // by a strip of the ground colour, and the amount field in a row takes the ground colour.
 const KIEU_D = UI_KIEU === 'd';
-// Hướng H (B270-3o): each request is a field of the one main colour with its amount large and Duyệt as the ink key on it;
-// a person with an amount typed takes the main colour too; "Xác nhận ứng lương" floats on a plate at the foot of the screen.
-const ASK = B.hue.violet;
+// Hướng H (B270-3o): each request is a pane of glass with its amount large and Duyệt as the ink key on it (he-thong: one
+// violet block a screen at most, and there can be many requests); a person with an amount typed takes the main colour;
+// "Xác nhận ứng lương" floats on a plate at the foot of the screen.
+const ASK = B.hue.plain;
 
 /** One advance waiting for its transfer: "Đã chuyển khoản" asks once more, then records it (the system moves no money). */
 export function WaitingRow({ a, onDone }: { a: AdvanceRow; onDone: (msg: string) => void }) {
@@ -82,7 +83,7 @@ export function AskRow({ a, onDone }: { a: AdvanceAsk; onDone: (msg: string) => 
     : `Đã duyệt ${formatDong(a.amount)} cho ${a.employeeName}. Nhân viên đã có thông báo. Chuyển khoản xong thì bấm “Đã chuyển khoản” bên dưới.`), 'Chưa duyệt được');
   const refuse = () => act(async () => { await refuseAdvanceAsk(a.id, reason || ''); return `Đã từ chối đề nghị của ${a.employeeName}. Nhân viên đã có thông báo kèm lý do.`; }, 'Chưa từ chối được');
   if (H) return (
-    <Field hue="violet">
+    <Field hue="plain">
       <View style={hs.gap} accessibilityLabel={`Đề nghị của ${a.employeeName}, ${formatDong(a.amount)}, gửi ngày ${formatVnDate(a.createdAt)}`}>
         <Text style={[T.title, { color: ASK.on }]}>{a.employeeName}</Text>
         <Text style={[T.money, hs.figures, { color: ASK.on }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{formatDong(a.amount)}</Text>
