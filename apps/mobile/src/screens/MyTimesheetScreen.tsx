@@ -109,7 +109,7 @@ export default function MyTimesheetScreen({ navigation }: any) {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(ym.y, ym.m); }} tintColor={c.navy} />}>
         <View style={st.monthRow}>
           <TouchableOpacity onPress={() => go(-1)} style={st.monthBtn} accessibilityRole="button" accessibilityLabel="Tháng trước"><ChevronLeft size={22} color={c.ink} /></TouchableOpacity>
-          <Text style={st.month} accessibilityLiveRegion="polite">Tháng {ym.m}/{ym.y}{current ? ' (đến hôm nay)' : ''}</Text>
+          <Text style={st.month} accessibilityLiveRegion="polite">{`Tháng ${ym.m}/${ym.y}${current ? ' (đến hôm nay)' : ''}`}</Text>
           <TouchableOpacity onPress={() => canNext && go(1)} style={[st.monthBtn, !canNext && { opacity: 0.4 }]} accessibilityRole="button" accessibilityState={{ disabled: !canNext }} accessibilityLabel="Tháng sau"><ChevronRight size={22} color={c.ink} /></TouchableOpacity>
         </View>
 
@@ -123,7 +123,8 @@ export default function MyTimesheetScreen({ navigation }: any) {
                 <HeroFigure value={String(data.summary?.totalWorkDays ?? 0)} tail=" công" />
               </>}
             </View>
-            <SummaryTiles s={data.summary} />
+            {/* H: the six counts go under the picked day, so a tap on the chart shows its day on the same screen */}
+            {!BLOOM ? <SummaryTiles s={data.summary} /> : null}
             <Card style={[{ gap: theme.spacing.s3 }, BLOOM && st.hCard]} padding={BLOOM ? 'xl' : undefined}>
               <DayBars cells={cells} details={data.details} selected={day} colors={DAY_COLOR} onSelect={setDay} />
               <View style={st.key}>
@@ -146,6 +147,7 @@ export default function MyTimesheetScreen({ navigation }: any) {
                 {sel?.statusNote ? <Text style={st.hint}>{sel.statusNote}</Text> : null}
               </Card>
             ) : null}
+            {BLOOM ? <SummaryTiles s={data.summary} /> : null}
             <Text style={st.hint}>Số liệu tạm tính từ chấm công trên app. Bảng công chốt để tính lương do kế toán gửi ở mục Bảng công của tôi.</Text>
           </>}
       </ScrollView>

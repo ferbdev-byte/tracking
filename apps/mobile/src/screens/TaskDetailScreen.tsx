@@ -1,5 +1,5 @@
 import ScreenReveal from '../components/ui/ScreenReveal';
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { View, Text, StyleSheet, ScrollView, TextInput, Image, TouchableOpacity, Linking } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -135,6 +135,9 @@ export default function TaskDetailScreen({ route, navigation }: any) {
   }, [userId, task]);
 
   useEffect(() => { refreshQueueState(); }, [refreshQueueState]);
+  // the refusal card sits at the top, the point keys far below it on a tall page: bring the card into view when one comes
+  const scrollRef = useRef<ScrollView>(null);
+  useEffect(() => { if (rejected.length) scrollRef.current?.scrollTo({ y: 0, animated: true }); }, [rejected.length]);
 
   const sendNow = () => { syncTaskUpdates(userId).catch(() => {}).finally(() => { refreshQueueState(); }); };
 
@@ -195,7 +198,7 @@ export default function TaskDetailScreen({ route, navigation }: any) {
       <View key={point.id} style={styles.pointRow}>
         <View style={styles.spine}>
           <View style={[styles.mark, isNext && styles.markNext, isCompleted && styles.markDone]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            {isCompleted ? <Check size={18} color={theme.colors.onNavy} strokeWidth={2.4} /> : <Text style={[styles.markText, isNext && styles.markTextNext]}>{index + 1}</Text>}
+            {isCompleted ? <Check size={18} color={H ? B.key.on : theme.colors.onNavy} strokeWidth={2.4} /> : <Text style={[styles.markText, isNext && styles.markTextNext]}>{index + 1}</Text>}
           </View>
           {index < points.length - 1 && <View style={[styles.spineLine, isCompleted && styles.spineLineDone]} />}
         </View>
@@ -222,7 +225,7 @@ export default function TaskDetailScreen({ route, navigation }: any) {
     <ScreenReveal><SafeAreaView style={styles.container} edges={['left', 'right']}>
       <ScreenHeader guide="TaskDetail" title="Chi tiết công việc" subtitle={UI_GON ? undefined : task.name} onBack={() => navigation.goBack()} />
 
-      <ScrollView contentContainerStyle={[styles.scrollContent, { paddingBottom: (mainAction ? DOCK_ROOM : 32) + insets.bottom }]} showsVerticalScrollIndicator={false}>
+      <ScrollView ref={scrollRef} contentContainerStyle={[styles.scrollContent, { paddingBottom: (mainAction ? DOCK_ROOM : 32) + insets.bottom }]} showsVerticalScrollIndicator={false}>
         {failure ? (
           <StateView kind="error" title={failure.title} message="Không ghi được thao tác vào bộ nhớ máy, nên trạng thái chưa đổi. Bấm lại để thử." onRetry={failure.retry} />
         ) : null}
@@ -396,6 +399,8 @@ const styles = StyleSheet.create({
     doneBand: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderRadius: 28, backgroundColor: B.hue.plain.bg, ...B.glass },
     doneMark: { width: 48, height: 48, borderRadius: 24, backgroundColor: B.key.bg, alignItems: 'center', justifyContent: 'center' },
     doneText: { ...T.strong, color: B.good },
+    markDone: { backgroundColor: B.key.bg },
+    spineLineDone: { backgroundColor: B.key.bg },
     hKeys: { flexDirection: 'row', gap: 8 },
     hHalf: { flex: 1 },
     photoSlot: { flex: 1, borderRadius: 28, overflow: 'hidden', backgroundColor: B.hue.plain.bg, ...B.glass },
