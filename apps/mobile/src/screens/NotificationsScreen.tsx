@@ -19,7 +19,7 @@ const KIEU_D = UI_KIEU === 'd'; // kiểu D · Vòng Ngọc (B270)
 // D: a round disc in the tint of its meaning (theme.tints): pay gold, work river blue, leave plum, the rest slate.
 // H: one family of colour (owner 02/01 02:44): every kind on a disc of the ground with a violet icon; the shape tells them apart
 const BLOOM = KIEU_D && UI_HUONG === 'h';
-const disc = (name: 'amber' | 'blue' | 'violet' | 'slate', fg: string) => BLOOM ? { bg: B.ground, fg: B.key.bg }
+const disc = (name: 'amber' | 'blue' | 'violet' | 'slate', fg: string) => BLOOM ? { bg: B.glass.borderColor, fg: B.key.bg }
   : KIEU_D ? { bg: theme.tints[name].bg, fg: theme.tints[name].fg } : { bg: c.surface, fg };
 const KIND: Record<InboxKind, { Icon: any; bg: string; fg: string }> = {
   pay: { Icon: Receipt, ...disc('amber', c.navy) },
@@ -158,7 +158,8 @@ const s = StyleSheet.create({
     group: { ...T.strong, color: B.mute },
     panel: { backgroundColor: B.hue.plain.bg, borderRadius: 36, overflow: 'hidden', ...B.glass },
     item: { flexDirection: 'row', alignItems: 'flex-start', gap: 14, padding: 18, minHeight: 72 },
-    itemLine: { borderTopWidth: 4, borderTopColor: B.ground },
+    // the glass edge's white (day 95 %, night 14 %): the ground's colour drew black discs and lines at night
+    itemLine: { borderTopWidth: 4, borderTopColor: B.glass.borderColor },
     itemUnread: { backgroundColor: B.tint },
     ic: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
     title: { ...T.body, color: B.ink },

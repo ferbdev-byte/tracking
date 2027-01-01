@@ -31,7 +31,7 @@ const BLOOM = KIEU_D && UI_HUONG === 'h';
 // and an unclosed shift take the refusal colour.
 export const DAY_COLOR: Record<DayState, { bg: string; fg: string }> = BLOOM ? {
   ok: { bg: B.key.bg, fg: B.key.on }, late: { bg: B.ink, fg: B.ground }, leave: { bg: B.tint, fg: B.ink },
-  absent: { bg: B.bad, fg: B.onBad }, forgot: { bg: B.hue.plain.bg, fg: B.bad }, off: { bg: B.fieldLine, fg: B.mute }, future: { bg: B.ground, fg: B.mute },
+  absent: { bg: B.bad, fg: B.onBad }, forgot: { bg: B.hue.plain.bg, fg: B.bad }, off: { bg: B.fieldLine, fg: B.mute }, future: { bg: B.glass.borderColor, fg: B.mute }, // glass white: the ground drew black dots at night
 } : {
   ok: { bg: c.successText, fg: c.onNavy }, late: KIEU_D ? { bg: c.warningText, fg: c.onNavy } : { bg: c.warningTint, fg: c.warningText },
   leave: { bg: KIEU_D ? theme.tints.violet.fg : c.navy, fg: c.onNavy },
@@ -63,7 +63,7 @@ export function SummaryTiles({ s }: { s: TimesheetSummary | null }) {
             return (
               <View key={k} accessible accessibilityLabel={`${k}: ${v}`} style={[st.hTile, { backgroundColor: B.hue.plain.bg }]}>
                 <Text style={[T.title, { color: tone ? B.bad : B.ink }]} numberOfLines={1}>{v}</Text>
-                <Text style={[T.small, { color: B.mute }]} numberOfLines={1}>{k}</Text>
+                <Text style={[T.small, { color: B.mute }]} numberOfLines={2}>{k}</Text>
               </View>
             );
           })}
@@ -191,7 +191,7 @@ const st = StyleSheet.create({
     dayTitle: { ...T.title, color: B.ink },
     badge: { paddingHorizontal: 14, paddingVertical: 6, borderRadius: 999 },
     badgeText: { ...T.small },
-    kv: { flexDirection: 'row', justifyContent: 'space-between', gap: 14, paddingVertical: 12, borderTopWidth: 2, borderTopColor: B.ground },
+    kv: { flexDirection: 'row', justifyContent: 'space-between', gap: 14, paddingVertical: 12, borderTopWidth: 2, borderTopColor: B.glass.borderColor },
     val: { ...T.strong, color: B.ink, fontVariant: ['tabular-nums'], flexShrink: 1, textAlign: 'right' },
     hCard: { borderRadius: 36, backgroundColor: B.hue.plain.bg, ...B.glass },
   } as const : {}),
