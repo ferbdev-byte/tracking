@@ -36,6 +36,16 @@ export function BloomShiftSign({ status, elapsed, hours, cheer }: { status: stri
   );
 }
 
+/** Giữ để vào ca (and Hôm nay's Giữ để kết thúc ca) in the page: the lime plate of look/bloomHome's HOLD, for Ca làm's start
+ *  block and the full Hôm nay, so the hold looks the same wherever it is. */
+export const BLOOM_HOLD: HoldSkin = {
+  plate: { minHeight: 76, borderRadius: 38, backgroundColor: B.hue.lime.bg, paddingHorizontal: 20, paddingVertical: 8, overflow: 'hidden' },
+  sweep: { backgroundColor: B.limeDeep },
+  label: { ...T.keyBig, color: B.hue.lime.on, textAlign: 'center' },
+  sub: { ...T.small, color: B.hue.lime.mute, textAlign: 'center' },
+  off: { plate: { backgroundColor: B.hue.plain.shape }, label: { color: B.hue.plain.mute } },
+};
+
 // Giữ để kết thúc ca: a coral plate with ink words that fills with its paler shape colour while held (ink on both 7:1 and up)
 const END: HoldSkin = {
   plate: { minHeight: 72, borderRadius: 36, backgroundColor: B.hue.coral.bg, paddingHorizontal: 14, paddingVertical: 8, overflow: 'hidden' },
@@ -66,7 +76,8 @@ export function BloomShiftKeys(p: {
               <View style={s.keyRow}>
                 <BloomKey big tone="plain" label="Tạm rời ca" onPress={p.onBreak} loading={p.breaking} disabled={!p.online} style={s.grow} />
                 <View style={s.grow}>
-                  <HoldPlate skin={END} label={endLabel || 'Giữ để kết thúc ca'} onComplete={p.onEnd} onActivate={p.onConfirmEnd} disabled={p.ending} accessibilityLabel="Kết thúc ca"
+                  {/* the break by hand: half a row wrapped it as "Giữ để kết thúc" over a lone "ca" */}
+                  <HoldPlate skin={END} label={endLabel || 'Giữ để\nkết thúc ca'} onComplete={p.onEnd} onActivate={p.onConfirmEnd} disabled={p.ending} accessibilityLabel="Kết thúc ca"
                     accessibilityHint="Giữ nút khoảng 1 giây để kết thúc ca; với trình đọc màn hình, app hỏi lại trước khi kết thúc" />
                 </View>
               </View>
