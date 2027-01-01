@@ -5,7 +5,7 @@
  *   npx tsx tests/contract-reader.test.ts
  */
 import assert from 'node:assert/strict';
-import { afterCheck, agree, cannotRead, costOf, crossCheck, endFromTerm, fieldInStream, fromHost, heicToJpeg, pdfText, quoteOnPaper, readCheck, textRules, toReading, valueInWords, verify, wordsToNumber } from '../src/services/contracts/reader';
+import { afterCheck, agree, cannotRead, costOf, crossCheck, endFromTerm, fieldInStream, fromHost, heicToJpeg, machineRules, pdfText, quoteOnPaper, readByMachine, readCheck, textRules, toReading, valueInWords, verify, wordsToNumber } from '../src/services/contracts/reader';
 
 const T = (gia_tri: unknown, trich: string | null, do_chac = 'cao') => ({ gia_tri, trich, do_chac });
 const empty = () => Object.fromEntries(['ten', 'so_hd', 'doi_tac', 'ngay_ky', 'ngay_hieu_luc', 'ngay_ket_thuc', 'thoi_han', 'gia_tri'].map((k) => [k, T(null, null)]));
@@ -224,6 +224,26 @@ const ok = (name: string, fn: () => void | Promise<void>) => Promise.resolve(fn(
       if (key === undefined) delete process.env.ANTHROPIC_API_KEY; else process.env.ANTHROPIC_API_KEY = key;
     }
   });
-  console.log(`\n${n}/22 passed`);
-  process.exit(n === 22 ? 0 : 1);
+  await ok('B (machine, no API): the words of a photo as OCR gives them (made-up paper hd16) fill the fields; a broken year is left empty', () => {
+    const ocr = [
+      'CỌNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM', 'HỢP ĐÒNG MUA BÁN PHÊ LIỆU GIẦY', 'Số: 23/HĐ-2026',
+      'Hôm nay, ngày 06. tháng 06 năm 2026, tại Long Xuyên, chúng tôi gồm:', 'lBỀN A: CÔNG TY TNHH BAO BÌ MIỄN TÂY THỪ -',
+      'lBỀN B: CÔNG TY. TNHH BẢO LONG SCRAP', 'Điều 2. Giá trị và thanh toán. Tổng giá trị hợp đồng là 325.000.000. đồng (Bằng chữ: Ba trăm',
+      'Điều 3. Thời hạn. Hợp đồng có hiệu lực kế từ 06/06/2026 đền hết 05/06/202 v',
+    ].join('\n');
+    const r = toReading([afterCheck({ loai: 'hop_dong', truong: machineRules(ocr) })]).values;
+    assert.deepEqual([r.title, r.number, r.party, r.signedDate, r.value, r.endDate], ['HỢP ĐỒNG MUA BÁN PHÊ LIỆU GIẦY', '23/HĐ-2026', 'CÔNG TY TNHH BAO BÌ MIỄN TÂY THỪ', '2026-06-06', '325000000', '']);
+    // "lôm nay" for "Hôm nay", "đán, hết", a term counted from the start day
+    const m = machineRules('lôm nay, ngày 20 tháng 07 năm 2026\nThời hạn hợp đồng là 24 tháng, tính từ ngày hợp đồng có hiệu lực là 01/08/2026.\nHợp đồng có hiệu lự kể từ 01/09/2026 đán, hết 31/08/2027');
+    assert.deepEqual([m.ngay_ky?.gia_tri, m.thoi_han?.gia_tri, m.ngay_hieu_luc?.gia_tri, m.ngay_ket_thuc?.gia_tri], ['2026-07-20', { so: 24, don_vi: 'thang' }, '2026-09-01', '2027-08-31']);
+  });
+  await ok('B on a PDF with text and on a photo the engine cannot open: every field it fills is yellow; a broken file reads empty, nothing thrown', async () => {
+    const pdf = await readByMachine(Buffer.from('%PDF-1.4'), 'application/pdf', 'HỢP ĐỒNG THUÊ KHO\nSố: 12/2026\nBÊN A: CÔNG TY BẢO LONG SCRAP\nBÊN B: CÔNG TY MẪU\n' + 'Nội dung mẫu. '.repeat(40));
+    assert.deepEqual([pdf.reading.values.title, pdf.reading.values.number, pdf.reading.values.party], ['HỢP ĐỒNG THUÊ KHO', '12/2026', 'CÔNG TY MẪU']);
+    assert.ok(['title', 'number', 'party'].every((f) => pdf.reading.unsure.includes(f as any)));
+    const bad = await readByMachine(Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]), 'image/jpeg');
+    assert.deepEqual([bad.text, bad.reading.values.title], ['', '']);
+  });
+  console.log(`\n${n}/24 passed`);
+  process.exit(n === 24 ? 0 : 1);
 })().catch((e) => { console.log('❌ FAIL:', e); process.exit(1); });

@@ -15,7 +15,7 @@
  */
 import fs from "node:fs";
 import { pathToFileURL } from "node:url";
-import { CHECK_MODEL, FAST_MODEL, SECOND_MODEL, readCheck, readFast, readSecond, type Bill } from "../src/services/contracts/reader";
+import { CHECK_MODEL, FAST_MODEL, SECOND_MODEL, aDown, readCheck, readFast, readSecond, type Bill } from "../src/services/contracts/reader";
 
 const need = (k: string) => { const v = process.env[k]; if (!v) { console.error(`missing ${k}`); process.exit(2); } return v; };
 const API = need("READER_API").replace(/\/+$/, "") + "/api/v1/assistant/contracts/reader";
@@ -82,31 +82,46 @@ async function readOne(job: { id: string; type: string; once: boolean; text: str
   const t0 = Date.now();
   const { ghiNhatKy } = (await ledger)[0];
   const bill: Bill = { usd: 0, log: (model, usage) => ghiNhatKy("doc", model, usage, { ghi_chu: "B266 doc hop dong", khoa: KIND }) };
+  // owner 01/01/2027 15:09: A out of money is not asked again for 30 minutes; the API reads the file by machine (B) meanwhile
+  if (Date.now() < aOffUntil) {
+    say(`${id} not read: A off until ${new Date(aOffUntil + 7 * 3600e3).toISOString().slice(11, 16)} (out of money), B reads it`);
+    await gate(`/${job.id}/check`, { failed: "A_DOWN", why: "CREDIT" }).catch(() => undefined);
+    return;
+  }
   const okay = await allowed();
   if (!okay.ok) {
-    say(`${id} not read: month ${okay.spent.toFixed(2)} USD at the cap or the ledger says stop`);
+    say(`${id} not read: month ${okay.spent.toFixed(2)} USD at the cap or the ledger says stop, B reads it`);
     await gate(`/${job.id}/check`, { failed: "BUDGET" }).catch(() => undefined);
     return;
   }
   const buf = Buffer.from(job.file, "base64");
-  // the fast reading first, so the admin shows it while the two careful readings run
+  const down = (e: unknown) => { const why = aDown(e); if (why === "CREDIT") aOffUntil = Date.now() + 30 * 60_000; return why; };
+  // the fast reading first, so the admin shows it while the two careful readings run; A failing or slower than 15 s: B at once
+  let fastFailed = false;
   const fast = readFast(buf, job.type, bill, job.type === "application/pdf" ? job.text : undefined)
-    .then((papers) => gate(`/${job.id}/fast`, { papers }).then((r) => say(`${id} fast ${((Date.now() - t0) / 1000).toFixed(1)} s (${r.status})`)))
-    .catch((e) => say(`${id} fast failed: ${/^reader \d+$/.test(String(e?.message)) ? e.message : "error"}`));
+    .then((papers) => gate(`/${job.id}/fast`, { papers }).then((r) => say(`${id} fast by A ${((Date.now() - t0) / 1000).toFixed(1)} s (${r.status})`)))
+    .catch(async (e) => {
+      const why = down(e);
+      fastFailed = true;
+      say(`${id} fast failed (${why}${/^reader \d+$/.test(String(e?.message)) ? `, ${e.message}` : ""}), B reads it`);
+      await gate(`/${job.id}/check`, { failed: "A_DOWN", why }).catch(() => undefined);
+    });
   try {
     const [main, other] = await Promise.all([readCheck(buf, job.type, bill, job.text), job.once ? Promise.resolve(null) : readSecond(buf, job.type, bill)]);
     await fast;
     const r = await gate(`/${job.id}/check`, { main, second: other?.papers ?? null, text: other ? other.text : job.text });
-    say(`${id} checked ${((Date.now() - t0) / 1000).toFixed(1)} s, ${bill.usd.toFixed(3)} USD (${r.status})`);
+    say(`${id} checked by A ${((Date.now() - t0) / 1000).toFixed(1)} s, ${bill.usd.toFixed(3)} USD (${r.status}${fastFailed ? ", B had it" : ""})`);
   } catch (e: any) {
     await fast;
-    say(`${id} check failed: ${/^check \d+$/.test(String(e?.message)) ? e.message : "error"}`);
-    await gate(`/${job.id}/check`, { failed: "ERROR" }).catch(() => undefined);
+    const why = down(e);
+    say(`${id} check failed (${why}${/^check \d+$/.test(String(e?.message)) ? `, ${e.message}` : ""})`);
+    if (!fastFailed) await gate(`/${job.id}/check`, { failed: "ERROR", why }).catch(() => undefined);
   }
   if (testBook && bill.usd > 0) (await testBook).ghiTieuThu(bill.usd, bookFile);
 }
 
 let busy = 0;
+let aOffUntil = 0;
 async function loop() {
   say(`reader up: ${FAST_MODEL} / ${CHECK_MODEL} / ${SECOND_MODEL}, ${AT_ONCE} at once, cap ${MONTH_USD} USD a month, key ${KIND}`);
   for (;;) {
