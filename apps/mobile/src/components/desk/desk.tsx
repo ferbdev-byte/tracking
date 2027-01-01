@@ -104,14 +104,14 @@ type BandTone = 'plain' | 'mark' | 'bad' | 'rest' | 'live';
 /**
  * One band of a screen, cut from the next by the rule: the hour on the left margin, the words, then a figure or the band's
  * one key on the right. `onPress` makes the whole band the touch target. `tone="mark"` is a band still waiting for the
- * user (a lime edge; in H the whole block is lime). Children go under the words, full width.
+ * user (a lime edge; in H a violet ring on the glass, the words in ink: one violet block a screen, anh Cường 02:45). Children go under the words, full width.
  */
 export function Band({ left, title, sub, value, good, keyLabel, keyTone, onKey, keyA11y, keyTestID, keyDisabled, keyLoading, onPress, a11y, hint, testID, tone = 'plain', compact, children, role, on, bigValue }: {
   left?: string | null; title?: string | null; sub?: string | null; value?: string | null; good?: boolean; keyLabel?: string | null; keyTone?: KeyTone; onKey?: () => void; keyA11y?: string;
   keyTestID?: string; keyDisabled?: boolean; keyLoading?: boolean; onPress?: () => void; a11y?: string; hint?: string; testID?: string; tone?: BandTone; compact?: boolean;
   children?: React.ReactNode; role?: 'button' | 'radio' | 'checkbox' | 'tab'; on?: boolean; bigValue?: boolean;
 }) {
-  const bad = tone === 'bad', lime = tone === 'live' || (H && tone === 'mark');
+  const bad = tone === 'bad', lime = tone === 'live';
   const ink = on ? PICK.on : bad ? P.onBad : lime ? P.onLive : P.ink, mute = on ? PICK.on : bad ? P.onBad : lime ? P.onLiveMute : P.mute;
   // H: the round type is wider, so beside an hour or a long name the amount goes under the words, not squeezing them
   const under = H && !!value && (left != null || (title?.length ?? 0) + value.length > 22);
@@ -305,7 +305,7 @@ const h = H ? StyleSheet.create({
 const d = H ? StyleSheet.create({
   band: { marginHorizontal: 16, marginTop: 8, minHeight: 72, justifyContent: 'center', gap: 10, paddingHorizontal: 20, paddingVertical: 14, borderRadius: 28, backgroundColor: B.hue.plain.bg, ...B.glass },
   compact: { minHeight: 64, paddingVertical: 10 },
-  mark: { backgroundColor: B.hue.violet.bg },
+  mark: { borderWidth: 2, borderColor: B.hue.violet.bg },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   left: { ...T.strong, width: 58, fontVariant: TAB },
   words: { flex: 1, minWidth: 0, gap: 2 },
