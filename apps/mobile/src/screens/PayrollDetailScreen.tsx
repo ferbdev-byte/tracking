@@ -183,7 +183,7 @@ const styles = StyleSheet.create({
     overline: { ...T.body, color: B.mute },
     figure: { ...T.huge, color: B.ink },
     unit: { ...T.title, color: B.mute },
-    note: { ...T.body, color: B.hue.sun.on, backgroundColor: B.hue.sun.bg, borderRadius: 24, padding: 16, overflow: 'hidden' },
+    note: { ...T.body, color: B.ink, backgroundColor: B.tint, borderRadius: 24, padding: 16, overflow: 'hidden' },
     hLead: { borderRadius: 44, backgroundColor: B.hue.violet.bg },
     hOn: { color: B.hue.violet.on },
     hMute: { color: B.hue.violet.mute },

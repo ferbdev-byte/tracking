@@ -772,5 +772,11 @@ const styles = StyleSheet.create({
     dayValue: { ...T.title, color: B.ink, flex: 1 },
     input: { borderWidth: 3, borderColor: B.field, borderRadius: 24, paddingHorizontal: 18, paddingVertical: 16, minHeight: 64, ...T.body, backgroundColor: B.field, color: B.ink },
     inputOn: { borderColor: B.key.bg, borderWidth: 3 },
+    // one family (owner 02/01 02:44): a refusal and a send error colour only their words
+    rejectBox: { backgroundColor: B.ground, padding: 14, borderRadius: 22, marginTop: 6 },
+    cardReject: { ...T.strong, color: B.bad },
+    errorCard: { marginTop: 14, padding: 20, borderRadius: 28, backgroundColor: B.hue.plain.bg, gap: 8 },
+    errorTitle: { ...T.strong, color: B.bad },
+    errorText: { ...T.body, color: B.ink },
   } as const : {}),
 });

@@ -109,12 +109,12 @@ const s = StyleSheet.create({
   center: { alignItems: 'center', gap: sp.s3, paddingVertical: sp.lg, ...(KIEU_D ? { paddingVertical: sp.xl, paddingHorizontal: sp.md, borderRadius: theme.radius.card, backgroundColor: c.surface } : null) },
   big: { ...t.bodyLg, fontSize: 19, lineHeight: 27, color: c.ink, textAlign: 'center' },
   error: { ...t.bodyStrong, fontSize: 17, color: c.dangerText },
-  // hướng H (B270-2o): what the machine is doing and what it did stand on a sky field round 44, the words in the title size
+  // hướng H (B270-2o): what the machine is doing and what it did stand on the soft tint round 44, the words in the title size
   ...(UI_KIEU === 'd' && UI_HUONG === 'h' ? {
     content: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 120, gap: 16 },
     gap: { gap: 14 },
-    center: { alignItems: 'center', gap: 14, paddingVertical: 32, paddingHorizontal: 20, borderRadius: 44, backgroundColor: B.hue.sky.bg },
-    big: { ...T.title, color: B.hue.sky.on, textAlign: 'center' },
+    center: { alignItems: 'center', gap: 14, paddingVertical: 32, paddingHorizontal: 20, borderRadius: 44, backgroundColor: B.tint },
+    big: { ...T.title, color: B.ink, textAlign: 'center' },
     error: { ...T.strong, color: B.bad },
   } as const : {}),
 });

@@ -111,7 +111,7 @@ export function TaskCard({ task, pending, rejected, onPress, lead }: { task: Tas
         {task.description ? <Text style={[T.body, { color: h.mute }]} numberOfLines={2}>{task.description}</Text> : null}
         {total > 0 ? (
           <View style={[styles.hTrack, { backgroundColor: lead ? h.shape : B.tint }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            <View style={[styles.progressFill, { width: `${(done / total) * 100}%`, backgroundColor: lead ? B.hue.lime.bg : task.status === 'COMPLETED' ? B.good : B.key.bg }]} />
+            <View style={[styles.progressFill, { width: `${(done / total) * 100}%`, backgroundColor: lead ? B.hue.violet.on : task.status === 'COMPLETED' ? B.good : B.key.bg }]} />
           </View>
         ) : null}
         <Text style={[T.small, { color: h.mute }]}>{facts}</Text>
@@ -505,8 +505,9 @@ const styles = StyleSheet.create({
   leadTrack: { height: 10, borderRadius: 5, backgroundColor: theme.hero.track },
   leadGo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: theme.spacing.xs, marginTop: theme.spacing.xs },
   leadGoText: { ...theme.typography.bodyStrong, color: theme.hero.ink },
-  rejected: { gap: theme.spacing.xs, padding: theme.spacing.md, borderRadius: theme.radius.card, backgroundColor: c.dangerTint },
-  rejectedTitle: { ...theme.typography.bodyStrong, color: c.dangerText },
+  // H, one family (owner 02/01 02:44): the refusal is a quiet block whose title alone takes the refusal colour
+  rejected: H ? { gap: 6, padding: 20, borderRadius: 28, backgroundColor: B.hue.plain.bg } : { gap: theme.spacing.xs, padding: theme.spacing.md, borderRadius: theme.radius.card, backgroundColor: c.dangerTint },
+  rejectedTitle: H ? { ...T.strong, color: B.bad } : { ...theme.typography.bodyStrong, color: c.dangerText },
   rejectedText: { ...theme.typography.body, color: c.ink },
   rejectedMeta: { ...theme.typography.caption, color: c.inkMuted },
   rejectedActions: { flexDirection: 'row', gap: theme.spacing.sm, marginTop: theme.spacing.sm },
@@ -523,8 +524,8 @@ const styles = StyleSheet.create({
   aRow: H ? { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, minHeight: 76, borderRadius: 28, backgroundColor: B.hue.plain.bg }
     : { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.s3, padding: theme.spacing.md, minHeight: 76 },
   aRowLine: H ? {} : { borderTopWidth: 3, borderTopColor: c.canvas },
-  aAv: { width: H ? 52 : 48, height: H ? 52 : 48, borderRadius: theme.radius.full, backgroundColor: H ? B.hue.sky.bg : c.navyTint, alignItems: 'center', justifyContent: 'center' },
-  aAvText: H ? { ...T.title, color: B.hue.sky.on } : { ...theme.typography.h3, color: c.navy },
+  aAv: { width: H ? 52 : 48, height: H ? 52 : 48, borderRadius: theme.radius.full, backgroundColor: H ? B.tint : c.navyTint, alignItems: 'center', justifyContent: 'center' },
+  aAvText: H ? { ...T.title, color: B.ink } : { ...theme.typography.h3, color: c.navy },
   aWords: { flex: 1, minWidth: 0, gap: theme.spacing.xs },
   aName: H ? { ...T.strong, color: B.ink } : { ...theme.typography.bodyStrong, color: c.ink },
   aNote: { ...theme.typography.caption, color: c.ink },

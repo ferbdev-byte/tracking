@@ -17,10 +17,9 @@ const c = theme.colors;
 const KIEU_D = UI_KIEU === 'd'; // kiểu D · Vòng Ngọc (B270)
 // Calm: one icon look for every kind (navy line icon in a hairline square); the icon shape tells the kinds apart.
 // D: a round disc in the tint of its meaning (theme.tints): pay gold, work river blue, leave plum, the rest slate.
-// H: the same meanings as fields of colour of look/bloom (pay sun, work sky, leave violet, the rest the quiet block)
+// H: one family of colour (owner 02/01 02:44): every kind on a disc of the ground with a violet icon; the shape tells them apart
 const BLOOM = KIEU_D && UI_HUONG === 'h';
-const HUE = { amber: 'sun', blue: 'sky', violet: 'violet', slate: 'plain' } as const;
-const disc = (name: 'amber' | 'blue' | 'violet' | 'slate', fg: string) => BLOOM ? { bg: B.hue[HUE[name]].bg, fg: B.hue[HUE[name]].on }
+const disc = (name: 'amber' | 'blue' | 'violet' | 'slate', fg: string) => BLOOM ? { bg: B.ground, fg: B.key.bg }
   : KIEU_D ? { bg: theme.tints[name].bg, fg: theme.tints[name].fg } : { bg: c.surface, fg };
 const KIND: Record<InboxKind, { Icon: any; bg: string; fg: string }> = {
   pay: { Icon: Receipt, ...disc('amber', c.navy) },
@@ -149,8 +148,8 @@ const s = StyleSheet.create({
   ...(BLOOM ? {
     content: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 120, gap: 16 },
     hint: { ...T.small, color: B.mute },
-    readAll: { minHeight: 56, paddingHorizontal: 20, justifyContent: 'center', borderRadius: 28, backgroundColor: B.hue.lime.bg },
-    readAllText: { ...T.key, color: B.hue.lime.on },
+    readAll: { minHeight: 56, paddingHorizontal: 20, justifyContent: 'center', borderRadius: 28, backgroundColor: B.tint },
+    readAllText: { ...T.key, color: B.ink },
     seg: { flexDirection: 'row', gap: 6, backgroundColor: B.hue.plain.bg, borderRadius: 36, padding: 6 },
     segItem: { flex: 1, minHeight: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
     segOn: { backgroundColor: B.key.bg },

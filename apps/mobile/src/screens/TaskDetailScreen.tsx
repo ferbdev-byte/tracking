@@ -382,4 +382,10 @@ const styles = StyleSheet.create({
   hCountNum: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
   hCentre: { textAlign: 'center' },
   hDone: { paddingVertical: 56 },
+  // H, one family (owner 02/01 02:44): the done line is a quiet block, the tick on the violet, only the words in the good colour
+  ...(H ? {
+    doneBand: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderRadius: 28, backgroundColor: B.hue.plain.bg },
+    doneMark: { width: 48, height: 48, borderRadius: 24, backgroundColor: B.key.bg, alignItems: 'center', justifyContent: 'center' },
+    doneText: { ...T.strong, color: B.good },
+  } as const : {}),
 });
