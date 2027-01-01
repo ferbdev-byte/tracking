@@ -3,15 +3,20 @@ import { View, Text, StyleSheet, ScrollView, Pressable, RefreshControl } from 'r
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import uuid from 'react-native-uuid';
+import { Check } from 'lucide-react-native';
 import { Button, ScreenHeader, Sheet, StateView } from '../components/ui';
-import { theme } from '../theme';
+import { theme, UI_KIEU } from '../theme';
 import { hapticFeedback } from '../utils/haptics';
 import { sendError } from '../utils/receiptPhoto';
 import { vnd } from '../api/finance';
 import { CashFlow, filterFlow, FLOW_TAGS, FlowFilter, FlowLine, FlowTag, getCashFlow, suggestTag, tagFlowLine, untagged, untaggedDay } from '../api/cashFlow';
 import { CUSTOM_TAB_BAR_HEIGHT } from '../navigation/AppNavigator';
+import { MOI, Page, Board, Band, Block, Key, tx, look } from '../components/desk/desk';
 
 const c = theme.colors, t = theme.typography, sp = theme.spacing;
+// Kiểu D · Vòng Ngọc (B270-3): "Đúng hết" is the screen's pearl button (else "Mở ngày …"); a filter not chosen is a mist
+// pill; a line still to sort is told by its ground and its words, with no outline.
+const KIEU_D = UI_KIEU === 'd';
 const FILTERS: { key: FlowFilter; title: string }[] = [{ key: 'in', title: 'Thu' }, { key: 'out', title: 'Chi' }, { key: 'untagged', title: 'Chưa phân loại' }];
 const tagLabel = (tag?: FlowTag | null) => FLOW_TAGS.find(x => x.tag === tag)?.label;
 const vnDay = (ms: number) => new Date(ms + 7 * 3600000).toISOString().slice(0, 10);
@@ -73,6 +78,57 @@ export default function CashFlowScreen({ navigation, route }: any) {
   const lines = flow ? filterFlow(flow.lines, filter) : [];
   const next = filter === 'untagged' ? untaggedDay(flow, day) : null;
   const sum = (dir: 'IN' | 'OUT') => (flow?.lines || []).filter(l => l.direction === dir).reduce((a, l) => a + Number(l.amount || 0), 0);
+  // Hướng mới (B270-3, components/desk): the board is the count still to sort and is itself that filter; Thu and Chi are the
+  // day's two figures and the two other filters; the day reads as one page of a ledger (hour, words, signed amount); the
+  // keys that step a day, and "Đúng hết", stand on the deck under the thumb.
+  if (MOI) {
+    const left = (flow?.lines || []).filter(untagged).length, sorting = filter === 'untagged';
+    return (
+      <>
+        <Page title="Dòng tiền" guide="CashFlow" tab
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(day); }} tintColor={look.ink} />}
+          deck={<>
+            {sure.length > 1 ? <Key big tone="main" label={`Đúng hết (${sure.length} dòng)`} loading={busy} onPress={() => void accept(sure)} a11y={`Đúng hết, phân loại ${sure.length} dòng theo gợi ý`} /> : null}
+            <View style={s.stepper}>
+              <Key label="‹ Trước" onPress={() => step(-1)} a11y="Ngày trước" style={s.stepKey} />
+              <Text style={s.stepDay}>{dayWords(day, today)}</Text>
+              <Key label="Sau ›" onPress={() => step(1)} disabled={day >= today} a11y="Ngày sau" style={s.stepKey} />
+            </View>
+          </>}>
+          <Board tone={left ? 'live' : flow ? 'rest' : 'plain'} top={`Ngày ${dayWords(day, today).toLowerCase()}`} figure={left ? String(left) : null} tail={left ? ' dòng' : null}
+            word={flow && !left ? 'Đã phân loại hết' : 'Chưa phân loại'} note={sorting ? 'Đang chỉ hiện dòng chưa phân loại. Chạm để bỏ lọc.' : left ? 'Chạm để chỉ xem các dòng này.' : null}
+            onPress={() => setFilter(sorting ? 'all' : 'untagged')} a11y={`Lọc Chưa phân loại${sorting ? ', đang chọn' : ''}`} />
+          <Band compact role="tab" on={filter === 'in'} title="Thu" value={`+${vnd(sum('IN'))}`} good bigValue onPress={() => setFilter(filter === 'in' ? 'all' : 'in')} a11y={`Lọc Thu${filter === 'in' ? ', đang chọn' : ''}`} />
+          <Band compact role="tab" on={filter === 'out'} title="Chi" value={`−${vnd(sum('OUT'))}`} bigValue onPress={() => setFilter(filter === 'out' ? 'all' : 'out')} a11y={`Lọc Chi${filter === 'out' ? ', đang chọn' : ''}`} />
+          {error && !flow ? <StateView kind="error" error={error} onRetry={() => load(day)} />
+            : !flow ? <StateView kind="loading" title="Đang tải dòng tiền…" />
+            : !lines.length ? <Block>
+              <Text style={tx.body}>{!sorting ? 'Chưa có dòng tiền nào.' : next ? `Ngày này đã phân loại hết. Còn dòng chưa phân loại ngày ${dayWords(next, today)}.` : 'Ngày này đã phân loại hết.'}</Text>
+              {next ? <Key big tone={sure.length < 2 ? 'main' : 'plain'} label={`Mở ngày ${dayWords(next, today)}`} onPress={() => { setFlow(null); setDay(next); }} /> : null}
+            </Block>
+            : lines.map(l => (
+              <Band key={`${l.source}-${l.id}`} left={l.time || ''} title={l.text || '—'} sub={l.source === 'BANK' ? 'ACB' : 'Tiền mặt'} value={`${l.direction === 'IN' ? '+' : '−'}${vnd(l.amount)}`}
+                good={l.direction === 'IN'} tone={untagged(l) ? 'mark' : 'plain'} onPress={l.canTag ? () => { tapId.current = String(uuid.v4()); setOpen(l); } : undefined}
+                a11y={`${l.direction === 'IN' ? 'Thu' : 'Chi'} ${vnd(l.amount)}, ${l.text || ''}${untagged(l) ? ', chưa phân loại, chạm để phân loại' : tagLabel(l.tag) ? `, ${tagLabel(l.tag)}` : ''}`}>
+                {sugOf(l) ? <View style={s.sug}>
+                  <View style={s.sugWords}><Text style={tx.strong}>Gợi ý: {tagLabel(sugOf(l))}</Text><Text style={tx.hint}>Sai thì chạm dòng để chọn loại khác</Text></View>
+                  <Key label="Đúng" disabled={busy} onPress={() => void accept([{ line: l, tag: sugOf(l)! }])} a11y={`Đúng, ${tagLabel(sugOf(l))}`} style={s.yes} />
+                </View>
+                : l.canTag ? <Text style={untagged(l) ? tx.strong : tx.mute}>{tagLabel(l.tag) || 'Chưa phân loại · chạm để chọn'}</Text> : null}
+              </Band>
+            ))}
+          {error && flow ? <Block><Text style={tx.bad} accessibilityRole="alert">{typeof error === 'string' ? error : 'Chưa tải được, kéo xuống để thử lại.'}</Text></Block> : null}
+        </Page>
+        <Sheet visible={!!open} onClose={() => setOpen(null)} title="Khoản chi này là gì?" closeLabel="Đóng">
+          {open ? <Text style={[tx.body, s.sheetGap]}>{vnd(open.amount)} · {open.text || ''}</Text> : null}
+          <View style={s.tagKeys}>
+            {FLOW_TAGS.map(tg => <Key key={tg.tag} big role="radio" label={tg.label} on={open?.tag === tg.tag} disabled={busy} onPress={() => choose(tg.tag)} />)}
+            {open?.tag ? <Key label="Bỏ phân loại" disabled={busy} onPress={() => choose(null)} /> : null}
+          </View>
+        </Sheet>
+      </>
+    );
+  }
   return (
     <SafeAreaView style={s.container} edges={['top', 'left', 'right']}>
       <ScreenHeader guide="CashFlow" title="Dòng tiền" inset={false} />
@@ -88,16 +144,16 @@ export default function CashFlowScreen({ navigation, route }: any) {
           <View style={s.total}><Text style={s.label}>Chi</Text><Text style={s.figure}>−{vnd(sum('OUT'))}</Text></View>
         </View>
         <View style={s.filters} accessibilityRole="tablist">
-          {FILTERS.map(f => <Button key={f.key} title={f.title} variant={filter === f.key ? 'primary' : 'secondary'} style={s.filter}
+          {FILTERS.map(f => <Button key={f.key} title={f.title} variant={filter === f.key ? 'primary' : 'secondary'} style={[s.filter, KIEU_D && filter !== f.key && s.filterOff]}
             onPress={() => setFilter(filter === f.key ? 'all' : f.key)} accessibilityLabel={`Lọc ${f.title}${filter === f.key ? ', đang chọn' : ''}`} />)}
         </View>
-        {sure.length > 1 ? <Button title={`Đúng hết (${sure.length} dòng)`} size="lg" loading={busy} onPress={() => void accept(sure)}
+        {sure.length > 1 ? <Button title={`Đúng hết (${sure.length} dòng)`} size="lg" pearl={KIEU_D ? Check : undefined} loading={busy} onPress={() => void accept(sure)}
           accessibilityLabel={`Đúng hết, phân loại ${sure.length} dòng theo gợi ý`} /> : null}
         {error && !flow ? <StateView kind="error" error={error} onRetry={() => load(day)} />
           : !flow ? <StateView kind="loading" title="Đang tải dòng tiền…" />
           : !lines.length ? <View style={s.emptyBox}>
             <Text style={s.empty}>{filter !== 'untagged' ? 'Chưa có dòng tiền nào.' : next ? `Ngày này đã phân loại hết. Còn dòng chưa phân loại ngày ${dayWords(next, today)}.` : 'Ngày này đã phân loại hết.'}</Text>
-            {next ? <Button title={`Mở ngày ${dayWords(next, today)}`} size="lg" onPress={() => { setFlow(null); setDay(next); }} /> : null}
+            {next ? <Button title={`Mở ngày ${dayWords(next, today)}`} size="lg" pearl={KIEU_D && sure.length < 2} onPress={() => { setFlow(null); setDay(next); }} /> : null}
           </View>
           : lines.map(l => (
             <Pressable key={`${l.source}-${l.id}`} onPress={l.canTag ? () => { tapId.current = String(uuid.v4()); setOpen(l); } : undefined}
@@ -141,10 +197,11 @@ const s = StyleSheet.create({
   figure: { ...t.figure, color: c.ink },
   filters: { flexDirection: 'row', gap: sp.xs, flexWrap: 'wrap' },
   filter: { flexGrow: 1 },
+  filterOff: { backgroundColor: c.surface, borderColor: c.surface },
   empty: { ...t.bodyLg, color: c.inkMuted, paddingVertical: sp.lg, textAlign: 'center' },
   emptyBox: { gap: sp.s3 },
   line: { padding: sp.s3, borderRadius: theme.radius.card, backgroundColor: c.surface, gap: 4, minHeight: 56 },
-  needs: { borderWidth: 2, borderColor: c.warningText, backgroundColor: c.warningTint },
+  needs: KIEU_D ? { backgroundColor: c.warningTint } : { borderWidth: 2, borderColor: c.warningText, backgroundColor: c.warningTint },
   lineTop: { flexDirection: 'row', justifyContent: 'space-between', gap: sp.s3 },
   time: { ...t.caption, color: c.inkMuted },
   amount: { ...t.amount, color: c.ink },
@@ -156,4 +213,10 @@ const s = StyleSheet.create({
   error: { ...t.bodyStrong, fontSize: 17, color: c.dangerText },
   sheetLine: { ...t.bodyLg, color: c.ink, marginBottom: sp.s3 },
   tags: { gap: sp.xs },
+  stepper: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  stepKey: { minWidth: 112 },
+  stepDay: { ...tx.strong, flex: 1, textAlign: 'center' },
+  yes: { minWidth: 104 },
+  sheetGap: { marginBottom: 12 },
+  tagKeys: { gap: 10 },
 });

@@ -2,10 +2,10 @@ import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, Image, TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Camera, ImagePlus } from 'lucide-react-native';
+import { Camera, Check, ImagePlus } from 'lucide-react-native';
 import ScreenReveal from '../components/ui/ScreenReveal';
 import { Button, Card, ScreenHeader, StateView } from '../components/ui';
-import { theme } from '../theme';
+import { theme, UI_KIEU } from '../theme';
 import { hapticFeedback } from '../utils/haptics';
 import { pickReceiptPhoto, sendError } from '../utils/receiptPhoto';
 import { isConnectionError } from '../api/accountingEntry';
@@ -14,7 +14,9 @@ import { forgetPhotos, keepReceipt, keptCount, lineText, MAX_PAGES, money, readi
 import { SCREEN_GUIDES } from '../utils/screenGuides';
 
 const c = theme.colors, t = theme.typography, sp = theme.spacing;
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+// Kiểu D · Vòng Ngọc (B270-3): the one main button of each step carries the pearl
+const KIEU_D = UI_KIEU === 'd';
+const UUID =/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 type Step = 'shoot' | 'busy' | 'pick' | 'done';
 // the header's "Màn này để …" line (B116: every screen has one, from utils/screenGuides.ts)
 export const PURPOSE = `Màn này để ${SCREEN_GUIDES.ReceiptCapture.purpose}.`;
@@ -123,9 +125,9 @@ export default function ReceiptCaptureScreen({ navigation, route }: any) {
             <Text style={s.strong}>Đã chụp {pages.length} tờ</Text>
             <View style={s.thumbs}>{pages.map((uri, i) => <Image key={uri} source={{ uri }} style={s.thumb} accessibilityLabel={`Tờ ${i + 1}`} />)}</View>
             {pages.length < MAX_PAGES ? <Button title={`Chụp tờ ${pages.length + 1}`} size="lg" variant="secondary" icon={<Camera size={20} color={c.ink} />} onPress={() => shoot('camera')} /> : null}
-            <Button title={`Xong, gửi ${pages.length} tờ`} size="lg" onPress={send} testID="receipt-send" />
+            <Button title={`Xong, gửi ${pages.length} tờ`} size="lg" pearl={KIEU_D} onPress={send} testID="receipt-send" />
           </> : <>
-            <Button title="Chụp tờ 1" size="lg" icon={<Camera size={20} color={c.onNavy} />} onPress={() => shoot('camera')} testID="receipt-shoot" />
+            <Button title="Chụp tờ 1" size="lg" pearl={KIEU_D ? Camera : undefined} icon={KIEU_D ? undefined : <Camera size={20} color={c.onNavy} />} onPress={() => shoot('camera')} testID="receipt-shoot" />
             <Button title="Chọn ảnh có sẵn" size="lg" variant="ghost" icon={<ImagePlus size={20} color={c.navy} />} onPress={() => shoot('library')} />
             <Text style={s.text}>Hóa đơn nhiều tờ: chụp hết từng tờ rồi bấm Xong.</Text>
           </>}
@@ -144,7 +146,7 @@ export default function ReceiptCaptureScreen({ navigation, route }: any) {
               <Text style={s.text} numberOfLines={2}>{line.description}</Text>
               <Text style={s.text}>{line.accountName}</Text>
             </Card>
-            <Button title="Đúng, lưu" size="lg" onPress={() => save(line)} testID="receipt-save" />
+            <Button title="Đúng, lưu" size="lg" pearl={KIEU_D ? Check : undefined} onPress={() => save(line)} testID="receipt-save" />
             <Button title="Không phải" size="lg" variant="secondary" onPress={() => (at + 1 < lines.length ? setAt(at + 1) : setLines([]))} />
           </> : <>
             <Text style={s.strong}>Không khớp dòng ACB nào.</Text>
@@ -152,13 +154,13 @@ export default function ReceiptCaptureScreen({ navigation, route }: any) {
             <TextInput style={s.input} value={typed} onChangeText={setTyped} keyboardType="number-pad" maxLength={15} placeholder="Số tiền, ví dụ 8500000"
               placeholderTextColor={c.inkSubtle} accessibilityLabel="Số tiền trên hóa đơn" />
             <Button title="Tìm theo số tiền này" size="lg" variant="secondary" onPress={search} />
-            <Button title="Để vào Chờ ghép" size="lg" onPress={waiting} testID="receipt-wait" />
+            <Button title="Để vào Chờ ghép" size="lg" pearl={KIEU_D} onPress={waiting} testID="receipt-wait" />
           </>}
         </> : null}
 
         {step === 'done' ? <>
           <Text style={[s.strong, { color: c.successText }]} accessibilityRole="alert">{done}</Text>
-          <Button title="Chụp hóa đơn khác" size="lg" onPress={reset} />
+          <Button title="Chụp hóa đơn khác" size="lg" pearl={KIEU_D ? Camera : undefined} onPress={reset} />
         </> : null}
       </ScrollView>
     </SafeAreaView></ScreenReveal>

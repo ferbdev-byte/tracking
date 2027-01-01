@@ -5,7 +5,7 @@ import Constants from 'expo-constants';
 import { Button, Chip } from './ui';
 import { getDeveloperAccess, getDeveloperGeneration } from '../services/DeveloperAccessState';
 import { DeveloperProbe, ProbeResult, runDeveloperProbe } from '../services/DeveloperTools';
-import { theme } from '../theme';
+import { theme, UI_KIEU } from '../theme';
 import { developerGpsPause } from '../services/DeveloperGpsPrivacy';
 import { readGpsPause } from '../services/DeveloperGpsPrivacyState';
 import { getDeveloperUserId } from '../services/DeveloperAccessState';
@@ -84,15 +84,17 @@ export default function DeveloperLab() {
   </View>;
 }
 const c = theme.colors;
+// Kiểu D · Vòng Ngọc (B270-3): mist cards with no outline; the server's answer is a white box inside the card
+const KIEU_D = UI_KIEU === 'd';
 const s = StyleSheet.create({
   root: { gap: theme.spacing.s3 },
-  card: { padding: theme.spacing.md, borderRadius: theme.radius.card, backgroundColor: c.surface, borderWidth: 1, borderColor: c.line, gap: theme.spacing.sm },
+  card: { padding: theme.spacing.md, borderRadius: theme.radius.card, backgroundColor: c.surface, borderWidth: KIEU_D ? 0 : 1, borderColor: c.line, gap: theme.spacing.sm },
   head: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm, flexWrap: 'wrap' },
   title: { ...theme.typography.sectionTitle, color: c.ink, flex: 1 },
-  sec: { ...theme.typography.overline, color: c.inkMuted, marginTop: theme.spacing.xs },
+  sec: KIEU_D ? { ...theme.typography.sectionTitle, color: c.ink, marginTop: theme.spacing.xs } : { ...theme.typography.overline, color: c.inkMuted, marginTop: theme.spacing.xs },
   note: { ...theme.typography.caption, color: c.inkMuted },
-  message: { ...theme.typography.body, color: c.ink, backgroundColor: c.surfaceSunken, padding: 10, borderRadius: theme.radius.control },
-  row: { flexDirection: 'row', gap: theme.spacing.s3, paddingVertical: theme.spacing.sm, borderTopWidth: 1, borderColor: c.line },
+  message: { ...theme.typography.body, color: c.ink, backgroundColor: KIEU_D ? c.canvas : c.surfaceSunken, padding: KIEU_D ? theme.spacing.s3 : 10, borderRadius: KIEU_D ? 16 : theme.radius.control },
+  row: { flexDirection: 'row', gap: theme.spacing.s3, paddingVertical: theme.spacing.sm, borderTopWidth: KIEU_D ? 2 : 1, borderColor: KIEU_D ? c.canvas : c.line },
   label: { flex: 1, ...theme.typography.caption, color: c.inkMuted },
   value: { flex: 1, textAlign: 'right', ...theme.typography.amount, color: c.ink },
   error: { ...theme.typography.body, color: c.dangerText },

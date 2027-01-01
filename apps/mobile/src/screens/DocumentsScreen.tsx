@@ -6,7 +6,7 @@ import { Camera, ImagePlus } from 'lucide-react-native';
 import ScreenReveal from '../components/ui/ScreenReveal';
 import { Button, Card, ScreenHeader, StateView } from '../components/ui';
 import { formatVnTime } from '../components/DatePickerModal';
-import { theme } from '../theme';
+import { theme, UI_KIEU } from '../theme';
 import { hapticFeedback } from '../utils/haptics';
 import { pickReceiptPhoto, sendError } from '../utils/receiptPhoto';
 import { getMissingDocuments, MissingDoc, vnd } from '../api/finance';
@@ -14,6 +14,9 @@ import { dayLabel } from '../api/salaryAdvance';
 import { attachPhoto, getInboxFiles, InboxFile, linkInboxFile, saveToInbox } from '../api/accountingEntry';
 
 const c = theme.colors, t = theme.typography, sp = theme.spacing;
+// Kiểu D · Vòng Ngọc (B270-3): "Gửi chứng từ" is the screen's pearl button, so "Chụp ảnh" steps down to a secondary; the
+// rows of a list are cut by a strip of the ground colour.
+const KIEU_D = UI_KIEU === 'd';
 
 /** A row that can be chosen (one of a list). */
 function Option({ on, label, title, sub, right, onPress, line }: { on: boolean; label: string; title: string; sub: string; right?: string; onPress: () => void; line: boolean }) {
@@ -113,7 +116,7 @@ export default function DocumentsScreen({ navigation }: any) {
           </View>
         ) : (
           <View style={s.row}>
-            <Button title="Chụp ảnh" style={{ flex: 1 }} icon={<Camera size={18} color={c.onNavy} />} onPress={() => pick('camera')} />
+            <Button title="Chụp ảnh" variant={KIEU_D ? 'secondary' : 'primary'} style={{ flex: 1 }} icon={<Camera size={18} color={KIEU_D ? c.ink : c.onNavy} />} onPress={() => pick('camera')} />
             <Button title="Chọn ảnh" variant="secondary" style={{ flex: 1 }} icon={<ImagePlus size={18} color={c.ink} />} onPress={() => pick('library')} />
           </View>
         )}
@@ -137,7 +140,7 @@ export default function DocumentsScreen({ navigation }: any) {
           ))}</Card>}
 
         {error ? <Text style={s.error} accessibilityRole="alert">{error}</Text> : null}
-        <Button title={busy ? 'Đang gửi…' : fileId ? 'Gắn vào hồ sơ' : 'Gửi chứng từ'} size="lg" onPress={send} loading={busy && !!chosen} disabled={busy || (!uri && !fileId) || !chosen}
+        <Button title={busy ? 'Đang gửi…' : fileId ? 'Gắn vào hồ sơ' : 'Gửi chứng từ'} size="lg" pearl={KIEU_D} onPress={send} loading={busy && !!chosen} disabled={busy || (!uri && !fileId) || !chosen}
           accessibilityHint="Lưu chứng từ vào hồ sơ đã chọn" />
         {(!uri && !fileId) || !chosen ? <Text style={s.hint}>{!uri && !fileId ? 'Chụp hoặc chọn ảnh trước.' : 'Chọn hồ sơ cần gắn, hoặc bấm “Lưu chờ gắn sau”.'}</Text> : null}
         <Text style={s.hint}>Chứng từ lưu riêng tư trong hệ thống của công ty, chỉ Kế toán và chủ xem được. Chưa lưu lên Google Drive; chưa có bản sao trên máy.</Text>
@@ -160,7 +163,7 @@ const s = StyleSheet.create({
   picked: { flexDirection: 'row', alignItems: 'center', gap: sp.sm, padding: sp.s3, borderRadius: theme.radius.control, backgroundColor: c.navyTint },
   item: { flexDirection: 'row', alignItems: 'center', gap: sp.s3, minHeight: 60, paddingHorizontal: sp.s3, paddingVertical: sp.sm },
   itemOn: { backgroundColor: c.navyTint },
-  line: { borderTopWidth: 1, borderTopColor: c.line },
+  line: KIEU_D ? { borderTopWidth: 3, borderTopColor: c.canvas } : { borderTopWidth: 1, borderTopColor: c.line },
   radio: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: c.borderControl },
   radioOn: { borderColor: c.navy, borderWidth: 6 },
 });

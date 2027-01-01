@@ -6,7 +6,7 @@ import { Calendar } from 'lucide-react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
 import { getAuthToken } from '../services/TokenStorage';
-import { theme, TAB_BAR_HEIGHT } from '../theme';
+import { theme, TAB_BAR_HEIGHT, UI_KIEU } from '../theme';
 import { useFocusEffect } from '@react-navigation/native';
 import { Button, Card, Chip, ScreenHeader, StateView, Toast, errorStateKind } from '../components/ui';
 import { formatDay, formatVnTime, formatVnWeekday, vnDateKey } from '../components/DatePickerModal';
@@ -369,6 +369,7 @@ export default function ReportScreen({ navigation }: any) {
 
               <Button
                 title="Lưu báo cáo hôm nay"
+                pearl={KIEU_D}
                 onPress={() => handleSubmit(0)}
                 loading={submitting}
                 style={{ marginTop: theme.spacing.s3 }}
@@ -384,11 +385,13 @@ export default function ReportScreen({ navigation }: any) {
 }
 
 const c = theme.colors;
+// Kiểu D · Vòng Ngọc (B270-3): "Lưu báo cáo hôm nay" is the screen's pearl button; the box to type in is white on the mist card
+const KIEU_D = UI_KIEU === 'd';
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: c.canvas },
   inset: { marginHorizontal: theme.spacing.md },
   scroll: { paddingHorizontal: theme.spacing.md, paddingTop: theme.spacing.xs, paddingBottom: TAB_BAR_HEIGHT + 30, gap: theme.spacing.s3 },
-  seg: { flexDirection: 'row', backgroundColor: c.surface, borderWidth: 1, borderColor: c.line, borderRadius: theme.radius.pill, padding: 4 },
+  seg: { flexDirection: 'row', backgroundColor: c.surface, borderWidth: KIEU_D ? 0 : 1, borderColor: c.line, borderRadius: theme.radius.pill, padding: 4 },
   segItem: { flex: 1, minHeight: 44, borderRadius: theme.radius.pill, alignItems: 'center', justifyContent: 'center' },
   segItemOn: { backgroundColor: c.navy },
   segText: { ...theme.typography.bodyStrong, color: c.inkMuted },
@@ -399,10 +402,10 @@ const styles = StyleSheet.create({
   hint: { ...theme.typography.caption, color: c.inkMuted },
   textArea: {
     borderWidth: 1, borderColor: c.borderControl, borderRadius: theme.radius.control, padding: theme.spacing.s3,
-    ...theme.typography.body, backgroundColor: c.surface, color: c.ink, minHeight: 120, textAlignVertical: 'top', marginBottom: theme.spacing.xs,
+    ...theme.typography.body, backgroundColor: KIEU_D ? c.canvas : c.surface, color: c.ink, minHeight: 120, textAlignVertical: 'top', marginBottom: theme.spacing.xs,
   },
   fieldError: { ...theme.typography.body, color: c.dangerText, marginTop: theme.spacing.xs },
-  errorCard: { marginTop: theme.spacing.s3, padding: theme.spacing.s3, borderRadius: theme.radius.card, borderWidth: 1, borderColor: c.dangerText, backgroundColor: c.dangerTint, gap: theme.spacing.xs },
+  errorCard: { marginTop: theme.spacing.s3, padding: theme.spacing.s3, borderRadius: KIEU_D ? 16 : theme.radius.card, borderWidth: KIEU_D ? 0 : 1, borderColor: c.dangerText, backgroundColor: c.dangerTint, gap: theme.spacing.xs },
   errorTitle: { ...theme.typography.bodyStrong, color: c.dangerText },
   errorText: { ...theme.typography.body, color: c.ink },
   actionsRow: { flexDirection: 'row', gap: theme.spacing.sm, marginTop: theme.spacing.xs },

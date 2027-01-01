@@ -8,8 +8,11 @@ import { AppState, StyleSheet, Switch, Text, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { Fingerprint } from 'lucide-react-native';
-import { theme } from '../theme';
+import { theme, UI_KIEU } from '../theme';
 import { Button } from './ui';
+
+// Kiểu D · Vòng Ngọc (B270-3): round icon cells; "Mở khóa" is the cover's one pearl button
+const KIEU_D = UI_KIEU === 'd';
 
 export const APP_LOCK_KEY = 'fieldpulse:app-lock:v1';
 /** Away longer than this (ms) → ask again. Short trips (camera, a call) do not. */
@@ -73,7 +76,7 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
           <View style={s.mark}><Fingerprint size={44} color={theme.colors.navy} strokeWidth={1.6} /></View>
           <Text style={s.title} accessibilityRole="header">BLS HUB đang khóa</Text>
           <Text style={s.sub}>Ca làm và GPS vẫn chạy bình thường.</Text>
-          <Button title="Mở khóa" size="lg" variant="primary" onPress={ask} style={{ alignSelf: 'stretch' }} accessibilityLabel="Mở khóa bằng vân tay, khuôn mặt hoặc mật khẩu máy" />
+          <Button title="Mở khóa" size="lg" variant="primary" pearl={KIEU_D ? Fingerprint : undefined} onPress={ask} style={{ alignSelf: 'stretch' }} accessibilityLabel="Mở khóa bằng vân tay, khuôn mặt hoặc mật khẩu máy" />
         </View>
       ) : null}
     </View>
@@ -111,12 +114,12 @@ export function AppLockSetting() {
 const s = StyleSheet.create({
   // Calm lock cover: the light canvas, a navy line mark in a hairline square, ink title, one navy button.
   cover: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: theme.colors.canvas, alignItems: 'center', justifyContent: 'center', gap: theme.spacing.md, padding: theme.spacing.xl, zIndex: 1000, elevation: 1000 },
-  mark: { width: 88, height: 88, borderRadius: theme.radius.card, borderWidth: 1, borderColor: theme.colors.line, backgroundColor: theme.colors.surface, alignItems: 'center', justifyContent: 'center' },
+  mark: { width: 88, height: 88, borderRadius: KIEU_D ? 44 : theme.radius.card, borderWidth: KIEU_D ? 0 : 1, borderColor: theme.colors.line, backgroundColor: theme.colors.surface, alignItems: 'center', justifyContent: 'center' },
   title: { ...theme.typography.pageTitle, color: theme.colors.ink },
   sub: { ...theme.typography.body, color: theme.colors.inkMuted, textAlign: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.s3, minHeight: 64, paddingHorizontal: theme.spacing.md, paddingVertical: theme.spacing.sm },
   // the same 40 px tinted circle as the other Tôi rows, so the titles line up
-  icon: { width: 40, height: 40, borderRadius: 16, backgroundColor: theme.colors.navyTint, alignItems: 'center', justifyContent: 'center' },
+  icon: { width: 40, height: 40, borderRadius: KIEU_D ? 20 : 16, backgroundColor: theme.colors.navyTint, alignItems: 'center', justifyContent: 'center' },
   rowTitle: { ...theme.typography.bodyStrong, color: theme.colors.ink },
   rowSub: { ...theme.typography.caption, color: theme.colors.inkMuted },
 });

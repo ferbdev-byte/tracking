@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Search, Phone } from 'lucide-react-native';
 import axios from 'axios';
 import { getAuthToken } from '../services/TokenStorage';
-import { theme, TAB_BAR_HEIGHT } from '../theme';
+import { theme, TAB_BAR_HEIGHT, UI_KIEU } from '../theme';
 import { Card, Chip, ScreenHeader, StateView, Toast, Skeleton, errorStateKind } from '../components/ui';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { hapticFeedback } from '../utils/haptics';
@@ -243,6 +243,8 @@ export default function StaffScreen({ navigation }: any) {
 }
 
 const c = theme.colors;
+// Kiểu D · Vòng Ngọc (B270-3): round avatars, and the call button is a round pale lime disc (the same lime as "Gọi" on Đội)
+const KIEU_D = UI_KIEU === 'd';
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: c.canvas },
   searchBar: { flexDirection: 'row', alignItems: 'center', backgroundColor: c.surface, borderWidth: 1, borderColor: c.borderControl, borderRadius: theme.radius.control, paddingHorizontal: theme.spacing.s3, minHeight: 48 },
@@ -252,12 +254,13 @@ const styles = StyleSheet.create({
   hint: { ...theme.typography.caption, color: c.inkMuted, marginTop: theme.spacing.xs },
   card: { marginBottom: theme.spacing.s3 },
   cardRow: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.s3 },
-  avatar: { width: 44, height: 44, borderRadius: 16, borderWidth: 1, borderColor: c.line },
-  avatarPlaceholder: { width: 44, height: 44, borderRadius: 16, backgroundColor: c.navyTint, alignItems: 'center', justifyContent: 'center' },
+  avatar: { width: 44, height: 44, borderRadius: KIEU_D ? 22 : 16, borderWidth: KIEU_D ? 0 : 1, borderColor: c.line },
+  avatarPlaceholder: { width: 44, height: 44, borderRadius: KIEU_D ? 22 : 16, backgroundColor: KIEU_D ? c.canvas : c.navyTint, alignItems: 'center', justifyContent: 'center' },
   avatarText: { ...theme.typography.bodyStrong, color: c.navy },
   infoContainer: { flex: 1, gap: 2 },
   name: { ...theme.typography.bodyStrong, color: c.ink },
   code: { ...theme.typography.caption, color: c.inkMuted, marginBottom: theme.spacing.xs },
   noPhone: { ...theme.typography.caption, color: c.inkSubtle },
-  phoneButton: { width: 44, height: 44, borderRadius: theme.radius.control, borderWidth: 1, borderColor: c.borderControl, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center' },
+  phoneButton: KIEU_D ? { width: 44, height: 44, borderRadius: 22, backgroundColor: c.navyTint, alignItems: 'center', justifyContent: 'center' }
+    : { width: 44, height: 44, borderRadius: theme.radius.control, borderWidth: 1, borderColor: c.borderControl, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center' },
 });
