@@ -6,8 +6,14 @@ import SlideToStart from '../home/SlideToStart';
 import MorphStart from '../home/MorphStart';
 import HoldPlate from '../home/HoldPlate';
 import { Button, Card, Chip } from '../ui';
+import PearlRing from '../ui/PearlRing';
 import { SHIFT_HOURS } from '../../services/ShiftPrivacy';
-import { theme, fresh, UI_KIEU } from '../../theme';
+import { theme, fresh, stateBlocks, UI_KIEU } from '../../theme';
+import { ringModel } from '../../utils/homeToday';
+
+// Kiểu D · Vòng Ngọc (B270): the start card is the state's block — lime while the hold is open ("your move"), mist while it
+// is not — with the day ring beside the clock.
+const KIEU_D = UI_KIEU === 'd';
 
 // The start card is the web's white card (owner 09/11/2026: the web's look, an attendance app's language): the shift and
 // its hours, then the one action as a full-width navy button; the hours and privacy rules below read as a short list.
@@ -25,22 +31,28 @@ export default function ShiftStartPanel({ loading, loadingStep, allowTrackingWit
     ['Kết thúc', `${H.end} · ca tự kết thúc, GPS dừng`, Flag],
     ['Tăng ca', `đăng ký ${H.overtime}, GPS ghi tới ${H.overtimeEnd}`, Moon],
   ];
+  const tone = KIEU_D ? stateBlocks[canStart && !loading ? 'before' : 'ended'] : null;
+  const ink = tone && { color: tone.on }, muted = tone && { color: tone.onMuted };
+  const day = tone ? ringModel(ended ? 'ENDED' : 'NO_SHIFT', Date.now(), false) : null;
   return <View style={[s.page, { paddingBottom: bottomInset + 24 }]}>
     {ended && <Card><View style={s.stack}>
       <View style={s.row}><Text style={[s.h2, { flex: 1 }]} accessibilityRole="header">Ca gần nhất đã kết thúc</Text><Chip label="Đã kết thúc" tone="mute" /></View>
       {onHistory && <Button title="Xem lịch sử check-in & ca" variant="ghost" size="sm" style={s.left} onPress={onHistory} />}
     </View></Card>}
-    <View style={s.start}>
-      <View style={s.startHead}>
-        <Text style={s.startNote}>Bây giờ · ca {H.morning.split('–')[0]} – {H.end}</Text>
-        <LiveClock style={s.clock} secondsStyle={s.clockSeconds} />
-        <Text style={s.title} accessibilityRole="header">Bắt đầu ca khi bạn sẵn sàng.</Text>
+    <View style={[s.start, tone && { backgroundColor: tone.bg }]}>
+      <View style={day ? s.beside : undefined}>
+        <View style={[s.startHead, day && s.grow]}>
+          <Text style={[s.startNote, muted]}>Bây giờ · ca {H.morning.split('–')[0]} – {H.end}</Text>
+          <LiveClock style={[s.clock, ink]} secondsStyle={[s.clockSeconds, muted]} />
+          <Text style={[s.title, ink]} accessibilityRole="header">Bắt đầu ca khi bạn sẵn sàng.</Text>
+        </View>
+        {day && tone ? <PearlRing size={72} stroke={10} from={day.from} to={day.to} rest={[day.lunchFrom, day.lunchTo]} track={tone.track} fill={tone.accent} pearl={tone.accent} ground={tone.bg} /> : null}
       </View>
-      {/* B240b kiểu A: the same hold-to-start cookie as Hôm nay; B240c kiểu C: the same gold hold plate as Hôm nay */}
+      {/* B240b kiểu A: the same hold-to-start cookie as Hôm nay; B240c kiểu C: the same gold hold plate as Hôm nay; D: the pearl hold */}
       {UI_KIEU === 'a' ? <MorphStart label={loading ? loadingStep || 'Đang xử lý…' : 'Giữ để vào ca'} sub="Giữ nút khoảng 1 giây" onComplete={onStart} disabled={loading || !canStart} accessibilityLabel="Bắt đầu ca làm" />
-        : UI_KIEU === 'c' ? <HoldPlate label={loading ? loadingStep || 'Đang xử lý…' : 'Giữ để vào ca'} sub="Giữ nút khoảng 1 giây" onComplete={onStart} disabled={loading || !canStart} accessibilityLabel="Bắt đầu ca làm" />
+        : UI_KIEU === 'c' || KIEU_D ? <HoldPlate label={loading ? loadingStep || 'Đang xử lý…' : 'Giữ để vào ca'} sub="Giữ nút khoảng 1 giây" onComplete={onStart} disabled={loading || !canStart} accessibilityLabel="Bắt đầu ca làm" />
         : <SlideToStart label={loading ? loadingStep || 'Đang xử lý…' : 'Trượt để vào ca'} onComplete={onStart} disabled={loading || !canStart} accessibilityLabel="Bắt đầu ca làm" />}
-      {canStart ? <Text style={s.startNote}>{isIT ? 'Vai trò IT không bị giới hạn khung vào ca; GPS vẫn chỉ ghi trong khung giờ.' : 'Cần quyền vị trí "Luôn cho phép" để vào ca trong giờ GPS; app hỏi quyền khi bấm. Ngoại tuyến: yêu cầu vào ca được lưu trên máy và gửi khi có mạng.'}</Text>
+      {canStart ? <Text style={[s.startNote, muted]}>{isIT ? 'Vai trò IT không bị giới hạn khung vào ca; GPS vẫn chỉ ghi trong khung giờ.' : 'Cần quyền vị trí "Luôn cho phép" để vào ca trong giờ GPS; app hỏi quyền khi bấm. Ngoại tuyến: yêu cầu vào ca được lưu trên máy và gửi khi có mạng.'}</Text>
         : <Text style={s.warn} accessibilityRole="alert">Chỉ được bắt đầu ca từ {H.admission.replace('–', ' đến ')}. Trường hợp ngoại lệ cần quản lý đối soát.</Text>}
     </View>
     <Card><View style={s.stack} testID="shift-privacy-card">
@@ -60,16 +72,19 @@ const s = StyleSheet.create({
   left: { alignSelf: 'flex-start', paddingHorizontal: 0 },
   // the start card (direction C · Giấy & Mực): the same ink ticket as on Hôm nay — the time now ticking, "Trượt để vào ca"
   // kiểu C: a forest board lying on the ground, no shadow
-  start: { backgroundColor: fresh.dock, borderRadius: UI_KIEU === 'hien-tai' ? 20 : theme.radius.card, padding: 20, gap: 14, ...(UI_KIEU === 'c' ? theme.shadows.card : theme.shadows.elevated) },
+  start: { backgroundColor: fresh.dock, borderRadius: UI_KIEU === 'hien-tai' ? 20 : KIEU_D ? theme.radius.xl : theme.radius.card, padding: 20, gap: 14, ...(UI_KIEU === 'c' || KIEU_D ? theme.shadows.card : theme.shadows.elevated) },
   startHead: { alignItems: 'flex-start', gap: 2 },
+  // D: the clock on the left, the day ring on the right
+  beside: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  grow: { flex: 1, minWidth: 0 },
   startNote: { ...t.caption, color: fresh.onDockMuted },
   clock: { ...t.display, color: fresh.onDock },
   clockSeconds: { fontSize: 22, lineHeight: 56, color: fresh.onDockMuted },
   title: { ...t.bodyStrong, color: fresh.glow },
   h2: { ...t.sectionTitle, color: c.ink }, sub: { ...t.dense, color: c.inkMuted }, bodyStrong: { ...t.bodyStrong, color: c.ink },
-  warn: { ...t.dense, color: c.warningText, backgroundColor: c.warningTint, padding: sp.s3, borderRadius: 12 },
+  warn: { ...t.dense, color: c.warningText, backgroundColor: c.warningTint, padding: sp.s3, borderRadius: KIEU_D ? 16 : 12 },
   kv: { flexDirection: 'row', alignItems: 'flex-start', gap: sp.s3 },
-  kvIcon: { width: 38, height: 38, borderRadius: 13, backgroundColor: c.navyTint, alignItems: 'center', justifyContent: 'center' },
+  kvIcon: { width: 38, height: 38, borderRadius: KIEU_D ? 19 : 13, backgroundColor: c.navyTint, alignItems: 'center', justifyContent: 'center' },
   k: { ...t.captionBold, color: c.inkMuted }, v: { ...t.dense, color: c.ink },
   divider: { borderTopWidth: 1, borderColor: c.line, paddingTop: sp.s3, alignItems: 'flex-start', gap: sp.s3 },
 });

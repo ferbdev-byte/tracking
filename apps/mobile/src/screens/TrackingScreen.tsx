@@ -39,6 +39,7 @@ import {
 import {
   X,
   UploadCloud,
+  Camera,
   RefreshCw,
   ShieldCheck,
   MapPin,
@@ -157,6 +158,7 @@ export default function TrackingScreen({ navigation, route }: any) {
   >("unknown");
   const [isOnline, setIsOnline] = useState(true);
   const [elapsedTime, setElapsedTime] = useState("00:00:00");
+  const [shiftStart, setShiftStart] = useState<number | null>(null); // kiểu D: where the day ring's worked span begins (ShiftAction)
   const [showBatteryHint, setShowBatteryHint] = useState(false);
   // Hiển thị trạng thái (chip, thẻ đo): đọc lại quy tắc ghi vị trí, không tự bật/tắt GPS.
   const [gpsAllowed, setGpsAllowed] = useState(false);
@@ -337,8 +339,10 @@ export default function TrackingScreen({ navigation, route }: any) {
       setElapsedTime(
         `${h.toString().padStart(2, "0")}:${m.toString().padStart(2, "0")}:${s.toString().padStart(2, "0")}`,
       );
+      setShiftStart(startMs);
     } else {
       setElapsedTime("00:00:00");
+      setShiftStart(null);
     }
   };
 
@@ -1712,7 +1716,7 @@ export default function TrackingScreen({ navigation, route }: any) {
             <SafeAreaView style={styles.cameraOverlay}>
               <View style={styles.cameraHeader}>
                 <AnimatedButton onPress={cancelCamera} style={styles.iconBtnOnDark} accessibilityRole="button" accessibilityLabel="Đóng camera">
-                  <X size={24} color={c.onNavy} />
+                  <X size={24} color={CAM.on} />
                 </AnimatedButton>
                 <Text style={styles.cameraTitle} accessibilityRole="header">Chụp ảnh tại điểm check-in</Text>
                 <View style={{ width: 44 }} />
@@ -1758,7 +1762,7 @@ export default function TrackingScreen({ navigation, route }: any) {
             />
             <SafeAreaView style={styles.previewHeader}>
               <AnimatedButton onPress={cancelCheckin} disabled={isUploading} style={styles.iconBtnOnDark} accessibilityRole="button" accessibilityLabel="Đóng xem trước">
-                <X size={24} color={c.onNavy} />
+                <X size={24} color={CAM.on} />
               </AnimatedButton>
               <View style={styles.previewBadge}>
                 <Text style={styles.previewBadgeText}>
@@ -1885,7 +1889,7 @@ export default function TrackingScreen({ navigation, route }: any) {
 
                 {(shiftStatus === "ACTIVE" || shiftStatus === "OVERTIME") && <>
                   <PlaceHint location={gpsAllowed ? currentLocation : null} />
-                  <Button title="Check-in ảnh" size="lg" onPress={() => handleCapturePhoto("REGULAR")} disabled={checkinBlocked} accessibilityLabel="Check In hiện trường" />
+                  <Button title="Check-in ảnh" size="lg" pearl={KIEU_D ? Camera : undefined} onPress={() => handleCapturePhoto("REGULAR")} disabled={checkinBlocked} accessibilityLabel="Check In hiện trường" />
                   {!!checkinWhy && <Text style={styles.note}>{checkinWhy}</Text>}
                 </>}
 
@@ -1948,7 +1952,7 @@ export default function TrackingScreen({ navigation, route }: any) {
         </ScrollView>
         {inShift && <ShiftAction status={shiftStatus} elapsed={elapsedTime} speed={currentLocation?.speed} paused={!gpsAllowed || devPaused}
           locked={lockedAfterCutoff} ending={isShiftLoading} endingLabel={shiftLoadingStep} resumeOpen={resumeOpen} resuming={isBreakLoading}
-          insetBottom={insets.bottom} onEnd={() => handleEndShift(true)} onConfirmEnd={() => handleEndShift()} onResume={handleEndBreak} onHeight={setStubHeight} />}
+          insetBottom={insets.bottom} shiftStart={shiftStart} onEnd={() => handleEndShift(true)} onConfirmEnd={() => handleEndShift()} onResume={handleEndBreak} onHeight={setStubHeight} />}
       </SafeAreaView>
       <BatteryOptimizationGuard shiftActive={shiftStatus === "ACTIVE"} />
       {isDeveloper && <DiagnosticModal
@@ -1960,7 +1964,10 @@ export default function TrackingScreen({ navigation, route }: any) {
 }
 
 const c = theme.colors, t = theme.typography, sp = theme.spacing;
-const KIEU_A = UI_KIEU === "a", KIEU_B = UI_KIEU === "b";
+const KIEU_A = UI_KIEU === "a", KIEU_B = UI_KIEU === "b", KIEU_D = UI_KIEU === "d";
+// The camera and the photo preview are a dark room with light words. Kiểu D takes the dock's pair, which stays dark in its
+// dark look too (there `ink` is light and `onNavy` is ink).
+const CAM = KIEU_D ? { ground: c.dock, on: c.onDock } : { ground: c.ink, on: c.onNavy };
 const BLOCK_WORD: Record<string, string> = { ACTIVE: "Đang trong ca", ON_BREAK: "Đang tạm nghỉ", OVERTIME: "Đang tăng ca", ENDED: "Đã kết thúc ca" };
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: c.screenGround },
@@ -1986,7 +1993,8 @@ const styles = StyleSheet.create({
   note: { ...t.caption, color: c.inkSubtle },
   amount: { ...t.amount, color: c.inkMuted },
   noteBox: { ...t.body, color: c.inkMuted, backgroundColor: c.surfaceSunken, padding: sp.s3, borderRadius: theme.radius.control },
-  iconBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center", borderRadius: theme.radius.control, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface },
+  // D: a round mist button, no edge
+  iconBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center", borderRadius: KIEU_D ? 22 : theme.radius.control, borderWidth: KIEU_D ? 0 : 1, borderColor: c.line, backgroundColor: c.surface },
   banner: { ...t.overline, padding: sp.s3, borderRadius: theme.radius.control, textAlign: "center" },
   bannerWarn: { color: c.warningText, backgroundColor: c.warningTint },
   bannerInfo: { color: c.navy, backgroundColor: c.navyTint },
@@ -1995,18 +2003,18 @@ const styles = StyleSheet.create({
   logThumb: { width: 56, height: 56, borderRadius: theme.radius.control, backgroundColor: c.surfaceSunken },
   logThumbEmpty: { alignItems: "center", justifyContent: "center" },
 
-  cameraRoot: { flex: 1, backgroundColor: c.ink },
+  cameraRoot: { flex: 1, backgroundColor: CAM.ground },
   cameraFull: { flex: 1 },
   cameraOverlay: { flex: 1, justifyContent: "space-between" },
   cameraHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: sp.s4, paddingVertical: sp.s3, backgroundColor: c.overlay },
-  cameraTitle: { ...t.sectionTitle, color: c.onNavy, flex: 1, textAlign: "center" },
-  iconBtnOnDark: { width: 44, height: 44, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: c.overlay },
-  finder: { alignSelf: "center", width: 280, height: 200, borderRadius: theme.radius.card, borderWidth: 2, borderColor: c.onNavy },
+  cameraTitle: { ...t.sectionTitle, color: CAM.on, flex: 1, textAlign: "center" },
+  iconBtnOnDark: { width: 44, height: 44, borderRadius: KIEU_D ? 22 : 16, alignItems: "center", justifyContent: "center", backgroundColor: c.overlay },
+  finder: { alignSelf: "center", width: 280, height: 200, borderRadius: theme.radius.card, borderWidth: 2, borderColor: CAM.on },
   cameraPanel: { marginHorizontal: sp.s4, padding: sp.s4, gap: sp.s3, borderRadius: theme.radius.sheet, backgroundColor: c.surface },
   previewImage: { flex: 1 },
   previewHeader: { position: "absolute", top: 0, left: 0, right: 0, paddingHorizontal: sp.s4, paddingVertical: sp.s3, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   previewBadge: { paddingHorizontal: sp.s3, paddingVertical: sp.s1, borderRadius: theme.radius.control, backgroundColor: c.overlay },
-  previewBadgeText: { ...t.overline, color: c.onNavy },
+  previewBadgeText: { ...t.overline, color: CAM.on },
   previewPanel: { position: "absolute", left: 0, right: 0 },
   errorText: { ...t.body, color: c.dangerText, backgroundColor: c.dangerTint, padding: sp.s3, borderRadius: theme.radius.control },
   autoSend: { ...t.bodyStrong, fontSize: 19, lineHeight: 26, color: c.ink, textAlign: "center", paddingVertical: sp.sm },

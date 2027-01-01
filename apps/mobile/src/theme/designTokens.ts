@@ -140,9 +140,12 @@ export const blockKey = (status: string): StateBlockKey =>
 // D: "Giữ để vào ca" / "Giữ để kết thúc ca" (home/HoldPlate), the pearl button held for a second: an ink pill with a lime
 // pearl on the lime block, a lime pill with an ink pearl on the forest block. `sweep` fills the pill while it is held; the
 // words keep 4.5:1 on the pill and on the sweep (tests/ui-kieu.test.cjs). The same in the light and in the dark.
+// `band` is the quiet hold on the forest block (Ca làm ends the shift with it, so the pearl stays with Check-in): a tonal
+// pill and its lighter sweep, both translucent over the block, a white pearl.
 export const holdTones = {
   ink: { plate: pearl.ink, sweep: '#24503F', pearl: pearl.glow, onPearl: pearl.ink, label: '#FFFFFF', sub: pearl.onTealMuted },
   lime: { plate: pearl.glow, sweep: pearlNight.tealDeep, pearl: pearl.ink, onPearl: pearl.glow, label: pearl.ink, sub: '#3F5A2A' },
+  band: { plate: 'rgba(255, 255, 255, 0.1)', sweep: 'rgba(255, 255, 255, 0.22)', pearl: '#FFFFFF', onPearl: pearl.teal, label: '#FFFFFF', sub: '#FFFFFF' },
 } as const;
 // B: the sky (three light stops and three soft blobs, light enough that ink and muted words read on any point of it) and the
 // glass of the floating layers, each veil dense enough that its words hold 4.5:1 over the darkest card passing under it:
