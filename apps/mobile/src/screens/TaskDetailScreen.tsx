@@ -9,7 +9,11 @@ import { directionsUrl } from '../utils/leafletHtml';
 import { theme } from '../theme';
 import { gonOn, UI_GON } from '../navigation/uiGon';
 import { AnimatedCheck, Button, Chip, ScreenHeader, StateView, Sheet, errorStatus } from '../components/ui';
-import { BigKey, Cheer, Dock, DOCK_ROOM, Head, Lead, Pop } from '../components/look/parts';
+import { BigKey, Cheer, Dock, DOCK_ROOM, Fact, Head, Lead, Pop } from '../components/look/parts';
+import { BloomSteps, Cookie, T } from '../components/look/bloom';
+import { Party } from '../components/look/buddy';
+import { bloomLook as B } from '../theme/bloom';
+import { UI_HUONG } from '../theme/uiHuong';
 import { formatVnDate, formatVnTime } from '../components/DatePickerModal';
 import { completeTask, dueLabel, isOverdue, TASK_PHOTO_MAX } from '../api/tasks';
 import { DOCUMENT_PHOTO, shrinkCheckinPhoto } from '../utils/checkinPhoto';
@@ -26,6 +30,8 @@ export function completionMode(requirePhoto: boolean | undefined, photos: number
 }
 
 const coord = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v.toFixed(5) : '—');
+// hướng H (B270-2o): the middle of the screen holds the task's stages and facts, the done sheet its name and a large countdown
+const H = UI_HUONG === 'h';
 
 // the field being typed in wears the action colour, 2 px; the state ends with the field
 function Field(p: React.ComponentProps<typeof TextInput>) {
@@ -69,7 +75,8 @@ export default function TaskDetailScreen({ route, navigation }: any) {
   const shoot = async () => { setAutoAt(null); setPhotos([]); if (await takePhoto()) setAutoAt(Date.now()); };
   const finishNow = () => { setDoneError(null); setDoneOpen(true); if (task.requirePhoto) void shoot(); else setAutoAt(Date.now()); };
   const closeDone = () => { setAutoAt(null); setDoneOpen(false); };
-  const shownDone = () => { setDoneOk(true); setTimeout(() => navigation.goBack(), 1200); };
+  // H: the Party in the sheet goes back when it ends (look/buddy PARTY_MS, 2.4 s, he-thong 9); a timer here cut it short
+  const shownDone = () => { setDoneOk(true); if (!H) setTimeout(() => navigation.goBack(), 1200); };
   const gon = gonOn(); // the one-tap done (C1) is for staff and office; quản lý keeps the full sheet
   const finishAsked = Number(route.params?.finish);
   useEffect(() => {
@@ -231,7 +238,7 @@ export default function TaskDetailScreen({ route, navigation }: any) {
 
         {/* What a worker needs first: by when, then what. The due time is the biggest line on the screen; no card around it. */}
         <Lead tone={isDone ? 'quiet' : late ? 'bad' : 'plain'} word={task.dueAt ? dueLabel({ status: task.status, dueAt: task.dueAt }) : null} sub={task.name} note={task.description}>
-          <Text style={styles.meta}>{UI_GON && !points.length ? '' : `${done}/${points.length} điểm hẹn · `}Tạo {formatVnDate(task.createdAt)}{task.createdByName ? ` · ${task.createdByName} giao` : ''}</Text>
+          {H ? null : <Text style={styles.meta}>{UI_GON && !points.length ? '' : `${done}/${points.length} điểm hẹn · `}Tạo {formatVnDate(task.createdAt)}{task.createdByName ? ` · ${task.createdByName} giao` : ''}</Text>}
           <View style={styles.chipRow}>
             <Chip label={st.label} tone={st.tone} />
             {taskPending ? <Chip label="Chờ đồng bộ" tone="warn" /> : null}
@@ -249,6 +256,20 @@ export default function TaskDetailScreen({ route, navigation }: any) {
           {!UI_GON && <Text style={styles.note}>Chỉ người được giao mới cập nhật được. Thao tác lưu trên máy trước rồi gửi ngay; mất mạng thì vào hàng đợi.</Text>}
         </Lead>
 
+        {/* H: the meta line above, set out in full (Claude chat 02/01 01:46: the middle stood empty) */}
+        {H ? (
+          <>
+            <View style={styles.hBlock}><BloomSteps steps={['Được giao', 'Đang làm', 'Xong việc']} at={isDone ? 2 : task.status === 'IN_PROGRESS' ? 1 : 0} /></View>
+            <View style={styles.hBlock}>
+              <Fact first label="Người giao" value={task.createdByName || 'Không ghi tên'} />
+              <Fact label="Giao ngày" value={formatVnDate(task.createdAt)} />
+              <Fact label="Hạn" value={task.dueAt ? `${formatVnTime(task.dueAt)} · ${formatVnDate(task.dueAt)}` : 'Chưa có hạn'} tone={late ? 'bad' : undefined} />
+              <Fact label="Ảnh khi xong" value={task.requirePhoto ? 'Cần ít nhất 1 ảnh' : 'Không bắt buộc'} />
+              <Fact label="Điểm cần đến" value={points.length ? `${done}/${points.length} đã đến` : 'Không có'} />
+            </View>
+          </>
+        ) : null}
+
         {UI_GON && !points.length ? null : <Head>{`Các điểm cần đến (${points.length})`}</Head>}
         {UI_GON && !points.length ? null : points.length === 0 ? (
           <StateView kind="empty" title="Nhiệm vụ này không có điểm cần đến" message="Vẫn bắt đầu và hoàn thành được như bình thường." />
@@ -261,10 +282,13 @@ export default function TaskDetailScreen({ route, navigation }: any) {
 
       <Sheet visible={doneOpen} onClose={closeDone} title="Báo xong việc">
         <ScrollView style={{ maxHeight: 600 }} contentContainerStyle={styles.doneBody} keyboardShouldPersistTaps="handled">
-          {doneOk ? <View style={styles.doneOk}><Cheer><AnimatedCheck size={96} /></Cheer><Text style={styles.doneOkText} accessibilityRole="alert">Đã xong</Text></View> : <>
+          {doneOk ? (H ? <Party inline word="Đã xong" figure="star" onDone={() => navigation.goBack()} />
+            : <View style={styles.doneOk}><Cheer><AnimatedCheck size={96} /></Cheer><Text style={styles.doneOkText} accessibilityRole="alert">Đã xong</Text></View>) : <>
           {!gon && <Text style={styles.taskDesc}>{task.requirePhoto ? 'Người giao cần ít nhất 1 ảnh.' : 'Ảnh và ghi chú không bắt buộc.'} Tối đa {TASK_PHOTO_MAX} ảnh.</Text>}
-          {/* big slots across the sheet: one photo fills the width, so what was shot can be checked in the sun */}
-          <View style={styles.photos}>
+          {H && gon ? <Text style={[T.title, { color: B.ink }]} numberOfLines={3}>{task.name}</Text> : null}
+          {/* big slots across the sheet: one photo fills the width, so what was shot can be checked in the sun; H leaves out the
+              empty row while the 5 s run on a task that needs no photo (Claude chat 02/01 01:46: the sheet stood empty) */}
+          {H && gon && autoAt && !photos.length ? null : <View style={styles.photos}>
             {photos.map((p, i) => (
               <View key={p.uri} style={styles.photoSlot}>
                 <Image source={{ uri: p.uri }} style={styles.photo} accessibilityLabel={`Ảnh ${i + 1}`} />
@@ -279,14 +303,24 @@ export default function TaskDetailScreen({ route, navigation }: any) {
                 <Camera size={32} color={theme.colors.navy} /><Text style={styles.photoAddText}>Chụp ảnh</Text>
               </TouchableOpacity>
             ) : null}
-          </View>
+          </View>}
           {!gon && <Field style={styles.noteInput} value={note} onChangeText={setNote} multiline maxLength={1000} placeholder="Ghi chú cho người giao (không bắt buộc)" placeholderTextColor={theme.colors.inkSubtle} accessibilityLabel="Ghi chú khi báo xong" />}
           {doneError ? <Text style={styles.error} accessibilityRole="alert">{doneError}</Text> : null}
           {gon && autoAt ? <>
-            <View style={styles.countRow}>
-              <View style={styles.countPlate} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"><Pop key={secs}><Text style={styles.countNum}>{secs}</Text></Pop></View>
-              <Text style={styles.countText} accessibilityRole="alert">Tự gửi sau 5 giây.</Text>
-            </View>
+            {H ? (
+              <View style={styles.hCount}>
+                <View style={styles.hCountShape} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                  <Cookie size={188} color={B.hue.violet.bg} />
+                  <View style={styles.hCountNum}><Pop key={secs}><Text style={[T.giant, { color: B.hue.violet.on }]}>{secs}</Text></Pop></View>
+                </View>
+                <Text style={[T.strong, styles.hCentre, { color: B.ink }]} accessibilityRole="alert">Tự gửi sau 5 giây.</Text>
+              </View>
+            ) : (
+              <View style={styles.countRow}>
+                <View style={styles.countPlate} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"><Pop key={secs}><Text style={styles.countNum}>{secs}</Text></Pop></View>
+                <Text style={styles.countText} accessibilityRole="alert">Tự gửi sau 5 giây.</Text>
+              </View>
+            )}
             <BigKey tone="plain" label={task.requirePhoto ? 'Chụp lại' : 'Hủy'} onPress={task.requirePhoto ? () => void shoot() : closeDone} />
           </> : <BigKey label="Báo xong" icon={Check} onPress={submitDone} loading={sending} a11y="Gửi báo xong" />}
           {!UI_GON && <Text style={styles.note}>Không ảnh, không ghi chú: lưu trên máy và gửi khi có mạng. Có ảnh hoặc ghi chú: cần mạng để gửi.</Text>}
@@ -340,4 +374,9 @@ const styles = StyleSheet.create({
   countText: { ...theme.typography.bodyLg, color: c.ink, flex: 1 },
   doneOk: { alignItems: 'center', gap: theme.spacing.md, paddingVertical: theme.spacing.xxl },
   doneOkText: { ...theme.typography.pageTitle, color: c.successText },
+  hBlock: { borderRadius: 36, padding: 20, backgroundColor: B.hue.plain.bg },
+  hCount: { alignItems: 'center', gap: 8 },
+  hCountShape: { width: 188, height: 188 },
+  hCountNum: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
+  hCentre: { textAlign: 'center' },
 });

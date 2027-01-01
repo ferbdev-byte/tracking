@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { theme } from '../../theme';
 import { UI_HUONG } from '../../theme/uiHuong';
 import { Button } from '../ui';
-import { BloomCheer, BloomDock, BloomHead, BloomKey, BloomLead, BloomPop } from './bloom';
+import { BloomCheer, BloomDock, BloomEntry, BloomFact, BloomHead, BloomKey, BloomLead, BloomPop, BloomStrip, BloomTile, BloomTiles } from './bloom';
 
 // hướng H · Expressive (vòng 3, not chosen; theme/uiHuong.ts): the same parts, drawn by look/bloom
 const H = UI_HUONG === 'h';
@@ -40,6 +40,7 @@ export function Head({ children, right }: { children: string; right?: React.Reac
 
 /** A filter drawn as a count to read from a step away: the number, then what it counts. `three`: three across, not two. `tab`: it switches the list below, not a filter of it. */
 export function Tile({ n, label, on, alarm, three, tab, onPress, a11y }: { n: number | string; label: string; on: boolean; alarm?: boolean; three?: boolean; tab?: boolean; onPress: () => void; a11y: string }) {
+  if (H) return <BloomTile n={n} label={label} on={on} alarm={alarm} three={three} tab={tab} onPress={onPress} a11y={a11y} />;
   return (
     <TouchableOpacity onPress={onPress} style={[s.tile, three && s.tile3, on && s.tileOn]} accessibilityRole={tab ? 'tab' : 'button'} accessibilityState={{ selected: on }} aria-selected={on} accessibilityLabel={a11y}>
       <Text style={[s.tileNum, alarm && !on && s.bad, on && s.tileTextOn]}>{n}</Text>
@@ -49,11 +50,13 @@ export function Tile({ n, label, on, alarm, three, tab, onPress, a11y }: { n: nu
 }
 /** The row that holds tiles. */
 export function Tiles({ children, a11y, tabs }: { children: React.ReactNode; a11y?: string; tabs?: boolean }) {
+  if (H) return <BloomTiles a11y={a11y} tabs={tabs}>{children}</BloomTiles>;
   return <View style={s.tiles} accessibilityRole={tabs ? 'tablist' : undefined} accessibilityLabel={a11y}>{children}</View>;
 }
 
 /** One entry of a list that runs in time order: when it is at the left, what it is at the right. */
 export function Entry({ when, whenSub, first, onPress, a11y, children }: { when: string; whenSub?: string | null; first?: boolean; onPress?: () => void; a11y?: string; children: React.ReactNode }) {
+  if (H) return <BloomEntry when={when} whenSub={whenSub} first={first} onPress={onPress} a11y={a11y}>{children}</BloomEntry>;
   const body = (
     <>
       <View style={s.entryWhen}>
@@ -70,6 +73,7 @@ export function Entry({ when, whenSub, first, onPress, a11y, children }: { when:
 
 /** One line of state above a list (no network, waiting to send, refused by the server): what it is and what to do. */
 export function Strip({ danger, icon: I, title, message, children }: { danger?: boolean; icon?: Icon; title: string; message?: string | null; children?: React.ReactNode }) {
+  if (H) return <BloomStrip danger={danger} icon={I} title={title} message={message}>{children}</BloomStrip>;
   return (
     <View style={[s.strip, danger && s.stripDanger]} accessibilityRole={danger ? 'alert' : undefined}>
       {I ? <I size={22} color={danger ? c.dangerText : c.warningText} /> : null}
@@ -84,6 +88,7 @@ export function Strip({ danger, icon: I, title, message, children }: { danger?: 
 
 /** A label and its value on one line of a ledger; the value is the heavier end. */
 export function Fact({ label, value, note, tone, big, first }: { label: string; value: string; note?: string | null; tone?: 'good' | 'bad'; big?: boolean; first?: boolean }) {
+  if (H) return <BloomFact label={label} value={value} note={note} tone={tone} big={big} first={first} />;
   return (
     <View style={[s.fact, !first && s.factLine]}>
       <View style={s.factRow}>

@@ -6,7 +6,8 @@ import HomeGon, { GonMoney, GonNeeds } from '../components/home/HomeGon';
 import { UI_HUONG } from '../theme/uiHuong';
 import { HomeKeypad, HomeKeys } from '../components/look/keypad';
 import { HomeDayline } from '../components/look/dayline';
-import { HomeExpressive, HomeBloomKeys } from '../components/look/bloomHome';
+import { HomeExpressive } from '../components/look/bloomHome';
+import { useJustStarted } from '../components/look/bloomVui';
 import { getCashFlow, untaggedDay } from '../api/cashFlow';
 import { getAdvances } from '../api/salaryAdvance';
 import { listPapers, sendKeptPapers } from '../api/papers';
@@ -104,6 +105,8 @@ export default function HomeScreen({ navigation }: any) {
   useEffect(() => { const sub = DeviceEventEmitter.addListener('shift_gps_problem', setGpsProblem); return () => sub.remove(); }, []);
   const [clockSkew, setClockSkew] = useState<number | null>(null);
   const [elapsedTime, setElapsedTime] = useState("00h 00m");
+  // hướng H: the mascot cheers when the shift has just started while Hôm nay is up (look/bloomVui; never in other looks)
+  const justStarted = useJustStarted(shiftStatus, UI_HUONG === 'h' && !isLoading);
   const [now, setNow] = useState(Date.now());
   const [todos, setTodos] = useState<Todo[] | null>(null);
   const [todoError, setTodoError] = useState(false);
@@ -456,10 +459,10 @@ export default function HomeScreen({ navigation }: any) {
   // B270 (theme/uiHuong.ts, two directions shown to the owner, none chosen yet): E draws the slimmed Hôm nay as a sign with its
   // keypad standing on the tab keys; F as the line of the day, which carries the shift's action itself (no pinned block).
   const Gon: React.ComponentType<React.ComponentProps<typeof HomeDayline>> = UI_HUONG === 'e' ? HomeKeypad : UI_HUONG === 'f' ? HomeDayline : UI_HUONG === 'h' ? HomeExpressive : HomeGon;
-  // B270-2, hướng H (vòng 3, not chosen): the bento carries the shift as its largest block, its keys float over the tab bar
-  const keys = gon && (UI_HUONG === 'e' || UI_HUONG === 'h');
-  const Keys = UI_HUONG === 'h' ? HomeBloomKeys : HomeKeys;
-  const showStub = !(gon && UI_HUONG === 'f') && (!gon || !gonTabs(profile?.role)?.includes('flow') || shiftStatus === 'NO_SHIFT' || endOpen);
+  // hướng H (B270-2o): the bento carries the shift as its largest block and the shift's keys right under it, in the page like F
+  // (a band floating over the tab bar covered the list, Claude chat 02/01 01:46)
+  const keys = gon && UI_HUONG === 'e';
+  const showStub = !(gon && (UI_HUONG === 'f' || UI_HUONG === 'h')) && (!gon || !gonTabs(profile?.role)?.includes('flow') || shiftStatus === 'NO_SHIFT' || endOpen);
   const gonHours = planHours || `${SHIFT_HOURS.start} – ${SHIFT_HOURS.end}`;
 
   // Cùng luồng với tab Ca làm: TrackingScreen nhận yêu cầu và chạy handleStartShift (quyền → GPS → API → lưu).
@@ -494,12 +497,12 @@ export default function HomeScreen({ navigation }: any) {
       <Animated.View style={{ opacity: fadeAnim, transform: [{ translateY: slideAnim }] }}>
         {gon ? <Gon shift={{ loading: isLoading && !profile, canStart: canStartAttendance(now, profile?.role || ''), shiftStart, onStart: handleStartPress, onCheckin: handleCheckinPress, onEnd: handleEndPress, endOpen }}
           role={profile?.role} name={profile?.fullName || profile?.username || 'Bạn'} status={shiftStatus} elapsed={elapsedTime}
-          hours={gonHours} stub={showStub} online={isOnline} pending={queueCount} gpsOff={!hasLocationPerm || !locationOn}
+          hours={gonHours} stub={showStub} online={isOnline} pending={queueCount} gpsOff={!hasLocationPerm || !locationOn} justStarted={justStarted}
           gpsProblem={gpsProblem} onFixGps={() => { void fixShiftGps(); }}
           tasks={openTasks} todos={todos} money={gonMoney} needs={gonNeeds} onNavigate={(r, params) => { hapticFeedback.touch(); navigation.navigate(r, params); }}
           report={shiftStatus === 'ENDED' && doneToday ? { text: composeDayReport(timeline || [], doneToday), state: reportSend } : null} onSendReport={text => void sendReport(text)} />
         : <HomeDashboard ownerId={profile?.id} name={profile?.fullName || profile?.username || 'Bạn'} avatarUrl={profile?.avatarUrl}
-          status={shiftStatus} elapsed={elapsedTime} online={isOnline} pending={queueCount} locationPermission={hasLocationPerm} locationServices={locationOn} clockSkewMs={clockSkew} gpsProblem={gpsProblem} onFixGps={() => { void fixShiftGps(); }} loading={isLoading && !profile}
+          status={shiftStatus} elapsed={elapsedTime} justStarted={justStarted} online={isOnline} pending={queueCount} locationPermission={hasLocationPerm} locationServices={locationOn} clockSkewMs={clockSkew} gpsProblem={gpsProblem} onFixGps={() => { void fixShiftGps(); }} loading={isLoading && !profile}
           canStart={canStartAttendance(now, profile?.role || '')} exempt={profile?.attendanceMode === 'EXEMPT'}
           salaryUnread={hasUnreadSalary} payrollUnread={hasUnreadPayroll} showStaff={DIRECTORY_ROLES.includes(String(profile?.role || '').toUpperCase())}
           notices={notices} noticeError={noticeError} onRetryNotices={checkPayrollAlerts}
@@ -517,7 +520,7 @@ export default function HomeScreen({ navigation }: any) {
     {/* Đề xuất B240: the one action of Hôm nay as a ticket stub in the thumb zone, standing on the dock's top edge */}
     {/* B240c kiểu C: edge to edge, slid under the tab bar so the two make one forest slab */}
     <View pointerEvents="box-none" style={keys ? { position: 'absolute', left: 0, right: 0, bottom: dockTop(insets.bottom) } : UI_KIEU === 'c' ? { position: 'absolute', left: 0, right: 0, bottom: dockTop(insets.bottom) - slab.overlap } : { position: 'absolute', left: UI_KIEU === 'd' ? 16 : 12, right: UI_KIEU === 'd' ? 16 : 12, bottom: dockTop(insets.bottom) + 8 }}>
-      {showStub && keys ? <Keys status={shiftStatus} loading={isLoading && !profile} canStart={canStartAttendance(now, profile?.role || '')} onStart={handleStartPress} onCheckin={handleCheckinPress}
+      {showStub && keys ? <HomeKeys status={shiftStatus} loading={isLoading && !profile} canStart={canStartAttendance(now, profile?.role || '')} onStart={handleStartPress} onCheckin={handleCheckinPress}
         onEnd={handleEndPress} endOpen={endOpen} onNavigate={route => { hapticFeedback.touch(); navigation.navigate(route); }} onHeight={setStubHeight} />
         : showStub ? <HomeAction style={UI_KIEU === 'c' ? { paddingBottom: slab.overlap } : undefined} status={shiftStatus} elapsed={elapsedTime} loading={isLoading && !profile} canStart={canStartAttendance(now, profile?.role || '')}
         shiftStart={shiftStart} breakMinutes={breakMinutes} onStart={handleStartPress} onCheckin={handleCheckinPress} onEnd={gon ? handleEndPress : undefined} endOpen={endOpen} hours={gon ? gonHours : undefined}

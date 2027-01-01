@@ -32,6 +32,8 @@ Module._load = function (id, parent, main) {
   if (id === '@react-native-async-storage/async-storage') return { __esModule: true, default: { getItem: async () => null } };
   if (id === 'lucide-react-native') return original.call(this, require.resolve('lucide-react'), parent, main);
   if (id === '../utils/haptics' || id === '../../utils/haptics') return { hapticFeedback: { touch() { haptics.push('touch'); }, selection() { haptics.push('selection'); } } };
+  // the tab bars of the directions not chosen yet (theme/uiHuong.ts): the build draws 'd', and their modules reach expo
+  if (id === '../components/look/keypad' || id === '../components/look/dayline') return { TabKeys: Null, TabWords: Null };
   if (/^\.\.\/(screens|services|api)\//.test(id) || /^\.\.\/components\/(TermsGate|PushNotificationsBridge|ShiftPrivacyBridge)$/.test(id)) {
     return new Proxy({ __esModule: true, default: Null }, { get: (target, key) => key in target ? target[key] : async () => undefined });
   }
