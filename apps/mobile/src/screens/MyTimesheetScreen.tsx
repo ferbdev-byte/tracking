@@ -103,17 +103,21 @@ export default function MyTimesheetScreen({ navigation }: any) {
               <HeroFigure value={String(data.summary?.totalWorkDays ?? 0)} tail=" công" />
             </View>
             <SummaryTiles s={data.summary} />
+            {/* D: ui/Card lays its children in an inner box, so the gap of `style` never reaches them; the box inside carries it */}
             <Card style={{ gap: theme.spacing.s3 }}>
+              <View style={st.barsBox}>
               <DayBars cells={cells} details={data.details} selected={day} colors={DAY_COLOR} onSelect={setDay} />
               <View style={st.key}>
                 {(['ok', 'late', 'leave', 'absent', 'forgot', 'off'] as DayState[]).map(k => (
                   <View key={k} style={st.keyItem}><View style={[st.keyDot, { backgroundColor: DAY_COLOR[k].bg }, k === 'forgot' && st.keyDotForgot]} /><Text style={st.hint}>{DAY_LABEL[k]}</Text></View>
                 ))}
               </View>
+              </View>
             </Card>
 
             {day && selState ? (
               <Card style={{ gap: theme.spacing.xs }}>
+                <View style={st.dayBox}>
                 <View style={st.rowBetween}>
                   <Text style={st.dayTitle} accessibilityRole="header">{dayTitle(day)}</Text>
                   <View style={[st.badge, { backgroundColor: DAY_COLOR[selState].bg }]}><Text style={[st.badgeText, { color: DAY_COLOR[selState].fg }]}>{DAY_LABEL[selState]}</Text></View>
@@ -123,6 +127,7 @@ export default function MyTimesheetScreen({ navigation }: any) {
                   <View key={k} style={st.kv}><Text style={st.hint}>{k}</Text><Text style={st.val}>{v}</Text></View>
                 ))}
                 {sel?.statusNote ? <Text style={st.hint}>{sel.statusNote}</Text> : null}
+                </View>
               </Card>
             ) : null}
             <Text style={st.hint}>Số liệu tạm tính từ chấm công trên app. Bảng công chốt để tính lương do kế toán gửi ở mục Bảng công của tôi.</Text>
@@ -145,6 +150,9 @@ const st = StyleSheet.create({
   tiles: { gap: theme.spacing.sm },
   tileRow: { flexDirection: 'row', gap: theme.spacing.sm },
   tileCell: { flex: 1 },
+  // D: the gaps the two cards ask for, on a box inside them (see the cards)
+  barsBox: KIEU_D ? { gap: theme.spacing.s3 } : {},
+  dayBox: KIEU_D ? { gap: theme.spacing.xs } : {},
   key: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.s3 },
   keyItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   keyDot: { width: 12, height: 12, borderRadius: KIEU_D ? 6 : 4 },
