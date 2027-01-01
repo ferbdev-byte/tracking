@@ -26,6 +26,8 @@ export { LAST_SEEN_SALARY_SLIP_KEY };
 
 const c = theme.colors;
 const KIEU_A = UI_KIEU === 'a', KIEU_B = UI_KIEU === 'b', KIEU_C = UI_KIEU === 'c', KIEU_D = UI_KIEU === 'd';
+// D: each weight is its own font file, so a weight stacked on a type role is drawn as a fake bold; the other looks keep theirs
+const W = (w: '700' | '800') => (KIEU_D ? null : { fontWeight: w });
 // B240b kiểu B: the newest slip is a solid white card (reads in sun) with cobalt marks; the other looks keep the cobalt card.
 // B240c kiểu C: the forest card keeps the figure; its one action and the "MỚI" tag are dragon gold (gold only on forest).
 // B270 kiểu D: the newest slip is the forest band (theme.hero, the same forest in the light and in the dark); its one action
@@ -60,7 +62,7 @@ function SalaryHero({ item, isNew, onPress }: { item: SalarySlipSummary; isNew: 
   const reduceMotion = useReduceMotion();
   const drift = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    if (reduceMotion) { drift.setValue(0); return; }
+    if (reduceMotion || KIEU_D) { drift.setValue(0); return; } // D draws no circle
     const loop = Animated.loop(Animated.sequence([
       Animated.timing(drift, { toValue: 1, duration: 2000, useNativeDriver: true, isInteraction: false }),
       Animated.timing(drift, { toValue: 0, duration: 2000, useNativeDriver: true, isInteraction: false }),
@@ -69,7 +71,7 @@ function SalaryHero({ item, isNew, onPress }: { item: SalarySlipSummary; isNew: 
   }, [reduceMotion, drift]);
   return (
     <View style={styles.hero} accessibilityLabel={`${title}, thực lĩnh ${shown ? net : 'đang ẩn'}, ${label}${isNew ? ', mới' : ''}`}>
-      {!KIEU_C && <Animated.View pointerEvents="none" style={[styles.heroBlob, { transform: [{ translateY: drift.interpolate({ inputRange: [0, 1], outputRange: [0, -6] }) }] }]} />}
+      {!KIEU_C && !KIEU_D && <Animated.View pointerEvents="none" style={[styles.heroBlob, { transform: [{ translateY: drift.interpolate({ inputRange: [0, 1], outputRange: [0, -6] }) }] }]} />}
       <View style={styles.heroHead}>
         <View style={styles.headText}>
           <Text style={styles.heroTitle} numberOfLines={1}>{`Lương tháng ${item.month}/${item.year}`}</Text>
@@ -282,12 +284,12 @@ const styles = StyleSheet.create({
   tab: { flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: theme.spacing.xs, borderRadius: theme.radius.pill, paddingHorizontal: 6 },
   tabSelected: { backgroundColor: fresh.teal },
   // flexShrink lets adjustsFontSizeToFit shrink a long name (large text, 360 dp) instead of running into the next tab
-  tabText: { ...theme.typography.body, fontSize: 14, fontWeight: '700', color: c.ink, flexShrink: 1 },
+  tabText: KIEU_D ? { ...theme.typography.captionBold, color: c.ink, flexShrink: 1 } : { ...theme.typography.body, fontSize: 14, fontWeight: '700', color: c.ink, flexShrink: 1 },
   // what the open part is for: one quiet line with the part's small icon, no box
   purpose: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm, marginHorizontal: theme.spacing.md, marginBottom: theme.spacing.xs },
   purposeIcon: { width: 28, height: 28, borderRadius: KIEU_D ? 14 : 10, alignItems: 'center', justifyContent: 'center' },
   purposeText: { ...theme.typography.dense, flex: 1, minWidth: 0, color: c.inkMuted },
-  tabTextSelected: { fontWeight: '800', color: fresh.onTeal },
+  tabTextSelected: { ...W('800'), color: fresh.onTeal },
   newDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: c.dangerText },
   newDotOn: { backgroundColor: c.onNavy },
   pane: { flex: 1 },
@@ -297,20 +299,20 @@ const styles = StyleSheet.create({
   // the newest slip: teal card 28, glass cells, white button, a soft mint circle drifting in the corner
   // B240b: kiểu A rounds the card to 32 with more room, kiểu B makes it a solid white card with a soft shadow
   // kiểu C: no blob and no shadow (it lies on the ground), a gold plate button like the one on Hôm nay's slab
-  // kiểu D: the screen's main block, 36 px corners, flat on the white ground; the soft lime circle in its corner is the pearl
+  // kiểu D: the screen's main block, 36 px corners, flat on the white ground, no circle (it showed through behind the pearl button)
   hero: { borderRadius: KIEU_A || KIEU_D ? theme.radius.xl : KIEU_B || KIEU_C ? theme.radius.card : 20, backgroundColor: H.bg, padding: KIEU_A || KIEU_D ? 24 : 20, gap: KIEU_A || KIEU_D ? 16 : 14, overflow: 'hidden',
     ...(KIEU_B || KIEU_C || KIEU_D ? theme.shadows.card : theme.shadows.elevated) },
   heroBlob: { position: 'absolute', right: -30, bottom: -40, width: 150, height: 150, borderRadius: 75, backgroundColor: fresh.glowSoft },
   heroHead: { flexDirection: 'row', alignItems: 'flex-start', gap: theme.spacing.sm },
-  heroTitle: { ...theme.typography.bodyStrong, fontWeight: '800', color: H.on },
+  heroTitle: { ...theme.typography.bodyStrong, ...W('800'), color: H.on },
   heroCaption: { ...theme.typography.caption, color: H.muted },
-  heroNew: { ...theme.typography.captionBold, fontWeight: '800', overflow: 'hidden', paddingHorizontal: KIEU_D ? 12 : 10, paddingVertical: KIEU_D ? 4 : 3, borderRadius: KIEU_D ? theme.radius.full : 8, backgroundColor: H.chip, color: fresh.tealDeep },
+  heroNew: { ...theme.typography.captionBold, ...W('800'), overflow: 'hidden', paddingHorizontal: KIEU_D ? 12 : 10, paddingVertical: KIEU_D ? 4 : 3, borderRadius: KIEU_D ? theme.radius.full : 8, backgroundColor: H.chip, color: fresh.tealDeep },
   heroAmountRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 12 },
   eye: { width: 44, height: 44, borderRadius: KIEU_A || KIEU_D ? 22 : 16, backgroundColor: H.eye, alignItems: 'center', justifyContent: 'center' },
   heroCells: { flexDirection: 'row', gap: 8 },
   heroCell: { flex: 1, minWidth: 0, borderRadius: KIEU_A || KIEU_D ? 20 : 12, backgroundColor: H.cell, paddingHorizontal: KIEU_D ? 14 : 12, paddingVertical: 10, gap: 2 },
   heroCellLabel: { ...theme.typography.caption, color: H.muted },
-  heroCellValue: { ...theme.typography.bodyStrong, fontWeight: '800', color: H.on },
+  heroCellValue: { ...theme.typography.bodyStrong, ...W('800'), color: H.on },
   heroButton: { height: KIEU_A ? 56 : KIEU_C ? 56 : 50, borderRadius: KIEU_A ? 28 : KIEU_C ? theme.radius.control : 25, backgroundColor: H.button, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
   heroButtonText: { ...theme.typography.bodyStrong, fontWeight: '800', color: H.onButton },
   // kiểu B's bars: label and amount over a full-width track
@@ -326,7 +328,8 @@ const styles = StyleSheet.create({
   olderTitle: { ...theme.typography.sectionTitle, color: c.ink, marginTop: theme.spacing.sm },
   monthRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   monthBadge: { width: 44, height: 44, borderRadius: KIEU_D ? 22 : 15, backgroundColor: fresh.tealTint, alignItems: 'center', justifyContent: 'center' },
-  monthBadgeTop: { fontSize: 13, lineHeight: 15, fontWeight: '800', color: fresh.teal },
-  monthBadgeNum: { fontSize: 16, lineHeight: 18, fontWeight: '800', color: fresh.teal },
-  monthTitle: { ...theme.typography.bodyStrong, fontWeight: '800', color: c.ink },
+  // D: the badge's two lines are set in the type scale's bold files (a bare size is drawn in the system font)
+  monthBadgeTop: { ...(KIEU_D ? theme.typography.captionBold : null), fontSize: 13, lineHeight: 15, ...W('800'), color: fresh.teal },
+  monthBadgeNum: { ...(KIEU_D ? theme.typography.bodyStrong : null), fontSize: 16, lineHeight: 18, ...W('800'), color: fresh.teal },
+  monthTitle: { ...theme.typography.bodyStrong, ...W('800'), color: c.ink },
 });

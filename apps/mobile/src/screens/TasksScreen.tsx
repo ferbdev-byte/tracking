@@ -521,5 +521,6 @@ const styles = StyleSheet.create({
   fabText: { ...theme.typography.bodyStrong, fontSize: 16, color: theme.colors.onNavy },
   // D: the screen's one pearl button, floating over the list; its words hug the pearl instead of being centred on a full-width pill
   fabPearl: { position: 'absolute', right: theme.spacing.md, ...theme.shadows.float },
-  fabPearlTitle: { flex: 0, marginRight: theme.spacing.md },
+  // the longhands keep the words on one line on the web too (there `flex: 0` alone means a zero basis that may shrink)
+  fabPearlTitle: { flex: 0, flexGrow: 0, flexShrink: 0, flexBasis: 'auto', marginRight: theme.spacing.md },
 });

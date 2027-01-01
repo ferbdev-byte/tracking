@@ -176,7 +176,7 @@ export default function TaskDetailScreen({ route, navigation }: any) {
               title="Đánh dấu đã đến"
               variant="secondary"
               size="sm"
-              icon={<MapPin size={16} color={theme.colors.navy} />}
+              icon={<MapPin size={16} color={KIEU_D ? theme.colors.ink : theme.colors.navy} />}
               onPress={() => handleUpdatePointStatus(point.id, 'COMPLETED')}
               accessibilityLabel={`Đánh dấu đã đến điểm ${point.name}`}
               style={styles.pointBtn}
@@ -270,7 +270,7 @@ export default function TaskDetailScreen({ route, navigation }: any) {
               <View key={p.uri}>
                 <Image source={{ uri: p.uri }} style={styles.photo} accessibilityLabel={`Ảnh ${i + 1}`} />
                 {/* vòng 2: no removing during the 5 s wait (the send already holds this photo); "Chụp lại" replaces it */}
-                {!(gon && autoAt) ? <TouchableOpacity onPress={() => setPhotos(prev => prev.filter(x => x.uri !== p.uri))} style={styles.photoX} accessibilityRole="button" accessibilityLabel={`Bỏ ảnh ${i + 1}`}>
+                {!(gon && autoAt) ? <TouchableOpacity onPress={() => setPhotos(prev => prev.filter(x => x.uri !== p.uri))} style={styles.photoX} hitSlop={KIEU_D ? 8 : undefined} accessibilityRole="button" accessibilityLabel={`Bỏ ảnh ${i + 1}`}>
                   <X size={16} color={theme.colors.onNavy} />
                 </TouchableOpacity> : null}
               </View>
@@ -286,7 +286,7 @@ export default function TaskDetailScreen({ route, navigation }: any) {
           {gon && autoAt ? <>
             <Text style={styles.taskDesc} accessibilityRole="alert">Tự gửi sau 5 giây.</Text>
             <Button title={task.requirePhoto ? 'Chụp lại' : 'Hủy'} variant="secondary" size="lg" onPress={task.requirePhoto ? () => void shoot() : closeDone} />
-          </> : <Button title="Báo xong" size="lg" icon={<Check size={18} color={theme.colors.onNavy} />} onPress={submitDone} loading={sending} accessibilityLabel="Gửi báo xong" />}
+          </> : <Button title="Báo xong" size="lg" pearl={KIEU_D && Check} icon={<Check size={18} color={theme.colors.onNavy} />} onPress={submitDone} loading={sending} accessibilityLabel="Gửi báo xong" />}
           {!UI_GON && <Text style={styles.note}>Không ảnh, không ghi chú: lưu trên máy và gửi khi có mạng. Có ảnh hoặc ghi chú: cần mạng để gửi.</Text>}
           </>}
         </ScrollView>

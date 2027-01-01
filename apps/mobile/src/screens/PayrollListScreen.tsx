@@ -245,7 +245,7 @@ export function PayrollCard({ item, isNew, onPress }: { item: PayrollSlipSummary
       <View style={styles.cardBody}>
         <View style={styles.head}>
           <View style={styles.headText}>
-            <Text style={styles.cardTitle} numberOfLines={1}>{title}</Text>
+            <Text style={styles.cardTitle} numberOfLines={KIEU_D ? 2 : 1}>{title}</Text>
             <Text style={styles.caption} numberOfLines={1}>{periodLine(item.periodName)}</Text>
           </View>
           <StatusChip isNew={isNew} />

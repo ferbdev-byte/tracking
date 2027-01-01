@@ -27,6 +27,8 @@ const c = theme.colors;
 const KIEU_D = UI_KIEU === 'd'; // kiểu D · Vòng Ngọc (B270)
 /** Words and icons on the full-screen viewer's dark ground (D: the forest band's white, the same in the light and in the dark). */
 const VIEWER_ON = KIEU_D ? theme.hero.ink : c.onNavy;
+/** The viewer's toolbar buttons (D: ui/Button's side button for the forest band). */
+const VIEWER_BTN = KIEU_D ? 'onDark' as const : 'secondary' as const;
 /** The server signs file links for 600 s (MP-076); renew a little before that. */
 export const LINK_TTL_MS = 9 * 60 * 1000;
 
@@ -117,7 +119,7 @@ export function SalaryDetailBody({ slip, linkBroken, renewing, showImage, imageL
         <View style={styles.cardBody}>
           <View style={styles.head}>
             <View style={styles.headText}>
-              <Text style={styles.strong} numberOfLines={1}>Phiếu lương tháng {slip.month}/{slip.year}</Text>
+              <Text style={styles.strong} numberOfLines={KIEU_D ? 2 : 1}>Phiếu lương tháng {slip.month}/{slip.year}</Text>
               <Text style={styles.caption} numberOfLines={1}>{periodLine(slip.periodName)}</Text>
             </View>
             <StatusChip isNew={false} />
@@ -204,7 +206,8 @@ export function SalaryDetailBody({ slip, linkBroken, renewing, showImage, imageL
               </View>
             ) : kind === 'pdf' ? (
               <>
-                <Button title="Xem file PDF" icon={<ExternalLink size={16} color={c.onNavy} />} onPress={onOpenFile} accessibilityLabel={openFileLabel('pdf')} />
+                {/* D: the slip is a screen to read, so opening the file is the tonal pill, like Xem file ảnh beside it */}
+                <Button title="Xem file PDF" variant={KIEU_D ? 'secondary' : 'primary'} icon={<ExternalLink size={16} color={KIEU_D ? c.ink : c.onNavy} />} onPress={onOpenFile} accessibilityLabel={openFileLabel('pdf')} />
                 <Text style={styles.caption}>Tài liệu sẽ được mở trong ứng dụng xem PDF hoặc trình duyệt trên máy. Phóng to bằng trình xem của máy (Android và iOS).</Text>
               </>
             ) : (
@@ -308,11 +311,11 @@ function ImageViewer({ uri, title, visible, onClose, onOpenOriginal, onError }: 
             </View>
           </GestureDetector>
           <View style={styles.toolbar}>
-            <Button title="−" variant="secondary" size="sm" disabled={view.zoom <= ZOOM_STEPS[0]} onPress={() => apply(stepZoom(view.zoom, -1), view.x, view.y)} accessibilityLabel="Thu nhỏ ảnh" />
-            <Button title="Vừa màn hình" variant="secondary" size="sm" onPress={() => apply(1, 0, 0)} />
-            <Button title="+" variant="secondary" size="sm" disabled={view.zoom >= ZOOM_STEPS[ZOOM_STEPS.length - 1]} onPress={() => apply(stepZoom(view.zoom, 1), view.x, view.y)} accessibilityLabel="Phóng to ảnh" />
+            <Button title="−" variant={VIEWER_BTN} size="sm" disabled={view.zoom <= ZOOM_STEPS[0]} onPress={() => apply(stepZoom(view.zoom, -1), view.x, view.y)} accessibilityLabel="Thu nhỏ ảnh" />
+            <Button title="Vừa màn hình" variant={VIEWER_BTN} size="sm" onPress={() => apply(1, 0, 0)} />
+            <Button title="+" variant={VIEWER_BTN} size="sm" disabled={view.zoom >= ZOOM_STEPS[ZOOM_STEPS.length - 1]} onPress={() => apply(stepZoom(view.zoom, 1), view.x, view.y)} accessibilityLabel="Phóng to ảnh" />
             <Text style={styles.viewerText} accessibilityLiveRegion="polite">{pct}</Text>
-            <Button title="Mở ảnh gốc" variant="secondary" size="sm" onPress={onOpenOriginal} accessibilityLabel={openFileLabel('image')} />
+            <Button title="Mở ảnh gốc" variant={VIEWER_BTN} size="sm" onPress={onOpenOriginal} accessibilityLabel={openFileLabel('image')} />
           </View>
           <Text style={styles.viewerHint}>Dùng 2 ngón tay hoặc chạm đúp để thu phóng, kéo để di chuyển. Nút quay lại của Android đóng trình xem.</Text>
         </SafeAreaView>
@@ -469,8 +472,9 @@ const styles = StyleSheet.create({
   overline: { ...theme.typography.overline, color: c.inkMuted },
   // App v2: money in the app font with tabular figures (no monospace); the net amount is the screen's largest figure.
   net: { ...theme.typography.display, fontSize: 34, lineHeight: 42, color: c.ink },
-  money: { ...theme.typography.amount, fontWeight: '500', color: c.ink },
-  moneyStrong: { ...theme.typography.amount, fontWeight: '700', color: c.ink },
+  // D: each weight is its own font file (a stacked weight is drawn as a fake bold): a line's amount in the semibold file, a total in the bold one
+  money: KIEU_D ? { ...theme.typography.bodyLg, fontVariant: ['tabular-nums'], color: c.ink } : { ...theme.typography.amount, fontWeight: '500', color: c.ink },
+  moneyStrong: { ...theme.typography.amount, ...(KIEU_D ? null : { fontWeight: '700' }), color: c.ink },
   // D: no rule inside a tile; the person sits on a strip of the white ground
   userRow: KIEU_D ? { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.s3, padding: theme.spacing.s3, borderRadius: theme.radius.sm, backgroundColor: c.canvas }
     : { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.s3, paddingTop: theme.spacing.s3, borderTopWidth: 1, borderTopColor: c.line },

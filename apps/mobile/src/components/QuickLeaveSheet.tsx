@@ -111,7 +111,8 @@ const s = StyleSheet.create({
   reasons: { flexDirection: 'row', gap: theme.spacing.sm },
   reason: { flex: 1 },
   other: { gap: theme.spacing.sm },
-  input: { minHeight: 52, borderWidth: 1, borderColor: c.borderControl, borderRadius: theme.radius.control, paddingHorizontal: theme.spacing.s3, fontSize: 18, color: c.ink, backgroundColor: c.surface },
+  // D: what is typed is set in the look's reading type, not in the system font
+  input: { minHeight: 52, borderWidth: 1, borderColor: c.borderControl, borderRadius: theme.radius.control, paddingHorizontal: theme.spacing.s3, ...(KIEU_D ? theme.typography.body : { fontSize: 18 }), color: c.ink, backgroundColor: c.surface },
   hint: { ...theme.typography.bodyLg, color: c.inkMuted },
   error: { ...theme.typography.bodyLg, color: c.dangerText },
   done: { ...theme.typography.sectionTitle, color: c.successText, paddingVertical: theme.spacing.md },

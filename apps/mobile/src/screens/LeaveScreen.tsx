@@ -147,7 +147,8 @@ export function ApprovalCard({ item, selected, onToggle, onApprove, onReject, di
       <Text style={styles.cardReason} numberOfLines={3}>{item.reason}</Text>
       {item.createdAt ? <Text style={styles.meta}>Gửi {formatVnTime(item.createdAt)} (giờ VN)</Text> : null}
       <View style={styles.actionsRow}>
-        <Button title="Duyệt" size="sm" onPress={onApprove} disabled={disabled} accessibilityLabel={`Duyệt đơn của ${name}`} style={{ flex: 1 }} />
+        {/* D: one filled action on a screen (the pearl Tạo đơn; the bulk bar's Duyệt while the pearl steps aside), so a card's own Duyệt is the tonal pill */}
+        <Button title="Duyệt" size="sm" variant={KIEU_D ? 'secondary' : 'primary'} onPress={onApprove} disabled={disabled} accessibilityLabel={`Duyệt đơn của ${name}`} style={{ flex: 1 }} />
         <Button title="Từ chối" size="sm" variant="danger" onPress={onReject} disabled={disabled} accessibilityLabel={`Từ chối đơn của ${name}`} style={{ flex: 1 }} />
       </View>
     </Card>
@@ -542,6 +543,7 @@ export default function LeaveScreen({ navigation, route }: any) {
   );
 
   const decisionCount = decision?.ids.length || 0;
+  const approvePearl = KIEU_D && decision?.status !== 'REJECTED';
   return (
     <ScreenReveal><SafeAreaView style={styles.container} edges={['left', 'right']}>
       <ScreenHeader guide="Leave"
@@ -689,14 +691,16 @@ export default function LeaveScreen({ navigation, route }: any) {
           </>
         ) : null}
         {decisionError ? <Text style={styles.fieldError} accessibilityRole="alert">{decisionError}</Text> : null}
-        <View style={[styles.actionsRow, styles.sheetActions]}>
-          <Button title="Hủy" variant="secondary" onPress={() => setDecision(null)} style={{ flex: 1 }} accessibilityLabel="Đóng, không xử lý đơn" />
+        {/* D: approving is the sheet's pearl button, full width above Hủy; rejecting stays the danger pill beside Hủy */}
+        <View style={[styles.actionsRow, styles.sheetActions, approvePearl && styles.sheetStack]}>
+          <Button title="Hủy" variant="secondary" onPress={() => setDecision(null)} style={approvePearl ? undefined : { flex: 1 }} accessibilityLabel="Đóng, không xử lý đơn" />
           <Button
             title={decision?.status === 'REJECTED' ? `Xác nhận từ chối${decision?.bulk ? ` (${decisionCount})` : ''}` : `Xác nhận duyệt${decision?.bulk ? ` (${decisionCount})` : ''}`}
             variant={decision?.status === 'REJECTED' ? 'danger' : 'primary'}
+            pearl={approvePearl && Check}
             onPress={executeDecision}
             loading={deciding}
-            style={{ flex: 1 }}
+            style={approvePearl ? undefined : { flex: 1 }}
           />
         </View>
       </Sheet>
@@ -716,7 +720,8 @@ const styles = StyleSheet.create({
   fabText: { ...theme.typography.bodyStrong, fontSize: UI_KIEU === 'a' ? 18 : 17, color: theme.colors.onNavy },
   // D: the pearl button floating over the list; its words hug the pearl instead of being centred on a full-width pill
   fabPearl: { position: 'absolute', right: theme.spacing.md, ...theme.shadows.float },
-  fabPearlTitle: { flex: 0, marginRight: theme.spacing.md },
+  // the longhands keep the words on one line on the web too (there `flex: 0` alone means a zero basis that may shrink)
+  fabPearlTitle: { flex: 0, flexGrow: 0, flexShrink: 0, flexBasis: 'auto', marginRight: theme.spacing.md },
   // D: a mist track without an outline
   seg: { flexDirection: 'row', backgroundColor: c.surface, borderWidth: 1, borderColor: KIEU_D ? c.surface : c.line, borderRadius: theme.radius.pill, padding: 4 },
   segItem: { flex: 1, minHeight: 44, borderRadius: theme.radius.pill, alignItems: 'center', justifyContent: 'center' },
@@ -764,4 +769,5 @@ const styles = StyleSheet.create({
   bulkText: { ...theme.typography.bodyStrong, color: c.ink },
   sheetText: { ...theme.typography.body, color: c.ink, marginBottom: theme.spacing.sm },
   sheetActions: { marginBottom: theme.spacing.md },
+  sheetStack: { flexDirection: 'column-reverse', alignItems: 'stretch' },
 });

@@ -62,6 +62,8 @@ export default function ScanPaperScreen({ navigation }: any) {
   };
 
   const again = <Button title="Chụp tờ khác" size="lg" pearl={KIEU_D && Camera} icon={<Camera size={22} color={c.onNavy} />} onPress={scan} />;
+  // D: it stands in the mist tile, like the line after a save
+  const kept = <Text style={s.big} accessibilityRole="alert">Chưa có mạng. Giấy đã giữ trong máy, có mạng sẽ tự gửi.</Text>;
   return (
     <ScreenReveal><SafeAreaView style={s.container} edges={['left', 'right']}>
       <ScreenHeader guide="ScanPaper" title="Chụp giấy tờ" onBack={() => navigation.goBack()} />
@@ -81,7 +83,7 @@ export default function ScanPaperScreen({ navigation }: any) {
           </View>
         ) : step.at === 'kept' ? (
           <View style={s.gap}>
-            <Text style={s.big} accessibilityRole="alert">Chưa có mạng. Giấy đã giữ trong máy, có mạng sẽ tự gửi.</Text>
+            {KIEU_D ? <View style={s.center}>{kept}</View> : kept}
             {again}
             <Button title="Xong" variant="secondary" size="lg" onPress={() => navigation.goBack()} />
           </View>

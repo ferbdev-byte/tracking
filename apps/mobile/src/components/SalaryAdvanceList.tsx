@@ -5,6 +5,7 @@ import { theme, TAB_BAR_HEIGHT, UI_KIEU } from '../theme';
 import { getMySalaryAdvances, advanceStateText, formatDong, dayLabel, MySalaryAdvance } from '../api/salaryAdvance';
 
 const c = theme.colors;
+const KIEU_D = UI_KIEU === 'd'; // kiểu D · Vòng Ngọc (B270)
 
 /**
  * "Ứng lương" on the phone: the employee's own salary advances (amount, date, state, payroll period), newest first.
@@ -27,15 +28,18 @@ export default function SalaryAdvanceList({ focusId }: { focusId?: string | null
       {list.map((a) => {
         const st = advanceStateText(a.state);
         const focused = a.id === focusId;
+        // D: the wide figure and the state chip fill the row, so the date line takes the card's full width under them
+        const meta = <Text style={styles.caption}>Ngày ứng {dayLabel(a.advanceDate)}{a.payrollPeriodName ? ` · ${a.payrollPeriodName}` : ''}</Text>;
         return (
           <Card key={a.id} variant={focused ? 'outlined' : 'surface'} accessibilityLabel={`Ứng lương ${formatDong(a.amount)}, ngày ${dayLabel(a.advanceDate)}, ${st.label}`}>
             <View style={styles.row}>
               <View style={styles.text}>
                 <Text style={styles.amount}>{formatDong(a.amount)}</Text>
-                <Text style={styles.caption}>Ngày ứng {dayLabel(a.advanceDate)}{a.payrollPeriodName ? ` · ${a.payrollPeriodName}` : ''}</Text>
+                {KIEU_D ? null : meta}
               </View>
               <Chip label={st.label} tone={st.tone} />
             </View>
+            {KIEU_D ? meta : null}
             <Text style={styles.detail}>{st.detail}</Text>
           </Card>
         );
@@ -52,8 +56,8 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.s3 },
   text: { flex: 1, minWidth: 0 },
   // kiểu D (B270): money in a card is the figure role, its digits in even columns from card to card
-  amount: { ...(UI_KIEU === 'd' ? theme.typography.figure : theme.typography.sectionTitle), color: c.ink },
-  caption: { ...theme.typography.caption, color: c.inkMuted },
+  amount: { ...(KIEU_D ? theme.typography.figure : theme.typography.sectionTitle), color: c.ink },
+  caption: { ...theme.typography.caption, color: c.inkMuted, ...(KIEU_D ? { marginTop: theme.spacing.xs } : null) },
   detail: { ...theme.typography.caption, color: c.inkMuted, marginTop: theme.spacing.xs },
   note: { ...theme.typography.caption, color: c.inkSubtle, textAlign: 'center', marginTop: theme.spacing.s3 },
 });

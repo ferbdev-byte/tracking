@@ -29,7 +29,7 @@ export function PayrollDetailBody({ slip }: { slip: PayrollSlipDetail }) {
         <View style={styles.cardBody}>
           <View style={styles.head}>
             <View style={styles.headText}>
-              <Text style={styles.title} numberOfLines={1}>Bảng công tháng {slip.month}/{slip.year}</Text>
+              <Text style={styles.title} numberOfLines={KIEU_D ? 2 : 1}>Bảng công tháng {slip.month}/{slip.year}</Text>
               <Text style={styles.caption} numberOfLines={1}>{periodLine(slip.periodName)}</Text>
             </View>
             <StatusChip isNew={false} />

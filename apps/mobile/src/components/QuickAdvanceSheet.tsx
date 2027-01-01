@@ -113,8 +113,9 @@ const s = StyleSheet.create({
   title: { ...theme.typography.sectionTitle, color: c.ink },
   label: KIEU_D ? { ...theme.typography.captionBold, color: c.inkMuted } : { ...theme.typography.bodyStrong, color: c.ink },
   row: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm },
-  input: { minHeight: 52, borderWidth: 1, borderColor: c.borderControl, borderRadius: theme.radius.control, paddingHorizontal: theme.spacing.s3, fontSize: 18, color: c.ink, backgroundColor: c.surface },
-  amount: { flex: 1, minWidth: 0, fontSize: 22, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  // D: what is typed is set in the look's type (reading text; the amount in the figure role), not in the system font
+  input: { minHeight: 52, borderWidth: 1, borderColor: c.borderControl, borderRadius: theme.radius.control, paddingHorizontal: theme.spacing.s3, ...(KIEU_D ? theme.typography.body : { fontSize: 18 }), color: c.ink, backgroundColor: c.surface },
+  amount: KIEU_D ? { flex: 1, minWidth: 0, ...theme.typography.figure } : { flex: 1, minWidth: 0, fontSize: 22, fontWeight: '600', fontVariant: ['tabular-nums'] },
   unit: { ...theme.typography.sectionTitle, color: c.inkMuted },
   hint: { ...theme.typography.bodyLg, color: c.inkMuted },
   error: { ...theme.typography.bodyLg, color: c.dangerText },
