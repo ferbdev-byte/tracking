@@ -295,7 +295,7 @@ export const s = StyleSheet.create({
   strip: { flexDirection: 'row', gap: 12, padding: 16, borderRadius: 28 },
   stripWords: { flex: 1, gap: 4 },
   fact: { paddingVertical: 12, gap: 2 },
-  factLine: { borderTopWidth: 2, borderTopColor: B.ground },
+  factLine: { borderTopWidth: 2, borderTopColor: B.glass.borderColor }, // glass white: the ground drew black lines at night
   factRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 },
   factValue: { flexShrink: 0, maxWidth: '62%', textAlign: 'right', fontVariant: TAB },
   steps: { flexDirection: 'row', alignItems: 'flex-start' },
