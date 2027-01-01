@@ -9,7 +9,7 @@ import {
 } from 'lucide-react-native';
 import ScreenReveal from '../components/ui/ScreenReveal';
 import AnimatedButton from '../components/AnimatedButton';
-import HubPart from '../components/HubPart';
+import HubPart, { ONE_TINT } from '../components/HubPart';
 import { AnimatedCheck, Button, Card, Chip, LivePulse, ScreenHeader, Sheet, Skeleton, StateView, errorStatus } from '../components/ui';
 import { formatVnTime } from '../components/DatePickerModal';
 import { theme, UI_KIEU } from '../theme';
@@ -54,10 +54,10 @@ export function AccountCard({ a }: { a: FeedAccount }) {
   return (
     <HubPart tint={p} icon={Landmark} title={a.name || 'Tài khoản kế toán'} purpose={accountTitle({ ...a, name: '' }) || 'ACB'} testID="bank-account">
       <View style={s.status} accessibilityLiveRegion="polite">
-        <LivePulse live={w.live} color={p.fg} />
-        <Text style={[s.statusText, { color: w.live ? p.fg : c.warningText }]}>{w.text}</Text>
+        <LivePulse live={w.live} color={H ? B.good : p.fg} />
+        <Text style={[s.statusText, { color: w.live ? (H ? B.good : p.fg) : H ? B.bad : c.warningText }]}>{w.text}</Text>
       </View>
-      {w.problem ? <Text style={[s.hint, { color: c.warningText }]}>{w.problem}</Text> : null}
+      {w.problem ? <Text style={[s.hint, { color: H ? B.bad : c.warningText }]}>{w.problem}</Text> : null}
       {a.lastSyncAt ? <Text style={s.hint}>Nhận lần cuối {formatVnTime(a.lastSyncAt)}</Text> : null}
     </HubPart>
   );
@@ -88,14 +88,15 @@ export function PurposeGrid({ direction, value, onChange }: { direction: 'IN' | 
     <View style={s.grid} accessibilityRole="radiogroup" accessibilityLabel="Khoản này là gì?">
       {PURPOSES[direction].map(k => {
         const on = value === k;
-        const tint = PURPOSE_TINT[k];
+        // H: one colour; a chosen answer is the main violet, the rest glass with ink words (anh Cường 02:44)
+        const tint = H ? ONE_TINT : PURPOSE_TINT[k], offInk = H ? B.ink : tint.fg;
         const Glyph = PURPOSE_ICON[k];
         return (
           <AnimatedButton key={k} onPress={() => { hapticFeedback.selection(); onChange(k); }} accessibilityRole="radio" accessibilityState={{ checked: on }}
             accessibilityLabel={`${LABEL_TEXT[k]}: ${LABEL_HINT[k]}`} style={[s.purpose, { backgroundColor: on ? tint.fg : KIEU_D ? tint.bg : tint.tile, borderColor: on ? tint.fg : tint.border }]}>
             <View style={s.purposeTop}>
-              <Glyph size={20} color={on ? c.onNavy : tint.fg} strokeWidth={2} />
-              <Text style={[s.purposeTitle, { color: on ? c.onNavy : tint.fg }]} numberOfLines={2}>{LABEL_TEXT[k]}</Text>
+              <Glyph size={20} color={on ? c.onNavy : offInk} strokeWidth={2} />
+              <Text style={[s.purposeTitle, { color: on ? c.onNavy : offInk }]} numberOfLines={2}>{LABEL_TEXT[k]}</Text>
               {on ? <Check size={18} color={c.onNavy} strokeWidth={2.6} /> : null}
             </View>
             <Text style={[s.purposeHint, { color: on ? c.onNavy : c.inkMuted }]} numberOfLines={2}>{LABEL_HINT[k]}</Text>
@@ -168,7 +169,7 @@ export function LineCard({ line, account, choice, edited, busy, error, settled, 
       {machine ? (
         <View style={s.machine}>
           <Text style={s.hint}>Máy nhận là</Text>
-          <Text style={[s.strong, { color: PURPOSE_TINT[line.classification]?.fg ?? c.ink }]}>
+          <Text style={[s.strong, { color: H ? B.ink : PURPOSE_TINT[line.classification]?.fg ?? c.ink }]}>
             {LABEL_TEXT[line.classification] || 'Đã phân loại'}{sug?.party ? ` · ${sug.party.name}` : ''}{sug?.category && sug.category !== LABEL_TEXT[line.classification] ? ` · ${sug.category}` : ''}
           </Text>
         </View>
