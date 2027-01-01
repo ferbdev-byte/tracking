@@ -4,6 +4,9 @@ import { Button } from './ui';
 import { theme, UI_KIEU } from '../theme';
 import { FIELDS, KIND_LABEL, Paper, PaperField, PaperKind } from '../api/papers';
 import { getAuthToken } from '../services/TokenStorage';
+import { T } from './look/bloom';
+import { bloomLook as B } from '../theme/bloom';
+import { UI_HUONG } from '../theme/uiHuong';
 
 const c = theme.colors, t = theme.typography, sp = theme.spacing;
 const KIEU_D = UI_KIEU === 'd'; // kiểu D · Vòng Ngọc (B270)
@@ -85,4 +88,22 @@ const s = StyleSheet.create({
   // D: this field only shows while it is typed in, so it wears the action colour (he-thong.md 7.5)
   input: { ...t.bodyLg, color: c.ink, borderBottomWidth: 2, borderColor: KIEU_D ? c.navy : c.ink, paddingVertical: 4 },
   match: { ...t.bodyStrong, fontSize: 17, color: c.successText },
+  // hướng H (B270-2o): the picture and every field on quiet blocks round 28 (an unsure field keeps its warning colour), the
+  // amount in the title size; no word under 15
+  ...(UI_KIEU === 'd' && UI_HUONG === 'h' ? {
+    wrap: { gap: 14 },
+    top: { flexDirection: 'row', gap: 14 },
+    image: { width: '46%', height: 240, borderRadius: 28, backgroundColor: B.hue.plain.bg },
+    side: { flex: 1, gap: 14 },
+    kind: { padding: 16, borderRadius: 28, backgroundColor: B.hue.plain.bg, minHeight: 64 },
+    kindText: { ...T.key, color: B.ink },
+    amountBox: { padding: 16, borderRadius: 28, backgroundColor: B.hue.plain.bg, minHeight: 64 },
+    amount: { ...T.title, color: B.ink, fontVariant: ['tabular-nums'] },
+    kinds: { gap: 8 },
+    row: { padding: 16, borderRadius: 28, backgroundColor: B.hue.plain.bg, minHeight: 64 },
+    label: { ...T.small, color: B.mute },
+    value: { ...T.strong, color: B.ink },
+    input: { ...T.strong, color: B.ink, borderBottomWidth: 3, borderColor: B.key.bg, paddingVertical: 4 },
+    match: { ...T.strong, color: B.good },
+  } as const : {}),
 });

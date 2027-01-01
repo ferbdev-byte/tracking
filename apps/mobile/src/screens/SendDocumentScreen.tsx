@@ -8,6 +8,9 @@ import { theme, UI_KIEU } from '../theme';
 import { hapticFeedback } from '../utils/haptics';
 import { pickReceiptPhoto, sendError } from '../utils/receiptPhoto';
 import { saveToInbox } from '../api/accountingEntry';
+import { T } from '../components/look/bloom';
+import { bloomLook as B } from '../theme/bloom';
+import { UI_HUONG } from '../theme/uiHuong';
 
 const c = theme.colors, t = theme.typography, sp = theme.spacing;
 const KIEU_D = UI_KIEU === 'd'; // kiểu D · Vòng Ngọc (B270): the step's one main action is the pearl button
@@ -76,4 +79,14 @@ const s = StyleSheet.create({
   hint: { ...t.caption, color: c.inkMuted },
   error: { ...t.bodyStrong, color: c.dangerText },
   preview: { width: '100%', height: 320, borderRadius: theme.radius.card, backgroundColor: KIEU_D ? c.surface : c.surfaceSunken },
+  // hướng H (B270-2o): the picture on a quiet block round 36; no word under 15
+  ...(KIEU_D && UI_HUONG === 'h' ? {
+    content: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 120, gap: 16 },
+    gap: { gap: 14 },
+    body: { ...T.body, color: B.ink },
+    strong: { ...T.strong, color: B.ink },
+    hint: { ...T.small, color: B.mute },
+    error: { ...T.strong, color: B.bad },
+    preview: { width: '100%', height: 320, borderRadius: 36, backgroundColor: B.hue.plain.bg },
+  } as const : {}),
 });
