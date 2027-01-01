@@ -3,11 +3,14 @@ import { View, Text, StyleSheet, TextInput, Pressable } from 'react-native';
 import { Plus } from 'lucide-react-native';
 import { Button } from './ui';
 import { formatDay } from './DatePickerModal';
-import { theme } from '../theme';
+import { theme, UI_KIEU } from '../theme';
 import { digitsOf, getRecentGoods, groupDigits } from '../api/accountingEntry';
 import { GOODS_UNITS, MAX_GOODS_LINES, emptyRow, goodsProblems, goodsTotal, lastPrice, lineAmount, sideOf, tonnes, type GoodsRow, type RecentGoods } from '../accounting/goodsForm';
 
 const c = theme.colors, t = theme.typography, sp = theme.spacing;
+// Kiểu D · Vòng Ngọc (B270-3): a goods line is a mist card with no outline; the fields and unit pills in it take the ground colour
+const KIEU_D = UI_KIEU === 'd';
+const onCard = KIEU_D ? c.canvas : c.surface;
 // a no-break space keeps "đ" on the line of its number
 const money = (digits: string) => `${groupDigits(digits)} đ`;
 
@@ -121,7 +124,8 @@ export default function GoodsLines({ kind, rows, onChange, disabled, showErrors 
 
 const s = StyleSheet.create({
   gap: { gap: sp.sm },
-  row: { gap: sp.sm, padding: sp.s3, borderRadius: theme.radius.control, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface },
+  row: KIEU_D ? { gap: sp.sm, padding: sp.md, borderRadius: theme.radius.card, backgroundColor: c.surface }
+    : { gap: sp.sm, padding: sp.s3, borderRadius: theme.radius.control, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: sp.sm },
   inline: { flexDirection: 'row', alignItems: 'center', gap: sp.sm },
   flex: { flex: 1, minWidth: 0 },
@@ -130,10 +134,10 @@ const s = StyleSheet.create({
   hint: { ...t.caption, color: c.inkMuted },
   error: { ...t.bodyStrong, color: c.dangerText },
   money: { ...t.bodyStrong, color: c.ink, fontVariant: ['tabular-nums'] },
-  input: { ...t.body, color: c.ink, minHeight: 48, borderWidth: 1, borderColor: c.borderControl, borderRadius: theme.radius.control, paddingHorizontal: sp.s3, backgroundColor: c.surface },
+  input: { ...t.body, color: c.ink, minHeight: 48, borderWidth: 1, borderColor: c.borderControl, borderRadius: theme.radius.control, paddingHorizontal: sp.s3, backgroundColor: onCard },
   unit: { ...t.bodyStrong, color: c.inkMuted, minWidth: 40 },
   units: { flexDirection: 'row', flexWrap: 'wrap', gap: sp.xs },
-  unitItem: { minHeight: 44, minWidth: 52, paddingHorizontal: sp.s3, borderRadius: theme.radius.pill, borderWidth: 1, borderColor: c.borderControl, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center' },
+  unitItem: { minHeight: 44, minWidth: 52, paddingHorizontal: sp.s3, borderRadius: theme.radius.pill, borderWidth: 1, borderColor: c.borderControl, backgroundColor: onCard, alignItems: 'center', justifyContent: 'center' },
   unitOn: { backgroundColor: c.navy, borderColor: c.navy },
   unitText: { ...t.bodyStrong, color: c.ink },
   offers: { flexDirection: 'row', flexWrap: 'wrap', gap: sp.xs },

@@ -5,7 +5,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import uuid from 'react-native-uuid';
 import ScreenReveal from '../components/ui/ScreenReveal';
 import { Button, Card, Chip, ScreenHeader, StateView } from '../components/ui';
-import { theme } from '../theme';
+import { theme, UI_KIEU } from '../theme';
 import { hapticFeedback } from '../utils/haptics';
 import { sendError } from '../utils/receiptPhoto';
 import { FINANCE_ROLES, monthKey } from '../api/finance';
@@ -17,6 +17,9 @@ import {
 } from '../api/salaryAdvance';
 
 const c = theme.colors, t = theme.typography, sp = theme.spacing;
+// Kiểu D · Vòng Ngọc (B270-3): "Xác nhận ứng lương" is the screen's pearl button; the people are rows cut from one mist card
+// by a strip of the ground colour, and the amount field in a row takes the ground colour.
+const KIEU_D = UI_KIEU === 'd';
 
 /** One advance waiting for its transfer: "Đã chuyển khoản" asks once more, then records it (the system moves no money). */
 export function WaitingRow({ a, onDone }: { a: AdvanceRow; onDone: (msg: string) => void }) {
@@ -80,7 +83,7 @@ export function AskRow({ a, onDone }: { a: AdvanceAsk; onDone: (msg: string) => 
         <Button title="Duyệt" style={{ flex: 1 }} onPress={() => void approve()} loading={busy} disabled={busy} accessibilityLabel={`Duyệt đề nghị của ${a.employeeName}`} />
         <Button title="Từ chối" variant="secondary" style={{ flex: 1 }} onPress={() => setReason('')} disabled={busy} accessibilityLabel={`Từ chối đề nghị của ${a.employeeName}`} />
       </View> : <>
-        <TextInput style={s.input} value={reason} onChangeText={setReason} maxLength={500} editable={!busy} placeholder="Lý do từ chối, nhân viên sẽ thấy"
+        <TextInput style={[s.input, KIEU_D && s.onCard]} value={reason} onChangeText={setReason} maxLength={500} editable={!busy} placeholder="Lý do từ chối, nhân viên sẽ thấy"
           placeholderTextColor={c.inkSubtle} accessibilityLabel={`Lý do từ chối đề nghị của ${a.employeeName}`} />
         <View style={s.row}>
           <Button title="Thôi" variant="ghost" style={{ flex: 1 }} onPress={() => setReason(null)} disabled={busy} />
@@ -181,7 +184,7 @@ export default function AdvancePayScreen({ navigation }: any) {
         <TextInput style={s.input} value={note} onChangeText={setNote} maxLength={500} editable={!busy} placeholder="Ghi chú (không bắt buộc), ví dụ: ứng giữa tháng 11"
           placeholderTextColor={c.inkSubtle} accessibilityLabel="Ghi chú cho lần ứng lương này" accessibilityHint="Chỉ kế toán và chủ thấy, nhân viên không thấy" />
         {error ? <Text style={s.error} accessibilityRole="alert">{error}</Text> : null}
-        <Button title={items.length ? `Xác nhận ứng lương ${formatDong(total)} (${items.length} người)` : 'Nhập số tiền để xác nhận'} size="lg" onPress={confirm}
+        <Button title={items.length ? `Xác nhận ứng lương ${formatDong(total)} (${items.length} người)` : 'Nhập số tiền để xác nhận'} size="lg" pearl={KIEU_D} onPress={confirm}
           loading={busy} disabled={busy || !items.length} accessibilityHint="Ghi nhận khoản ứng cho từng người đã nhập tiền và gửi thông báo cho họ" />
 
         <Text style={s.section} accessibilityRole="header">Chờ chuyển khoản{rows ? ` (${waiting.length})` : ''}</Text>
@@ -204,8 +207,10 @@ const s = StyleSheet.create({
   hint: { ...t.caption, color: c.inkMuted },
   error: { ...t.bodyStrong, color: c.dangerText },
   input: { ...t.body, color: c.ink, minHeight: 48, borderWidth: 1, borderColor: c.borderControl, borderRadius: theme.radius.control, paddingHorizontal: sp.s3, backgroundColor: c.surface },
-  amount: { width: 140, textAlign: 'right', fontWeight: '600', fontVariant: ['tabular-nums'] },
+  onCard: { backgroundColor: c.canvas },
+  // D: the amount role carries its own face, so no weight is set on top of it
+  amount: KIEU_D ? { ...t.amount, width: 140, textAlign: 'right', backgroundColor: c.canvas } : { width: 140, textAlign: 'right', fontWeight: '600', fontVariant: ['tabular-nums'] },
   person: { flexDirection: 'row', alignItems: 'center', gap: sp.sm, minHeight: 64, paddingHorizontal: sp.s3, paddingVertical: sp.sm },
   picked: { backgroundColor: c.navyTint },
-  line: { borderTopWidth: 1, borderTopColor: c.line },
+  line: KIEU_D ? { borderTopWidth: 3, borderTopColor: c.canvas } : { borderTopWidth: 1, borderTopColor: c.line },
 });

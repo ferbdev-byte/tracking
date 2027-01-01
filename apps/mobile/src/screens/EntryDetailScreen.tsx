@@ -6,7 +6,7 @@ import { Camera, ImagePlus, FileText } from 'lucide-react-native';
 import ScreenReveal from '../components/ui/ScreenReveal';
 import { Button, Card, Chip, ScreenHeader, StateView } from '../components/ui';
 import { formatVnTime } from '../components/DatePickerModal';
-import { theme } from '../theme';
+import { theme, UI_KIEU } from '../theme';
 import { hapticFeedback } from '../utils/haptics';
 import { pickReceiptPhoto, sendError } from '../utils/receiptPhoto';
 import { vnd } from '../api/finance';
@@ -14,6 +14,8 @@ import { dayLabel } from '../api/salaryAdvance';
 import { attachPhoto, downloadDocument, EntryDoc, EntryGoods, entryStateText, EntryView, getEntry, groupDigits, KIND_TEXT, quantityText } from '../api/accountingEntry';
 
 const c = theme.colors, t = theme.typography, sp = theme.spacing;
+// Kiểu D · Vòng Ngọc (B270-3): "Chụp chứng từ" is the screen's pearl button, on its own row above "Chọn ảnh"
+const KIEU_D = UI_KIEU === 'd';
 const MAX_DOCS = 5;
 // files the phone does not open itself (Giai đoạn 4: an Excel or Word file from the document inbox can be a record's document)
 const OTHER_KIND: Record<string, string> = {
@@ -139,9 +141,9 @@ export default function EntryDetailScreen({ navigation, route }: any) {
             {view!.documents.length ? <Card style={s.gap}>{view!.documents.map(d => <DocRow key={d.id} doc={d} />)}</Card>
               : <Card><Text style={s.body}>Chưa có chứng từ nào.</Text></Card>}
             {canAdd ? (
-              <View style={s.row}>
-                <Button title="Chụp chứng từ" style={{ flex: 1 }} icon={<Camera size={18} color={c.onNavy} />} onPress={() => add('camera')} loading={busy} disabled={busy} />
-                <Button title="Chọn ảnh" variant="secondary" style={{ flex: 1 }} icon={<ImagePlus size={18} color={c.ink} />} onPress={() => add('library')} disabled={busy} />
+              <View style={KIEU_D ? s.gap : s.row}>
+                <Button title="Chụp chứng từ" pearl={KIEU_D ? Camera : undefined} style={KIEU_D ? undefined : { flex: 1 }} icon={KIEU_D ? undefined : <Camera size={18} color={c.onNavy} />} onPress={() => add('camera')} loading={busy} disabled={busy} />
+                <Button title="Chọn ảnh" variant="secondary" style={KIEU_D ? undefined : { flex: 1 }} icon={<ImagePlus size={18} color={c.ink} />} onPress={() => add('library')} disabled={busy} />
               </View>
             ) : <Text style={s.hint}>{e.status === 'CANCELLED' ? 'Hồ sơ đã hủy: không thêm chứng từ.' : `Mỗi hồ sơ tối đa ${MAX_DOCS} chứng từ.`}</Text>}
             {sendErr ? <Text style={s.error} accessibilityRole="alert">{sendErr}</Text> : null}
@@ -158,7 +160,8 @@ const s = StyleSheet.create({
   gap: { gap: sp.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: sp.sm },
   section: { ...t.sectionTitle, color: c.ink, marginTop: sp.sm },
-  amount: { fontSize: 28, lineHeight: 36, fontWeight: '600', color: c.ink, fontVariant: ['tabular-nums'] },
+  // D: the figure role carries its own face, so no weight is set on top of it
+  amount: KIEU_D ? { ...t.figureLg, color: c.ink } : { fontSize: 28, lineHeight: 36, fontWeight: '600', color: c.ink, fontVariant: ['tabular-nums'] },
   body: { ...t.body, color: c.ink },
   strong: { ...t.bodyStrong, color: c.ink },
   hint: { ...t.caption, color: c.inkMuted },

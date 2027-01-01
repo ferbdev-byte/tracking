@@ -6,7 +6,7 @@ import uuid from 'react-native-uuid';
 import ScreenReveal from '../components/ui/ScreenReveal';
 import { Button, Card, ScreenHeader, StateView } from '../components/ui';
 import DatePickerModal, { formatDay } from '../components/DatePickerModal';
-import { theme } from '../theme';
+import { theme, UI_KIEU } from '../theme';
 import { hapticFeedback } from '../utils/haptics';
 import { sendError } from '../utils/receiptPhoto';
 import { FINANCE_ROLES } from '../api/finance';
@@ -16,6 +16,8 @@ import { cashMoveWords, type CashMoveKind } from '../accounting/cashMove';
 import { Choice } from './QuickEntryScreen';
 
 const c = theme.colors, t = theme.typography, sp = theme.spacing;
+// Kiểu D · Vòng Ngọc (B270-3): the one "Ghi …" button carries the pearl
+const KIEU_D = UI_KIEU === 'd';
 // a no-break space keeps "đ" on the line of its number (the button title wraps on a 360 dp phone)
 const money = (digits: string) => `${groupDigits(digits)} đ`;
 const fresh = (): CashMoveForm => ({ id: String(uuid.v4()), amount: '', date: vnToday(), accountId: '', reference: '' });
@@ -93,7 +95,7 @@ export default function CashMoveScreen({ navigation, route }: any) {
             <Text style={s.body}>{done.text}</Text>
           </Card>
           <Button title="Về Kế toán" variant="secondary" onPress={() => navigation.goBack()} />
-          <Button title={`Ghi lần ${w.verb} khác`} onPress={again} />
+          <Button title={`Ghi lần ${w.verb} khác`} pearl={KIEU_D} onPress={again} />
         </View>
       </SafeAreaView>
     );
@@ -147,7 +149,7 @@ export default function CashMoveScreen({ navigation, route }: any) {
           </View>
         ) : null}
 
-        <Button title={busy ? 'Đang ghi…' : `${w.button}${/^[1-9]/.test(form.amount) ? ` ${money(form.amount)}` : ''}`} size="lg" onPress={submit} loading={busy}
+        <Button title={busy ? 'Đang ghi…' : `${w.button}${/^[1-9]/.test(form.amount) ? ` ${money(form.amount)}` : ''}`} size="lg" pearl={KIEU_D} onPress={submit} loading={busy}
           disabled={busy || (dupAsk && !dupReason.trim())} accessibilityHint={`Ghi một lần ${w.verb} tiền mặt, chuyển nội bộ`} testID="cash-submit" />
         <Button title="Hủy" variant="ghost" onPress={() => navigation.goBack()} disabled={busy} />
         <Text style={s.hint}>Hệ thống không chuyển tiền ngân hàng: chỉ ghi lại việc bạn đã làm.</Text>
@@ -172,7 +174,8 @@ const s = StyleSheet.create({
   input: { ...t.body, color: c.ink, minHeight: 48, borderWidth: 1, borderColor: c.borderControl, borderRadius: theme.radius.control, paddingHorizontal: sp.s3, backgroundColor: c.surface },
   multi: { minHeight: 72, textAlignVertical: 'top', paddingTop: sp.sm },
   amountRow: { flexDirection: 'row', alignItems: 'center', gap: sp.sm },
-  amount: { flex: 1, minWidth: 0, fontSize: 24, lineHeight: 32, fontWeight: '600', fontVariant: ['tabular-nums'], minHeight: 56 },
+  // D: the figure role carries its own face, so no weight is set on top of it
+  amount: KIEU_D ? { ...t.figure, flex: 1, minWidth: 0, minHeight: 56 } : { flex: 1, minWidth: 0, fontSize: 24, lineHeight: 32, fontWeight: '600', fontVariant: ['tabular-nums'], minHeight: 56 },
   unit: { ...t.sectionTitle, color: c.inkMuted },
   problems: { gap: 4, padding: sp.s3, borderRadius: theme.radius.control, backgroundColor: c.dangerTint },
 });

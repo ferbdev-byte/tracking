@@ -3,8 +3,9 @@ import { View, Text, StyleSheet, ScrollView, Pressable, RefreshControl } from 'r
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import uuid from 'react-native-uuid';
+import { Check } from 'lucide-react-native';
 import { Button, ScreenHeader, Sheet, StateView } from '../components/ui';
-import { theme } from '../theme';
+import { theme, UI_KIEU } from '../theme';
 import { hapticFeedback } from '../utils/haptics';
 import { sendError } from '../utils/receiptPhoto';
 import { vnd } from '../api/finance';
@@ -12,6 +13,9 @@ import { CashFlow, filterFlow, FLOW_TAGS, FlowFilter, FlowLine, FlowTag, getCash
 import { CUSTOM_TAB_BAR_HEIGHT } from '../navigation/AppNavigator';
 
 const c = theme.colors, t = theme.typography, sp = theme.spacing;
+// Kiểu D · Vòng Ngọc (B270-3): "Đúng hết" is the screen's pearl button (else "Mở ngày …"); a filter not chosen is a mist
+// pill; a line still to sort is told by its ground and its words, with no outline.
+const KIEU_D = UI_KIEU === 'd';
 const FILTERS: { key: FlowFilter; title: string }[] = [{ key: 'in', title: 'Thu' }, { key: 'out', title: 'Chi' }, { key: 'untagged', title: 'Chưa phân loại' }];
 const tagLabel = (tag?: FlowTag | null) => FLOW_TAGS.find(x => x.tag === tag)?.label;
 const vnDay = (ms: number) => new Date(ms + 7 * 3600000).toISOString().slice(0, 10);
@@ -88,16 +92,16 @@ export default function CashFlowScreen({ navigation, route }: any) {
           <View style={s.total}><Text style={s.label}>Chi</Text><Text style={s.figure}>−{vnd(sum('OUT'))}</Text></View>
         </View>
         <View style={s.filters} accessibilityRole="tablist">
-          {FILTERS.map(f => <Button key={f.key} title={f.title} variant={filter === f.key ? 'primary' : 'secondary'} style={s.filter}
+          {FILTERS.map(f => <Button key={f.key} title={f.title} variant={filter === f.key ? 'primary' : 'secondary'} style={[s.filter, KIEU_D && filter !== f.key && s.filterOff]}
             onPress={() => setFilter(filter === f.key ? 'all' : f.key)} accessibilityLabel={`Lọc ${f.title}${filter === f.key ? ', đang chọn' : ''}`} />)}
         </View>
-        {sure.length > 1 ? <Button title={`Đúng hết (${sure.length} dòng)`} size="lg" loading={busy} onPress={() => void accept(sure)}
+        {sure.length > 1 ? <Button title={`Đúng hết (${sure.length} dòng)`} size="lg" pearl={KIEU_D ? Check : undefined} loading={busy} onPress={() => void accept(sure)}
           accessibilityLabel={`Đúng hết, phân loại ${sure.length} dòng theo gợi ý`} /> : null}
         {error && !flow ? <StateView kind="error" error={error} onRetry={() => load(day)} />
           : !flow ? <StateView kind="loading" title="Đang tải dòng tiền…" />
           : !lines.length ? <View style={s.emptyBox}>
             <Text style={s.empty}>{filter !== 'untagged' ? 'Chưa có dòng tiền nào.' : next ? `Ngày này đã phân loại hết. Còn dòng chưa phân loại ngày ${dayWords(next, today)}.` : 'Ngày này đã phân loại hết.'}</Text>
-            {next ? <Button title={`Mở ngày ${dayWords(next, today)}`} size="lg" onPress={() => { setFlow(null); setDay(next); }} /> : null}
+            {next ? <Button title={`Mở ngày ${dayWords(next, today)}`} size="lg" pearl={KIEU_D && sure.length < 2} onPress={() => { setFlow(null); setDay(next); }} /> : null}
           </View>
           : lines.map(l => (
             <Pressable key={`${l.source}-${l.id}`} onPress={l.canTag ? () => { tapId.current = String(uuid.v4()); setOpen(l); } : undefined}
@@ -141,10 +145,11 @@ const s = StyleSheet.create({
   figure: { ...t.figure, color: c.ink },
   filters: { flexDirection: 'row', gap: sp.xs, flexWrap: 'wrap' },
   filter: { flexGrow: 1 },
+  filterOff: { backgroundColor: c.surface, borderColor: c.surface },
   empty: { ...t.bodyLg, color: c.inkMuted, paddingVertical: sp.lg, textAlign: 'center' },
   emptyBox: { gap: sp.s3 },
   line: { padding: sp.s3, borderRadius: theme.radius.card, backgroundColor: c.surface, gap: 4, minHeight: 56 },
-  needs: { borderWidth: 2, borderColor: c.warningText, backgroundColor: c.warningTint },
+  needs: KIEU_D ? { backgroundColor: c.warningTint } : { borderWidth: 2, borderColor: c.warningText, backgroundColor: c.warningTint },
   lineTop: { flexDirection: 'row', justifyContent: 'space-between', gap: sp.s3 },
   time: { ...t.caption, color: c.inkMuted },
   amount: { ...t.amount, color: c.ink },

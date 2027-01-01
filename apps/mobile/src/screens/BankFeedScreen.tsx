@@ -12,7 +12,7 @@ import AnimatedButton from '../components/AnimatedButton';
 import HubPart from '../components/HubPart';
 import { AnimatedCheck, Button, Card, Chip, LivePulse, ScreenHeader, Sheet, Skeleton, StateView, errorStatus } from '../components/ui';
 import { formatVnTime } from '../components/DatePickerModal';
-import { theme } from '../theme';
+import { theme, UI_KIEU } from '../theme';
 import { hapticFeedback } from '../utils/haptics';
 import { pickReceiptPhoto, sendError } from '../utils/receiptPhoto';
 import { attachPhoto, getQuickContext } from '../api/accountingEntry';
@@ -27,6 +27,11 @@ import {
 } from '../accounting/bankFeed';
 
 const c = theme.colors, t = theme.typography, sp = theme.spacing;
+// Kiểu D · Vòng Ngọc (B270-3): every line is its own card with its own "Xác nhận", so the screen has no pearl button. The
+// purpose buttons are flat tints with no outline, boxes inside a card have 16 px corners, the arrow sits on a round cell,
+// and the partner list of the sheet is one mist card.
+const KIEU_D = UI_KIEU === 'd';
+const inCard = KIEU_D ? 16 : theme.radius.control;
 type Icon = React.ComponentType<{ size?: number; color?: string; strokeWidth?: number }>;
 const PURPOSE_ICON: Record<string, Icon> = {
   PURCHASE: ShoppingCart, EXPENSE: Receipt, ADVANCE: HandCoins, REVENUE: Wallet, FUNDING: PiggyBank, INTERNAL_TRANSFER: ArrowLeftRight, ADVANCE_RETURN: Undo2,
@@ -79,7 +84,7 @@ export function PurposeGrid({ direction, value, onChange }: { direction: 'IN' | 
         const Glyph = PURPOSE_ICON[k];
         return (
           <AnimatedButton key={k} onPress={() => { hapticFeedback.selection(); onChange(k); }} accessibilityRole="radio" accessibilityState={{ checked: on }}
-            accessibilityLabel={`${LABEL_TEXT[k]}: ${LABEL_HINT[k]}`} style={[s.purpose, { backgroundColor: on ? tint.fg : tint.tile, borderColor: on ? tint.fg : tint.border }]}>
+            accessibilityLabel={`${LABEL_TEXT[k]}: ${LABEL_HINT[k]}`} style={[s.purpose, { backgroundColor: on ? tint.fg : KIEU_D ? tint.bg : tint.tile, borderColor: on ? tint.fg : tint.border }]}>
             <View style={s.purposeTop}>
               <Glyph size={20} color={on ? c.onNavy : tint.fg} strokeWidth={2} />
               <Text style={[s.purposeTitle, { color: on ? c.onNavy : tint.fg }]} numberOfLines={2}>{LABEL_TEXT[k]}</Text>
@@ -415,22 +420,25 @@ const s = StyleSheet.create({
   status: { flexDirection: 'row', alignItems: 'center', gap: sp.xs },
   statusText: { ...t.captionBold },
   headRow: { flexDirection: 'row', alignItems: 'center', gap: sp.sm },
-  arrow: { width: 32, height: 32, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  arrow: KIEU_D ? { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' } : { width: 32, height: 32, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   amount: { ...t.figure, flex: 1 },
   when: { ...t.caption, color: c.inkMuted, fontVariant: ['tabular-nums'] },
   question: { ...t.bodyStrong, color: c.ink },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: sp.sm },
-  purpose: { flexBasis: '47%', flexGrow: 1, minHeight: 64, gap: 2, padding: sp.s3, borderRadius: theme.radius.control, borderWidth: 1 },
+  purpose: { flexBasis: '47%', flexGrow: 1, minHeight: 64, gap: 2, padding: sp.s3, borderRadius: inCard, borderWidth: KIEU_D ? 0 : 1 },
   purposeTop: { flexDirection: 'row', alignItems: 'center', gap: sp.sm },
   purposeTitle: { ...t.bodyStrong, flex: 1 },
   purposeHint: { ...t.caption },
-  machine: { gap: 2, padding: sp.s3, borderRadius: theme.radius.control, backgroundColor: c.surfaceSunken },
-  party: { flexDirection: 'row', alignItems: 'center', gap: sp.sm, minHeight: 56, padding: sp.s3, borderRadius: theme.radius.control, borderWidth: 1, borderColor: c.borderControl, backgroundColor: c.surface },
+  machine: { gap: 2, padding: sp.s3, borderRadius: inCard, backgroundColor: c.surfaceSunken },
+  // D: the row is a control on a mist card, so it takes the ground colour and keeps its edge
+  party: { flexDirection: 'row', alignItems: 'center', gap: sp.sm, minHeight: 56, padding: sp.s3, borderRadius: inCard, borderWidth: 1, borderColor: c.borderControl, backgroundColor: KIEU_D ? c.canvas : c.surface },
   pressed: { backgroundColor: c.surfaceSunken },
-  remember: { flexDirection: 'row', alignItems: 'center', gap: sp.sm, padding: sp.s3, borderRadius: theme.radius.control, backgroundColor: c.successTint },
+  remember: { flexDirection: 'row', alignItems: 'center', gap: sp.sm, padding: sp.s3, borderRadius: inCard, backgroundColor: c.successTint },
   actions: { flexDirection: 'row', alignItems: 'center', gap: sp.sm },
   search: { ...t.body, color: c.ink, minHeight: 52, borderWidth: 1, borderColor: c.borderControl, borderRadius: theme.radius.control, paddingHorizontal: sp.s3, backgroundColor: c.surface, marginBottom: sp.sm },
-  sheetList: { maxHeight: 420, marginHorizontal: -sp.xl },
-  option: { flexDirection: 'row', alignItems: 'center', gap: sp.sm, minHeight: 56, paddingHorizontal: sp.xl, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line },
-  optionPad: { paddingHorizontal: sp.xl, paddingVertical: sp.s3 },
+  // D: the sheet is the ground itself, so the list is one mist card and its rows are cut by a strip of the ground colour
+  sheetList: KIEU_D ? { maxHeight: 420, borderRadius: theme.radius.card, backgroundColor: c.surface } : { maxHeight: 420, marginHorizontal: -sp.xl },
+  option: KIEU_D ? { flexDirection: 'row', alignItems: 'center', gap: sp.sm, minHeight: 56, paddingHorizontal: sp.md, borderTopWidth: 3, borderTopColor: c.canvas }
+    : { flexDirection: 'row', alignItems: 'center', gap: sp.sm, minHeight: 56, paddingHorizontal: sp.xl, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line },
+  optionPad: { paddingHorizontal: KIEU_D ? sp.md : sp.xl, paddingVertical: sp.s3 },
 });

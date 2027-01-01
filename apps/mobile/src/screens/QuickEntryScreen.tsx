@@ -7,7 +7,7 @@ import { Camera, ImagePlus, Check } from 'lucide-react-native';
 import ScreenReveal from '../components/ui/ScreenReveal';
 import { Button, Card, ScreenHeader, StateView } from '../components/ui';
 import DatePickerModal, { formatDay } from '../components/DatePickerModal';
-import { theme } from '../theme';
+import { theme, UI_KIEU } from '../theme';
 import { hapticFeedback } from '../utils/haptics';
 import { pickReceiptPhoto, sendError } from '../utils/receiptPhoto';
 import { FINANCE_ROLES } from '../api/finance';
@@ -20,7 +20,10 @@ import { cashPaymentWarning, goodsBody, goodsTotal, lineAmount } from '../accoun
 import GoodsLines from '../components/GoodsLines';
 
 const c = theme.colors, t = theme.typography, sp = theme.spacing;
-const newIds = () => ({ entryId: String(uuid.v4()), payId: String(uuid.v4()) });
+// Kiểu D · Vòng Ngọc (B270-3): the one "Ghi …" button carries the pearl; the choices are pills; rows of a list are cut by a
+// strip of the ground colour.
+const KIEU_D = UI_KIEU === 'd';
+const newIds =() => ({ entryId: String(uuid.v4()), payId: String(uuid.v4()) });
 const blank = (kind: QuickKind): QuickForm => ({ kind, title: '', party: '', amount: '', date: vnToday(), paid: true, method: 'CASH', accountId: '', photoUri: '', goods: [] });
 
 /** Two or three choices side by side (Chi/Thu, Đã chi/Chưa chi, Tiền mặt/Chuyển khoản). */
@@ -149,7 +152,7 @@ export default function QuickEntryScreen({ navigation, route }: any) {
             <Text style={s.hint}>{r.photoUri ? 'Ảnh chứng từ đã lưu vào hồ sơ; web Kế toán thấy ngay.' : r.kind === 'EXPENSE' ? 'Chưa có chứng từ: hồ sơ nằm trong “Chứng từ còn thiếu” để chụp bổ sung.' : 'Web Kế toán thấy hồ sơ này ngay.'}</Text>
           </Card>
           <Button title="Mở hồ sơ" variant="secondary" onPress={() => navigation.navigate('EntryDetail', { id: result.entryId })} />
-          <Button title="Ghi khoản khác" onPress={again} />
+          <Button title="Ghi khoản khác" pearl={KIEU_D} onPress={again} />
         </View>
       </SafeAreaView>
     );
@@ -260,7 +263,7 @@ export default function QuickEntryScreen({ navigation, route }: any) {
           </View>
         ) : null}
 
-        <Button title={busy ? 'Đang ghi…' : `${text.submit}${form.amount ? ` ${groupDigits(form.amount)} đ` : ''}`} size="lg" onPress={submit} loading={busy} disabled={busy}
+        <Button title={busy ? 'Đang ghi…' : `${text.submit}${form.amount ? ` ${groupDigits(form.amount)} đ` : ''}`} size="lg" pearl={KIEU_D} onPress={submit} loading={busy} disabled={busy}
           accessibilityHint="Lưu hồ sơ, tải ảnh, ghi nhận vào sổ và ghi tiền nếu đã trả" />
         <Text style={s.hint}>Hệ thống không chuyển tiền ngân hàng: chỉ ghi lại việc bạn đã làm.</Text>
       </ScrollView>
@@ -283,16 +286,17 @@ const s = StyleSheet.create({
   warn: { ...t.body, color: c.warningText, backgroundColor: c.warningTint, padding: sp.s3, borderRadius: theme.radius.control },
   input: { ...t.body, color: c.ink, minHeight: 48, borderWidth: 1, borderColor: c.borderControl, borderRadius: theme.radius.control, paddingHorizontal: sp.s3, backgroundColor: c.surface },
   amountRow: { flexDirection: 'row', alignItems: 'center', gap: sp.sm },
-  amount: { flex: 1, minWidth: 0, fontSize: 24, lineHeight: 32, fontWeight: '600', fontVariant: ['tabular-nums'], minHeight: 56 },
+  // D: the figure role carries its own face, so no weight is set on top of it
+  amount: KIEU_D ? { ...t.figure, flex: 1, minWidth: 0, minHeight: 56 } : { flex: 1, minWidth: 0, fontSize: 24, lineHeight: 32, fontWeight: '600', fontVariant: ['tabular-nums'], minHeight: 56 },
   unit: { ...t.sectionTitle, color: c.inkMuted },
   computed: { backgroundColor: c.surfaceSunken },
   choice: { flexDirection: 'row', flexWrap: 'wrap', gap: sp.sm },
-  choiceItem: { flexGrow: 1, flexBasis: '30%', minHeight: 48, borderRadius: theme.radius.control, borderWidth: 1, borderColor: c.borderControl, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center', paddingHorizontal: sp.s3 },
+  choiceItem: { flexGrow: 1, flexBasis: '30%', minHeight: 48, borderRadius: KIEU_D ? theme.radius.pill : theme.radius.control, borderWidth: 1, borderColor: c.borderControl, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center', paddingHorizontal: sp.s3 },
   choiceOn: { backgroundColor: c.navy, borderColor: c.navy },
   choiceText: { ...t.bodyStrong, color: c.ink },
   picked: { flexDirection: 'row', alignItems: 'center', gap: sp.sm, padding: sp.s3, borderRadius: theme.radius.control, backgroundColor: c.navyTint },
   person: { flexDirection: 'row', alignItems: 'center', gap: sp.sm, minHeight: 48, paddingHorizontal: sp.s3 },
-  line: { borderTopWidth: 1, borderTopColor: c.line },
+  line: KIEU_D ? { borderTopWidth: 3, borderTopColor: c.canvas } : { borderTopWidth: 1, borderTopColor: c.line },
   preview: { width: '100%', height: 220, borderRadius: theme.radius.card, backgroundColor: c.surfaceSunken },
   problems: { gap: 4, padding: sp.s3, borderRadius: theme.radius.control, backgroundColor: c.dangerTint },
   dot: { width: 16, height: 16, borderRadius: 8, borderWidth: 2, borderColor: c.line },
