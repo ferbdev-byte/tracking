@@ -5,6 +5,8 @@ import * as Updates from 'expo-updates';
 import Constants from 'expo-constants';
 import { getAuthToken } from '../services/TokenStorage';
 import { theme, UI_HUONG, UI_KIEU } from '../theme';
+// H · ít màu (anh Cường 02:45): the result sits on glass, only its words carry the colour
+import { bloomLook as B } from '../theme/bloom';
 import { Button, Sheet, errorStatus } from '../components/ui';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL || 'https://tracking-ih70.onrender.com';
@@ -120,7 +122,7 @@ export default function SupportModal({ visible, onClose, profile }: SupportModal
           <Text style={[styles.caption, styles.counter]}>{message.length}/{SUPPORT_MAX_LENGTH}</Text>
         </View>
 
-        {result && tone ? <View style={[styles.result, { backgroundColor: tone.bg }]} accessibilityRole={result.tone === 'ok' ? undefined : 'alert'} accessibilityLiveRegion="polite">
+        {result && tone ? <View style={[styles.result, { backgroundColor: UI_HUONG === 'h' ? B.hue.plain.bg : tone.bg }]} accessibilityRole={result.tone === 'ok' ? undefined : 'alert'} accessibilityLiveRegion="polite">
           <Text style={[styles.resultTitle, { color: tone.fg }]}>{result.title}</Text>
           <Text style={[styles.resultText, { color: tone.fg }]}>{result.message}</Text>
         </View> : null}

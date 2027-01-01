@@ -8,6 +8,7 @@ import ScreenReveal from '../components/ui/ScreenReveal';
 import { Button, Card, ScreenHeader, StateView } from '../components/ui';
 import DatePickerModal, { formatDay } from '../components/DatePickerModal';
 import { theme, UI_HUONG, UI_KIEU } from '../theme';
+import { bloomLook as B } from '../theme/bloom';
 import { hapticFeedback } from '../utils/haptics';
 import { pickReceiptPhoto, sendError } from '../utils/receiptPhoto';
 import { FINANCE_ROLES } from '../api/finance';
@@ -25,6 +26,7 @@ const c = theme.colors, t = theme.typography, sp = theme.spacing;
 // Kiểu D · Vòng Ngọc (B270-3): the one "Ghi …" button carries the pearl; the choices are pills; rows of a list are cut by a
 // strip of the ground colour.
 const KIEU_D = UI_KIEU === 'd';
+const H = KIEU_D && UI_HUONG === 'h';
 const newIds =() => ({ entryId: String(uuid.v4()), payId: String(uuid.v4()) });
 const blank = (kind: QuickKind): QuickForm => ({ kind, title: '', party: '', amount: '', date: vnToday(), paid: true, method: 'CASH', accountId: '', photoUri: '', goods: [] });
 
@@ -287,7 +289,9 @@ const s = StyleSheet.create({
   strong: { ...t.bodyStrong, color: c.ink },
   hint: { ...t.caption, color: c.inkMuted },
   error: { ...t.bodyStrong, color: c.dangerText },
-  warn: { ...t.body, color: c.warningText, backgroundColor: c.warningTint, padding: sp.s3, borderRadius: theme.radius.control },
+  // H · ít màu (anh Cường 02:45): notes and the missing list sit on glass, only the words carry a colour (like CashMove)
+  warn: H ? { ...t.body, color: B.hue.plain.on, backgroundColor: B.hue.plain.bg, padding: 16, borderRadius: 24, overflow: 'hidden' }
+    : { ...t.body, color: c.warningText, backgroundColor: c.warningTint, padding: sp.s3, borderRadius: theme.radius.control },
   input: { ...t.body, color: c.ink, minHeight: 48, borderWidth: 1, borderColor: c.borderControl, borderRadius: theme.radius.control, paddingHorizontal: sp.s3, backgroundColor: c.surface },
   amountRow: { flexDirection: 'row', alignItems: 'center', gap: sp.sm },
   // D: the figure role carries its own face, so no weight is set on top of it
@@ -302,6 +306,6 @@ const s = StyleSheet.create({
   person: { flexDirection: 'row', alignItems: 'center', gap: sp.sm, minHeight: 48, paddingHorizontal: sp.s3 },
   line: KIEU_D ? { borderTopWidth: 3, borderTopColor: c.canvas } : { borderTopWidth: 1, borderTopColor: c.line },
   preview: { width: '100%', height: 220, borderRadius: theme.radius.card, backgroundColor: c.surfaceSunken },
-  problems: { gap: 4, padding: sp.s3, borderRadius: theme.radius.control, backgroundColor: c.dangerTint },
+  problems: H ? { gap: 4, padding: 16, borderRadius: 24, backgroundColor: B.hue.plain.bg } : { gap: 4, padding: sp.s3, borderRadius: theme.radius.control, backgroundColor: c.dangerTint },
   dot: { width: 16, height: 16, borderRadius: 8, borderWidth: 2, borderColor: c.line },
 });

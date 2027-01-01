@@ -165,7 +165,7 @@ async function profileScenario({ stored, server, serverError, push, developer = 
     const h = harness('src/screens/SupportModal.tsx', {
       'react-native': nativeMock({}), axios: { __esModule: true, default: { post: async (...args) => { posts.push(args); return reply(); } } },
       'expo-updates': { updateId: 'abcdef1234567890', channel: 'production', isEmbeddedLaunch: false }, 'expo-constants': { __esModule: true, default: { expoConfig: { version: '1.0.5' } } },
-      '../services/TokenStorage': { getAuthToken: async () => 'token-a' }, '../theme': { theme: deep() }, '../components/ui': ui,
+      '../services/TokenStorage': { getAuthToken: async () => 'token-a' }, '../theme': { theme: deep() }, '../theme/bloom': { bloomLook: deep() }, '../components/ui': ui,
     }, { visible: true, onClose() {}, profile: { fullName: 'Nguyễn Văn A' } });
     await h.flush();
     const radio = label => h.find(n => n.props?.accessibilityRole === 'radio' && h.nodes(n.props.children).some(c => c.props?.children === label));
