@@ -10,7 +10,7 @@ import { Chip } from "../calm/Chip";
 import { StateBlock } from "../calm/StateBlock";
 import type { Metrics } from "./moneyLogic";
 import { useFunder, fundingArrived, funderInText } from "./funderName";
-import { Tasks, TaskGroup, goFor, actionFor, INFO_ONLY, OWNER_ONLY, detailFor, dayChecks, monthChecks, Check, queueFor, menuExtra, type QueueExtras } from "./myWorkLogic";
+import { Tasks, TaskGroup, goFor, actionFor, INFO_ONLY, OWNER_ONLY, detailFor, dayChecks, monthChecks, Check, queueFor, menuExtra, monthBefore, type QueueExtras } from "./myWorkLogic";
 import { firstSteps } from "./overviewLogic";
 import { SureMatchHint } from "./SureMatchCard";
 import { PapersToConfirm } from "./DocumentInbox";
@@ -46,7 +46,8 @@ export default function MyWork({ request, onOpenEntry, onSeeAll, onWant, onOpenM
   onOpenEntry: (id: string) => void;
   onSeeAll: (filter: string) => void;
   onWant: (want: Start) => void;
-  onOpenModule: (module: Module, filter?: string) => void;
+  /** `month` (YYYY-MM): open the screen on that month, e.g. Trả lương on last month's slips. */
+  onOpenModule: (module: Module, filter?: string, month?: string) => void;
   onSalaryAdvance: () => void;
 }) {
   const router = useRouter();
@@ -71,8 +72,8 @@ export default function MyWork({ request, onOpenEntry, onSeeAll, onWant, onOpenM
       const owner = isAccountingOwner(getUserInfo()?.role);
       // the rows added to the queue: reads only; a source that does not answer adds no row (never a made-up zero)
       const optional = (path: string) => request(path).then((r) => r.json()).catch(() => null);
-      const month = today().slice(0, 7);
-      const [t, m, feed, papers, advances, payroll] = await Promise.all([
+      const month = today().slice(0, 7), lastMonth = monthBefore(month);
+      const [t, m, feed, papers, advances, payroll, lastPayroll] = await Promise.all([
         request("/tasks").then((r) => r.json()),
         owner ? authFetch(`${API}/api/v1/bank-integration/metrics`).then(async (r) => (r.ok ? r.json() : null)).catch(() => null) : Promise.resolve(null),
         // the SUPER_ADMIN's statement lines are rows of /tasks already: the feed is read for the keeper only
@@ -80,6 +81,7 @@ export default function MyWork({ request, onOpenEntry, onSeeAll, onWant, onOpenM
         authFetch(`${API}/api/v1/papers`).then(async (r) => (r.ok ? r.json() : null)).catch(() => null),
         optional("/salary-advances"),
         optional(`/payroll-sources?month=${month}`),
+        optional(`/payroll-sources?month=${lastMonth}`),
       ]);
       if (token !== getToken()) return;
       const x: QueueExtras = {
@@ -88,6 +90,8 @@ export default function MyWork({ request, onOpenEntry, onSeeAll, onWant, onOpenM
         advances: advances && Array.isArray(advances.data) ? advances.data : null,
         payroll: payroll && Array.isArray(payroll.data) ? payroll.data : null,
         month,
+        lastPayroll: lastPayroll && Array.isArray(lastPayroll.data) ? lastPayroll.data : null,
+        lastMonth,
       };
       setTasks(t as Tasks); setFigures(m as Metrics | null); setExtras(x); setError("");
       // the menu's count adds these rows (less the advance records they take out of PAYMENT), so it says the same number as this page
@@ -115,7 +119,7 @@ export default function MyWork({ request, onOpenEntry, onSeeAll, onWant, onOpenM
     if (target.kind === "href") router.push(target.href);
     else if (target.kind === "entry") onOpenEntry(target.id);
     else if (target.kind === "salaryAdvance") onSalaryAdvance();
-    else if (target.kind === "payroll") onOpenModule("payroll");
+    else if (target.kind === "payroll") onOpenModule("payroll", undefined, target.month);
     else onSeeAll(target.filter);
   };
 

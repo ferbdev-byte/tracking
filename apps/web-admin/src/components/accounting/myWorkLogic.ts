@@ -5,13 +5,14 @@ import { NO_BANK_ACCOUNT } from "./paymentAccount";
 import { payVerb } from "./recordPlan";
 
 export type TaskItem = { id: string; kind?: string; title: string; party?: string; amount?: string; remaining?: string; advanceBalance?: string; dueDate?: string | null; overdue?: boolean; date?: string | null; direction?: string; lastDate?: string | null; strength?: string; action: { label: string; target: { type: string; id: string; periodId?: string | null } } };
-export type TaskGroup = { id: string; title: string; hint: string; owner?: string; total: number; items: TaskItem[] };
+/** `month` (YYYY-MM): only on a row the web adds, the month its button opens (PAYROLL_TO_BOOK: the oldest with slips to book). */
+export type TaskGroup = { id: string; title: string; hint: string; owner?: string; total: number; items: TaskItem[]; month?: string };
 export type Tasks = { generatedAt: string; role?: string; groups: TaskGroup[]; total: number };
 
 /** Where the main button of a row goes. "entry" = open that record here; "filter" = the record list with that filter; "href" = another
  * page; "salaryAdvance" = Ứng tiền › Ứng lương on this page (an /accounting?muc=… href would change the address but not the screen);
- * "payroll" = the Trả lương screen of this page. */
-export type Go = { kind: "href"; href: string } | { kind: "entry"; id: string } | { kind: "filter"; filter: string } | { kind: "salaryAdvance" } | { kind: "payroll" };
+ * "payroll" = the Trả lương screen of this page, on `month` when given. */
+export type Go = { kind: "href"; href: string } | { kind: "entry"; id: string } | { kind: "filter"; filter: string } | { kind: "salaryAdvance" } | { kind: "payroll"; month?: string };
 const FILTER: Record<string, string> = { REVIEW: "REVIEW", PAYMENT: "PAYMENT", SETTLEMENT: "SETTLEMENT", DEBT_DUE: "DUE_SOON", RETURNED: "DRAFT", DRAFT: "DRAFT" };
 export const OWNER_ONLY = ["PAYROLL_ADJUSTMENT_REVIEW"];
 
@@ -37,7 +38,7 @@ export function goFor(g: TaskGroup): Go {
     case "FEED_WAITING": return { kind: "href", href: "/accounting/feed" };
     case "PAPERS_READ": return { kind: "href", href: "/accounting/data" };
     case "SALARY_TRANSFER": return { kind: "salaryAdvance" };
-    case "PAYROLL_TO_BOOK": return { kind: "payroll" };
+    case "PAYROLL_TO_BOOK": return g.month ? { kind: "payroll", month: g.month } : { kind: "payroll" };
     case "MISSING_DOCUMENT": if (g.total > 1) return { kind: "href", href: "/accounting/data" }; break;
   }
   if (g.total === 1 && g.items[0]?.action.target.type === "ENTRY") return { kind: "entry", id: g.items[0].action.target.id };
@@ -150,6 +151,14 @@ export type QueueExtras = {
   advances: { state: string; amount: string; employeeName?: string | null; entryId?: string | null }[] | null;
   payroll: { entryId: string | null }[] | null;
   month: string;
+  /** Last month's slips, published at its end and paid early in this month, so still to book here (01/01/2027). */
+  lastPayroll?: { entryId: string | null }[] | null;
+  lastMonth?: string;
+};
+/** "2027-01" -> "2026-12". */
+export const monthBefore = (month: string) => {
+  const [y, m] = month.split("-").map(Number);
+  return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`;
 };
 export function queueRows(x: QueueExtras, owner: boolean): TaskGroup[] {
   const rows: TaskGroup[] = [];
@@ -167,7 +176,12 @@ export function queueRows(x: QueueExtras, owner: boolean): TaskGroup[] {
     add("SALARY_TRANSFER", "Ứng lương chờ chuyển khoản", waiting.length, [who, money(sum.toString())].filter(Boolean).join(" · "));
   }
   if (x.payroll) {
-    add("PAYROLL_TO_BOOK", "Lương chờ ghi chi", x.payroll.filter((s) => !s.entryId).length, `Phiếu lương tháng ${x.month.split("-").reverse().join("/")} đã phát hành, chưa lập hồ sơ trả lương`);
+    const open = (slips: { entryId: string | null }[] | null | undefined) => (slips || []).filter((s) => !s.entryId).length;
+    const last = x.lastMonth ? open(x.lastPayroll) : 0, now = open(x.payroll);
+    // the months that still have slips to book, oldest first; the row opens Trả lương on the oldest
+    const months = [last ? x.lastMonth! : "", now ? x.month : ""].filter(Boolean).map((m) => m.split("-").reverse().join("/"));
+    add("PAYROLL_TO_BOOK", "Lương chờ ghi chi", last + now, `Phiếu lương tháng ${months.join(" và ")} đã phát hành, chưa lập hồ sơ trả lương`);
+    if (last) rows[rows.length - 1].month = x.lastMonth;
   }
   return rows;
 }

@@ -968,7 +968,7 @@ export default function AccountingWorkspace() {
             if (key === "SETTLEMENT") setAdvanceTab("work");
             switchModule(key === "SETTLEMENT" ? "advances" : ["OVERDUE", "DUE_SOON"].includes(key) ? "debts" : "cash", key as keyof typeof filters);
           }}
-          onOpenModule={(m, f) => switchModule(m, (f as keyof typeof filters) || undefined)}
+          onOpenModule={(m, f, mo) => { switchModule(m, (f as keyof typeof filters) || undefined); if (mo) setMonth(mo); }}
           onSalaryAdvance={() => { setAdvanceTab("salary"); switchModule("advances"); }}
           onWant={(w: Start) => {
             if (w === "advance") setAdvanceTab("work");

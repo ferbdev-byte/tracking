@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { goFor, actionFor, detailFor, dayChecks, monthChecks, queueFor, queueRows, menuExtra, ACTION, WANTS, type Tasks, type TaskGroup } from "../src/components/accounting/myWorkLogic";
+import { goFor, actionFor, detailFor, dayChecks, monthChecks, queueFor, queueRows, menuExtra, monthBefore, ACTION, WANTS, type Tasks, type TaskGroup } from "../src/components/accounting/myWorkLogic";
 
 let passed = 0;
 const test = (name: string, fn: () => void) => { fn(); passed++; console.log(`PASS: ${name}`); };
@@ -145,4 +145,36 @@ test("Cần xử lý (B257 + B259): an employee's request for a salary advance s
   assert.deepEqual(queueFor(t, x, false).map((r) => [r.id, r.total]), [["CONTRACT_ENDING", 1], ["SALARY_ADVANCE_REQUEST", 2], ["PAYMENT", 1], ["SALARY_TRANSFER", 1]]);
   // the requests are a group of /tasks, so the server's count has them: the menu adds only the transfer row this page adds
   assert.equal(menuExtra(t, x, false), 1);
-});console.log(`\n${passed} passed`);
+});
+
+test("Cần xử lý (B257, 01/01/2027): Lương chờ ghi chi also counts last month's published slips (paid early this month) and opens Trả lương on that month", () => {
+  assert.equal(monthBefore("2027-01"), "2026-12");
+  assert.equal(monthBefore("2026-11"), "2026-10");
+  type Slips = { entryId: string | null }[];
+  const payrollRow = (x: { payroll?: Slips; lastPayroll?: Slips | null }) =>
+    queueRows({ feed: null, papers: null, advances: null, payroll: [], month: "2027-01", lastMonth: "2026-12", ...x }, false).find((r) => r.id === "PAYROLL_TO_BOOK");
+  // December's slips published on 28/12 have no payment record yet; January has none published
+  const jan = payrollRow({ lastPayroll: [{ entryId: null }, { entryId: null }, { entryId: null }, { entryId: null }, { entryId: "e" }] })!;
+  assert.equal(jan.total, 4);
+  assert.equal(detailFor(jan), "Phiếu lương tháng 12/2026 đã phát hành, chưa lập hồ sơ trả lương");
+  assert.deepEqual(goFor(jan), { kind: "payroll", month: "2026-12" });
+  // both months still open: both named, oldest first; the row opens the oldest
+  const both = payrollRow({ payroll: [{ entryId: null }], lastPayroll: [{ entryId: null }] })!;
+  assert.equal(both.total, 2);
+  assert.equal(detailFor(both), "Phiếu lương tháng 12/2026 và 01/2027 đã phát hành, chưa lập hồ sơ trả lương");
+  assert.deepEqual(goFor(both), { kind: "payroll", month: "2026-12" });
+  // last month fully booked, or its read failed: this month only, as before; nothing left to book: no row
+  for (const lastPayroll of [[{ entryId: "e" }], null]) {
+    const r = payrollRow({ payroll: [{ entryId: null }], lastPayroll })!;
+    assert.equal(r.total, 1);
+    assert.equal(detailFor(r), "Phiếu lương tháng 01/2027 đã phát hành, chưa lập hồ sơ trả lương");
+    assert.deepEqual(goFor(r), { kind: "payroll" });
+  }
+  assert.equal(payrollRow({ lastPayroll: [{ entryId: "e" }] }), undefined);
+  const ui = readFileSync(join(__dirname, "../src/components/accounting/MyWork.tsx"), "utf8");
+  assert.ok(ui.includes("optional(`/payroll-sources?month=${lastMonth}`)"), "asks last month's slips");
+  assert.ok(ui.includes('onOpenModule("payroll", undefined, target.month)'), "the row passes its month");
+  const ws = readFileSync(join(__dirname, "../src/components/accounting/AccountingWorkspace.tsx"), "utf8");
+  assert.ok(ws.includes("if (mo) setMonth(mo);"), "Trả lương opens on the month the row names");
+});
+console.log(`\n${passed} passed`);
