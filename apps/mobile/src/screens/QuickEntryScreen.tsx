@@ -18,6 +18,8 @@ import {
 } from '../api/accountingEntry';
 import { cashPaymentWarning, goodsBody, goodsTotal, lineAmount } from '../accounting/goodsForm';
 import GoodsLines from '../components/GoodsLines';
+import { MOI } from '../components/desk/desk';
+import { Denied, Pick } from '../components/desk/forms';
 
 const c = theme.colors, t = theme.typography, sp = theme.spacing;
 // Kiểu D · Vòng Ngọc (B270-3): the one "Ghi …" button carries the pearl; the choices are pills; rows of a list are cut by a
@@ -28,6 +30,7 @@ const blank = (kind: QuickKind): QuickForm => ({ kind, title: '', party: '', amo
 
 /** Two or three choices side by side (Chi/Thu, Đã chi/Chưa chi, Tiền mặt/Chuyển khoản). */
 export function Choice<T extends string>({ value, options, onChange, label }: { value: T; options: [T, string][]; onChange: (v: T) => void; label: string }) {
+  if (MOI) return <Pick value={value} options={options} onChange={onChange} label={label} />;
   return (
     <View style={s.choice} accessibilityRole="radiogroup" accessibilityLabel={label}>
       {options.map(([v, text]) => {
@@ -132,6 +135,7 @@ export default function QuickEntryScreen({ navigation, route }: any) {
   const again = () => { setForm(f => blank(f.kind)); setIds(newIds()); setResult(null); setSaved(false); setTried(false); setDoneSteps([]); setError(null); setSearch(''); };
 
   if (role !== null && !FINANCE_ROLES.includes(role)) {
+    if (MOI) return <Denied title={text.title} head="Chỉ Kế toán và chủ được ghi tiền" text="Tài khoản của bạn không có quyền kế toán." onBack={() => navigation.goBack()} />;
     return <SafeAreaView style={s.container} edges={['left', 'right']}><ScreenHeader title={text.title} onBack={() => navigation.goBack()} />
       <View style={s.content}><StateView kind="noPermission" title="Chỉ Kế toán và chủ được ghi tiền" message="Tài khoản của bạn không có quyền kế toán." action={{ label: 'Quay lại', onPress: () => navigation.goBack() }} /></View></SafeAreaView>;
   }

@@ -4,6 +4,7 @@ import { Plus } from 'lucide-react-native';
 import { Button } from './ui';
 import { formatDay } from './DatePickerModal';
 import { theme, UI_KIEU } from '../theme';
+import { MOI, Key, tx, look } from './desk/desk';
 import { digitsOf, getRecentGoods, groupDigits } from '../api/accountingEntry';
 import { GOODS_UNITS, MAX_GOODS_LINES, emptyRow, goodsProblems, goodsTotal, lastPrice, lineAmount, sideOf, tonnes, type GoodsRow, type RecentGoods } from '../accounting/goodsForm';
 
@@ -38,6 +39,73 @@ export default function GoodsLines({ kind, rows, onChange, disabled, showErrors 
     const last = lastPrice(recent, name, kind);
     setRow(i, { name, ...(last && !rows[i].unitPrice ? { unitPrice: last.price, unit: last.unit } : {}) });
   };
+
+  // Hướng mới (B270-3, components/desk): each goods line is a ruled box; units, known items and "Dùng giá này" are keys
+  if (MOI) {
+    if (!rows.length) return (
+      <View style={s.gapNew}>
+        <Key label="Ghi theo hàng hóa (số kg × đơn giá)" disabled={disabled} onPress={() => onChange([emptyRow()])} a11y="Ghi theo hàng hóa: số kg nhân đơn giá" testID="goods-start" />
+        <Text style={tx.mute}>Ví dụ {word} 1 tấn sắt giá 15.000 đ/kg: ghi 1.000 kg × 15.000 đ, số tiền tự tính 15.000.000 đ. Giá mỗi ngày lưu riêng theo từng lần {word}.</Text>
+      </View>
+    );
+    return (
+      <View style={s.gapNew} accessibilityLabel={`Hàng hóa ${word}`}>
+        <Text style={tx.label}>Hàng hóa {word} (số tiền = tổng các dòng)</Text>
+        {rows.map((r, i) => {
+          const last = lastPrice(recent, r.name, kind);
+          const amount = lineAmount(r);
+          const bad = showErrors ? problems[i] : undefined;
+          const typed = r.name.trim().toLowerCase();
+          const offers = focus === i ? recent.filter(g => g.name.toLowerCase() !== typed && (!typed || g.name.toLowerCase().includes(typed))).slice(0, 4) : [];
+          return (
+            <View key={i} style={s.boxNew} accessibilityLabel={`Dòng hàng ${i + 1}`}>
+              <View style={s.between}>
+                <Text style={tx.strong}>Dòng {i + 1}</Text>
+                {!disabled ? <Key small label="Bỏ dòng" onPress={() => onChange(rows.filter((_, j) => j !== i))} a11y={`Bỏ dòng hàng ${i + 1}`} /> : null}
+              </View>
+              <TextInput style={tx.input} value={r.name} onChangeText={name => pickName(i, name)} editable={!disabled} maxLength={100}
+                onFocus={() => setFocus(i)} onBlur={() => setFocus(f => (f === i ? null : f))}
+                placeholder="Tên hàng, ví dụ: Sắt phế liệu" placeholderTextColor={look.mute} accessibilityLabel={`Tên hàng dòng ${i + 1}`} testID={`goods-name-${i}`} />
+              {offers.length ? (
+                <View style={s.wrapNew}>
+                  {offers.map(g => <Key key={g.name} small label={g.name} onPress={() => { pickName(i, g.name); setFocus(null); }} a11y={`Chọn ${g.name}`} style={s.wrapKey} />)}
+                </View>
+              ) : null}
+              <View style={s.inline}>
+                <TextInput style={[tx.input, s.flex]} value={r.quantity} onChangeText={quantity => setRow(i, { quantity })} editable={!disabled} maxLength={16}
+                  keyboardType="decimal-pad" placeholder="1.000" placeholderTextColor={look.mute} accessibilityLabel={`Số lượng dòng ${i + 1}, ${r.unit}`} testID={`goods-qty-${i}`} />
+                <Text style={[tx.label, s.unitNew]}>{r.unit}</Text>
+              </View>
+              <View style={s.wrapNew} accessibilityRole="radiogroup" accessibilityLabel={`Đơn vị dòng ${i + 1}`}>
+                {GOODS_UNITS.map(u => <Key key={u} small role="radio" on={u === r.unit} label={u} onPress={() => !disabled && setRow(i, { unit: u })} style={s.wrapKey} />)}
+              </View>
+              {tonnes(r) || r.unit === 'kg' ? <Text style={tx.mute}>{tonnes(r) || '1 tấn = 1.000 kg'}</Text> : null}
+              <View style={s.inline}>
+                <TextInput style={[tx.input, s.flex]} value={groupDigits(r.unitPrice)} onChangeText={v => setRow(i, { unitPrice: digitsOf(v) })} editable={!disabled}
+                  keyboardType="number-pad" placeholder="15.000" placeholderTextColor={look.mute} accessibilityLabel={`Đơn giá dòng ${i + 1}, đồng mỗi ${r.unit}`} testID={`goods-price-${i}`} />
+                <Text style={[tx.label, s.unitNew]}>đ/{r.unit}</Text>
+              </View>
+              {last ? <>
+                <Text style={tx.mute}>Lần {word} trước: {money(last.price)}/{last.unit} ({formatDay(last.date)})</Text>
+                {last.price !== r.unitPrice && !disabled ? <Key small label="Dùng giá này" onPress={() => setRow(i, { unitPrice: last.price, unit: last.unit })}
+                  a11y={`Dùng giá ${word} trước ${groupDigits(last.price)} đồng`} /> : null}
+              </> : null}
+              <View style={s.between}>
+                <Text style={tx.mute}>Thành tiền</Text>
+                <Text style={tx.amount} accessibilityLabel={`Thành tiền dòng ${i + 1}: ${amount ? `${groupDigits(amount)} đồng` : 'chưa đủ số'}`}>{amount ? money(amount) : '—'}</Text>
+              </View>
+              {bad ? <Text style={tx.bad} accessibilityRole="alert">{bad}</Text> : null}
+            </View>
+          );
+        })}
+        <View style={s.between}>
+          <Text style={tx.strong}>Tổng</Text>
+          <Text style={tx.amount} accessibilityLiveRegion="polite" accessibilityLabel={`Tổng các dòng hàng: ${total ? `${groupDigits(total)} đồng` : 'chưa đủ số'}`}>{total ? money(total) : 'chưa đủ số'}</Text>
+        </View>
+        <Key label="Thêm dòng hàng" disabled={disabled || rows.length >= MAX_GOODS_LINES} onPress={() => onChange([...rows, emptyRow(rows[rows.length - 1]?.unit)])} />
+      </View>
+    );
+  }
 
   if (!rows.length) return (
     <View style={s.gap}>
@@ -143,4 +211,9 @@ const s = StyleSheet.create({
   offers: { flexDirection: 'row', flexWrap: 'wrap', gap: sp.xs },
   offer: { minHeight: 44, paddingHorizontal: sp.s3, borderRadius: theme.radius.pill, backgroundColor: c.navyTint, alignItems: 'center', justifyContent: 'center' },
   offerText: { ...t.bodyStrong, color: c.navy },
+  gapNew: { gap: 10 },
+  boxNew: { gap: 10, padding: 14, borderWidth: 3, borderColor: look.rule },
+  wrapNew: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  wrapKey: { flexGrow: 1, minWidth: 72 },
+  unitNew: { minWidth: 48 },
 });
