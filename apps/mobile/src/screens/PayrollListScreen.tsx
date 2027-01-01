@@ -57,7 +57,8 @@ export const fmtDate = (iso: string) => new Date(iso).toLocaleDateString('vi-VN'
 export const days = (value: number | null | undefined) => (value != null ? `${value} công` : '--');
 
 export function StatusChip({ isNew }: { isNew: boolean }) {
-  return isNew ? <Chip label="MỚI" tone="info" style={styles.newChip} /> : <Chip label="Đã phát hành" tone="ok" />;
+  // D sets no line in capitals: the same words in sentence case
+  return isNew ? <Chip label={KIEU_D ? 'Mới' : 'MỚI'} tone="info" style={styles.newChip} /> : <Chip label="Đã phát hành" tone="ok" />;
 }
 
 export function Kv({ label, value, tone }: { label: string; value: string; tone?: 'ok' | 'warn' }) {
@@ -252,7 +253,7 @@ export function PayrollCard({ item, isNew, onPress }: { item: PayrollSlipSummary
         </View>
         <View style={styles.figureRow}>
           <View>
-            <Text style={styles.overline}>CÔNG TÍNH</Text>
+            <Text style={styles.overline}>{KIEU_D ? 'Công tính' : 'CÔNG TÍNH'}</Text>
             <Text style={styles.caption}>min(thực tế, chuẩn)</Text>
           </View>
           <Text style={styles.figure}>{paid}<Text style={styles.unit}> công</Text></Text>

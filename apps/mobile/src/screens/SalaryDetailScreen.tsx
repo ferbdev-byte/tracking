@@ -197,7 +197,7 @@ export function SalaryDetailBody({ slip, linkBroken, renewing, showImage, imageL
                 <Text style={styles.strong}>Phiếu lương bản gốc</Text>
                 <Text style={styles.caption}>{kind === 'pdf' ? 'Tài liệu PDF chính thức từ kế toán' : 'Bản chụp phiếu lương đã ký duyệt'}</Text>
               </View>
-              <Chip label={kind === 'pdf' ? 'PDF' : 'ẢNH'} tone={kind === 'pdf' ? 'info' : 'mute'} />
+              <Chip label={kind === 'pdf' ? 'PDF' : KIEU_D ? 'Ảnh' : 'ẢNH'} tone={kind === 'pdf' ? 'info' : 'mute'} />
             </View>
             {!linkOk ? (
               <View style={styles.linkWarn} accessibilityRole="alert">

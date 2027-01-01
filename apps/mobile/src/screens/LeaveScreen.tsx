@@ -764,8 +764,11 @@ const styles = StyleSheet.create({
   // D: the box is the white ground showing through the mist card
   checkbox: { width: 24, height: 24, borderRadius: KIEU_D ? 8 : 7, borderWidth: 1.5, borderColor: c.borderControl, backgroundColor: KIEU_D ? c.canvas : c.surface, alignItems: 'center', justifyContent: 'center' },
   checkboxOn: { backgroundColor: c.navy, borderColor: c.navy },
-  // D: what floats over the cards is the ground itself with a hairline and a soft shadow, like a sheet (ui/Sheet)
-  bulkBar: { position: 'absolute', left: theme.spacing.md, right: theme.spacing.md, bottom: theme.spacing.xl, padding: KIEU_D ? theme.spacing.md : theme.spacing.s3, borderRadius: theme.radius.card, borderWidth: 1, borderColor: c.line, backgroundColor: KIEU_D ? c.canvas : c.surface, ...theme.shadows.drawer },
+  // D: a block pinned over the cards has no shadow; a 4 px ring of the ground cuts it out of them (as home/ActionStub and the
+  // dock draw it). Its pale lime is the selection it acts on, so its Duyệt stays the one filled button.
+  bulkBar: KIEU_D
+    ? { position: 'absolute', left: theme.spacing.md - 4, right: theme.spacing.md - 4, bottom: theme.spacing.xl - 4, padding: theme.spacing.md, borderRadius: theme.radius.xl + 4, borderWidth: 4, borderColor: c.screenGround, backgroundColor: c.navyTint }
+    : { position: 'absolute', left: theme.spacing.md, right: theme.spacing.md, bottom: theme.spacing.xl, padding: theme.spacing.s3, borderRadius: theme.radius.card, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface, ...theme.shadows.drawer },
   bulkText: { ...theme.typography.bodyStrong, color: c.ink },
   sheetText: { ...theme.typography.body, color: c.ink, marginBottom: theme.spacing.sm },
   sheetActions: { marginBottom: theme.spacing.md },

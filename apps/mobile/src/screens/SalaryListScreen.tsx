@@ -77,7 +77,7 @@ function SalaryHero({ item, isNew, onPress }: { item: SalarySlipSummary; isNew: 
           <Text style={styles.heroTitle} numberOfLines={1}>{`Lương tháng ${item.month}/${item.year}`}</Text>
           <Text style={styles.heroCaption} numberOfLines={1}>{item.salaryPublishedAt ? `Phát hành: ${fmtDate(item.salaryPublishedAt)}` : periodLine(item.periodName)}</Text>
         </View>
-        {isNew ? <Text style={styles.heroNew}>MỚI</Text> : null}
+        {isNew ? <Text style={styles.heroNew}>{KIEU_D ? 'Mới' : 'MỚI'}</Text> : null}
       </View>
       <View style={styles.heroAmountRow}>
         <View style={styles.headText}>

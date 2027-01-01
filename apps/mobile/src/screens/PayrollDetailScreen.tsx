@@ -35,7 +35,7 @@ export function PayrollDetailBody({ slip }: { slip: PayrollSlipDetail }) {
             <StatusChip isNew={false} />
           </View>
           <View>
-            <Text style={styles.overline}>CÔNG TÍNH TRONG THÁNG</Text>
+            <Text style={styles.overline}>{KIEU_D ? 'Công tính trong tháng' : 'CÔNG TÍNH TRONG THÁNG'}</Text>
             <Text style={styles.figure}>{paid}<Text style={styles.unit}> công</Text></Text>
             <Text style={styles.caption}>min(công thực tế, công chuẩn)</Text>
           </View>
