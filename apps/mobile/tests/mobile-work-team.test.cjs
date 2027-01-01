@@ -248,6 +248,11 @@ const nav = { navigate() {}, goBack() {} };
   assert.match(own, /Nghỉ</);
   assert.match(own, /Từ 05\/11\/2026 — Đến 06\/11\/2026/, 'dd/mm/yyyy, not a cut ISO string');
   assert.match(own, /aria-label="Hủy đơn xin nghỉ phép"/);
+  // B270-2: a request is one entry of a line of days, led by its first day and how many days it covers, the state in words
+  assert.match(own, />05\/11<[\s\S]*>2 ngày<[\s\S]*>Chờ duyệt</);
+  assert.equal(Leave.leaveDays(leaves[0]), 2);
+  assert.equal(Leave.leaveDays({ startDate: '2026-11-05', endDate: '2026-11-05' }), 1);
+  assert.equal(Leave.leaveDays({ startDate: 'x', endDate: null }), 0, 'an unreadable date shows no count');
   const refused = render(h(Leave.LeaveCard, { item: leaves[3], onCancel() {} }));
   assert.match(refused, /Từ chối: Thiếu người/);
   assert.doesNotMatch(refused, /Hủy đơn xin nghỉ/, 'only PENDING can be cancelled');

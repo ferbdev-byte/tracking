@@ -31,18 +31,34 @@ export function Head({ children, right }: { children: string; right?: React.Reac
   return <View style={s.head}><Text style={s.headText} accessibilityRole="header">{children}</Text>{right}</View>;
 }
 
-/** A filter drawn as a count to read from a step away: the number, then what it counts. `three`: three across, not two. */
-export function Tile({ n, label, on, alarm, three, onPress, a11y }: { n: number | string; label: string; on: boolean; alarm?: boolean; three?: boolean; onPress: () => void; a11y: string }) {
+/** A filter drawn as a count to read from a step away: the number, then what it counts. `three`: three across, not two. `tab`: it switches the list below, not a filter of it. */
+export function Tile({ n, label, on, alarm, three, tab, onPress, a11y }: { n: number | string; label: string; on: boolean; alarm?: boolean; three?: boolean; tab?: boolean; onPress: () => void; a11y: string }) {
   return (
-    <TouchableOpacity onPress={onPress} style={[s.tile, three && s.tile3, on && s.tileOn]} accessibilityRole="button" accessibilityState={{ selected: on }} aria-selected={on} accessibilityLabel={a11y}>
+    <TouchableOpacity onPress={onPress} style={[s.tile, three && s.tile3, on && s.tileOn]} accessibilityRole={tab ? 'tab' : 'button'} accessibilityState={{ selected: on }} aria-selected={on} accessibilityLabel={a11y}>
       <Text style={[s.tileNum, alarm && !on && s.bad, on && s.tileTextOn]}>{n}</Text>
       <Text style={[s.tileLabel, on && s.tileTextOn]}>{label}</Text>
     </TouchableOpacity>
   );
 }
 /** The row that holds tiles. */
-export function Tiles({ children, a11y }: { children: React.ReactNode; a11y?: string }) {
-  return <View style={s.tiles} accessibilityLabel={a11y}>{children}</View>;
+export function Tiles({ children, a11y, tabs }: { children: React.ReactNode; a11y?: string; tabs?: boolean }) {
+  return <View style={s.tiles} accessibilityRole={tabs ? 'tablist' : undefined} accessibilityLabel={a11y}>{children}</View>;
+}
+
+/** One entry of a list that runs in time order: when it is at the left, what it is at the right. */
+export function Entry({ when, whenSub, first, onPress, a11y, children }: { when: string; whenSub?: string | null; first?: boolean; onPress?: () => void; a11y?: string; children: React.ReactNode }) {
+  const body = (
+    <>
+      <View style={s.entryWhen}>
+        <Text style={s.entryWhenText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{when}</Text>
+        {whenSub ? <Text style={s.entryWhenSub}>{whenSub}</Text> : null}
+      </View>
+      <View style={s.entryBody}>{children}</View>
+    </>
+  );
+  return onPress
+    ? <TouchableOpacity onPress={onPress} style={[s.entry, !first && s.entryLine]} accessibilityRole="button" accessibilityLabel={a11y}>{body}</TouchableOpacity>
+    : <View style={[s.entry, !first && s.entryLine]}>{body}</View>;
 }
 
 /** One line of state above a list (no network, waiting to send, refused by the server): what it is and what to do. */
@@ -85,9 +101,9 @@ export function BigKey({ label, onPress, icon: I, tone = 'main', loading, disabl
 /** Bottom padding a scroll needs so its last line clears a Dock holding one key. */
 export const DOCK_ROOM = 124;
 /** The block pinned to the bottom edge for the screen's main keys, clear of the phone's gesture bar. */
-export function Dock({ children }: { children: React.ReactNode }) {
+export function Dock({ children, a11y }: { children: React.ReactNode; a11y?: string }) {
   const insets = useSafeAreaInsets();
-  return <View style={[s.dock, { paddingBottom: Math.max(insets.bottom, theme.spacing.s3) }]}>{children}</View>;
+  return <View style={[s.dock, { paddingBottom: Math.max(insets.bottom, theme.spacing.s3) }]} accessibilityLabel={a11y}>{children}</View>;
 }
 
 const c = theme.colors;
@@ -112,6 +128,12 @@ const s = StyleSheet.create({
   tileNum: { ...theme.typography.figureLg, color: c.ink },
   tileLabel: { ...theme.typography.caption, color: c.inkMuted },
   tileTextOn: { color: c.onNavy },
+  entry: { flexDirection: 'row', gap: theme.spacing.s3, paddingVertical: theme.spacing.md },
+  entryLine: { borderTopWidth: 1, borderTopColor: c.line },
+  entryWhen: { width: 72 },
+  entryWhenText: { ...theme.typography.figure, color: c.ink },
+  entryWhenSub: { ...theme.typography.caption, color: c.inkMuted },
+  entryBody: { flex: 1, gap: theme.spacing.xs },
   strip: { flexDirection: 'row', gap: theme.spacing.s3, padding: theme.spacing.md, borderRadius: theme.radius.tile, backgroundColor: c.warningTint },
   stripDanger: { backgroundColor: c.dangerTint },
   stripWords: { flex: 1, gap: theme.spacing.xs },

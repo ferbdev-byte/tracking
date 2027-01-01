@@ -2,28 +2,29 @@ import ScreenReveal from '../components/ui/ScreenReveal';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { View, Text, StyleSheet, FlatList, TouchableOpacity, TextInput, RefreshControl, AppState, ScrollView } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Calendar, Plus, Clock, FileText, Check } from 'lucide-react-native';
-import AnimatedButton from '../components/AnimatedButton';
+import { Plus, Check, ChevronRight } from 'lucide-react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
 import { getAuthToken } from '../services/TokenStorage';
-import { theme, TAB_BAR_HEIGHT, UI_KIEU } from '../theme';
+import { theme } from '../theme';
 import DatePickerModal, { formatDay, formatVnTime } from '../components/DatePickerModal';
 import { useFocusEffect } from '@react-navigation/native';
-import { Button, Card, Chip, ChipTone, ScreenHeader, Sheet, StateView, Toast, ToastType, errorStateKind, errorStatus } from '../components/ui';
+import { Button, ChipTone, ScreenHeader, Sheet, StateView, Toast, ToastType, errorStateKind, errorStatus } from '../components/ui';
+import { BigKey, Dock, DOCK_ROOM, Entry, Tile, Tiles } from '../components/look/parts';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { TEAM_ROLES } from '../navigation/AppNavigator';
 import { hapticFeedback } from '../utils/haptics';
 import { gonOn, UI_GON } from '../navigation/uiGon';
 
 const API_URL = (process.env.EXPO_PUBLIC_API_URL && process.env.EXPO_PUBLIC_API_URL !== 'undefined') ? process.env.EXPO_PUBLIC_API_URL : 'https://tracking-ih70.onrender.com';
-// Kiểu D · Vòng Ngọc (B270, theme/uiKieu.ts): tonal tiles without lines, pill choices, the pearl button for "Tạo đơn"
-const KIEU_D = UI_KIEU === 'd';
+// B270-2 (dựng lại 02/01/2027): my own requests read as a line of days, each led by its first day and the state in large
+// coloured words; a request to decide is a plate with two half-width keys; the screen's main key sits on the bottom edge
+// ("Tạo đơn xin nghỉ", or the bulk keys while requests are ticked). Every call, payload and rule below is unchanged.
 
-// D: the field being typed in wears the action colour, 2 px (he-thong.md 7.5); the state ends with the field
+// the field being typed in wears the action colour, 2 px; the state ends with the field
 function Field(p: React.ComponentProps<typeof TextInput>) {
   const [on, setOn] = useState(false);
-  return <TextInput {...p} style={[p.style, KIEU_D && on && styles.inputOn]} onFocus={() => setOn(true)} onBlur={() => setOn(false)} />;
+  return <TextInput {...p} style={[p.style, on && styles.inputOn]} onFocus={() => setOn(true)} onBlur={() => setOn(false)} />;
 }
 
 export const LEAVE_TYPES: Record<string, string> = {
@@ -97,31 +98,30 @@ export async function submitLeaveDecision(decision: Decision, rejectReason: stri
   return { successIds: result.successIds || [], errors: result.errors || [] };
 }
 
-export function LeaveCard({ item, onCancel }: { item: any; onCancel?: () => void }) {
+/** Days a request covers, both ends counted; 0 when a date cannot be read. */
+export const leaveDays = (l: { startDate?: string | null; endDate?: string | null }) => {
+  const n = Math.round((Date.parse(String(l.endDate)) - Date.parse(String(l.startDate))) / 86400000) + 1;
+  return n > 0 ? n : 0;
+};
+
+export function LeaveCard({ item, onCancel, first }: { item: any; onCancel?: () => void; first?: boolean }) {
   const st = LEAVE_STATUS[item.status] || { label: item.status, tone: 'mute' as ChipTone };
+  const days = leaveDays(item);
   return (
-    <Card style={styles.card}>
-      <View style={styles.cardHeader}>
-        <Text style={styles.cardType}>{LEAVE_TYPES[item.type] || item.type}</Text>
-        <Chip label={st.label} tone={st.tone} />
-      </View>
-      <View style={styles.row}>
-        <Clock size={14} color={theme.colors.inkMuted} />
-        <Text style={styles.cardDates}>Từ {formatDay(item.startDate)} — Đến {formatDay(item.endDate)}</Text>
-      </View>
-      <View style={styles.row}>
-        <FileText size={14} color={theme.colors.inkMuted} />
-        <Text style={styles.cardReason} numberOfLines={3}>{item.reason}</Text>
-      </View>
+    <Entry when={formatDay(item.startDate).slice(0, 5)} whenSub={days ? `${days} ngày` : null} first={first}>
+      <Text style={[styles.state, { color: toneInk(st.tone) }]}>{st.label}</Text>
+      <Text style={styles.kind}>{LEAVE_TYPES[item.type] || item.type}</Text>
+      <Text style={styles.dates}>Từ {formatDay(item.startDate)} — Đến {formatDay(item.endDate)}</Text>
+      {item.reason ? <Text style={styles.reason} numberOfLines={3}>{item.reason}</Text> : null}
       {item.status === 'REJECTED' && item.rejectReason ? (
         <View style={styles.rejectBox}>
           <Text style={styles.cardReject}>Từ chối: {item.rejectReason}</Text>
         </View>
       ) : null}
       {onCancel && item.status === 'PENDING' ? (
-        <Button title="Hủy đơn xin nghỉ" variant="danger" size="sm" onPress={onCancel} accessibilityLabel="Hủy đơn xin nghỉ phép" style={styles.cardBtn} />
+        <BigKey label="Hủy đơn xin nghỉ" tone="plain" onPress={onCancel} a11y="Hủy đơn xin nghỉ phép" style={styles.cancel} />
       ) : null}
-    </Card>
+    </Entry>
   );
 }
 
@@ -130,8 +130,8 @@ export function ApprovalCard({ item, selected, onToggle, onApprove, onReject, di
 }) {
   const name = item.user?.fullName || 'Chưa cập nhật';
   return (
-    <Card style={styles.card} variant={selected ? 'outlined' : 'surface'}>
-      <View style={styles.cardHeader}>
+    <View style={[styles.ask, selected && styles.askOn]}>
+      <View style={styles.askTop}>
         <TouchableOpacity
           onPress={onToggle}
           style={styles.checkHit}
@@ -141,23 +141,21 @@ export function ApprovalCard({ item, selected, onToggle, onApprove, onReject, di
           accessibilityLabel={`Chọn đơn của ${name}`}
           disabled={disabled}
         >
-          <View style={[styles.checkbox, selected && styles.checkboxOn]}>{selected ? <Check size={14} color={theme.colors.onNavy} /> : null}</View>
+          <View style={[styles.checkbox, selected && styles.checkboxOn]}>{selected ? <Check size={20} color={theme.colors.onNavy} strokeWidth={3} /> : null}</View>
         </TouchableOpacity>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.cardType}>{name}</Text>
+        <View style={styles.askWho}>
+          <Text style={styles.askName}>{name}</Text>
           <Text style={styles.meta}>{item.user?.employeeCode ? `Mã NV: ${item.user.employeeCode}` : 'Chưa có mã'}</Text>
         </View>
-        <Chip label={LEAVE_STATUS.PENDING.label} tone="warn" />
       </View>
-      <Text style={styles.cardDates}>{LEAVE_TYPES[item.type] || item.type} · Từ {formatDay(item.startDate)} — Đến {formatDay(item.endDate)}</Text>
-      <Text style={styles.cardReason} numberOfLines={3}>{item.reason}</Text>
+      <Text style={styles.dates}>{LEAVE_TYPES[item.type] || item.type} · Từ {formatDay(item.startDate)} — Đến {formatDay(item.endDate)}</Text>
+      <Text style={styles.reason} numberOfLines={3}>{item.reason}</Text>
       {item.createdAt ? <Text style={styles.meta}>Gửi {formatVnTime(item.createdAt)} (giờ VN)</Text> : null}
-      <View style={styles.actionsRow}>
-        {/* D: one filled action on a screen (the pearl Tạo đơn; the bulk bar's Duyệt while the pearl steps aside), so a card's own Duyệt is the tonal pill */}
-        <Button title="Duyệt" size="sm" variant={KIEU_D ? 'secondary' : 'primary'} onPress={onApprove} disabled={disabled} accessibilityLabel={`Duyệt đơn của ${name}`} style={{ flex: 1 }} />
-        <Button title="Từ chối" size="sm" variant="danger" onPress={onReject} disabled={disabled} accessibilityLabel={`Từ chối đơn của ${name}`} style={{ flex: 1 }} />
+      <View style={styles.keys}>
+        <BigKey label="Duyệt" icon={Check} onPress={onApprove} disabled={disabled} a11y={`Duyệt đơn của ${name}`} style={styles.half} />
+        <BigKey label="Từ chối" tone="bad" onPress={onReject} disabled={disabled} a11y={`Từ chối đơn của ${name}`} style={styles.half} />
       </View>
-    </Card>
+    </View>
   );
 }
 
@@ -438,23 +436,15 @@ export default function LeaveScreen({ navigation, route }: any) {
   const errorKind = loadError ? errorStateKind(loadError) : null;
   const loadErrorText = loadError ? `${getErrorMsg(loadError, '')} Đã tự thử lại 1 lần sau 2 giây.` : undefined;
 
+  const bulk = tab === 'approve' && selectedInQueue.length > 0;
+
   const header = (
-    <View style={{ gap: theme.spacing.s3, marginBottom: theme.spacing.s3 }}>
+    <View style={styles.top}>
       {approver ? (
-        <View style={styles.seg} accessibilityRole="tablist">
-          {([['mine', 'Đơn của tôi'], ['approve', `Chờ duyệt (${queue.length})`]] as const).map(([key, label]) => (
-            <TouchableOpacity
-              key={key}
-              style={[styles.segItem, tab === key && styles.segItemOn]}
-              onPress={() => { hapticFeedback.selection(); setTabChoice(key); }}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: tab === key }}
-              aria-selected={tab === key}
-            >
-              <Text style={[styles.segText, tab === key && styles.segTextOn]}>{label}</Text>
-            </TouchableOpacity>
-          ))}
-        </View>
+        <Tiles tabs a11y="Chọn danh sách đơn">
+          <Tile tab n={mine.length} label="Đơn của tôi" on={tab === 'mine'} onPress={() => { hapticFeedback.selection(); setTabChoice('mine'); }} a11y={`Đơn của tôi, ${mine.length} đơn`} />
+          <Tile tab n={queue.length} label="Chờ duyệt" on={tab === 'approve'} onPress={() => { hapticFeedback.selection(); setTabChoice('approve'); }} a11y={`Chờ duyệt, ${queue.length} đơn`} />
+        </Tiles>
       ) : null}
       <Text style={styles.hint}>{updatedAt ? `Cập nhật ${updatedAt} · ` : ''}tự làm mới mỗi 20 giây khi mở app · kéo xuống để làm mới</Text>
       {loadError && loadedOnce && errorKind !== 'noPermission' ? (
@@ -467,9 +457,8 @@ export default function LeaveScreen({ navigation, route }: any) {
           {queue.length > 0 ? (
             <Button
               title={allSelected ? 'Bỏ chọn tất cả' : `Chọn tất cả (${Math.min(queue.length, BULK_LIMIT)})`}
-              variant="ghost"
-              size="sm"
-              style={{ alignSelf: 'flex-start' }}
+              variant="secondary"
+              style={styles.pickAll}
               onPress={() => setSelected(allSelected ? new Set() : new Set(queue.slice(0, BULK_LIMIT).map(l => l.id)))}
             />
           ) : null}
@@ -511,45 +500,25 @@ export default function LeaveScreen({ navigation, route }: any) {
                 onReject={() => openDecision({ status: 'REJECTED', ids: [item.id], bulk: false })}
               />
             ) : (
-              <LeaveCard item={item} onCancel={() => { setCancelError(null); setCancelTarget(item); }} />
+              <LeaveCard item={item} first={index === 0} onCancel={() => { setCancelError(null); setCancelTarget(item); }} />
             )}
           </Animated.View>
         )}
         ListHeaderComponent={header}
-        contentContainerStyle={[styles.list, selectedInQueue.length && tab === 'approve' ? { paddingBottom: TAB_BAR_HEIGHT + 140 } : null]}
+        contentContainerStyle={[styles.list, { paddingBottom: (bulk ? BULK_ROOM : DOCK_ROOM) + insets.bottom }]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.colors.navy} />}
         ListEmptyComponent={
           tab === 'approve' ? (
             <StateView kind="empty" title="Không có đơn chờ duyệt" message='Trong phạm vi bạn được gán, không còn đơn nào ở trạng thái "Chờ duyệt".' />
           ) : (
-            <StateView
-              kind="empty"
-              title="Chưa có đơn xin phép"
-              message="Bấm vào nút dấu cộng (+) ở góc phải trên để tạo đơn xin nghỉ mới."
-              action={{ label: 'Tạo đơn xin nghỉ', onPress: () => setShowForm(true) }}
-            />
+            <StateView kind="empty" title="Chưa có đơn xin phép" message="Cần nghỉ thì bấm Tạo đơn xin nghỉ ở cuối màn." />
           )
         }
       />
     );
   }
 
-  // Đề xuất B240: "Tạo đơn" is an extended floating button in the thumb zone (bottom right), no longer a "+" in the header;
-  // the form's sheet closes itself. It steps aside while the approver's bulk bar is up.
-  // B270 kiểu D: it is the screen's one pearl button (ui/Button `pearl`), still floating in the thumb zone
-  const addButton = KIEU_D ? (
-    <Button pearl={Plus} hug title="Tạo đơn" haptic={false} onPress={() => { hapticFeedback.touch(); setShowForm(true); }} accessibilityLabel="Tạo đơn xin nghỉ mới"
-      style={[styles.fabPearl, { bottom: insets.bottom + theme.spacing.xl }]} />
-  ) : (
-    <AnimatedButton style={[styles.fab, { bottom: insets.bottom + theme.spacing.xl }]} onPress={() => { hapticFeedback.touch(); setShowForm(true); }}
-      accessibilityRole="button" accessibilityLabel="Tạo đơn xin nghỉ mới">
-      <Plus size={22} color={theme.colors.onNavy} strokeWidth={2.6} />
-      <Text style={styles.fabText}>Tạo đơn</Text>
-    </AnimatedButton>
-  );
-
   const decisionCount = decision?.ids.length || 0;
-  const approvePearl = KIEU_D && decision?.status !== 'REJECTED';
   return (
     <ScreenReveal><SafeAreaView style={styles.container} edges={['left', 'right']}>
       <ScreenHeader guide="Leave"
@@ -559,17 +528,19 @@ export default function LeaveScreen({ navigation, route }: any) {
       />
 
       {content}
-      {!showForm && !(tab === 'approve' && selectedInQueue.length > 0) ? addButton : null}
 
-      {tab === 'approve' && selectedInQueue.length > 0 ? (
-        <View style={styles.bulkBar} accessibilityLabel={`Đã chọn ${selectedInQueue.length} đơn`}>
+      {/* one block on the bottom edge: the bulk keys while requests are ticked, else the key that opens the form (the form's sheet has its own) */}
+      {bulk ? (
+        <Dock a11y={`Đã chọn ${selectedInQueue.length} đơn`}>
           <Text style={styles.bulkText}>Đã chọn {selectedInQueue.length} đơn · tối đa {BULK_LIMIT} mỗi lần</Text>
-          <View style={styles.actionsRow}>
-            <Button title={`Duyệt (${selectedInQueue.length})`} size="sm" onPress={() => openDecision({ status: 'APPROVED', ids: selectedInQueue, bulk: true })} style={{ flex: 1 }} />
-            <Button title={`Từ chối (${selectedInQueue.length})`} size="sm" variant="danger" onPress={() => openDecision({ status: 'REJECTED', ids: selectedInQueue, bulk: true })} style={{ flex: 1 }} />
-            <Button title="Bỏ chọn" size="sm" variant="ghost" onPress={() => setSelected(new Set())} />
+          <View style={styles.keys}>
+            <BigKey label={`Duyệt (${selectedInQueue.length})`} onPress={() => openDecision({ status: 'APPROVED', ids: selectedInQueue, bulk: true })} style={styles.half} />
+            <BigKey label={`Từ chối (${selectedInQueue.length})`} tone="bad" onPress={() => openDecision({ status: 'REJECTED', ids: selectedInQueue, bulk: true })} style={styles.half} />
           </View>
-        </View>
+          <Button title="Bỏ chọn" variant="ghost" onPress={() => setSelected(new Set())} />
+        </Dock>
+      ) : !showForm ? (
+        <Dock><BigKey label="Tạo đơn xin nghỉ" icon={Plus} onPress={() => setShowForm(true)} a11y="Tạo đơn xin nghỉ mới" /></Dock>
       ) : null}
 
       <Sheet
@@ -579,32 +550,32 @@ export default function LeaveScreen({ navigation, route }: any) {
       >
         <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 560 }} keyboardShouldPersistTaps="handled">
           <Text style={styles.label} nativeID="leave-type-label">Loại nghỉ phép</Text>
-          <View style={styles.typeRow} accessibilityRole="radiogroup" accessibilityLabel="Loại nghỉ phép">
+          <View style={styles.picks} accessibilityRole="radiogroup" accessibilityLabel="Loại nghỉ phép">
             {Object.entries(pickTypes()).filter(([key]) => key !== 'ANNUAL').map(([key, label]) => (
               <TouchableOpacity
                 key={key}
-                style={[styles.typeButton, type === key && styles.typeButtonActive]}
+                style={[styles.pick, type === key && styles.pickOn]}
                 onPress={() => setType(key)}
                 accessibilityRole="radio"
                 accessibilityState={{ checked: type === key }}
                 aria-checked={type === key}
                 accessibilityLabel={label}
               >
-                <Text style={[styles.typeText, type === key && styles.typeTextActive]}>{label}</Text>
+                <Text style={[styles.pickText, type === key && styles.pickTextOn]}>{label}</Text>
               </TouchableOpacity>
             ))}
           </View>
 
-          <Text style={styles.label}>Từ ngày</Text>
-          <TouchableOpacity style={styles.inputPicker} onPress={() => setPicker('start')} accessibilityRole="button" accessibilityLabel={startDate ? `Từ ngày ${formatDay(startDate)}, đổi ngày bắt đầu` : 'Chọn ngày bắt đầu'}>
-            <Calendar size={18} color={theme.colors.inkMuted} />
-            <Text style={startDate ? styles.pickerValue : styles.pickerPlaceholder}>{startDate ? formatDay(startDate) : 'Chọn ngày bắt đầu'}</Text>
+          <Text style={styles.label}>Ngày nghỉ</Text>
+          <TouchableOpacity style={styles.day} onPress={() => setPicker('start')} accessibilityRole="button" accessibilityLabel={startDate ? `Từ ngày ${formatDay(startDate)}, đổi ngày bắt đầu` : 'Chọn ngày bắt đầu'}>
+            <Text style={styles.dayLabel}>Từ ngày</Text>
+            <Text style={startDate ? styles.dayValue : styles.dayEmpty}>{startDate ? formatDay(startDate) : 'Chọn ngày bắt đầu'}</Text>
+            <ChevronRight size={22} color={theme.colors.inkMuted} />
           </TouchableOpacity>
-
-          <Text style={styles.label}>Đến ngày</Text>
-          <TouchableOpacity style={styles.inputPicker} onPress={() => setPicker('end')} accessibilityRole="button" accessibilityLabel={endDate ? `Đến ngày ${formatDay(endDate)}, đổi ngày kết thúc` : 'Chọn ngày kết thúc'}>
-            <Calendar size={18} color={theme.colors.inkMuted} />
-            <Text style={endDate ? styles.pickerValue : styles.pickerPlaceholder}>{endDate ? formatDay(endDate) : 'Chọn ngày kết thúc'}</Text>
+          <TouchableOpacity style={styles.day} onPress={() => setPicker('end')} accessibilityRole="button" accessibilityLabel={endDate ? `Đến ngày ${formatDay(endDate)}, đổi ngày kết thúc` : 'Chọn ngày kết thúc'}>
+            <Text style={styles.dayLabel}>Đến ngày</Text>
+            <Text style={endDate ? styles.dayValue : styles.dayEmpty}>{endDate ? formatDay(endDate) : 'Chọn ngày kết thúc'}</Text>
+            <ChevronRight size={22} color={theme.colors.inkMuted} />
           </TouchableOpacity>
 
           {picker ? (
@@ -637,21 +608,14 @@ export default function LeaveScreen({ navigation, route }: any) {
             <View style={styles.errorCard} accessibilityRole="alert">
               <Text style={styles.errorTitle}>Lỗi gửi đơn</Text>
               <Text style={styles.errorText}>{submitError}</Text>
-              <View style={styles.actionsRow}>
+              <View style={styles.errorKeys}>
                 <Button title="Đóng" variant="ghost" size="sm" onPress={() => setSubmitError(null)} />
                 <Button title="Thử lại" variant="secondary" size="sm" onPress={() => handleSubmit(0)} />
               </View>
             </View>
           ) : null}
 
-          {/* D: "Tạo đơn" is not drawn while this sheet is open, so the pearl passes to the form's own next step */}
-          <Button
-            title="Gửi đơn xin nghỉ"
-            pearl={KIEU_D}
-            onPress={() => handleSubmit(0)}
-            loading={submitting}
-            style={{ marginTop: theme.spacing.s3, marginBottom: theme.spacing.md }}
-          />
+          <BigKey label="Gửi đơn xin nghỉ" onPress={() => handleSubmit(0)} loading={submitting} style={styles.send} />
         </ScrollView>
       </Sheet>
 
@@ -661,9 +625,10 @@ export default function LeaveScreen({ navigation, route }: any) {
           <Text style={styles.hint}>{LEAVE_TYPES[cancelTarget.type] || cancelTarget.type} · Từ {formatDay(cancelTarget.startDate)} — Đến {formatDay(cancelTarget.endDate)} · Không hoàn tác được sau khi hủy.</Text>
         ) : null}
         {cancelError ? <Text style={styles.fieldError} accessibilityRole="alert">{cancelError}</Text> : null}
-        <View style={[styles.actionsRow, styles.sheetActions]}>
-          <Button title="Hủy" variant="secondary" onPress={() => setCancelTarget(null)} style={{ flex: 1 }} accessibilityLabel="Không hủy đơn" />
-          <Button title="Đồng ý" variant="danger" onPress={confirmCancel} loading={cancelling} style={{ flex: 1 }} accessibilityLabel="Đồng ý hủy đơn" />
+        {/* each key says what it does: "Hủy" beside a question about cancelling read both ways */}
+        <View style={[styles.keys, styles.sheetKeys]}>
+          <BigKey label="Giữ đơn" tone="plain" onPress={() => setCancelTarget(null)} style={styles.half} a11y="Không hủy đơn" />
+          <BigKey label="Hủy đơn" tone="bad" onPress={confirmCancel} loading={cancelling} style={styles.half} a11y="Đồng ý hủy đơn" />
         </View>
       </Sheet>
 
@@ -697,17 +662,15 @@ export default function LeaveScreen({ navigation, route }: any) {
           </>
         ) : null}
         {decisionError ? <Text style={styles.fieldError} accessibilityRole="alert">{decisionError}</Text> : null}
-        {/* D: approving is the sheet's pearl button, full width above Hủy; rejecting stays the danger pill beside Hủy */}
-        <View style={[styles.actionsRow, styles.sheetActions, approvePearl && styles.sheetStack]}>
-          <Button title="Hủy" variant="secondary" onPress={() => setDecision(null)} style={approvePearl ? undefined : { flex: 1 }} accessibilityLabel="Đóng, không xử lý đơn" />
-          <Button
-            title={decision?.status === 'REJECTED' ? `Xác nhận từ chối${decision?.bulk ? ` (${decisionCount})` : ''}` : `Xác nhận duyệt${decision?.bulk ? ` (${decisionCount})` : ''}`}
-            variant={decision?.status === 'REJECTED' ? 'danger' : 'primary'}
-            pearl={approvePearl && Check}
+        {/* the confirming key is as wide as the sheet (its label carries the count), the way out sits under it */}
+        <View style={styles.stack}>
+          <BigKey
+            label={decision?.status === 'REJECTED' ? `Xác nhận từ chối${decision?.bulk ? ` (${decisionCount})` : ''}` : `Xác nhận duyệt${decision?.bulk ? ` (${decisionCount})` : ''}`}
+            tone={decision?.status === 'REJECTED' ? 'bad' : 'main'}
             onPress={executeDecision}
             loading={deciding}
-            style={approvePearl ? undefined : { flex: 1 }}
           />
+          <BigKey label="Hủy" tone="plain" onPress={() => setDecision(null)} a11y="Đóng, không xử lý đơn" />
         </View>
       </Sheet>
 
@@ -717,65 +680,58 @@ export default function LeaveScreen({ navigation, route }: any) {
 }
 
 const c = theme.colors;
+const toneInk = (t: ChipTone) => (t === 'ok' ? c.successText : t === 'warn' ? c.warningText : t === 'danger' ? c.dangerText : c.inkMuted);
+// room the list keeps under the bulk block: its line of words, two keys and "Bỏ chọn"
+const BULK_ROOM = 250;
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: c.screenGround },
   inset: { marginHorizontal: theme.spacing.md },
-  // B240b: kiểu A a large 64 px shape, kiểu B a floating pill
-  fab: { position: 'absolute', right: theme.spacing.md, minHeight: UI_KIEU === 'a' ? 64 : 56, paddingHorizontal: UI_KIEU === 'a' ? 24 : 20,
-    borderRadius: UI_KIEU === 'a' ? 24 : UI_KIEU === 'b' ? theme.radius.full : 18, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: theme.brand.coral, ...theme.shadows.elevated },
-  fabText: { ...theme.typography.bodyStrong, fontSize: UI_KIEU === 'a' ? 18 : 17, color: theme.colors.onNavy },
-  // D: the pearl button floating over the list (ui/Button `hug`: as wide as its words, ringed, no shadow)
-  fabPearl: { position: 'absolute', right: theme.spacing.md },
-  // D: a mist track without an outline
-  seg: { flexDirection: 'row', backgroundColor: c.surface, borderWidth: 1, borderColor: KIEU_D ? c.surface : c.line, borderRadius: theme.radius.pill, padding: 4 },
-  segItem: { flex: 1, minHeight: 44, borderRadius: theme.radius.pill, alignItems: 'center', justifyContent: 'center' },
-  segItemOn: { backgroundColor: c.navy },
-  segText: { ...theme.typography.bodyStrong, color: c.inkMuted },
-  segTextOn: { color: c.onNavy },
+  top: { gap: theme.spacing.s3, marginBottom: theme.spacing.sm },
   hint: { ...theme.typography.caption, color: c.inkMuted },
-  // D: a field's label is the small bold caption above it
-  label: { ...(KIEU_D ? theme.typography.captionBold : theme.typography.bodyStrong), color: KIEU_D ? c.inkMuted : c.ink, marginBottom: KIEU_D ? theme.spacing.sm : theme.spacing.xs, marginTop: KIEU_D ? theme.spacing.md : theme.spacing.s3 },
+  pickAll: { alignSelf: 'flex-start' },
+  list: { paddingHorizontal: theme.spacing.md, paddingTop: theme.spacing.xs },
+  // my own request, one entry of the line of days
+  state: { ...theme.typography.h1 },
+  kind: { ...theme.typography.bodyStrong, color: c.ink },
+  dates: { ...theme.typography.body, color: c.ink },
+  reason: { ...theme.typography.body, color: c.inkMuted },
+  meta: { ...theme.typography.caption, color: c.inkMuted },
+  rejectBox: { backgroundColor: c.dangerTint, padding: theme.spacing.s3, borderRadius: theme.radius.control, marginTop: theme.spacing.xs },
+  cardReject: { ...theme.typography.bodyStrong, color: c.dangerText },
+  cancel: { marginTop: theme.spacing.sm },
+  // a request to decide: a plate with its two keys; ticked, it wears the action colour as a 2 px edge
+  ask: { padding: theme.spacing.md, borderRadius: theme.radius.card, backgroundColor: c.surface, borderWidth: 2, borderColor: c.surface, gap: theme.spacing.xs, marginBottom: theme.spacing.s3 },
+  askOn: { borderColor: c.navy },
+  askTop: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.xs },
+  askWho: { flex: 1 },
+  askName: { ...theme.typography.h1, color: c.ink },
+  checkHit: { width: 56, height: 56, marginLeft: -theme.spacing.s3, alignItems: 'center', justifyContent: 'center' },
+  checkbox: { width: 32, height: 32, borderRadius: theme.radius.control, borderWidth: 2, borderColor: c.borderControl, backgroundColor: c.canvas, alignItems: 'center', justifyContent: 'center' },
+  checkboxOn: { backgroundColor: c.navy, borderColor: c.navy },
+  keys: { flexDirection: 'row', gap: theme.spacing.sm, marginTop: theme.spacing.sm },
+  half: { flex: 1 },
+  bulkText: { ...theme.typography.bodyStrong, color: c.ink },
+  // the sheets: three blocks to press (kind, days, reason), then the key
+  label: { ...theme.typography.captionBold, color: c.inkMuted, marginBottom: theme.spacing.sm, marginTop: theme.spacing.md },
+  picks: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm },
+  pick: { flexGrow: 1, flexBasis: '40%', minHeight: 64, paddingHorizontal: theme.spacing.md, borderRadius: theme.radius.tile, backgroundColor: c.surface, borderWidth: 2, borderColor: c.surface, justifyContent: 'center' },
+  pickOn: { backgroundColor: c.navy, borderColor: c.navy },
+  pickText: { ...theme.typography.bodyStrong, color: c.ink },
+  pickTextOn: { color: c.onNavy },
+  day: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.s3, minHeight: 64, paddingHorizontal: theme.spacing.md, borderRadius: theme.radius.tile, backgroundColor: c.surface, marginBottom: theme.spacing.sm },
+  dayLabel: { ...theme.typography.body, color: c.inkMuted, width: 84 },
+  dayValue: { ...theme.typography.figure, color: c.ink, flex: 1 },
+  dayEmpty: { ...theme.typography.body, color: c.inkSubtle, flex: 1 },
   input: { borderWidth: 1, borderColor: c.borderControl, borderRadius: theme.radius.control, paddingHorizontal: theme.spacing.s3, paddingVertical: theme.spacing.s3, ...theme.typography.body, backgroundColor: c.surface, color: c.ink },
-  inputPicker: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm, borderWidth: 1, borderColor: c.borderControl, borderRadius: theme.radius.control, paddingHorizontal: theme.spacing.s3, minHeight: 48, backgroundColor: c.surface },
-  pickerValue: { ...theme.typography.bodyStrong, color: c.ink },
-  pickerPlaceholder: { ...theme.typography.body, color: c.inkSubtle },
   textArea: { minHeight: 88, textAlignVertical: 'top' },
   inputOn: { borderColor: c.navy, borderWidth: 2 },
-  typeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm },
-  // D: the choices are mist pills; the chosen one takes the action colour, like a chosen filter
-  typeButton: KIEU_D ? { paddingHorizontal: theme.spacing.md, minHeight: 48, borderRadius: theme.radius.pill, backgroundColor: c.surface, borderWidth: 1, borderColor: c.surface, justifyContent: 'center' }
-    : { paddingHorizontal: theme.spacing.s3, minHeight: 44, borderRadius: theme.radius.control, backgroundColor: c.surface, borderWidth: 1, borderColor: c.line, justifyContent: 'center' },
-  typeButtonActive: KIEU_D ? { backgroundColor: c.navy, borderColor: c.navy } : { backgroundColor: c.navyTint, borderColor: c.navy },
-  typeText: { ...theme.typography.bodyStrong, color: c.inkMuted },
-  typeTextActive: { color: KIEU_D ? c.onNavy : c.navy },
   fieldError: { ...theme.typography.body, color: c.dangerText, marginTop: theme.spacing.sm },
   errorCard: { marginTop: theme.spacing.s3, padding: theme.spacing.s3, borderRadius: theme.radius.card, borderWidth: 1, borderColor: c.dangerText, backgroundColor: c.dangerTint, gap: theme.spacing.xs },
   errorTitle: { ...theme.typography.bodyStrong, color: c.dangerText },
   errorText: { ...theme.typography.body, color: c.ink },
-  list: { paddingHorizontal: theme.spacing.md, paddingTop: theme.spacing.xs, paddingBottom: TAB_BAR_HEIGHT + 30 },
-  card: { marginBottom: theme.spacing.s3 },
-  cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: theme.spacing.sm, marginBottom: theme.spacing.sm },
-  // D: the rounded heavy face is for page and section titles; a card's name is bold reading type
-  cardType: { ...(KIEU_D ? theme.typography.bodyStrong : theme.typography.sectionTitle), color: c.ink },
-  row: { flexDirection: 'row', alignItems: 'flex-start', gap: theme.spacing.sm, marginBottom: theme.spacing.xs },
-  cardDates: { ...theme.typography.body, color: c.ink, marginBottom: theme.spacing.xs },
-  cardReason: { ...theme.typography.body, color: c.inkMuted, flex: 1 },
-  meta: { ...theme.typography.caption, color: c.inkMuted },
-  rejectBox: { backgroundColor: c.dangerTint, padding: theme.spacing.s3, borderRadius: theme.radius.control, marginTop: theme.spacing.sm },
-  cardReject: { ...theme.typography.bodyStrong, color: c.dangerText },
-  cardBtn: { marginTop: theme.spacing.s3 },
-  actionsRow: { flexDirection: 'row', gap: theme.spacing.sm, marginTop: theme.spacing.s3, alignItems: 'center' },
-  checkHit: { width: 44, height: 44, marginLeft: -theme.spacing.s3, alignItems: 'center', justifyContent: 'center' },
-  // D: the box is the white ground showing through the mist card
-  checkbox: { width: 24, height: 24, borderRadius: KIEU_D ? 8 : 7, borderWidth: 1.5, borderColor: c.borderControl, backgroundColor: KIEU_D ? c.canvas : c.surface, alignItems: 'center', justifyContent: 'center' },
-  checkboxOn: { backgroundColor: c.navy, borderColor: c.navy },
-  // D: a block pinned over the cards has no shadow; a 4 px ring of the ground cuts it out of them (as home/ActionStub and the
-  // dock draw it). Its pale lime is the selection it acts on, so its Duyệt stays the one filled button.
-  bulkBar: KIEU_D
-    ? { position: 'absolute', left: theme.spacing.md - 4, right: theme.spacing.md - 4, bottom: theme.spacing.xl - 4, padding: theme.spacing.md, borderRadius: theme.radius.xl + 4, borderWidth: 4, borderColor: c.screenGround, backgroundColor: c.navyTint }
-    : { position: 'absolute', left: theme.spacing.md, right: theme.spacing.md, bottom: theme.spacing.xl, padding: theme.spacing.s3, borderRadius: theme.radius.card, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface, ...theme.shadows.drawer },
-  bulkText: { ...theme.typography.bodyStrong, color: c.ink },
+  errorKeys: { flexDirection: 'row', gap: theme.spacing.sm, marginTop: theme.spacing.s3, alignItems: 'center' },
+  send: { marginTop: theme.spacing.md, marginBottom: theme.spacing.md },
   sheetText: { ...theme.typography.body, color: c.ink, marginBottom: theme.spacing.sm },
-  sheetActions: { marginBottom: theme.spacing.md },
-  sheetStack: { flexDirection: 'column-reverse', alignItems: 'stretch' },
+  sheetKeys: { marginTop: theme.spacing.md, marginBottom: theme.spacing.md },
+  stack: { gap: theme.spacing.sm, marginTop: theme.spacing.md, marginBottom: theme.spacing.md },
 });
