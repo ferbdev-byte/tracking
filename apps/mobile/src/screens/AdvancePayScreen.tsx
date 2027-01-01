@@ -20,6 +20,8 @@ const c = theme.colors, t = theme.typography, sp = theme.spacing;
 // Kiểu D · Vòng Ngọc (B270-3): "Xác nhận ứng lương" is the screen's pearl button; the people are rows cut from one mist card
 // by a strip of the ground colour, and the amount field in a row takes the ground colour.
 const KIEU_D = UI_KIEU === 'd';
+// ui/Card keeps the `gap` of its `style` on the outer layer, away from the children: D stacks them in a box of its own (the other looks keep the old spacing)
+const Stack = ({ children }: { children: React.ReactNode }) => (KIEU_D ? <View style={s.gap}>{children}</View> : <>{children}</>);
 
 /** One advance waiting for its transfer: "Đã chuyển khoản" asks once more, then records it (the system moves no money). */
 export function WaitingRow({ a, onDone }: { a: AdvanceRow; onDone: (msg: string) => void }) {
@@ -39,7 +41,7 @@ export function WaitingRow({ a, onDone }: { a: AdvanceRow; onDone: (msg: string)
     } catch (e) { setError(sendError(e, 'Chưa ghi được chuyển khoản')); setSure(false); } finally { setBusy(false); }
   };
   return (
-    <Card style={s.gap} accessibilityLabel={`${a.employeeName}, ${formatDong(a.amount)}, ngày ${dayLabel(a.advanceDate)}, ${st.label}`}>
+    <Card style={s.gap} accessibilityLabel={`${a.employeeName}, ${formatDong(a.amount)}, ngày ${dayLabel(a.advanceDate)}, ${st.label}`}><Stack>
       <View style={[s.row, KIEU_D && s.stack]}>
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={s.strong}>{a.employeeName}</Text>
@@ -54,7 +56,7 @@ export function WaitingRow({ a, onDone }: { a: AdvanceRow; onDone: (msg: string)
       ) : null}
       {sure && !busy ? <Text style={s.hint}>Chỉ bấm khi đã chuyển khoản thật trong ứng dụng ngân hàng.</Text> : null}
       {error ? <Text style={s.error} accessibilityRole="alert">{error}</Text> : null}
-    </Card>
+    </Stack></Card>
   );
 }
 
@@ -76,7 +78,7 @@ export function AskRow({ a, onDone }: { a: AdvanceAsk; onDone: (msg: string) => 
     : `Đã duyệt ${formatDong(a.amount)} cho ${a.employeeName}. Nhân viên đã có thông báo. Chuyển khoản xong thì bấm “Đã chuyển khoản” bên dưới.`), 'Chưa duyệt được');
   const refuse = () => act(async () => { await refuseAdvanceAsk(a.id, reason || ''); return `Đã từ chối đề nghị của ${a.employeeName}. Nhân viên đã có thông báo kèm lý do.`; }, 'Chưa từ chối được');
   return (
-    <Card style={s.gap} accessibilityLabel={`Đề nghị của ${a.employeeName}, ${formatDong(a.amount)}, gửi ngày ${formatVnDate(a.createdAt)}`}>
+    <Card style={s.gap} accessibilityLabel={`Đề nghị của ${a.employeeName}, ${formatDong(a.amount)}, gửi ngày ${formatVnDate(a.createdAt)}`}><Stack>
       <Text style={s.strong}>{`${a.employeeName} · ${formatDong(a.amount)}`}</Text>
       <Text style={s.hint}>{`Gửi ngày ${formatVnDate(a.createdAt)}${a.note ? ` · ${a.note}` : ''}`}</Text>
       {reason === null ? <View style={s.row}>
@@ -91,7 +93,7 @@ export function AskRow({ a, onDone }: { a: AdvanceAsk; onDone: (msg: string) => 
         </View>
       </>}
       {error ? <Text style={s.error} accessibilityRole="alert">{error}</Text> : null}
-    </Card>
+    </Stack></Card>
   );
 }
 

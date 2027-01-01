@@ -23,6 +23,8 @@ const c = theme.colors, t = theme.typography, sp = theme.spacing;
 // Kiểu D · Vòng Ngọc (B270-3): the one "Ghi …" button carries the pearl; the choices are pills; rows of a list are cut by a
 // strip of the ground colour.
 const KIEU_D = UI_KIEU === 'd';
+// ui/Card keeps the `gap` of its `style` on the outer layer, away from the children: D stacks them in a box of its own (the other looks keep the old spacing)
+const Stack = ({ children }: { children: React.ReactNode }) => (KIEU_D ? <View style={s.gap}>{children}</View> : <>{children}</>);
 const newIds =() => ({ entryId: String(uuid.v4()), payId: String(uuid.v4()) });
 const blank = (kind: QuickKind): QuickForm => ({ kind, title: '', party: '', amount: '', date: vnToday(), paid: true, method: 'CASH', accountId: '', photoUri: '', goods: [] });
 
@@ -142,7 +144,7 @@ export default function QuickEntryScreen({ navigation, route }: any) {
       <SafeAreaView style={s.container} edges={['left', 'right']}>
         <ScreenHeader title={QUICK_TEXT[r.kind].title} onBack={() => navigation.goBack()} />
         <View style={s.content}>
-          <Card style={s.gap}>
+          <Card style={s.gap}><Stack>
             <Text style={[s.h2, { color: c.successText }]} accessibilityRole="alert">{result.waitingOwner ? 'Đã gửi xin chi' : 'Đã ghi nhận'} {QUICK_TEXT[r.kind].title.replace('Ghi ', '').toLowerCase()} {groupDigits(r.amount)} đ</Text>
             <Text style={s.body}>{r.title}{r.party ? ` · ${r.party}` : ''} · {formatDay(r.date)}</Text>
             {goodsBody(formGoods(r)).map((g, i) => (
@@ -150,7 +152,7 @@ export default function QuickEntryScreen({ navigation, route }: any) {
             ))}
             <Text style={s.body}>{result.waitingOwner ? 'Khoản này trên mức phải duyệt. Chờ chủ công ty duyệt, rồi ghi tiền trong hồ sơ.' : !r.paid ?`${QUICK_TEXT[r.kind].unpaid}: ghi tiền sau trong hồ sơ.` : result.paymentWaiting ? 'Chưa ghi tiền: công ty chưa có tài khoản ngân hàng trong sổ. Ghi tiền sau trong hồ sơ.' : `${QUICK_TEXT[r.kind].paid} (${r.method === 'CASH' ? 'tiền mặt' : 'chuyển khoản'}).`}</Text>
             <Text style={s.hint}>{r.photoUri ? 'Ảnh chứng từ đã lưu vào hồ sơ; web Kế toán thấy ngay.' : r.kind === 'EXPENSE' ? 'Chưa có chứng từ: hồ sơ nằm trong “Chứng từ còn thiếu” để chụp bổ sung.' : 'Web Kế toán thấy hồ sơ này ngay.'}</Text>
-          </Card>
+          </Stack></Card>
           <Button title="Mở hồ sơ" variant="secondary" onPress={() => navigation.navigate('EntryDetail', { id: result.entryId })} />
           <Button title="Ghi khoản khác" pearl={KIEU_D} onPress={again} />
         </View>

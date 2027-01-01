@@ -32,6 +32,8 @@ const c = theme.colors;
 // Kiểu D · Vòng Ngọc (B270-3): each of the four parts is a flat block in its tint (components/HubPart). What lies inside a
 // block is a cell on the ground colour (`cell`), and the rows of a cell are cut by a 3 px strip of the block's colour (`cut`).
 const KIEU_D = UI_KIEU === 'd';
+// ui/Card keeps the `gap` of its `style` on the outer layer, away from the children: D stacks them in a box of its own (the other looks keep the old spacing)
+const Stack = ({ children }: { children: React.ReactNode }) => (KIEU_D ? <View style={s.gap}>{children}</View> : <>{children}</>);
 const cell = KIEU_D ? { backgroundColor: c.canvas, borderColor: c.canvas } : undefined;
 const cut = (bg: string) => (KIEU_D ? { borderTopColor: bg } : undefined);
 type Me = { id: string | null; role: string | null };
@@ -62,7 +64,7 @@ export function AdjustmentCard({ a, me, onDone }: { a: Adjustment; me: Me; onDon
     } finally { setBusy(null); }
   };
   return (
-    <Card style={s.gap} accessibilityLabel={`Điều chỉnh lương ${who}, ${signedVnd(a.deltaNetSalary)} đồng`}>
+    <Card style={s.gap} accessibilityLabel={`Điều chỉnh lương ${who}, ${signedVnd(a.deltaNetSalary)} đồng`}><Stack>
       <View style={s.rowBetween}>
         <Text style={[s.strong, { flex: 1 }]}>{who}</Text>
         <Text style={[s.money, { color: a.deltaNetSalary >= 0 ? c.successText : c.dangerText }]}>{signedVnd(a.deltaNetSalary)}</Text>
@@ -79,7 +81,7 @@ export function AdjustmentCard({ a, me, onDone }: { a: Adjustment; me: Me; onDon
           <Button title="Duyệt" style={{ flex: 1 }} onPress={() => act('approve')} loading={busy === 'approve'} disabled={!!busy} accessibilityLabel={`Duyệt điều chỉnh của ${a.employeeName || 'nhân viên'}`} />
         </View>
       ) : <Text style={s.hint}>{me.role === 'SUPER_ADMIN' ? 'Bạn lập yêu cầu này nên không tự duyệt được.' : 'Chờ chủ công ty duyệt.'}</Text>}
-    </Card>
+    </Stack></Card>
   );
 }
 

@@ -16,6 +16,8 @@ import { attachPhoto, downloadDocument, EntryDoc, EntryGoods, entryStateText, En
 const c = theme.colors, t = theme.typography, sp = theme.spacing;
 // Kiểu D · Vòng Ngọc (B270-3): "Chụp chứng từ" is the screen's pearl button, on its own row above "Chọn ảnh"
 const KIEU_D = UI_KIEU === 'd';
+// ui/Card keeps the `gap` of its `style` on the outer layer, away from the children: D stacks them in a box of its own (the other looks keep the old spacing)
+const Stack = ({ children }: { children: React.ReactNode }) => (KIEU_D ? <View style={s.gap}>{children}</View> : <>{children}</>);
 const MAX_DOCS = 5;
 // files the phone does not open itself (Giai đoạn 4: an Excel or Word file from the document inbox can be a record's document)
 const OTHER_KIND: Record<string, string> = {
@@ -57,7 +59,7 @@ export function GoodsList({ goods, kind }: { goods: EntryGoods[]; kind: string }
   return (
     <>
       <Text style={s.section} accessibilityRole="header">Hàng hóa {['INCOME', 'RECEIVABLE'].includes(kind) ? 'bán' : 'mua'} ({goods.length})</Text>
-      <Card style={s.gap}>
+      <Card style={s.gap}><Stack>
         {goods.map((g, i) => (
           <View key={i} style={[s.goodsRow, i > 0 && s.goodsLine]} accessible
             accessibilityLabel={`${g.name}, ${quantityText(g.quantity)} ${g.unit}, đơn giá ${groupDigits(g.unitPrice)} đồng, thành tiền ${groupDigits(g.amount)} đồng`}>
@@ -72,7 +74,7 @@ export function GoodsList({ goods, kind }: { goods: EntryGoods[]; kind: string }
           <Text style={[s.strong, { flex: 1 }]}>Tổng</Text>
           <Text style={s.money}>{groupDigits(total)} đ</Text>
         </View>
-      </Card>
+      </Stack></Card>
     </>
   );
 }
@@ -122,7 +124,7 @@ export default function EntryDetailScreen({ navigation, route }: any) {
           : error && !view ? <StateView kind="error" error={error} title="Chưa tải được hồ sơ" onRetry={() => { setError(null); setView(undefined); void load(); }} />
           : view === null ? <StateView kind="empty" title="Không tìm thấy hồ sơ" message="Hồ sơ không còn hoặc thuộc công ty khác." action={{ label: 'Quay lại', onPress: () => navigation.goBack() }} />
           : e && state ? <>
-            <Card style={s.gap}>
+            <Card style={s.gap}><Stack>
               <Text style={s.amount} accessibilityLabel={`Số tiền ${vnd(e.amount)}`}>{vnd(e.amount)}</Text>
               <Text style={s.body}>{e.party} · {dayLabel(e.date)}</Text>
               <View style={[s.row, { flexWrap: 'wrap' }]}>
@@ -132,13 +134,13 @@ export default function EntryDetailScreen({ navigation, route }: any) {
               </View>
               {Number(e.remaining) > 0 && Number(e.paid) > 0 ? <Text style={s.hint}>Còn lại {vnd(e.remaining)}.</Text> : null}
               {!view!.documents.length && e.missingDocumentReason ? <Text style={s.hint}>Lý do chưa có chứng từ: {e.missingDocumentReason}</Text> : null}
-            </Card>
+            </Stack></Card>
 
             {view!.goods.length ? <GoodsList goods={view!.goods} kind={e.kind} /> : null}
 
             <Text style={s.section} accessibilityRole="header">Chứng từ ({view!.documents.length})</Text>
             {notice ? <Text style={[s.strong, { color: c.successText }]} accessibilityRole="alert">{notice}</Text> : null}
-            {view!.documents.length ? <Card style={s.gap}>{view!.documents.map(d => <DocRow key={d.id} doc={d} />)}</Card>
+            {view!.documents.length ? <Card style={s.gap}><Stack>{view!.documents.map(d => <DocRow key={d.id} doc={d} />)}</Stack></Card>
               : <Card><Text style={s.body}>Chưa có chứng từ nào.</Text></Card>}
             {canAdd ? (
               <View style={KIEU_D ? s.gap : s.row}>
