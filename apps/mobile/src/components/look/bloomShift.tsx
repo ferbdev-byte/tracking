@@ -13,9 +13,9 @@ import { Vui } from './bloomVui';
 
 const STATUS: Record<string, string> = { ACTIVE: 'Đang trong ca', ON_BREAK: 'Đang tạm rời', OVERTIME: 'Đang tăng ca' };
 
-/** The time worked, as the shift's block: violet while working, sun on a break. `cheer`: the shift has just started. */
+/** The time worked, as the shift's block: violet while working, glass on a break. `cheer`: the shift has just started. */
 export function BloomShiftSign({ status, elapsed, hours, cheer }: { status: string; elapsed: string; hours?: string; cheer?: boolean }) {
-  const rest = status === 'ON_BREAK', h = B.hue[rest ? 'sun' : 'violet'];
+  const rest = status === 'ON_BREAK', h = B.hue[rest ? 'plain' : 'violet'];
   const word = STATUS[status] || 'Đang trong ca';
   const pill = (
     <View style={[s.pill, x.pill, rest && { backgroundColor: B.inkKey.bg }]}>
@@ -46,12 +46,12 @@ export const BLOOM_HOLD: HoldSkin = {
   off: { plate: { backgroundColor: B.hue.plain.shape }, label: { color: B.hue.plain.mute } },
 };
 
-// Giữ để kết thúc ca: a coral plate with ink words that fills with its paler shape colour while held (ink on both 7:1 and up)
+// Giữ để kết thúc ca: a quiet glass plate with ink words that fills with the pale violet tint while held (ink on both 7:1 and up)
 const END: HoldSkin = {
-  plate: { minHeight: 72, borderRadius: 36, backgroundColor: B.hue.coral.bg, paddingHorizontal: 14, paddingVertical: 8, overflow: 'hidden' },
-  sweep: { backgroundColor: B.hue.coral.shape },
-  label: { ...T.key, color: B.hue.coral.on, textAlign: 'center' },
-  sub: { ...T.small, color: B.hue.coral.on, textAlign: 'center' },
+  plate: { minHeight: 72, borderRadius: 36, backgroundColor: B.hue.plain.bg, paddingHorizontal: 14, paddingVertical: 8, overflow: 'hidden' },
+  sweep: { backgroundColor: B.tint },
+  label: { ...T.key, color: B.hue.plain.on, textAlign: 'center' },
+  sub: { ...T.small, color: B.hue.plain.on, textAlign: 'center' },
   off: { plate: { backgroundColor: B.hue.plain.bg }, label: { color: B.hue.plain.mute } },
 };
 

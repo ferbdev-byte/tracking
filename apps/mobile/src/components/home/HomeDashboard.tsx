@@ -547,7 +547,7 @@ const CARD_STYLE = blockStyle(CARD);
 const BLOOM_CARD = {
   // Liquid Glass ít màu: white on the violet card; lime is only the live dot of "Trong ca" (LivePulse below)
   violet: { bg: B.hue.violet.bg, on: B.hue.violet.on, onMuted: B.hue.violet.mute, accent: B.hue.violet.on, track: B.hue.violet.shape, soft: B.hue.violet.shape, chip: B.inkKey.bg },
-  sun: { bg: B.hue.sun.bg, on: B.hue.sun.on, onMuted: B.hue.sun.mute, accent: B.hue.sun.on, track: B.hue.sun.shape, soft: B.hue.sun.shape, chip: B.hue.sun.shape },
+  sun: { bg: B.hue.plain.bg, on: B.hue.plain.on, onMuted: B.hue.plain.mute, accent: B.hue.plain.on, track: B.hue.plain.shape, soft: B.hue.plain.shape, chip: B.hue.plain.shape },
   plain: { bg: B.hue.plain.bg, on: B.hue.plain.on, onMuted: B.hue.plain.mute, accent: B.key.bg, track: B.hue.plain.shape, soft: B.hue.plain.shape, chip: B.float },
 };
 const BLOOM_STYLE = { violet: blockStyle(BLOOM_CARD.violet), sun: blockStyle(BLOOM_CARD.sun), plain: blockStyle(BLOOM_CARD.plain) };

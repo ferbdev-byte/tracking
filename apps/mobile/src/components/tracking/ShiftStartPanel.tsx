@@ -44,9 +44,9 @@ export default function ShiftStartPanel({ loading, loadingStep, allowTrackingWit
   if (BLOOM) {
     const h = B.hue[canStart && !loading ? 'violet' : 'plain'];
     return <View style={[s.page, { paddingBottom: bottomInset + 24 }]}>
-      {ended && <View style={[bs.block, { backgroundColor: B.hue.mint.bg }]}>
-        <Text style={[T.small, { color: B.hue.mint.mute }]}>Đã kết thúc</Text>
-        <Text style={[T.title, { color: B.hue.mint.on }]} accessibilityRole="header">Ca gần nhất đã kết thúc</Text>
+      {ended && <View style={[bs.block, { backgroundColor: B.hue.plain.bg }]}>
+        <Text style={[T.small, { color: B.hue.plain.mute }]}>Đã kết thúc</Text>
+        <Text style={[T.title, { color: B.hue.plain.on }]} accessibilityRole="header">Ca gần nhất đã kết thúc</Text>
         {onHistory && <BloomKey tone="ink" label="Xem lịch sử check-in & ca" onPress={onHistory} />}
       </View>}
       <View style={[bs.hero, x.start, { backgroundColor: h.bg }]}>
@@ -64,7 +64,7 @@ export default function ShiftStartPanel({ loading, loadingStep, allowTrackingWit
           <View style={x.grow}><Text style={[T.small, { color: B.mute }]}>{k}</Text><Text style={[T.body, { color: B.ink }]}>{v}</Text></View>
         </View>)}
         <View style={s.kv}>
-          <View style={[x.icon, { backgroundColor: B.hue.mint.bg }]}><ShieldCheck size={22} color={B.hue.mint.on} strokeWidth={2.4} /></View>
+          <View style={[x.icon, { backgroundColor: B.tint }]}><ShieldCheck size={22} color={B.ink} strokeWidth={2.4} /></View>
           <View style={x.grow}><Text style={[T.strong, { color: B.ink }]}>Bảo vệ quyền riêng tư</Text><Text style={[T.body, { color: B.mute }]}>{privacy}</Text></View>
         </View>
       </View>
@@ -130,7 +130,8 @@ const s = StyleSheet.create({
 // hướng H
 const x = StyleSheet.create({
   start: { gap: 12 },
-  warn: { color: B.hue.coral.on, backgroundColor: B.hue.coral.bg, borderRadius: 22, paddingHorizontal: 16, paddingVertical: 12, overflow: 'hidden' },
+  // Liquid Glass ít màu: a warning colours its words only
+  warn: { color: B.bad, backgroundColor: B.hue.plain.bg, borderRadius: 22, paddingHorizontal: 16, paddingVertical: 12, overflow: 'hidden' },
   icon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   grow: { flex: 1, minWidth: 0, gap: 2 },
 });
