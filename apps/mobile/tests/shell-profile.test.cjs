@@ -50,7 +50,7 @@ const ui = { Button: 'Button', Chip: 'Chip', Sheet: 'Sheet', ScreenHeader: 'Scre
   errorStatus: e => e?.response?.status ?? (typeof e?.status === 'number' ? e.status : undefined),
   errorStateKind: e => { const s = e?.response?.status; return s === 429 ? 'rateLimited' : s === 403 ? 'noPermission' : 'error'; } };
 
-async function profileScenario({ stored, server, serverError, push, developer = false }) {
+async function profileScenario({ stored, server, serverError, push, developer = false, kieuD = false }) {
   const calls = { navigate: [], dispatch: 0, settings: 0, logout: 0 };
   const storage = store({ user: JSON.stringify(stored) });
   const h = harness('src/screens/ProfileScreen.tsx', {
@@ -64,7 +64,7 @@ async function profileScenario({ stored, server, serverError, push, developer = 
     'lucide-react-native': new Proxy({}, { get: (_, k) => String(k) }), '@react-native-async-storage/async-storage': storage,
     axios: { __esModule: true, default: { get: async () => { if (serverError) throw serverError; return { data: { user: server } }; } } },
     '../services/TokenStorage': { getAuthToken: async () => 'token-a' }, '../api/payroll': { getMyPayrollSlips: async () => [{ id: 'p2' }], getMySalarySlips: async () => [{ id: 's1' }] },
-    './EditProfileModal': 'EditProfileModal', './ExemptDaysModal': 'ExemptDaysModal', './SupportModal': 'SupportModal', '../theme': { theme: deep() }, '../components/ui': ui,
+    './EditProfileModal': 'EditProfileModal', './ExemptDaysModal': 'ExemptDaysModal', './SupportModal': 'SupportModal', '../theme': kieuD ? { theme: deep(), UI_KIEU: 'd', UI_SAC: 'sang' } : { theme: deep() }, '../components/ui': ui,
     '../navigation/roleGroups': realModule('src/navigation/roleGroups.ts'),
     // B240f: this file checks the full Tôi (quản lý, admin, IT and the owner keep it); the slimmed Tôi is checked by the web demo run
     '../navigation/uiGon': { UI_GON: false, gonOn: () => false }, '../api/finance': { vnd: v => `${v} ₫` },
@@ -72,7 +72,7 @@ async function profileScenario({ stored, server, serverError, push, developer = 
     '../utils/haptics': { hapticFeedback: new Proxy({}, { get: () => () => {} }) },
     // B116 app cho người mới: Cỡ chữ (A+) and Xem lại hướng dẫn
     '../theme/textScale': { TEXT_SIZE: 'md', TEXT_SIZES: [{ key: 'md', title: 'Chữ vừa' }, { key: 'lg', title: 'Chữ lớn (A+)' }, { key: 'xl', title: 'Chữ rất lớn (A++)' }] },
-    '../services/TextSizeService': { applyTextSize: async key => { calls.textSize = key; return 'reopen'; } },
+    '../services/TextSizeService': { applyTextSize: async key => { calls.textSize = key; return 'reopen'; }, applyUiSac: async sac => { calls.look = sac; return 'reopen'; } },
     '../services/CompanyWifi': { saveThisWifi: async () => ({ ok: true, message: '' }) }, // B254: the Wi-Fi row for admins; not under test here
     '../components/FirstRunGuide': { openFirstRunGuide: () => { calls.guide = (calls.guide || 0) + 1; } },
   }, { navigation: { navigate: route => calls.navigate.push(route), dispatch: () => { calls.dispatch++; } } });
@@ -113,6 +113,21 @@ async function profileScenario({ stored, server, serverError, push, developer = 
     assert.equal(calls.textSize, 'lg');
     assert.ok(h.text().includes('Đã lưu. Tắt app rồi mở lại để thấy chữ mới.'), 'when the app cannot restart itself, say what to do');
     h.byLabel('Xem lại hướng dẫn').props.onPress(); assert.equal(calls.guide, 1);
+    assert.ok(!t.includes('Giao diện'), 'Nền sáng / Nền tối is a kiểu D row only');
+  }
+  // --- B270 kiểu D: Giao diện (Nền sáng / Nền tối) beside Cỡ chữ, kept on the phone the way Cỡ chữ is
+  {
+    const { h, calls } = await profileScenario({ stored: { id: 'u1', role: 'USER' }, server: { id: 'u1', role: 'USER' }, push: 'on', kieuD: true });
+    assert.ok(h.text().includes('Đang dùng: Nền sáng'));
+    h.byLabel('Giao diện').props.onPress(); h.render();
+    assert.equal(h.find(n => n.type === 'Sheet' && n.props.title === 'Giao diện').props.visible, true);
+    assert.ok(h.find(n => n.type === 'Button' && n.props.accessibilityLabel === 'Nền sáng, đang dùng'), 'the look in use is marked');
+    h.button('Nền sáng').props.onPress(); await h.flush();
+    assert.equal(calls.look, undefined, 'the look in use is not saved again');
+    h.byLabel('Giao diện').props.onPress(); h.render();
+    h.button('Nền tối').props.onPress(); await h.flush();
+    assert.equal(calls.look, 'toi');
+    assert.ok(h.text().includes('Đã lưu. Tắt app rồi mở lại để thấy màu mới.'), 'when the app cannot restart itself, say what to do');
   }
   // --- Manager (stale stored role replaced by server role): directory, pay from Tôi, developer tools, EXEMPT days off (view only)
   {
