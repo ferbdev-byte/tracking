@@ -6,8 +6,10 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getAllCheckins } from '../services/CheckinQueue';
 import { getAttendanceTimeline } from '../services/AttendanceQueue';
 import { privacyDay } from '../services/ShiftPrivacy';
-import { theme } from '../theme';
+import { theme, UI_KIEU } from '../theme';
 import { Card, Chip, ChipTone, ScreenHeader, Sheet, StateView } from '../components/ui';
+
+const KIEU_D = UI_KIEU === 'd'; // kiểu D · Vòng Ngọc (B270)
 
 type Row = { id: string | number; eventId?: string; latitude?: number | null; longitude?: number | null; accuracy?: number | null; locationUnavailable?: number | null; deviceTime: string; imageUri?: string | null; synced?: number; type?: string };
 
@@ -42,6 +44,9 @@ export function groupHistory(checkins: Row[], timeline: { type: string; deviceTi
     return { key, label, shift, checkins: [...entry.checkins].sort((a, b) => Date.parse(b.deviceTime) - Date.parse(a.deviceTime)) };
   });
 }
+
+// D: a day's check-ins are one mist panel with no inner margin; the ground shows between the rows (3 px)
+const Rows = ({ children }: { children: React.ReactNode }) => KIEU_D ? <View style={styles.panel}>{children}</View> : <Card padding="xs">{children}</Card>;
 
 export default function CheckinHistoryScreen({ navigation, route }: any) {
   const [history, setHistory] = useState<Row[]>([]);
@@ -87,7 +92,7 @@ export default function CheckinHistoryScreen({ navigation, route }: any) {
                 <Text style={styles.note}>{group.checkins.length} check-in</Text>
               </View>
               {group.shift && <Card padding="s3"><View style={styles.row}><Text style={[styles.body, { flex: 1 }]}>{group.shift.text}</Text><Chip label={group.shift.chip} tone={group.shift.tone} /></View></Card>}
-              {group.checkins.length > 0 && <Card padding="xs">
+              {group.checkins.length > 0 && <Rows>
                 {group.checkins.map((item: Row) => {
                   const timeStr = timeOf(item.deviceTime);
                   const [syncLabel, syncTone] = syncState(item.synced);
@@ -108,7 +113,7 @@ export default function CheckinHistoryScreen({ navigation, route }: any) {
                     </Pressable>
                   );
                 })}
-              </Card>}
+              </Rows>}
             </View>
           ))}
         {state === 'ready' && days.length > 0 && <Text style={styles.note}>Chạm một dòng để xem ảnh lớn và chi tiết. Dòng không có GPS (đã chọn "Vẫn gửi (Không GPS)") vẫn hiện với nhãn "Không có vị trí GPS".</Text>}
@@ -138,16 +143,19 @@ const styles = StyleSheet.create({
   dateGroup: { gap: sp.s2 },
   dateHeader: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: sp.s2 },
   dateText: { ...t.sectionTitle, color: c.ink, flexShrink: 1 },
-  item: { flexDirection: 'row', gap: sp.s3, padding: sp.s3, minHeight: 72, borderRadius: theme.radius.control },
+  panel: { borderRadius: theme.radius.card, overflow: 'hidden', gap: 3, backgroundColor: c.canvas },
+  item: { flexDirection: 'row', gap: sp.s3, padding: sp.s3, minHeight: 72, borderRadius: KIEU_D ? 0 : theme.radius.control, backgroundColor: KIEU_D ? c.surface : undefined },
   pressed: { backgroundColor: c.surfaceSunken },
   kind: { ...t.bodyStrong, color: c.ink },
   amount: { ...t.amount, color: c.inkMuted },
-  thumbWrap: { width: 72, height: 72, borderRadius: theme.radius.control, overflow: 'hidden', backgroundColor: c.surfaceSunken },
+  // D: a larger picture, so its mark can be 13 px (nothing smaller in this look); a picture that is gone is a white tile
+  thumbWrap: { width: KIEU_D ? 88 : 72, height: KIEU_D ? 88 : 72, borderRadius: theme.radius.control, overflow: 'hidden', backgroundColor: KIEU_D ? c.canvas : c.surfaceSunken },
   thumb: { width: '100%', height: '100%' },
-  thumbGone: { alignItems: 'center', justifyContent: 'center', padding: sp.s1, borderWidth: 1, borderColor: c.line },
+  thumbGone: { alignItems: 'center', justifyContent: 'center', padding: sp.s1, borderWidth: KIEU_D ? 0 : 1, borderColor: c.line },
   goneText: { ...t.caption, color: c.inkMuted, textAlign: 'center' },
   watermark: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: c.overlay, paddingHorizontal: sp.s1, paddingVertical: 2 },
-  watermarkText: { ...t.caption, fontSize: 10, color: c.onNavy },
+  // D: the mark lies on the dark veil in the light and in the dark, so its words are the band's white (`onNavy` is ink in the dark)
+  watermarkText: KIEU_D ? { ...t.caption, fontSize: 13, lineHeight: 16, color: theme.hero.ink } : { ...t.caption, fontSize: 10, color: c.onNavy },
   photoMark: { borderBottomLeftRadius: theme.radius.card, borderBottomRightRadius: theme.radius.card, padding: sp.s2 },
-  photo: { width: '100%', height: 240, borderRadius: theme.radius.card, backgroundColor: c.surfaceSunken },
+  photo: { width: '100%', height: 240, borderRadius: theme.radius.card, backgroundColor: KIEU_D ? c.surface : c.surfaceSunken },
 });

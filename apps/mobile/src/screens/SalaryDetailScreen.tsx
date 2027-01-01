@@ -18,12 +18,15 @@ import {
   LAST_SEEN_SALARY_SLIP_KEY,
 } from '../api/payroll';
 import { Button, Card, Chip, ScreenHeader, StateView, errorStatus } from '../components/ui';
-import { theme } from '../theme';
+import { theme, UI_KIEU } from '../theme';
 import { isReduceMotionEnabled } from '../theme/motion';
 import { hapticFeedback } from '../utils/haptics';
 import { Kv, PayIconButton, StatusChip, fmtDate, isOffline, payErrorState } from './PayrollListScreen';
 
 const c = theme.colors;
+const KIEU_D = UI_KIEU === 'd'; // kiểu D · Vòng Ngọc (B270)
+/** Words and icons on the full-screen viewer's dark ground (D: the forest band's white, the same in the light and in the dark). */
+const VIEWER_ON = KIEU_D ? theme.hero.ink : c.onNavy;
 /** The server signs file links for 600 s (MP-076); renew a little before that. */
 export const LINK_TTL_MS = 9 * 60 * 1000;
 
@@ -297,7 +300,7 @@ function ImageViewer({ uri, title, visible, onClose, onOpenOriginal, onError }: 
           <View style={styles.viewerHead}>
             <Text style={styles.viewerTitle} numberOfLines={1} accessibilityRole="header">{title}</Text>
             <TouchableOpacity onPress={onClose} style={styles.viewerClose} accessibilityRole="button" accessibilityLabel="Đóng trình xem ảnh">
-              <X size={22} color={c.onNavy} />
+              <X size={22} color={VIEWER_ON} />
             </TouchableOpacity>
           </View>
           <GestureDetector gesture={Gesture.Simultaneous(pinch, pan, doubleTap)}>
@@ -475,11 +478,13 @@ const styles = StyleSheet.create({
   net: { ...theme.typography.display, fontSize: 34, lineHeight: 42, color: c.ink },
   money: { ...theme.typography.amount, fontWeight: '500', color: c.ink },
   moneyStrong: { ...theme.typography.amount, fontWeight: '700', color: c.ink },
-  userRow: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.s3, paddingTop: theme.spacing.s3, borderTopWidth: 1, borderTopColor: c.line },
-  avatar: { width: 40, height: 40, borderRadius: 16, backgroundColor: c.navyTint, alignItems: 'center', justifyContent: 'center' },
+  // D: no rule inside a tile; the person sits on a strip of the white ground
+  userRow: KIEU_D ? { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.s3, padding: theme.spacing.s3, borderRadius: theme.radius.sm, backgroundColor: c.canvas }
+    : { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.s3, paddingTop: theme.spacing.s3, borderTopWidth: 1, borderTopColor: c.line },
+  avatar: { width: 40, height: 40, borderRadius: KIEU_D ? 20 : 16, backgroundColor: c.navyTint, alignItems: 'center', justifyContent: 'center' },
   avatarText: { ...theme.typography.bodyStrong, color: c.navy },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm },
-  emptyItems: { ...theme.typography.body, color: c.inkMuted, textAlign: 'center', paddingVertical: theme.spacing.md, backgroundColor: c.surfaceSunken, borderRadius: theme.radius.sm },
+  emptyItems: { ...theme.typography.body, color: c.inkMuted, textAlign: 'center', paddingVertical: theme.spacing.md, paddingHorizontal: KIEU_D ? theme.spacing.s3 : 0, backgroundColor: KIEU_D ? c.canvas : c.surfaceSunken, borderRadius: theme.radius.sm },
   group: { gap: theme.spacing.sm },
   itemRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: theme.spacing.s3 },
   itemText: { flex: 1, minWidth: 0 },
@@ -487,17 +492,20 @@ const styles = StyleSheet.create({
   sumRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: theme.spacing.s3 },
   linkWarn: { gap: theme.spacing.sm, padding: theme.spacing.s3, borderRadius: theme.radius.sm, backgroundColor: c.warningTint },
   warnText: { ...theme.typography.body, color: c.warningText },
-  toggle: { minHeight: 44, paddingHorizontal: theme.spacing.s3, justifyContent: 'center', borderRadius: theme.radius.sm, borderWidth: 1, borderColor: c.borderControl, backgroundColor: c.surface },
+  // D: a pale lime pill with ink words, as the look's secondary button (ui/Button)
+  toggle: KIEU_D ? { minHeight: 56, paddingHorizontal: theme.spacing.xl, justifyContent: 'center', borderRadius: theme.radius.pill, backgroundColor: c.navyTint }
+    : { minHeight: 44, paddingHorizontal: theme.spacing.s3, justifyContent: 'center', borderRadius: theme.radius.sm, borderWidth: 1, borderColor: c.borderControl, backgroundColor: c.surface },
   toggleText: { ...theme.typography.bodyStrong, color: c.ink },
   preview: { gap: theme.spacing.sm },
   previewImage: { width: '100%', height: 320, borderRadius: theme.radius.sm, backgroundColor: c.surfaceSunken },
   previewSpinner: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0 },
-  viewer: { flex: 1, backgroundColor: c.ink },
+  // D: the viewer is the forest band in the light and in the dark (`ink` itself turns light in the dark)
+  viewer: { flex: 1, backgroundColor: KIEU_D ? theme.hero.ground : c.ink },
   viewerHead: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm, paddingHorizontal: theme.spacing.md, minHeight: 56 },
-  viewerTitle: { ...theme.typography.routeTitle, color: c.onNavy, flex: 1 },
+  viewerTitle: { ...theme.typography.routeTitle, color: VIEWER_ON, flex: 1 },
   viewerClose: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: theme.radius.sm },
   stage: { flex: 1, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   toolbar: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: theme.spacing.sm, paddingHorizontal: theme.spacing.md, paddingTop: theme.spacing.sm },
-  viewerText: { ...theme.typography.bodyStrong, color: c.onNavy, minWidth: 48, textAlign: 'center' },
-  viewerHint: { ...theme.typography.caption, color: c.onNavy, textAlign: 'center', padding: theme.spacing.md },
+  viewerText: { ...theme.typography.bodyStrong, color: VIEWER_ON, minWidth: 48, textAlign: 'center' },
+  viewerHint: { ...theme.typography.caption, color: VIEWER_ON, textAlign: 'center', padding: theme.spacing.md },
 });

@@ -15,13 +15,14 @@ import {
 } from '../api/payroll';
 import { Card, Chip, StateView, ScreenHeader, errorStatus } from '../components/ui';
 import type { StateKind } from '../components/ui';
-import { theme, TAB_BAR_HEIGHT } from '../theme';
+import { theme, TAB_BAR_HEIGHT, UI_KIEU } from '../theme';
 import { hapticFeedback } from '../utils/haptics';
 
 // M-PAY building blocks shared by the four pay screens (Bảng công here; Lương shell, slip and
 // timesheet details import from this file). Artboards: MobilePay, MobilePayDetail.
 
 const c = theme.colors;
+const KIEU_D = UI_KIEU === 'd'; // kiểu D · Vòng Ngọc (B270)
 
 export const PAY_OFFLINE = {
   title: 'Cần mạng để xem lương',
@@ -307,19 +308,22 @@ const styles = StyleSheet.create({
   listHeadText: { flex: 1, minWidth: 0, gap: 2 },
   sectionTitle: { ...theme.typography.sectionTitle, color: c.ink },
   separator: { height: theme.spacing.s3 },
-  iconButton: { width: 44, height: 44, borderRadius: theme.radius.control, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center' },
+  iconButton: { width: 44, height: 44, borderRadius: KIEU_D ? theme.radius.full : theme.radius.control, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center' },
   cardBody: { gap: theme.spacing.s3 },
   head: { flexDirection: 'row', alignItems: 'flex-start', gap: theme.spacing.sm },
   headText: { flex: 1, minWidth: 0 },
   cardTitle: { ...theme.typography.bodyStrong, color: c.ink },
   caption: { ...theme.typography.caption, color: c.inkMuted },
   overline: { ...theme.typography.overline, color: c.inkMuted },
-  newChip: { borderWidth: 1, borderColor: c.navy },
+  // D: chips are tonal pills without an outline
+  newChip: KIEU_D ? {} : { borderWidth: 1, borderColor: c.navy },
   figureRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   figure: { ...theme.typography.figureLg, color: c.ink },
   unit: { ...theme.typography.body, color: c.inkMuted },
   kvGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm },
-  kv: { flexGrow: 1, flexBasis: '45%', backgroundColor: c.surfaceSunken, borderRadius: theme.radius.sm, paddingVertical: theme.spacing.sm, paddingHorizontal: 10, gap: 2 },
+  // D: a cell is the white ground showing through the mist card
+  kv: KIEU_D ? { flexGrow: 1, flexBasis: '45%', backgroundColor: c.canvas, borderRadius: theme.radius.sm, paddingVertical: 10, paddingHorizontal: 14, gap: 2 }
+    : { flexGrow: 1, flexBasis: '45%', backgroundColor: c.surfaceSunken, borderRadius: theme.radius.sm, paddingVertical: theme.spacing.sm, paddingHorizontal: 10, gap: 2 },
   kvLabel: { ...theme.typography.caption, color: c.inkMuted },
   kvValue: { ...theme.typography.bodyStrong, color: c.ink, fontVariant: ['tabular-nums'] },
   footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: theme.spacing.sm },

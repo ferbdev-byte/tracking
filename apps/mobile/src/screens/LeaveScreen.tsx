@@ -17,6 +17,8 @@ import { hapticFeedback } from '../utils/haptics';
 import { gonOn, UI_GON } from '../navigation/uiGon';
 
 const API_URL = (process.env.EXPO_PUBLIC_API_URL && process.env.EXPO_PUBLIC_API_URL !== 'undefined') ? process.env.EXPO_PUBLIC_API_URL : 'https://tracking-ih70.onrender.com';
+// Kiểu D · Vòng Ngọc (B270, theme/uiKieu.ts): tonal tiles without lines, pill choices, the pearl button for "Tạo đơn"
+const KIEU_D = UI_KIEU === 'd';
 
 export const LEAVE_TYPES: Record<string, string> = {
   'SICK': 'Nghỉ ốm',
@@ -527,7 +529,11 @@ export default function LeaveScreen({ navigation, route }: any) {
 
   // Đề xuất B240: "Tạo đơn" is an extended floating button in the thumb zone (bottom right), no longer a "+" in the header;
   // the form's sheet closes itself. It steps aside while the approver's bulk bar is up.
-  const addButton = (
+  // B270 kiểu D: it is the screen's one pearl button (ui/Button `pearl`), still floating in the thumb zone
+  const addButton = KIEU_D ? (
+    <Button pearl={Plus} title="Tạo đơn" haptic={false} onPress={() => { hapticFeedback.touch(); setShowForm(true); }} accessibilityLabel="Tạo đơn xin nghỉ mới"
+      style={[styles.fabPearl, { bottom: insets.bottom + theme.spacing.xl }]} textStyle={styles.fabPearlTitle} />
+  ) : (
     <AnimatedButton style={[styles.fab, { bottom: insets.bottom + theme.spacing.xl }]} onPress={() => { hapticFeedback.touch(); setShowForm(true); }}
       accessibilityRole="button" accessibilityLabel="Tạo đơn xin nghỉ mới">
       <Plus size={22} color={theme.colors.onNavy} strokeWidth={2.6} />
@@ -630,8 +636,10 @@ export default function LeaveScreen({ navigation, route }: any) {
             </View>
           ) : null}
 
+          {/* D: "Tạo đơn" is not drawn while this sheet is open, so the pearl passes to the form's own next step */}
           <Button
             title="Gửi đơn xin nghỉ"
+            pearl={KIEU_D}
             onPress={() => handleSubmit(0)}
             loading={submitting}
             style={{ marginTop: theme.spacing.s3, marginBottom: theme.spacing.md }}
@@ -706,7 +714,11 @@ const styles = StyleSheet.create({
   fab: { position: 'absolute', right: theme.spacing.md, minHeight: UI_KIEU === 'a' ? 64 : 56, paddingHorizontal: UI_KIEU === 'a' ? 24 : 20,
     borderRadius: UI_KIEU === 'a' ? 24 : UI_KIEU === 'b' ? theme.radius.full : 18, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: theme.brand.coral, ...theme.shadows.elevated },
   fabText: { ...theme.typography.bodyStrong, fontSize: UI_KIEU === 'a' ? 18 : 17, color: theme.colors.onNavy },
-  seg: { flexDirection: 'row', backgroundColor: c.surface, borderWidth: 1, borderColor: c.line, borderRadius: theme.radius.pill, padding: 4 },
+  // D: the pearl button floating over the list; its words hug the pearl instead of being centred on a full-width pill
+  fabPearl: { position: 'absolute', right: theme.spacing.md, ...theme.shadows.float },
+  fabPearlTitle: { flex: 0, marginRight: theme.spacing.md },
+  // D: a mist track without an outline
+  seg: { flexDirection: 'row', backgroundColor: c.surface, borderWidth: 1, borderColor: KIEU_D ? c.surface : c.line, borderRadius: theme.radius.pill, padding: 4 },
   segItem: { flex: 1, minHeight: 44, borderRadius: theme.radius.pill, alignItems: 'center', justifyContent: 'center' },
   segItemOn: { backgroundColor: c.navy },
   segText: { ...theme.typography.bodyStrong, color: c.inkMuted },
@@ -719,10 +731,12 @@ const styles = StyleSheet.create({
   pickerPlaceholder: { ...theme.typography.body, color: c.inkSubtle },
   textArea: { minHeight: 88, textAlignVertical: 'top' },
   typeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm },
-  typeButton: { paddingHorizontal: theme.spacing.s3, minHeight: 44, borderRadius: theme.radius.control, backgroundColor: c.surface, borderWidth: 1, borderColor: c.line, justifyContent: 'center' },
-  typeButtonActive: { backgroundColor: c.navyTint, borderColor: c.navy },
+  // D: the choices are mist pills; the chosen one takes the action colour, like a chosen filter
+  typeButton: KIEU_D ? { paddingHorizontal: theme.spacing.md, minHeight: 48, borderRadius: theme.radius.pill, backgroundColor: c.surface, borderWidth: 1, borderColor: c.surface, justifyContent: 'center' }
+    : { paddingHorizontal: theme.spacing.s3, minHeight: 44, borderRadius: theme.radius.control, backgroundColor: c.surface, borderWidth: 1, borderColor: c.line, justifyContent: 'center' },
+  typeButtonActive: KIEU_D ? { backgroundColor: c.navy, borderColor: c.navy } : { backgroundColor: c.navyTint, borderColor: c.navy },
   typeText: { ...theme.typography.bodyStrong, color: c.inkMuted },
-  typeTextActive: { color: c.navy },
+  typeTextActive: { color: KIEU_D ? c.onNavy : c.navy },
   fieldError: { ...theme.typography.body, color: c.dangerText, marginTop: theme.spacing.sm },
   errorCard: { marginTop: theme.spacing.s3, padding: theme.spacing.s3, borderRadius: theme.radius.card, borderWidth: 1, borderColor: c.dangerText, backgroundColor: c.dangerTint, gap: theme.spacing.xs },
   errorTitle: { ...theme.typography.bodyStrong, color: c.dangerText },
@@ -730,7 +744,8 @@ const styles = StyleSheet.create({
   list: { paddingHorizontal: theme.spacing.md, paddingTop: theme.spacing.xs, paddingBottom: TAB_BAR_HEIGHT + 30 },
   card: { marginBottom: theme.spacing.s3 },
   cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: theme.spacing.sm, marginBottom: theme.spacing.sm },
-  cardType: { ...theme.typography.sectionTitle, color: c.ink },
+  // D: the rounded heavy face is for page and section titles; a card's name is bold reading type
+  cardType: { ...(KIEU_D ? theme.typography.bodyStrong : theme.typography.sectionTitle), color: c.ink },
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: theme.spacing.sm, marginBottom: theme.spacing.xs },
   cardDates: { ...theme.typography.body, color: c.ink, marginBottom: theme.spacing.xs },
   cardReason: { ...theme.typography.body, color: c.inkMuted, flex: 1 },
@@ -740,9 +755,11 @@ const styles = StyleSheet.create({
   cardBtn: { marginTop: theme.spacing.s3 },
   actionsRow: { flexDirection: 'row', gap: theme.spacing.sm, marginTop: theme.spacing.s3, alignItems: 'center' },
   checkHit: { width: 44, height: 44, marginLeft: -theme.spacing.s3, alignItems: 'center', justifyContent: 'center' },
-  checkbox: { width: 24, height: 24, borderRadius: 7, borderWidth: 1.5, borderColor: c.borderControl, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center' },
+  // D: the box is the white ground showing through the mist card
+  checkbox: { width: 24, height: 24, borderRadius: KIEU_D ? 8 : 7, borderWidth: 1.5, borderColor: c.borderControl, backgroundColor: KIEU_D ? c.canvas : c.surface, alignItems: 'center', justifyContent: 'center' },
   checkboxOn: { backgroundColor: c.navy, borderColor: c.navy },
-  bulkBar: { position: 'absolute', left: theme.spacing.md, right: theme.spacing.md, bottom: theme.spacing.xl, padding: theme.spacing.s3, borderRadius: theme.radius.card, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface, ...theme.shadows.drawer },
+  // D: what floats over the cards is the ground itself with a hairline and a soft shadow, like a sheet (ui/Sheet)
+  bulkBar: { position: 'absolute', left: theme.spacing.md, right: theme.spacing.md, bottom: theme.spacing.xl, padding: KIEU_D ? theme.spacing.md : theme.spacing.s3, borderRadius: theme.radius.card, borderWidth: 1, borderColor: c.line, backgroundColor: KIEU_D ? c.canvas : c.surface, ...theme.shadows.drawer },
   bulkText: { ...theme.typography.bodyStrong, color: c.ink },
   sheetText: { ...theme.typography.body, color: c.ink, marginBottom: theme.spacing.sm },
   sheetActions: { marginBottom: theme.spacing.md },

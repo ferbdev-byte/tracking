@@ -6,7 +6,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Check, MapPin, Play, Camera, X, Navigation } from 'lucide-react-native';
 import { directionsUrl } from '../utils/leafletHtml';
-import { theme } from '../theme';
+import { theme, UI_KIEU } from '../theme';
 import { gonOn, UI_GON } from '../navigation/uiGon';
 import { AnimatedCheck, Button, Card, Chip, ScreenHeader, StateView, Sheet, errorStatus } from '../components/ui';
 import { formatVnDate, formatVnTime } from '../components/DatePickerModal';
@@ -223,15 +223,16 @@ export default function TaskDetailScreen({ route, navigation }: any) {
             </View>
           ) : null}
 
+          {/* B270 kiểu D: the task's next step is the screen's one pearl button (only one of the three shows at a time) */}
           {gon && task.status !== 'COMPLETED' && (
-            <Button title={task.requirePhoto ? 'Chụp ảnh xong việc' : 'Xong việc'} size="lg" icon={task.requirePhoto ? <Camera size={20} color={theme.colors.onNavy} /> : <Check size={18} color={theme.colors.onNavy} />}
+            <Button title={task.requirePhoto ? 'Chụp ảnh xong việc' : 'Xong việc'} size="lg" pearl={KIEU_D && (task.requirePhoto ? Camera : Check)} icon={task.requirePhoto ? <Camera size={20} color={theme.colors.onNavy} /> : <Check size={18} color={theme.colors.onNavy} />}
               onPress={finishNow} accessibilityLabel="Báo xong việc" style={styles.mainBtn} />
           )}
           {!gon && task.status === 'PENDING' && (
             <Button
               title="Bắt đầu làm"
               size="lg"
-              icon={<Play size={18} color={theme.colors.onNavy} />}
+              pearl={KIEU_D && Play} icon={<Play size={18} color={theme.colors.onNavy} />}
               onPress={() => { void handleUpdateTaskStatus('IN_PROGRESS'); }}
               accessibilityLabel="Bắt đầu làm nhiệm vụ"
               style={styles.mainBtn}
@@ -241,7 +242,7 @@ export default function TaskDetailScreen({ route, navigation }: any) {
             <Button
               title="Hoàn thành việc"
               size="lg"
-              icon={<Check size={18} color={theme.colors.onNavy} />}
+              pearl={KIEU_D && Check} icon={<Check size={18} color={theme.colors.onNavy} />}
               onPress={() => { setDoneError(null); setDoneOpen(true); }}
               accessibilityLabel="Hoàn thành nhiệm vụ"
               style={styles.mainBtn}
@@ -295,6 +296,7 @@ export default function TaskDetailScreen({ route, navigation }: any) {
 }
 
 const c = theme.colors;
+const KIEU_D = UI_KIEU === 'd'; // kiểu D · Vòng Ngọc (B270)
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: c.canvas },
   scrollContent: { paddingHorizontal: theme.spacing.md, paddingTop: theme.spacing.xs, paddingBottom: 100, gap: theme.spacing.s3 },
@@ -307,7 +309,9 @@ const styles = StyleSheet.create({
   sectionTitle: { ...theme.typography.sectionTitle, color: c.ink, marginTop: theme.spacing.sm },
   pointRow: { flexDirection: 'row', minHeight: 76 },
   timelineCol: { width: 36, alignItems: 'center' },
-  mark: { width: 28, height: 28, borderRadius: 10, borderWidth: 1, borderColor: c.borderControl, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center' },
+  // D: a round mark, the white ground showing through the mist tile
+  mark: KIEU_D ? { width: 28, height: 28, borderRadius: 14, borderWidth: 1, borderColor: c.canvas, backgroundColor: c.canvas, alignItems: 'center', justifyContent: 'center' }
+    : { width: 28, height: 28, borderRadius: 10, borderWidth: 1, borderColor: c.borderControl, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center' },
   markDone: { backgroundColor: c.successText, borderColor: c.successText },
   markText: { ...theme.typography.caption, color: c.inkMuted },
   timelineLine: { flex: 1, width: 2, backgroundColor: c.line, marginVertical: theme.spacing.xs },
@@ -317,8 +321,9 @@ const styles = StyleSheet.create({
   pointBtn: { alignSelf: 'flex-start', marginTop: theme.spacing.xs },
   photos: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm },
   photo: { width: 96, height: 96, borderRadius: theme.radius.control, backgroundColor: c.surfaceSunken },
-  photoAdd: { alignItems: 'center', justifyContent: 'center', gap: 4, borderWidth: 1, borderStyle: 'dashed', borderColor: c.borderControl },
-  photoX: { position: 'absolute', top: 4, right: 4, width: 28, height: 28, borderRadius: 10, backgroundColor: c.navy, alignItems: 'center', justifyContent: 'center' },
+  // D: the "take a photo" tile is a mist tile like the cards (no dashed edge)
+  photoAdd: KIEU_D ? { alignItems: 'center', justifyContent: 'center', gap: 4, backgroundColor: c.surface } : { alignItems: 'center', justifyContent: 'center', gap: 4, borderWidth: 1, borderStyle: 'dashed', borderColor: c.borderControl },
+  photoX: { position: 'absolute', top: 4, right: 4, width: 28, height: 28, borderRadius: KIEU_D ? 14 : 10, backgroundColor: c.navy, alignItems: 'center', justifyContent: 'center' },
   noteInput: { ...theme.typography.body, color: c.ink, minHeight: 84, textAlignVertical: 'top', borderWidth: 1, borderColor: c.borderControl, borderRadius: theme.radius.control, padding: theme.spacing.s3, backgroundColor: c.surface },
   error: { ...theme.typography.bodyStrong, color: c.dangerText },
   doneOk: { alignItems: 'center', gap: theme.spacing.s3, paddingVertical: theme.spacing.lg },

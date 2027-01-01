@@ -5,7 +5,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { MapPin, Clock, RefreshCw, AlertTriangle, Plus, UserRound } from 'lucide-react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { theme, TAB_BAR_HEIGHT, dockTop } from '../theme';
+import { theme, TAB_BAR_HEIGHT, dockTop, UI_KIEU } from '../theme';
 import { gonOn, UI_GON } from '../navigation/uiGon';
 import AnimatedButton from '../components/AnimatedButton';
 import { Card, Chip, ChipTone, ScreenHeader, StateView, Sheet, Button, errorStateKind } from '../components/ui';
@@ -17,6 +17,9 @@ import {
 import { syncAll } from '../services/SyncService';
 import { TASK_QUEUE_DRAINED } from '../services/TaskQueueDrain';
 import { AssignedFilter, AssignedTask, dueLabel, filterAssigned, getAssignedTasks, getTaskPhotos, isOverdue } from '../api/tasks';
+
+// Kiểu D · Vòng Ngọc (B270, theme/uiKieu.ts): tonal tiles without lines, round controls, the pearl button for "Giao việc".
+const KIEU_D = UI_KIEU === 'd';
 
 /** Roles that may assign work (same as the Đội tab); the server still checks each person's scope. */
 export const ASSIGN_ROLES = ['MANAGER', 'ADMIN', 'SUPER_ADMIN', 'IT'];
@@ -141,6 +144,23 @@ const assignedTone = (t: AssignedTask, now: number): { label: string; tone: Chip
 export function AssignedList({ list, now, filter, onFilter, onOpen }: { list: AssignedTask[]; now: number; filter: AssignedFilter; onFilter: (f: AssignedFilter) => void; onOpen: (t: AssignedTask) => void }) {
   const chips: [AssignedFilter, string][] = [['open', 'Đang làm'], ['late', 'Quá hạn'], ['done', 'Xong hôm nay']];
   const shown = filterAssigned(list, filter, now);
+  const rows = shown.map((t, i) => {
+    const st = assignedTone(t, now);
+    const sub = t.status === 'COMPLETED'
+      ? `${t.assigneeName} · Xong ${formatVnTime(t.completedAt, now)}${t.photoCount ? ` · ${t.photoCount} ảnh` : ''}`
+      : `${t.assigneeName} · ${dueLabel(t, now)}`;
+    return (
+      <TouchableOpacity key={t.id} onPress={() => onOpen(t)} style={[styles.aRow, i > 0 && styles.aRowLine]} accessibilityRole="button" accessibilityLabel={`${t.name}, ${sub}, ${st.label}`} accessibilityHint="Mở chi tiết việc đã giao">
+        <View style={styles.aAv}><Text style={styles.aAvText}>{t.assigneeName.charAt(0).toUpperCase()}</Text></View>
+        <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+          <Text style={styles.aName}>{t.name}</Text>
+          <Text style={styles.footText}>{sub}</Text>
+          {t.completionNote ? <Text style={styles.aNote} numberOfLines={2}>"{t.completionNote}"</Text> : null}
+          {t.status !== 'COMPLETED' ? <View style={{ alignSelf: 'flex-start' }}><Chip label={st.label} tone={st.tone} /></View> : null}
+        </View>
+      </TouchableOpacity>
+    );
+  });
   return (
     <>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters} accessibilityLabel="Lọc việc đã giao">
@@ -156,27 +176,7 @@ export function AssignedList({ list, now, filter, onFilter, onOpen }: { list: As
       </ScrollView>
       {shown.length === 0 ? (
         <StateView kind="empty" title={filter === 'late' ? 'Không có việc quá hạn' : filter === 'done' ? 'Hôm nay chưa ai báo xong' : 'Chưa có việc đang làm'} message='Bấm "Giao việc" để giao việc mới.' />
-      ) : (
-        <Card padding="xs">
-          {shown.map((t, i) => {
-            const st = assignedTone(t, now);
-            const sub = t.status === 'COMPLETED'
-              ? `${t.assigneeName} · Xong ${formatVnTime(t.completedAt, now)}${t.photoCount ? ` · ${t.photoCount} ảnh` : ''}`
-              : `${t.assigneeName} · ${dueLabel(t, now)}`;
-            return (
-              <TouchableOpacity key={t.id} onPress={() => onOpen(t)} style={[styles.aRow, i > 0 && styles.aRowLine]} accessibilityRole="button" accessibilityLabel={`${t.name}, ${sub}, ${st.label}`} accessibilityHint="Mở chi tiết việc đã giao">
-                <View style={styles.aAv}><Text style={styles.aAvText}>{t.assigneeName.charAt(0).toUpperCase()}</Text></View>
-                <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-                  <Text style={styles.aName}>{t.name}</Text>
-                  <Text style={styles.footText}>{sub}</Text>
-                  {t.completionNote ? <Text style={styles.aNote} numberOfLines={2}>"{t.completionNote}"</Text> : null}
-                  {t.status !== 'COMPLETED' ? <View style={{ alignSelf: 'flex-start' }}><Chip label={st.label} tone={st.tone} /></View> : null}
-                </View>
-              </TouchableOpacity>
-            );
-          })}
-        </Card>
-      )}
+      ) : KIEU_D ? <View style={styles.panel}>{rows}</View> : <Card padding="xs">{rows}</Card>}
     </>
   );
 }
@@ -436,7 +436,10 @@ export default function TasksScreen({ navigation, route }: any) {
         {body}
       </ScrollView>
 
-      {canAssign ? (
+      {canAssign && KIEU_D ? (
+        <Button pearl={Plus} title="Giao việc" onPress={() => navigation.navigate('AssignTask')} accessibilityLabel="Giao việc mới"
+          style={[styles.fabPearl, { bottom: dockTop(insets.bottom) + theme.spacing.sm }]} textStyle={styles.fabPearlTitle} />
+      ) : canAssign ? (
         <AnimatedButton onPress={() => navigation.navigate('AssignTask')} style={[styles.fab, { bottom: dockTop(insets.bottom) + theme.spacing.md }]} accessibilityRole="button" accessibilityLabel="Giao việc mới">
           <Plus size={20} color={theme.colors.onNavy} strokeWidth={2.6} /><Text style={styles.fabText}>Giao việc</Text>
         </AnimatedButton>
@@ -468,22 +471,26 @@ export default function TasksScreen({ navigation, route }: any) {
 const c = theme.colors;
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: c.screenGround },
-  iconBtn: { width: 44, height: 44, borderRadius: 16, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface, justifyContent: 'center', alignItems: 'center' },
+  iconBtn: KIEU_D ? { width: 44, height: 44, borderRadius: theme.radius.full, backgroundColor: c.surface, justifyContent: 'center', alignItems: 'center' }
+    : { width: 44, height: 44, borderRadius: 16, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface, justifyContent: 'center', alignItems: 'center' },
   scrollContent: { paddingHorizontal: theme.spacing.md, paddingTop: theme.spacing.xs, paddingBottom: TAB_BAR_HEIGHT + theme.spacing.xl, gap: theme.spacing.s3 },
   hint: { ...theme.typography.caption, color: c.inkMuted },
   filters: { gap: theme.spacing.sm, paddingVertical: theme.spacing.xxs },
   // App v2: filters are pills; the chosen one is filled navy with white text.
-  filter: { minHeight: 44, paddingHorizontal: theme.spacing.md, borderRadius: theme.radius.pill, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface, justifyContent: 'center' },
+  // D: a mist pill without an outline; the chosen one takes the action colour
+  filter: { minHeight: 44, paddingHorizontal: theme.spacing.md, borderRadius: theme.radius.pill, borderWidth: 1, borderColor: KIEU_D ? c.surface : c.line, backgroundColor: c.surface, justifyContent: 'center' },
   filterOn: { borderColor: c.navy, backgroundColor: c.navy },
   filterText: { ...theme.typography.bodyStrong, fontSize: 15, color: c.inkMuted },
   filterTextOn: { color: c.onNavy },
   card: { width: '100%' },
   cardHead: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: theme.spacing.sm, marginBottom: theme.spacing.sm },
-  cardTitle: { ...theme.typography.sectionTitle, color: c.ink, flex: 1 },
+  // D: the rounded heavy face is for page and section titles; a task's name is bold reading type, so a long one still fits
+  cardTitle: { ...(KIEU_D ? theme.typography.bodyStrong : theme.typography.sectionTitle), color: c.ink, flex: 1 },
   cardDesc: { ...theme.typography.body, color: c.inkMuted, marginBottom: theme.spacing.s3 },
-  progressTrack: { height: 8, borderRadius: 4, backgroundColor: c.surfaceSunken, overflow: 'hidden', marginBottom: theme.spacing.s3 },
+  // D: the track is the white ground showing through the mist tile
+  progressTrack: { height: 8, borderRadius: 4, backgroundColor: KIEU_D ? c.canvas : c.surfaceSunken, overflow: 'hidden', marginBottom: theme.spacing.s3 },
   progressFill: { height: '100%', borderRadius: 4 },
-  cardFoot: { flexDirection: 'row', justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: c.line, paddingTop: theme.spacing.s3 },
+  cardFoot: KIEU_D ? { flexDirection: 'row', justifyContent: 'space-between' } : { flexDirection: 'row', justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: c.line, paddingTop: theme.spacing.s3 },
   footItem: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.xs },
   footText: { ...theme.typography.caption, color: c.inkMuted },
   chipRow: { flexDirection: 'row', gap: theme.spacing.sm, marginTop: theme.spacing.s3 },
@@ -500,9 +507,11 @@ const styles = StyleSheet.create({
   segItemOn: { backgroundColor: c.navy },
   segText: { ...theme.typography.bodyStrong, color: c.inkMuted },
   segTextOn: { color: c.onNavy },
-  aRow: { flexDirection: 'row', alignItems: 'flex-start', gap: theme.spacing.s3, paddingHorizontal: theme.spacing.s3, paddingVertical: theme.spacing.s3, minHeight: 64 },
-  aRowLine: { borderTopWidth: 1, borderTopColor: c.line },
-  aAv: { width: 40, height: 40, borderRadius: 16, backgroundColor: c.navyTint, alignItems: 'center', justifyContent: 'center' },
+  // D: the rows of one group are one mist panel cut by 3 px strips of the ground (the look of ui/ListRow)
+  panel: { backgroundColor: c.surface, borderRadius: theme.radius.card, overflow: 'hidden' },
+  aRow: { flexDirection: 'row', alignItems: 'flex-start', gap: theme.spacing.s3, paddingHorizontal: KIEU_D ? theme.spacing.md : theme.spacing.s3, paddingVertical: KIEU_D ? theme.spacing.md : theme.spacing.s3, minHeight: 64 },
+  aRowLine: KIEU_D ? { borderTopWidth: 3, borderTopColor: c.canvas } : { borderTopWidth: 1, borderTopColor: c.line },
+  aAv: { width: 40, height: 40, borderRadius: KIEU_D ? theme.radius.full : 16, backgroundColor: c.navyTint, alignItems: 'center', justifyContent: 'center' },
   aAvText: { ...theme.typography.bodyStrong, color: c.navy },
   aName: { ...theme.typography.bodyStrong, color: c.ink },
   aNote: { ...theme.typography.caption, color: c.ink },
@@ -510,4 +519,7 @@ const styles = StyleSheet.create({
   photo: { width: 96, height: 96, borderRadius: theme.radius.control, backgroundColor: c.surfaceSunken },
   fab: { position: 'absolute', right: theme.spacing.md, minHeight: 56, paddingHorizontal: 20, borderRadius: 18, backgroundColor: theme.colors.navy, flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm, ...theme.shadows.float },
   fabText: { ...theme.typography.bodyStrong, fontSize: 16, color: theme.colors.onNavy },
+  // D: the screen's one pearl button, floating over the list; its words hug the pearl instead of being centred on a full-width pill
+  fabPearl: { position: 'absolute', right: theme.spacing.md, ...theme.shadows.float },
+  fabPearlTitle: { flex: 0, marginRight: theme.spacing.md },
 });

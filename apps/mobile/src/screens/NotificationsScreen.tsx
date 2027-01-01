@@ -4,19 +4,22 @@ import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl, D
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { Bell, CalendarCheck, CheckCircle2, ClipboardCheck, Receipt } from 'lucide-react-native';
-import { theme } from '../theme';
+import { theme, UI_KIEU } from '../theme';
 import { Card, ScreenHeader, StateView, Skeleton } from '../components/ui';
 import { hapticFeedback } from '../utils/haptics';
 import { AppNotification, getMyNotifications, markAllNotificationsRead, markNotificationRead } from '../api/payroll';
 import { groupInbox, inboxDestination, inboxKind, InboxKind, inboxWhen } from '../utils/inbox';
 
 const c = theme.colors;
+const KIEU_D = UI_KIEU === 'd'; // kiểu D · Vòng Ngọc (B270)
 // Calm: one icon look for every kind (navy line icon in a hairline square); the icon shape tells the kinds apart.
+// D: a round disc in the tint of its meaning (theme.tints): pay gold, work river blue, leave plum, the rest slate.
+const disc = (name: 'amber' | 'blue' | 'violet' | 'slate', fg: string) => KIEU_D ? { bg: theme.tints[name].bg, fg: theme.tints[name].fg } : { bg: c.surface, fg };
 const KIND: Record<InboxKind, { Icon: any; bg: string; fg: string }> = {
-  pay: { Icon: Receipt, bg: c.surface, fg: c.navy },
-  task: { Icon: ClipboardCheck, bg: c.surface, fg: c.navy },
-  leave: { Icon: CalendarCheck, bg: c.surface, fg: c.navy },
-  sys: { Icon: Bell, bg: c.surface, fg: c.inkMuted },
+  pay: { Icon: Receipt, ...disc('amber', c.navy) },
+  task: { Icon: ClipboardCheck, ...disc('blue', c.navy) },
+  leave: { Icon: CalendarCheck, ...disc('violet', c.navy) },
+  sys: { Icon: Bell, ...disc('slate', c.inkMuted) },
 };
 export const INBOX_CHANGED = 'inbox-changed';
 
@@ -65,6 +68,7 @@ export default function NotificationsScreen({ navigation }: any) {
 
   const unread = list?.filter(n => !n.isRead).length || 0;
   const groups = list ? groupInbox(list, unreadOnly, now) : [];
+  const row = (n: AppNotification, i: number) => <InboxRow key={n.id} n={n} now={now} first={i === 0} onPress={() => open(n)} />;
   const readAllBtn = unread ? (
     <TouchableOpacity onPress={readAll} style={s.readAll} accessibilityRole="button" accessibilityLabel={`Đánh dấu đã đọc ${unread} thông báo`}>
       <Text style={s.readAllText}>Đọc hết</Text>
@@ -94,7 +98,7 @@ export default function NotificationsScreen({ navigation }: any) {
           ) : groups.map(g => (
             <View key={g.key} style={{ gap: theme.spacing.sm }}>
               <Text style={s.group} accessibilityRole="header">{g.label}</Text>
-              <Card padding="xs">{g.items.map((n, i) => <InboxRow key={n.id} n={n} now={now} first={i === 0} onPress={() => open(n)} />)}</Card>
+              {KIEU_D ? <View style={s.panel}>{g.items.map(row)}</View> : <Card padding="xs">{g.items.map(row)}</Card>}
             </View>
           ))}
         <Text style={[s.hint, { textAlign: 'center' }]}>Giữ 50 thông báo gần nhất.</Text>
@@ -107,19 +111,26 @@ const s = StyleSheet.create({
   container: { flex: 1, backgroundColor: c.screenGround },
   content: { paddingHorizontal: theme.spacing.md, paddingTop: theme.spacing.xs, paddingBottom: 120, gap: theme.spacing.s3 },
   hint: { ...theme.typography.caption, color: c.inkMuted },
-  readAll: { minHeight: 44, paddingHorizontal: theme.spacing.s3, justifyContent: 'center', borderRadius: theme.radius.control, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface },
-  readAllText: { ...theme.typography.bodyStrong, color: c.navy },
-  seg: { flexDirection: 'row', backgroundColor: c.surface, borderWidth: 1, borderColor: c.line, borderRadius: theme.radius.pill, padding: 4 },
-  segItem: { flex: 1, minHeight: 44, borderRadius: theme.radius.pill, alignItems: 'center', justifyContent: 'center' },
+  // D: a pale lime pill with ink words, as the look's secondary button (ui/Button)
+  readAll: KIEU_D
+    ? { minHeight: 48, paddingHorizontal: theme.spacing.md, justifyContent: 'center', borderRadius: theme.radius.pill, backgroundColor: c.navyTint }
+    : { minHeight: 44, paddingHorizontal: theme.spacing.s3, justifyContent: 'center', borderRadius: theme.radius.control, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface },
+  readAllText: { ...theme.typography.bodyStrong, color: KIEU_D ? c.ink : c.navy },
+  seg: { flexDirection: 'row', backgroundColor: c.surface, borderWidth: KIEU_D ? 0 : 1, borderColor: c.line, borderRadius: theme.radius.pill, padding: 4 },
+  segItem: { flex: 1, minHeight: KIEU_D ? 48 : 44, borderRadius: theme.radius.pill, alignItems: 'center', justifyContent: 'center' },
   segOn: { backgroundColor: c.navy },
   segText: { ...theme.typography.bodyStrong, color: c.inkMuted },
   segTextOn: { color: c.onNavy },
   group: { ...theme.typography.captionBold, color: c.inkMuted },
-  item: { flexDirection: 'row', alignItems: 'flex-start', gap: theme.spacing.s3, padding: theme.spacing.s3, minHeight: 64 },
+  // D: the rows of a group are one mist panel with no inner margin, so an unread row's tint runs edge to edge
+  panel: { backgroundColor: c.surface, borderRadius: theme.radius.card, overflow: 'hidden' },
+  item: { flexDirection: 'row', alignItems: 'flex-start', gap: theme.spacing.s3, padding: KIEU_D ? theme.spacing.md : theme.spacing.s3, minHeight: 64 },
   // Đề xuất B240: rows cut from one sheet (3 px paper strip, as ListRow); an unread row sits on the cobalt tint
   itemLine: { borderTopWidth: 3, borderTopColor: c.canvas },
   itemUnread: { backgroundColor: c.navyTint },
-  ic: { width: 40, height: 40, borderRadius: theme.radius.control, borderWidth: 1, borderColor: c.line, alignItems: 'center', justifyContent: 'center' },
+  ic: KIEU_D
+    ? { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' }
+    : { width: 40, height: 40, borderRadius: theme.radius.control, borderWidth: 1, borderColor: c.line, alignItems: 'center', justifyContent: 'center' },
   title: { ...theme.typography.body, color: c.ink },
   titleUnread: { ...theme.typography.bodyStrong },
   body: { ...theme.typography.caption, color: c.ink },

@@ -13,11 +13,12 @@ import {
   LAST_SEEN_PAYROLL_SLIP_KEY,
 } from '../api/payroll';
 import { Card, ScreenHeader, StateView, errorStatus } from '../components/ui';
-import { theme } from '../theme';
+import { theme, UI_KIEU } from '../theme';
 import { hapticFeedback } from '../utils/haptics';
 import { Kv, PayIconButton, StatusChip, days, fmtDate, isOffline, payErrorState } from './PayrollListScreen';
 
 const c = theme.colors;
+const KIEU_D = UI_KIEU === 'd'; // kiểu D · Vòng Ngọc (B270)
 
 /** Body of a loaded timesheet (no money: MP-082). */
 export function PayrollDetailBody({ slip }: { slip: PayrollSlipDetail }) {
@@ -173,5 +174,5 @@ const styles = StyleSheet.create({
   figure: { ...theme.typography.figureLg, color: c.ink },
   unit: { ...theme.typography.body, color: c.inkMuted },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm },
-  note: { ...theme.typography.body, color: c.ink, backgroundColor: c.navyTint, borderRadius: theme.radius.sm, padding: theme.spacing.sm },
+  note: { ...theme.typography.body, color: c.ink, backgroundColor: c.navyTint, borderRadius: theme.radius.sm, padding: KIEU_D ? theme.spacing.s3 : theme.spacing.sm },
 });

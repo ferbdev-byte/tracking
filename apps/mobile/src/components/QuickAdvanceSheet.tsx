@@ -8,8 +8,10 @@ import uuid from 'react-native-uuid';
 import { Button, Sheet } from './ui';
 import { askAdvance, cancelAdvanceRequest, formatDong, getMyAdvanceRequests, MyAdvanceRequest, requestStateText } from '../api/salaryAdvance';
 import { digitsOf, groupDigits } from '../api/accountingEntry';
-import { theme } from '../theme';
+import { theme, UI_KIEU } from '../theme';
 import { hapticFeedback } from '../utils/haptics';
+
+const KIEU_D = UI_KIEU === 'd'; // kiểu D · Vòng Ngọc (B270)
 
 export default function QuickAdvanceSheet({ visible, onClose, onMore }: { visible: boolean; onClose: () => void; onMore: () => void }) {
   const [mine, setMine] = useState<MyAdvanceRequest[] | null | 'error'>(null);
@@ -75,9 +77,11 @@ export default function QuickAdvanceSheet({ visible, onClose, onMore }: { visibl
           {mine === null ? <Text style={s.hint}>Đang tải…</Text> : null}
           {mine === 'error' ? <Text style={s.error} accessibilityRole="alert">Chưa xin ứng trên app được. Báo kế toán giúp bạn.</Text> : null}
           {waiting ? <>
-            <Text style={s.title}>Đề nghị ứng {formatDong(waiting.amount)}</Text>
-            <Text style={s.hint}>{requestStateText(waiting)}. Muốn đổi số tiền thì hủy rồi gửi lại.</Text>
-            {waiting.note ? <Text style={s.hint}>Ghi chú: {waiting.note}</Text> : null}
+            <View style={s.wait}>
+              <Text style={s.title}>Đề nghị ứng {formatDong(waiting.amount)}</Text>
+              <Text style={s.hint}>{requestStateText(waiting)}. Muốn đổi số tiền thì hủy rồi gửi lại.</Text>
+              {waiting.note ? <Text style={s.hint}>Ghi chú: {waiting.note}</Text> : null}
+            </View>
             <Button size="lg" variant="secondary" title="Hủy đề nghị" loading={busy} disabled={busy} onPress={() => void cancel(waiting)} />
           </> : null}
           {Array.isArray(mine) && !waiting ? <>
@@ -89,7 +93,7 @@ export default function QuickAdvanceSheet({ visible, onClose, onMore }: { visibl
             </View>
             <TextInput style={s.input} value={note} onChangeText={setNote} maxLength={500} editable={!busy}
               placeholder="Ghi chú (không bắt buộc)" placeholderTextColor={c.inkSubtle} accessibilityLabel="Ghi chú cho kế toán, có thể bỏ trống" />
-            <Button size="lg" title="Gửi đề nghị" loading={busy} disabled={busy || !amount} onPress={() => void send()} />
+            <Button size="lg" title="Gửi đề nghị" pearl={KIEU_D} loading={busy} disabled={busy || !amount} onPress={() => void send()} />
             {last ? <Text style={s.hint}>Lần trước: {formatDong(last.amount)}. {requestStateText(last)}</Text> : null}
           </> : null}
           {answer ? <Text style={s.error} accessibilityRole="alert">{answer.text}</Text> : null}
@@ -103,6 +107,8 @@ export default function QuickAdvanceSheet({ visible, onClose, onMore }: { visibl
 const c = theme.colors;
 const s = StyleSheet.create({
   body: { gap: theme.spacing.s3, paddingBottom: theme.spacing.md },
+  // the request that waits: the same gap as the sheet's body; D: the sheet is the white ground, so it stands in a mist tile
+  wait: { gap: theme.spacing.s3, ...(KIEU_D ? { padding: theme.spacing.md, borderRadius: theme.radius.card, backgroundColor: c.surface } : null) },
   title: { ...theme.typography.sectionTitle, color: c.ink },
   label: { ...theme.typography.bodyStrong, color: c.ink },
   row: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm },

@@ -7,7 +7,7 @@ import { Camera } from 'lucide-react-native';
 import ScreenReveal from '../components/ui/ScreenReveal';
 import { AnimatedCheck, Button, ScreenHeader } from '../components/ui';
 import PaperCheck from '../components/PaperCheck';
-import { theme } from '../theme';
+import { theme, UI_KIEU } from '../theme';
 import { hapticFeedback } from '../utils/haptics';
 import { sendError } from '../utils/receiptPhoto';
 import { scanPaper } from '../services/paperScanner';
@@ -15,6 +15,7 @@ import { confirmPaper, deliverPaper, keepPaper, notRead, Paper, savedText } from
 import { roleGroups } from '../navigation/roleGroups';
 
 const c = theme.colors, t = theme.typography, sp = theme.spacing;
+const KIEU_D = UI_KIEU === 'd'; // kiểu D · Vòng Ngọc (B270): the step's one main action is the pearl button
 type Step = { at: 'scan' } | { at: 'read' } | { at: 'check'; paper: Paper } | { at: 'saved'; text: string } | { at: 'kept' } | { at: 'idle'; error?: string };
 
 /**
@@ -60,7 +61,7 @@ export default function ScanPaperScreen({ navigation }: any) {
     finally { setBusy(false); }
   };
 
-  const again = <Button title="Chụp tờ khác" size="lg" icon={<Camera size={22} color={c.onNavy} />} onPress={scan} />;
+  const again = <Button title="Chụp tờ khác" size="lg" pearl={KIEU_D && Camera} icon={<Camera size={22} color={c.onNavy} />} onPress={scan} />;
   return (
     <ScreenReveal><SafeAreaView style={s.container} edges={['left', 'right']}>
       <ScreenHeader guide="ScanPaper" title="Chụp giấy tờ" onBack={() => navigation.goBack()} />
@@ -87,7 +88,7 @@ export default function ScanPaperScreen({ navigation }: any) {
         ) : (
           <View style={s.gap}>
             {step.error ? <Text style={s.error} accessibilityRole="alert">{step.error}</Text> : null}
-            <Button title="Chụp giấy tờ" size="lg" icon={<Camera size={22} color={c.onNavy} />} onPress={scan} />
+            <Button title="Chụp giấy tờ" size="lg" pearl={KIEU_D && Camera} icon={<Camera size={22} color={c.onNavy} />} onPress={scan} />
           </View>
         )}
       </ScrollView>
@@ -99,7 +100,8 @@ const s = StyleSheet.create({
   container: { flex: 1, backgroundColor: c.canvas },
   content: { paddingHorizontal: sp.md, paddingTop: sp.xs, paddingBottom: 120, gap: sp.s3 },
   gap: { gap: sp.s3 },
-  center: { alignItems: 'center', gap: sp.s3, paddingVertical: sp.lg },
+  // D: what the machine is doing, and what it did, stand in a mist tile
+  center: { alignItems: 'center', gap: sp.s3, paddingVertical: sp.lg, ...(KIEU_D ? { paddingVertical: sp.xl, paddingHorizontal: sp.md, borderRadius: theme.radius.card, backgroundColor: c.surface } : null) },
   big: { ...t.bodyLg, fontSize: 19, lineHeight: 27, color: c.ink, textAlign: 'center' },
   error: { ...t.bodyStrong, fontSize: 17, color: c.dangerText },
 });

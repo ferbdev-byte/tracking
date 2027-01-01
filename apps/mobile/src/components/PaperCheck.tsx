@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, Image, Pressable, TextInput } from 'react-native';
 import { Button } from './ui';
-import { theme } from '../theme';
+import { theme, UI_KIEU } from '../theme';
 import { FIELDS, KIND_LABEL, Paper, PaperField, PaperKind } from '../api/papers';
 import { getAuthToken } from '../services/TokenStorage';
 
 const c = theme.colors, t = theme.typography, sp = theme.spacing;
+const KIEU_D = UI_KIEU === 'd'; // kiểu D · Vòng Ngọc (B270)
 const KINDS = Object.keys(KIND_LABEL) as PaperKind[];
 
 /**
@@ -60,7 +61,7 @@ export default function PaperCheck({ paper, accountant, busy, onSave }: { paper:
         </Pressable>
       ))}
       {accountant && draft.match ? <Text style={s.match}>Khớp dòng ACB: {draft.match.text}</Text> : null}
-      <Button title={busy ? 'Đang lưu…' : 'Đúng, lưu'} variant="accent" size="lg" onPress={() => onSave(draft)} loading={busy} disabled={busy}
+      <Button title={busy ? 'Đang lưu…' : 'Đúng, lưu'} variant="accent" size="lg" pearl={KIEU_D} onPress={() => onSave(draft)} loading={busy} disabled={busy}
         accessibilityHint={draft.unsure.length ? 'Còn ô màu vàng máy chưa chắc, xem lại rồi lưu' : 'Lưu giấy tờ này vào hồ sơ'} />
     </View>
   );
@@ -69,14 +70,15 @@ export default function PaperCheck({ paper, accountant, busy, onSave }: { paper:
 const s = StyleSheet.create({
   wrap: { gap: sp.s3 },
   top: { flexDirection: 'row', gap: sp.s3 },
-  image: { width: '46%', height: 240, borderRadius: theme.radius.card, backgroundColor: c.surfaceSunken },
+  image: { width: '46%', height: 240, borderRadius: theme.radius.card, backgroundColor: KIEU_D ? c.surface : c.surfaceSunken },
   side: { flex: 1, gap: sp.s3 },
-  kind: { padding: sp.s3, borderRadius: theme.radius.card, backgroundColor: c.surface, minHeight: 56 },
+  // D: the cards' corners are 28 px, so the words stand 16 px in from the sides
+  kind: { padding: sp.s3, paddingHorizontal: KIEU_D ? sp.md : sp.s3, borderRadius: theme.radius.card, backgroundColor: c.surface, minHeight: 56 },
   kindText: { ...t.bodyStrong, fontSize: 18, color: c.ink },
-  amountBox: { padding: sp.s3, borderRadius: theme.radius.card, backgroundColor: c.surface, minHeight: 56 },
+  amountBox: { padding: sp.s3, paddingHorizontal: KIEU_D ? sp.md : sp.s3, borderRadius: theme.radius.card, backgroundColor: c.surface, minHeight: 56 },
   amount: { ...t.figure, color: c.ink },
   kinds: { gap: sp.xs },
-  row: { padding: sp.s3, borderRadius: theme.radius.card, backgroundColor: c.surface, minHeight: 56 },
+  row: { padding: sp.s3, paddingHorizontal: KIEU_D ? sp.md : sp.s3, borderRadius: theme.radius.card, backgroundColor: c.surface, minHeight: 56 },
   unsure: { backgroundColor: c.warningTint, borderWidth: 2, borderColor: c.warningText },
   label: { ...t.caption, color: c.inkMuted },
   value: { ...t.bodyLg, color: c.ink },

@@ -3,9 +3,10 @@ import { Animated, Easing, PanResponder, StyleSheet, Text, View } from 'react-na
 import { DAY_LABEL, DayCell, DayState, hours, TimesheetDay, vnToday } from '../../utils/myTimesheet';
 import { useReduceMotion } from '../../theme/motion';
 import { hapticFeedback } from '../../utils/haptics';
-import { theme } from '../../theme';
+import { theme, UI_KIEU } from '../../theme';
 
 const H = 176;
+const KIEU_D = UI_KIEU === 'd'; // kiểu D · Vòng Ngọc (B270)
 type Day = { date: string; day: number; state: DayState };
 
 /** How tall a day stands: worked days by their hours (10 h fills the chart), the other states at a fixed height so each shows. */
@@ -74,7 +75,7 @@ export default function DayBars({ cells, details, selected, colors, onSelect }: 
             const on = d.date === selected;
             return <View key={d.date} style={s.slot}>
               <Animated.View style={[s.bar, { height: H * barRatio(d.state, workHours.get(d.date)), backgroundColor: colors[d.state].bg },
-                d.state === 'future' && s.future, on && s.on,
+                d.state === 'future' && s.future, d.state === 'forgot' && s.forgot, on && s.on,
                 { transform: [{ scaleY: grow.interpolate({ inputRange: [start, start + 0.45], outputRange: [0, 1], extrapolate: 'clamp' }) }] }]} />
               <View style={[s.tick, d.date === today && s.today]} />
             </View>;
@@ -96,11 +97,14 @@ const s = StyleSheet.create({
   chart: { height: H + 8, justifyContent: 'flex-end' },
   bars: { flexDirection: 'row', alignItems: 'flex-end', gap: 2, height: H + 8 },
   slot: { flex: 1, alignItems: 'stretch', justifyContent: 'flex-end', gap: 3 },
-  bar: { borderRadius: 3, transformOrigin: 'bottom' },
-  future: { borderWidth: 1, borderColor: c.line },
+  // D: round-ended bars on a mist card; a day to come is a white gap (no outline), an unclosed shift keeps a danger edge
+  // (its tint is lost on the mist), and today's mark is the action colour (lime is only legible on dark grounds)
+  bar: { borderRadius: KIEU_D ? 5 : 3, transformOrigin: 'bottom' },
+  future: KIEU_D ? {} : { borderWidth: 1, borderColor: c.line },
+  forgot: KIEU_D ? { borderWidth: 2, borderColor: c.dangerText } : {},
   on: { borderWidth: 2, borderColor: c.ink },
   tick: { height: 4, borderRadius: 2 },
-  today: { backgroundColor: c.glow },
+  today: { backgroundColor: KIEU_D ? c.navy : c.glow },
   axis: { height: 20 },
   label: { ...theme.typography.caption, position: 'absolute', width: 28, textAlign: 'center', color: c.inkMuted, fontVariant: ['tabular-nums'] },
 });

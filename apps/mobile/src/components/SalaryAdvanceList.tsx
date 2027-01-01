@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, RefreshControl } from 'react-native';
 import { Card, Chip, StateView } from './ui';
-import { theme, TAB_BAR_HEIGHT } from '../theme';
+import { theme, TAB_BAR_HEIGHT, UI_KIEU } from '../theme';
 import { getMySalaryAdvances, advanceStateText, formatDong, dayLabel, MySalaryAdvance } from '../api/salaryAdvance';
 
 const c = theme.colors;
@@ -51,7 +51,8 @@ const styles = StyleSheet.create({
   list:{ padding: theme.spacing.md, paddingBottom: TAB_BAR_HEIGHT + theme.spacing.md, gap: theme.spacing.s3 },
   row: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.s3 },
   text: { flex: 1, minWidth: 0 },
-  amount: { ...theme.typography.sectionTitle, color: c.ink },
+  // kiểu D (B270): money in a card is the figure role, its digits in even columns from card to card
+  amount: { ...(UI_KIEU === 'd' ? theme.typography.figure : theme.typography.sectionTitle), color: c.ink },
   caption: { ...theme.typography.caption, color: c.inkMuted },
   detail: { ...theme.typography.caption, color: c.inkMuted, marginTop: theme.spacing.xs },
   note: { ...theme.typography.caption, color: c.inkSubtle, textAlign: 'center', marginTop: theme.spacing.s3 },

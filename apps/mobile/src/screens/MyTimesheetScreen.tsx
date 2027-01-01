@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import axios from 'axios';
 import { ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { getAuthToken } from '../services/TokenStorage';
-import { theme } from '../theme';
+import { theme, UI_KIEU } from '../theme';
 import { Card, FigureTile, HeroFigure, ScreenHeader, StateView, Skeleton } from '../components/ui';
 import DayBars from '../components/timesheet/DayBars';
 import type { TintName } from '../theme/designTokens';
@@ -16,11 +16,16 @@ import {
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL || 'https://tracking-ih70.onrender.com';
 const c = theme.colors;
+const KIEU_D = UI_KIEU === 'd'; // kiểu D · Vòng Ngọc (B270)
 // Day states are real states, so they keep status colours (small calendar cells). "Quên kết ca" is the only light cell
 // with danger text so it never reads like an ordinary day off.
+// D: the days stand on a mist card, so a late day takes the full warning colour (its tint is lost on the mist), a leave day
+// the plum of the "Nghỉ phép" tile (the forest is too close to the worked green), a day off the line colour (one tone
+// under the card) and a day to come is a white gap.
 export const DAY_COLOR: Record<DayState, { bg: string; fg: string }> = {
-  ok: { bg: c.successText, fg: c.onNavy }, late: { bg: c.warningTint, fg: c.warningText }, leave: { bg: c.navy, fg: c.onNavy },
-  absent: { bg: c.dangerText, fg: c.onNavy }, forgot: { bg: c.dangerTint, fg: c.dangerText }, off: { bg: c.surfaceSunken, fg: c.inkMuted }, future: { bg: c.surface, fg: c.inkSubtle },
+  ok: { bg: c.successText, fg: c.onNavy }, late: KIEU_D ? { bg: c.warningText, fg: c.onNavy } : { bg: c.warningTint, fg: c.warningText },
+  leave: { bg: KIEU_D ? theme.tints.violet.fg : c.navy, fg: c.onNavy },
+  absent: { bg: c.dangerText, fg: c.onNavy }, forgot: { bg: c.dangerTint, fg: c.dangerText }, off: { bg: KIEU_D ? c.line : c.surfaceSunken, fg: c.inkMuted }, future: { bg: KIEU_D ? c.canvas : c.surface, fg: c.inkSubtle },
 };
 
 interface Data { summary: TimesheetSummary | null; details: TimesheetDay[] }
@@ -102,7 +107,7 @@ export default function MyTimesheetScreen({ navigation }: any) {
               <DayBars cells={cells} details={data.details} selected={day} colors={DAY_COLOR} onSelect={setDay} />
               <View style={st.key}>
                 {(['ok', 'late', 'leave', 'absent', 'forgot', 'off'] as DayState[]).map(k => (
-                  <View key={k} style={st.keyItem}><View style={[st.keyDot, { backgroundColor: DAY_COLOR[k].bg }]} /><Text style={st.hint}>{DAY_LABEL[k]}</Text></View>
+                  <View key={k} style={st.keyItem}><View style={[st.keyDot, { backgroundColor: DAY_COLOR[k].bg }, k === 'forgot' && st.keyDotForgot]} /><Text style={st.hint}>{DAY_LABEL[k]}</Text></View>
                 ))}
               </View>
             </Card>
@@ -132,18 +137,23 @@ const st = StyleSheet.create({
   content: { paddingHorizontal: theme.spacing.md, paddingTop: theme.spacing.xs, paddingBottom: 120, gap: theme.spacing.s3 },
   hint: { ...theme.typography.caption, color: c.inkMuted },
   monthRow: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm },
-  monthBtn: { width: 44, height: 44, borderRadius: theme.radius.control, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center' },
-  month: { flex: 1, textAlign: 'center', ...theme.typography.sectionTitle, color: c.ink },
+  monthBtn: KIEU_D
+    ? { width: 48, height: 48, borderRadius: theme.radius.full, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center' }
+    : { width: 44, height: 44, borderRadius: theme.radius.control, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center' },
+  // D: the heavy section title breaks "Tháng 1/2027 (đến hôm nay)" into two lines between the round buttons
+  month: { flex: 1, textAlign: 'center', ...(KIEU_D ? theme.typography.bodyStrong : theme.typography.sectionTitle), color: c.ink },
   tiles: { gap: theme.spacing.sm },
   tileRow: { flexDirection: 'row', gap: theme.spacing.sm },
   tileCell: { flex: 1 },
   key: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.s3 },
   keyItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  keyDot: { width: 12, height: 12, borderRadius: 4 },
+  keyDot: { width: 12, height: 12, borderRadius: KIEU_D ? 6 : 4 },
+  keyDotForgot: KIEU_D ? { borderWidth: 2, borderColor: c.dangerText } : {}, // as its bar in D (timesheet/DayBars)
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: theme.spacing.sm, marginBottom: theme.spacing.xs },
   dayTitle: { ...theme.typography.sectionTitle, color: c.ink },
-  badge: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: theme.radius.full },
+  badge: { paddingHorizontal: KIEU_D ? 12 : 10, paddingVertical: KIEU_D ? 4 : 3, borderRadius: theme.radius.full },
   badgeText: { ...theme.typography.captionBold },
-  kv: { flexDirection: 'row', justifyContent: 'space-between', gap: theme.spacing.s3, paddingVertical: theme.spacing.xs, borderTopWidth: 1, borderTopColor: c.line },
+  // D: rows of a mist card are cut by strips of the ground, not by a hairline
+  kv: { flexDirection: 'row', justifyContent: 'space-between', gap: theme.spacing.s3, paddingVertical: KIEU_D ? theme.spacing.sm : theme.spacing.xs, borderTopWidth: KIEU_D ? 2 : 1, borderTopColor: KIEU_D ? c.canvas : c.line },
   val: { ...theme.typography.bodyStrong, color: c.ink, fontVariant: ['tabular-nums'], flexShrink: 1, textAlign: 'right' },
 });

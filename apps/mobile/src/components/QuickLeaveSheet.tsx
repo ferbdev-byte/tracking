@@ -9,9 +9,10 @@ import axios from 'axios';
 import { Button, Sheet } from './ui';
 import { vnDateKey } from './DatePickerModal';
 import { getAuthToken } from '../services/TokenStorage';
-import { theme } from '../theme';
+import { theme, UI_KIEU } from '../theme';
 import { hapticFeedback } from '../utils/haptics';
 
+const KIEU_D = UI_KIEU === 'd'; // kiểu D · Vòng Ngọc (B270)
 const API_URL = process.env.EXPO_PUBLIC_API_URL || 'https://tracking-ih70.onrender.com';
 const WEEKDAY = ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
 
@@ -82,7 +83,7 @@ export default function QuickLeaveSheet({ visible, onClose, onMore }: { visible:
         {other ? <View style={s.other}>
           <TextInput value={text} onChangeText={setText} placeholder="Ghi ngắn, có thể bỏ trống" style={s.input} maxLength={120}
             returnKeyType="send" onSubmitEditing={() => void send('OTHER', text.trim() || 'Khác')} accessibilityLabel="Lý do khác, có thể bỏ trống" />
-          <Button size="lg" title="Gửi" loading={busy} onPress={() => void send('OTHER', text.trim() || 'Khác')} />
+          <Button size="lg" title="Gửi" pearl={KIEU_D} loading={busy} onPress={() => void send('OTHER', text.trim() || 'Khác')} />
         </View> : null}
         {busy && !other ? <Text style={s.hint} accessibilityRole="alert">Đang gửi…</Text> : null}
         {answer ? <Text style={s.error} accessibilityRole="alert">{answer.text}</Text> : null}
@@ -95,15 +96,16 @@ export default function QuickLeaveSheet({ visible, onClose, onMore }: { visible:
 const c = theme.colors;
 const s = StyleSheet.create({
   body: { gap: theme.spacing.s3, paddingBottom: theme.spacing.md },
-  day: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.line, borderRadius: theme.radius.card, padding: theme.spacing.md, gap: 2 },
+  // D: a mist tile without an outline; the day chips are mist pills and the chosen one takes the action colour
+  day: { backgroundColor: c.surface, borderWidth: KIEU_D ? 0 : 1, borderColor: c.line, borderRadius: theme.radius.card, padding: theme.spacing.md, gap: 2 },
   dayLabel: { ...theme.typography.bodyLg, color: c.inkMuted },
   dayValue: { ...theme.typography.sectionTitle, color: c.ink },
   dayHint: { ...theme.typography.bodyLg, color: c.navy },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm },
-  chip: { minHeight: 48, paddingHorizontal: theme.spacing.s3, borderRadius: theme.radius.pill, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface, justifyContent: 'center' },
-  chipOn: { backgroundColor: c.navyTint, borderColor: c.navy },
+  chip: { minHeight: 48, paddingHorizontal: KIEU_D ? theme.spacing.md : theme.spacing.s3, borderRadius: theme.radius.pill, borderWidth: 1, borderColor: KIEU_D ? c.surface : c.line, backgroundColor: c.surface, justifyContent: 'center' },
+  chipOn: { backgroundColor: KIEU_D ? c.navy : c.navyTint, borderColor: c.navy },
   chipText: { ...theme.typography.bodyStrong, color: c.ink },
-  chipTextOn: { color: c.navy },
+  chipTextOn: { color: KIEU_D ? c.onNavy : c.navy },
   ask: { ...theme.typography.bodyStrong, color: c.ink, marginTop: theme.spacing.xs },
   reasons: { flexDirection: 'row', gap: theme.spacing.sm },
   reason: { flex: 1 },
