@@ -311,9 +311,10 @@ export default function ProfileScreen({ navigation, route }: any) {
               <Pay label="Lương tháng này" value={pay ?? '•••••• ₫'} hint={pay ? 'Chạm để ẩn' : 'Chạm để xem'} onPress={() => void togglePay()}
                 a11y={pay ? `Lương tháng này: ${pay}. Chạm để ẩn` : 'Lương tháng này, số tiền đang ẩn. Chạm để xem'} />
               <Tiles>
-                <Tile hue="sky" icon={CalendarDays} label="Xin nghỉ" onPress={() => setQuick('leave')} />
-                <Tile hue="sun" icon={Banknote} label="Ứng lương" onPress={() => setQuick('advance')} />
-                <Tile wide hue="violet" icon={FileSpreadsheet} label={hasUnreadSalarySlip || hasUnreadSlip ? 'Phiếu lương & bảng công · Mới' : 'Phiếu lương & bảng công'} onPress={() => go('SalaryList')} />
+                <Tile hue="plain" icon={CalendarDays} label="Xin nghỉ" onPress={() => setQuick('leave')} />
+                <Tile hue="plain" icon={Banknote} label="Ứng lương" onPress={() => setQuick('advance')} />
+                <Tile wide hue={hasUnreadSalarySlip || hasUnreadSlip ? 'violet' : 'plain'} icon={FileSpreadsheet} label="Phiếu lương & bảng công" value={hasUnreadSalarySlip || hasUnreadSlip ? 'Mới' : null}
+                  a11y={hasUnreadSalarySlip || hasUnreadSlip ? 'Phiếu lương & bảng công · Mới' : 'Phiếu lương & bảng công'} onPress={() => go('SalaryList')} />
               </Tiles>
             </> : <>
             <TouchableOpacity accessibilityRole="button" onPress={() => void togglePay()} style={[st.grp, gs.pay]}

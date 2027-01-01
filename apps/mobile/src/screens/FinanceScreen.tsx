@@ -16,7 +16,6 @@ import { HUB_PARTS } from '../accounting/hub';
 import { hubBankSummary, type BankFeed } from '../accounting/bankFeed';
 import { getBankFeed } from '../api/bankFeed';
 import type { TintName } from '../theme/designTokens';
-import type { BloomHue } from '../theme/bloom';
 import { hapticFeedback } from '../utils/haptics';
 import { formatVnTime } from '../components/DatePickerModal';
 import {
@@ -107,8 +106,6 @@ export function AdjustmentCard({ a, me, onDone }: { a: Adjustment; me: Me; onDon
   );
 }
 
-// hướng H draws the same meaning in its own hues (he-thong.md §5): money in mint, money out coral, owed to us sky, we owe sun
-const FIG_HUE: Partial<Record<TintName, BloomHue>> = { green: 'mint', slate: 'coral', blue: 'sky', amber: 'sun' };
 /** The month in figures, 2 × 2, as the web's tinted tiles (owner 06/11/2026, option 3): the same tint and icon as the web
  *  for the same meaning (Kế toán › Việc của tôi), except money out, which is slate in the app instead of the web's orange.
  *  Each figure rolls once to its value. */
@@ -121,7 +118,7 @@ export function MonthTiles({ cash, open }: { cash: CashRow[]; open: OpenFigures 
     ['Còn phải thu', Number(open?.receivable ?? 0) || 0, 'blue', HandCoins, null],
     ['Còn phải trả', Number(open?.payable ?? 0) || 0, 'amber', Receipt, overdue],
   ];
-  if (MOI) return <>{tiles.map(([k, v, tint, , alert]) => <Fig key={k} label={k} value={vnd(v)} good={k === 'Thu tháng này'} note={alert} hue={FIG_HUE[tint]} />)}</>;
+  if (MOI) return <>{tiles.map(([k, v, , , alert]) => <Fig key={k} label={k} value={vnd(v)} good={k === 'Thu tháng này'} note={alert} />)}</>;
   return (
     <View style={s.tiles}>
       {[tiles.slice(0, 2), tiles.slice(2)].map((row, r) => (
@@ -267,7 +264,7 @@ export function CashCard({ cash, onMove, owner = false, openingForm = null, onOp
   // Hướng mới (components/desk): the figure on its own line, then the two moves as two full-width keys
   if (MOI) return (
     <View testID="cash-card">
-      <Fig label="Tiền mặt theo sổ" value={vnd(v.balance)} bad={negative} hue={negative ? 'coral' : 'sun'} />
+      <Fig label="Tiền mặt theo sổ" value={vnd(v.balance)} bad={negative} />
       <Block>
         <Text style={tx.mute}>{cashSourceText(v)} Đếm tiền thực tế để đối chiếu.{today}{last}</Text>
         {v.openingProblem ? <Note text={v.openingProblem} /> : null}
@@ -477,7 +474,7 @@ export default function FinanceScreen({ navigation, route }: any) {
               {!owner ? null : balance === null ? <Block><Skeleton height={56} borderRadius={0} /></Block>
                 : !balance.ok ? <Block><Text style={tx.bad}>Chưa tải được số dư.</Text></Block>
                 : balance.value === null ? <Block><Text style={tx.body}>Chưa thiết lập số dư đầu kỳ (làm trên web Kế toán › Thiết lập › Sổ quỹ ACB (cũ)).</Text></Block>
-                : <Fig label="Số dư Sổ quỹ ACB (tính từ số dư đầu kỳ)" hue="violet" value={vnd(balance.value)} note={updated ? `Cập nhật ${formatVnTime(updated)}` : null} />}
+                : <Fig label="Số dư Sổ quỹ ACB (tính từ số dư đầu kỳ)" value={vnd(balance.value)} note={updated ? `Cập nhật ${formatVnTime(updated)}` : null} />}
             </> : part === 'cash' ? <>
               <Head>{HUB_PARTS.cash.purpose}</Head>
               <QuickLineCard navigation={navigation} />
@@ -502,8 +499,8 @@ export default function FinanceScreen({ navigation, route }: any) {
               {summary === null ? <Block><Skeleton height={48} borderRadius={0} /></Block>
                 : !summary.ok ? <Block><Text style={tx.bad}>Chưa tải được công nợ.</Text></Block>
                 : <View accessible accessibilityLabel={`Còn phải thu ${vnd(open?.receivable ?? 0)}, còn phải trả ${vnd(open?.payable ?? 0)}`}>
-                    <Fig label="Còn phải thu" hue="sky" value={`${vnd(open?.receivable ?? 0, false)} đ`} />
-                    <Fig label="Còn phải trả" hue="sun" value={`${vnd(open?.payable ?? 0, false)} đ`} />
+                    <Fig label="Còn phải thu" value={`${vnd(open?.receivable ?? 0, false)} đ`} />
+                    <Fig label="Còn phải trả" value={`${vnd(open?.payable ?? 0, false)} đ`} />
                   </View>}
               <Block><Text style={tx.mute}>Ghi khoản nợ mới ở Ghi nhanh, ví dụ “nợ Minh Phát 5tr vật tư hạn 30/11”.</Text></Block>
             </> : <>

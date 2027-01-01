@@ -9,6 +9,9 @@ import { theme, TAB_BAR_HEIGHT, UI_KIEU } from '../theme';
 import { Card, Chip, ScreenHeader, StateView, Toast, Skeleton, errorStateKind } from '../components/ui';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { hapticFeedback } from '../utils/haptics';
+import { bloomLook as B } from '../theme/bloom';
+import { T } from '../components/look/bloom';
+import { DESK_H as H } from '../components/look/bloomDesk';
 
 const API_URL = (process.env.EXPO_PUBLIC_API_URL && process.env.EXPO_PUBLIC_API_URL !== 'undefined') ? process.env.EXPO_PUBLIC_API_URL : 'https://tracking-ih70.onrender.com';
 const isNetworkError = (e: any) => e?.message === 'Network Error' || e?.code === 'ECONNABORTED';
@@ -78,7 +81,9 @@ export function StaffCard({ item, onCall }: { item: any; onCall: (phone: string)
             accessibilityRole="button"
             accessibilityLabel={`Gọi điện thoại cho ${item.fullName || 'nhân viên'}`}
           >
-            <Phone size={20} color={theme.colors.navy} />
+            {/* H: the ink key of Đội, with its word (meaning never by the picture alone) */}
+            <Phone size={20} color={H ? B.inkKey.on : theme.colors.navy} />
+            {H ? <Text style={[T.key, { color: B.inkKey.on }]}>Gọi</Text> : null}
           </TouchableOpacity>
         ) : (
           <Text style={styles.noPhone}>Không có SĐT</Text>
@@ -245,22 +250,27 @@ export default function StaffScreen({ navigation }: any) {
 const c = theme.colors;
 // Kiểu D · Vòng Ngọc (B270-3): round avatars, and the call button is a round pale lime disc (the same lime as "Gọi" on Đội)
 const KIEU_D = UI_KIEU === 'd';
+// Hướng H (B270-3o): a big pale disc with the initial, the name in the key size, the search field tall and round, and
+// "Gọi" as the ink key of Đội with its word
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: c.canvas },
-  searchBar: { flexDirection: 'row', alignItems: 'center', backgroundColor: c.surface, borderWidth: 1, borderColor: c.borderControl, borderRadius: theme.radius.control, paddingHorizontal: theme.spacing.s3, minHeight: 48 },
+  searchBar: H ? { flexDirection: 'row', alignItems: 'center', backgroundColor: B.field, borderWidth: 3, borderColor: B.fieldLine, borderRadius: 24, paddingHorizontal: 18, minHeight: 64 }
+    : { flexDirection: 'row', alignItems: 'center', backgroundColor: c.surface, borderWidth: 1, borderColor: c.borderControl, borderRadius: theme.radius.control, paddingHorizontal: theme.spacing.s3, minHeight: 48 },
   searchIcon: { marginRight: theme.spacing.sm },
-  searchInput: { flex: 1, ...theme.typography.body, color: c.ink, paddingVertical: theme.spacing.sm },
+  searchInput: H ? { flex: 1, ...T.body, color: B.ink, paddingVertical: theme.spacing.sm } : { flex: 1, ...theme.typography.body, color: c.ink, paddingVertical: theme.spacing.sm },
   list: { paddingHorizontal: theme.spacing.md, paddingTop: theme.spacing.xs, paddingBottom: TAB_BAR_HEIGHT + 30 },
-  hint: { ...theme.typography.caption, color: c.inkMuted, marginTop: theme.spacing.xs },
+  hint: H ? { ...T.body, color: B.mute, marginTop: theme.spacing.xs } : { ...theme.typography.caption, color: c.inkMuted, marginTop: theme.spacing.xs },
   card: { marginBottom: theme.spacing.s3 },
   cardRow: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.s3 },
-  avatar: { width: 44, height: 44, borderRadius: KIEU_D ? 22 : 16, borderWidth: KIEU_D ? 0 : 1, borderColor: c.line },
-  avatarPlaceholder: { width: 44, height: 44, borderRadius: KIEU_D ? 22 : 16, backgroundColor: KIEU_D ? c.canvas : c.navyTint, alignItems: 'center', justifyContent: 'center' },
-  avatarText: { ...theme.typography.bodyStrong, color: c.navy },
+  avatar: H ? { width: 56, height: 56, borderRadius: 28 } : { width: 44, height: 44, borderRadius: KIEU_D ? 22 : 16, borderWidth: KIEU_D ? 0 : 1, borderColor: c.line },
+  avatarPlaceholder: H ? { width: 56, height: 56, borderRadius: 28, backgroundColor: B.tint, alignItems: 'center', justifyContent: 'center' }
+    : { width: 44, height: 44, borderRadius: KIEU_D ? 22 : 16, backgroundColor: KIEU_D ? c.canvas : c.navyTint, alignItems: 'center', justifyContent: 'center' },
+  avatarText: H ? { ...T.title, color: B.ink } : { ...theme.typography.bodyStrong, color: c.navy },
   infoContainer: { flex: 1, gap: 2 },
-  name: { ...theme.typography.bodyStrong, color: c.ink },
-  code: { ...theme.typography.caption, color: c.inkMuted, marginBottom: theme.spacing.xs },
-  noPhone: { ...theme.typography.caption, color: c.inkSubtle },
-  phoneButton: KIEU_D ? { width: 44, height: 44, borderRadius: 22, backgroundColor: c.navyTint, alignItems: 'center', justifyContent: 'center' }
+  name: H ? { ...T.key, color: B.ink } : { ...theme.typography.bodyStrong, color: c.ink },
+  code: H ? { ...T.small, color: B.mute, marginBottom: theme.spacing.xs } : { ...theme.typography.caption, color: c.inkMuted, marginBottom: theme.spacing.xs },
+  noPhone: H ? { ...T.small, color: B.mute } : { ...theme.typography.caption, color: c.inkSubtle },
+  phoneButton: H ? { minHeight: 56, borderRadius: 28, paddingHorizontal: 18, flexDirection: 'row', gap: 8, backgroundColor: B.inkKey.bg, alignItems: 'center', justifyContent: 'center' }
+    : KIEU_D ? { width: 44, height: 44, borderRadius: 22, backgroundColor: c.navyTint, alignItems: 'center', justifyContent: 'center' }
     : { width: 44, height: 44, borderRadius: theme.radius.control, borderWidth: 1, borderColor: c.borderControl, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center' },
 });

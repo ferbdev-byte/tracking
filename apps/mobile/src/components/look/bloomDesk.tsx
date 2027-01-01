@@ -11,9 +11,14 @@ import { Cookie, Rise, Spin, T } from './bloom';
 
 export const DESK_H = UI_HUONG === 'h';
 type Icon = React.ComponentType<{ size?: number; color?: string; strokeWidth?: number }>;
+/**
+ * Anh Cường 02/01 02:44 ("nhiều màu sắc quá không được"): one main colour (violet) and its pale tint only; money in or out,
+ * late and wrong are said by the colour of the words, never by a field of another colour.
+ */
+export type DeskHue = Extract<BloomHue, 'violet' | 'plain'>;
 
 /** A big round field of colour with a cookie turning slowly behind what it holds; it comes in from below. */
-export function Field({ hue = 'violet', children, style }: { hue?: BloomHue; children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
+export function Field({ hue = 'violet', children, style }: { hue?: DeskHue; children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
   const c = B.hue[hue];
   return (
     <Rise>
@@ -42,12 +47,12 @@ export function Person({ avatar, name, code, chips }: { avatar: React.ReactNode;
   );
 }
 
-/** The month's pay as a mint field, hidden until one tap (the words and the label are the screen's own). */
+/** The month's pay as the violet field, hidden until one tap (the words and the label are the screen's own). */
 export function Pay({ label, value, hint, onPress, a11y }: { label: string; value: string; hint: string; onPress: () => void; a11y: string }) {
-  const c = B.hue.mint;
+  const c = B.hue.violet;
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={a11y} style={({ pressed }) => [pressed && st.down]}>
-      <Field hue="mint">
+      <Field hue="violet">
         <Text style={[T.strong, { color: c.mute }]}>{label}</Text>
         {/* the amount with its month and days is long: the web build does not shrink text, so it drops to the title size */}
         <Text style={[value.length <= 14 ? T.money : T.title, { color: c.on }]} numberOfLines={3}>{value}</Text>
@@ -59,9 +64,9 @@ export function Pay({ label, value, hint, onPress, a11y }: { label: string; valu
 
 /** A tile: its picture at the top, its name at the foot, on a field of colour; `wide` takes the whole row, the picture left and a count right. */
 export function Tile({ hue, icon: I, label, sub, value, onPress, a11y, testID, wide }: {
-  hue: BloomHue; icon?: Icon; label: string; sub?: string | null; value?: string | null; onPress: () => void; a11y?: string; testID?: string; wide?: boolean;
+  hue: DeskHue; icon?: Icon; label: string; sub?: string | null; value?: string | null; onPress: () => void; a11y?: string; testID?: string; wide?: boolean;
 }) {
-  const c = B.hue[hue];
+  const c = B.hue[hue], pill = hue === 'violet' ? { bg: B.float, on: B.ink } : { bg: B.hue.violet.bg, on: B.hue.violet.on };
   return (
     <Pressable testID={testID} onPress={() => { hapticFeedback.touch(); onPress(); }} accessibilityRole="button" accessibilityLabel={a11y || label}
       style={({ pressed }) => [st.tile, wide ? st.wide : st.half, { backgroundColor: c.bg }, pressed && st.tileDown]}>
@@ -70,7 +75,10 @@ export function Tile({ hue, icon: I, label, sub, value, onPress, a11y, testID, w
         <Text style={[wide ? T.keyBig : T.title, { color: c.on }]} numberOfLines={3}>{label}</Text>
         {sub ? <Text style={[T.small, { color: c.mute }]} numberOfLines={2}>{sub}</Text> : null}
       </View>
-      {value ? <Text style={[T.title, st.figures, { color: c.on }]}>{value}</Text> : null}
+      {/* the count (or "Mới") is a violet pill; on the violet tile it turns white */}
+      {value ? <View style={[st.pill, { backgroundColor: pill.bg }]}>
+        <Text style={[T.key, st.figures, { color: pill.on }]}>{value}</Text>
+      </View> : null}
     </Pressable>
   );
 }
@@ -89,10 +97,12 @@ const st = StyleSheet.create({
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   tile: { minHeight: 148, borderRadius: 36, padding: 18, gap: 12, justifyContent: 'space-between', overflow: 'hidden' },
   half: { flexBasis: '45%', flexGrow: 1 },
-  wide: { flexBasis: '100%', minHeight: 88, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start', gap: 14 },
+  // width, not flexBasis: a wide tile also stands alone in a column (Đội), where a basis of 100% would be the whole height
+  wide: { width: '100%', minHeight: 88, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start', gap: 14 },
   // pressed: the tile gives a little and its corners tighten (look/bloom Squish, without the spring)
   tileDown: { transform: [{ scale: 0.96 }], borderRadius: 24 },
   icon: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
   foot: { gap: 4 },
+  pill: { minWidth: 48, minHeight: 40, borderRadius: 20, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
   grow: { flex: 1, minWidth: 0, gap: 4 },
 });

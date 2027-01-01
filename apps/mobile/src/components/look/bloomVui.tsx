@@ -14,11 +14,14 @@ import { hapticFeedback } from '../../utils/haptics';
 
 export type FigureName = 'clock' | 'board' | 'coins' | 'pin' | 'star';
 const INK = '#1B1530';
-// the clay colours, from H's hues (theme/bloom.ts): the colour itself and a deeper edge for its parts
-const BODY = B.hue.violet.shape, HAT = B.hue.sun.bg, HAT_EDGE = '#E0AE00', HAT_TOP = B.hue.sun.shape, CHEEK = B.hue.coral.bg;
-const CORAL = B.hue.coral.bg, SKY = '#5CBDF7', GOOD = '#0F6B45', PAPER = '#FFFDF5';
+// one colour family (anh Cường 02:44 and 02:49, "không nhiều màu"): the main violet, its lighter shape, its pale tint and white,
+// the tokens of theme/bloom.ts that stay the same by day and at night; the hard hat is a white one, as a site engineer's
+const V = B.hue.violet;
+const BODY = V.shape, HAT = V.on, HAT_EDGE = V.mute, HAT_TOP = V.mute, CHEEK = V.mute;
+const PALE = V.mute, SOFT = V.shape, DEEP = V.bg, PAPER = V.on;
 
 const tint = (hex: string, by: number) => {
+  if (!/^#[0-9a-f]{6}$/i.test(hex)) return hex; // a token given as rgba() or with alpha is used as it is
   const n = parseInt(hex.slice(1), 16), to = by > 0 ? 255 : 0, a = Math.abs(by);
   return `#${[n >> 16, (n >> 8) & 255, n & 255].map(v => Math.round(v + (to - v) * a).toString(16).padStart(2, '0')).join('')}`;
 };
@@ -50,7 +53,7 @@ export function Mascot({ size = 96, mood = 'cho', style }: { size?: number; mood
         {up ? <>
           <Path d="M38 73 Q46 63 54 73" stroke={INK} strokeWidth={4.5} strokeLinecap="round" fill="none" />
           <Path d="M66 73 Q74 63 82 73" stroke={INK} strokeWidth={4.5} strokeLinecap="round" fill="none" />
-          <Path d="M47 86 Q60 104 73 86 Z" fill={INK} /><Path d="M53 93 Q60 99 67 93 Z" fill={CORAL} />
+          <Path d="M47 86 Q60 104 73 86 Z" fill={INK} /><Path d="M53 93 Q60 99 67 93 Z" fill={PALE} />
         </> : <>
           <Circle cx={46} cy={71} r={10} fill="#FFFFFF" /><Circle cx={74} cy={71} r={10} fill="#FFFFFF" />
           <Circle cx={48} cy={72} r={5} fill={INK} /><Circle cx={76} cy={72} r={5} fill={INK} />
@@ -72,7 +75,7 @@ export function Figure({ name, size = 72, tilt = 0, style }: { name: FigureName;
   const u = useU(), f = (k: string) => `url(#${u}${k})`;
   const art = name === 'clock' ? (
     <>
-      <Defs><Mat id={u + 'a'} c={CORAL} /><Mat id={u + 'b'} c={BODY} /><Mat id={u + 'c'} c={PAPER} /></Defs>
+      <Defs><Mat id={u + 'a'} c={DEEP} /><Mat id={u + 'b'} c={BODY} /><Mat id={u + 'c'} c={PAPER} /></Defs>
       <Circle cx={33} cy={24} r={12} fill={f('b')} /><Circle cx={87} cy={24} r={12} fill={f('b')} />
       <Circle cx={40} cy={103} r={7} fill={f('b')} /><Circle cx={80} cy={103} r={7} fill={f('b')} />
       <Circle cx={60} cy={62} r={43} fill={f('a')} /><Circle cx={60} cy={62} r={31} fill={f('c')} />
@@ -81,33 +84,33 @@ export function Figure({ name, size = 72, tilt = 0, style }: { name: FigureName;
     </>
   ) : name === 'board' ? (
     <>
-      <Defs><Mat id={u + 'a'} c={HAT} /><Mat id={u + 'b'} c={BODY} /><Mat id={u + 'c'} c={PAPER} /></Defs>
+      <Defs><Mat id={u + 'a'} c={SOFT} /><Mat id={u + 'b'} c={DEEP} /><Mat id={u + 'c'} c={PAPER} /></Defs>
       <Rect x={24} y={20} width={72} height={89} rx={16} fill={f('a')} /><Rect x={33} y={32} width={54} height={67} rx={10} fill={f('c')} />
       <Rect x={43} y={11} width={34} height={19} rx={9.5} fill={f('b')} />
-      <Path d="M44 62 L56 74 L78 48" stroke={GOOD} strokeWidth={10} strokeLinecap="round" strokeLinejoin="round" fill="none" />
-      <Rect x={42} y={84} width={36} height={6} rx={3} fill="#DDD5F0" />
+      <Path d="M44 62 L56 74 L78 48" stroke={DEEP} strokeWidth={10} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+      <Rect x={42} y={84} width={36} height={6} rx={3} fill={V.mute} />
     </>
   ) : name === 'coins' ? (
     <>
-      <Defs><Mat id={u + 'a'} c={HAT} /></Defs>
+      <Defs><Mat id={u + 'a'} c={SOFT} /></Defs>
       {[92, 72, 52].map(y => (
         <G key={y}>
-          <Ellipse cx={60} cy={y} rx={38} ry={14} fill={HAT_EDGE} /><Rect x={22} y={y - 9} width={76} height={9} fill={HAT_EDGE} />
+          <Ellipse cx={60} cy={y} rx={38} ry={14} fill={DEEP} /><Rect x={22} y={y - 9} width={76} height={9} fill={DEEP} />
           <Ellipse cx={60} cy={y - 9} rx={38} ry={14} fill={f('a')} />
         </G>
       ))}
-      <Ellipse cx={60} cy={43} rx={25} ry={8} fill="none" stroke={HAT_EDGE} strokeWidth={3} />
+      <Ellipse cx={60} cy={43} rx={25} ry={8} fill="none" stroke={PALE} strokeWidth={3} />
     </>
   ) : name === 'pin' ? (
     <>
-      <Defs><Mat id={u + 'a'} c={SKY} /></Defs>
+      <Defs><Mat id={u + 'a'} c={SOFT} /></Defs>
       <Path d="M60 10 C36 10 20 28 20 50 C20 78 60 110 60 110 C60 110 100 78 100 50 C100 28 84 10 60 10 Z" fill={f('a')} />
       <Circle cx={60} cy={48} r={16} fill={PAPER} />
     </>
   ) : (
     <>
-      <Defs><Mat id={u + 'a'} c={HAT} /></Defs>
-      <Path d="M60 14 L72.9 42.2 L103.8 45.8 L80.9 66.8 L87 97.2 L60 82 L33 97.2 L39.1 66.8 L16.2 45.8 L47.1 42.2 Z" fill={f('a')} stroke={HAT} strokeWidth={12} strokeLinejoin="round" />
+      <Defs><Mat id={u + 'a'} c={SOFT} /></Defs>
+      <Path d="M60 14 L72.9 42.2 L103.8 45.8 L80.9 66.8 L87 97.2 L60 82 L33 97.2 L39.1 66.8 L16.2 45.8 L47.1 42.2 Z" fill={f('a')} stroke={SOFT} strokeWidth={12} strokeLinejoin="round" />
       <Circle cx={50} cy={58} r={4.5} fill={INK} /><Circle cx={70} cy={58} r={4.5} fill={INK} />
       <Path d="M50 68 Q60 79 70 68" stroke={INK} strokeWidth={4} strokeLinecap="round" fill="none" />
     </>
@@ -119,8 +122,9 @@ export function Figure({ name, size = 72, tilt = 0, style }: { name: FigureName;
   );
 }
 
-// the bits: H's hues as round squares and dots, thrown out from the mascot; `vao-ca` leans to the colours of a running shift
-const MIX = { 'vao-ca': ['violet', 'lime', 'sky', 'sun'], 'xong-viec': ['mint', 'lime', 'sun', 'coral'] } as const;
+// the bits: round squares and dots of the one colour family, thrown out from the mascot (deep and light violet read on a light
+// ground, the pale tint and white on a dark one)
+const MIX = { 'vao-ca': [V.bg, V.shape, V.mute, V.on], 'xong-viec': [V.shape, V.bg, V.on, V.mute] } as const;
 const BITS = Array.from({ length: 18 }, (_, i) => {
   const a = (i / 18) * Math.PI * 2 + (i % 3) * 0.25, far = 70 + ((i * 37) % 80);
   return { x: Math.cos(a) * far, y: Math.sin(a) * far * 0.8 - 30, spin: (i % 2 ? 1 : -1) * (240 + ((i * 53) % 240)), round: i % 3 === 0, w: 10 + (i % 4) * 3 };
@@ -154,7 +158,7 @@ export function Vui({ kind, children, size = 88, style }: { kind: 'vao-ca' | 'xo
           <View pointerEvents="none" style={[w.centre, { left: size / 2, top: size / 2 }]}>
             {BITS.map((bit, i) => (
               <Animated.View key={i} style={{ position: 'absolute', left: -bit.w / 2, top: -bit.w / 2, width: bit.w, height: bit.w, borderRadius: bit.round ? bit.w : bit.w * 0.32,
-                backgroundColor: B.hue[hues[i % hues.length]].bg,
+                backgroundColor: hues[i % hues.length],
                 opacity: v.interpolate({ inputRange: [0, 0.05, 0.6, 1], outputRange: [0, 1, 1, 0] }),
                 transform: [{ translateX: v.interpolate({ inputRange: [0, 0.6], outputRange: [0, bit.x], extrapolate: 'clamp' }) },
                   { translateY: v.interpolate({ inputRange: [0, 0.35, 1], outputRange: [0, bit.y, bit.y + 60] }) },
