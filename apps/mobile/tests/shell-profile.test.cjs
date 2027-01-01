@@ -230,6 +230,9 @@ async function profileScenario({ stored, server, serverError, push, developer = 
       '../components/login/ParticleNetwork': 'ParticleNetwork', '../components/login/LoginHeader': 'LoginHeader', '../components/login/LoginBlobs': 'LoginBlobs',
       '../components/login/LoginCard': { __esModule: true, default: 'LoginCard', form: deep() }, '../components/ui/Button': 'Button', '../theme': { theme: deep() },
       '../components/ui/ScreenReveal': 'ScreenReveal',
+      // the directions not chosen yet (theme/uiHuong.ts): the build draws 'd', so LoginCard
+      '../theme/uiHuong': { UI_HUONG: 'd' }, '../components/look/keypad': { LoginKeypad: 'LoginKeypad' }, '../components/look/dayline': { LoginDayline: 'LoginDayline' },
+      '../components/look/bloomHome': { LoginExpressive: 'LoginExpressive' },
     }, { navigation: { replace() {} } });
     await h.flush(); assert.equal(removed, 1, 'remember off: the login screen drops a leftover session');
     const card = () => h.find(n => n.type === 'LoginCard');
