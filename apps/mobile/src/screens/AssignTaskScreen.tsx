@@ -201,7 +201,7 @@ const c = theme.colors;
 const KIEU_D = UI_KIEU === 'd';
 const onCard = KIEU_D ? c.canvas : c.surface;
 const s = StyleSheet.create({
-  container: { flex: 1, backgroundColor: c.canvas },
+  container: { flex: 1, backgroundColor: c.screenGround },
   content: { paddingHorizontal: theme.spacing.md, paddingTop: theme.spacing.xs, paddingBottom: 120, gap: theme.spacing.s3 },
   gap: { gap: theme.spacing.s3 },
   label: { ...theme.typography.bodyStrong, color: c.ink },

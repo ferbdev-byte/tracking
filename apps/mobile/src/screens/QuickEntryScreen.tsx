@@ -276,7 +276,7 @@ export default function QuickEntryScreen({ navigation, route }: any) {
 }
 
 const s = StyleSheet.create({
-  container: { flex: 1, backgroundColor: c.canvas },
+  container: { flex: 1, backgroundColor: c.screenGround },
   content: { paddingHorizontal: sp.md, paddingTop: sp.xs, paddingBottom: 120, gap: sp.s3 },
   gap: { gap: sp.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: sp.sm },

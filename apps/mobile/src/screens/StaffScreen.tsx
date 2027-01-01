@@ -253,7 +253,7 @@ const KIEU_D = UI_KIEU === 'd';
 // Hướng H (B270-3o): a big pale disc with the initial, the name in the key size, the search field tall and round, and
 // "Gọi" as the ink key of Đội with its word
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: c.canvas },
+  container: { flex: 1, backgroundColor: c.screenGround },
   searchBar: H ? { flexDirection: 'row', alignItems: 'center', backgroundColor: B.field, borderWidth: 3, borderColor: B.fieldLine, borderRadius: 24, paddingHorizontal: 18, minHeight: 64 }
     : { flexDirection: 'row', alignItems: 'center', backgroundColor: c.surface, borderWidth: 1, borderColor: c.borderControl, borderRadius: theme.radius.control, paddingHorizontal: theme.spacing.s3, minHeight: 48 },
   searchIcon: { marginRight: theme.spacing.sm },

@@ -54,7 +54,7 @@ export default function WriteScreen({ navigation }: any) {
 }
 
 const s = StyleSheet.create({
-  container: { flex: 1, backgroundColor: c.canvas },
+  container: { flex: 1, backgroundColor: c.screenGround },
   content: { paddingHorizontal: sp.md, gap: sp.s3 },
   big: KIEU_D ? { minHeight: 76, padding: 12 } : { minHeight: 88 },
   note: { ...t.bodyLg, color: c.inkMuted, marginTop: -sp.xs },

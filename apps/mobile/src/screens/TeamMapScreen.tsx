@@ -76,7 +76,7 @@ export default function TeamMapScreen({ navigation }: any) {
 }
 
 const s = StyleSheet.create({
-  container: { flex: 1, backgroundColor: theme.colors.canvas },
+  container: { flex: 1, backgroundColor: theme.colors.screenGround },
   body: { flex: 1, paddingHorizontal: theme.spacing.md, paddingBottom: TAB_BAR_HEIGHT + theme.spacing.sm, gap: theme.spacing.sm },
   hint: { ...theme.typography.caption, color: theme.colors.inkMuted },
   // Kiểu D (B270-3): a round button on the mist ground, no outline

@@ -279,7 +279,7 @@ const k = H ? StyleSheet.create({
   grow: { flex: 1, minWidth: 0 },
 });
 const b = H ? StyleSheet.create({
-  board: { marginHorizontal: 16, marginTop: 8, borderRadius: 44, paddingHorizontal: 24, paddingVertical: 22, gap: 4, overflow: 'hidden' },
+  board: { marginHorizontal: 16, marginTop: 8, borderRadius: 44, paddingHorizontal: 24, paddingVertical: 22, gap: 4, overflow: 'hidden', ...B.glass },
   top: T.strong,
   word: T.big,
   wordUnder: T.title,
@@ -303,7 +303,7 @@ const h = H ? StyleSheet.create({
   text: { fontSize: 17, lineHeight: 24, fontWeight: '700', color: P.ground },
 });
 const d = H ? StyleSheet.create({
-  band: { marginHorizontal: 16, marginTop: 8, minHeight: 72, justifyContent: 'center', gap: 10, paddingHorizontal: 20, paddingVertical: 14, borderRadius: 28, backgroundColor: B.hue.plain.bg },
+  band: { marginHorizontal: 16, marginTop: 8, minHeight: 72, justifyContent: 'center', gap: 10, paddingHorizontal: 20, paddingVertical: 14, borderRadius: 28, backgroundColor: B.hue.plain.bg, ...B.glass },
   compact: { minHeight: 64, paddingVertical: 10 },
   mark: { backgroundColor: B.hue.violet.bg },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
@@ -330,7 +330,7 @@ const d = H ? StyleSheet.create({
   key: { minWidth: 104, maxWidth: 150 },
 });
 const f = H ? StyleSheet.create({
-  fig: { marginHorizontal: 16, marginTop: 8, borderRadius: 30, paddingHorizontal: 22, paddingVertical: 16, gap: 2, backgroundColor: B.hue.plain.bg },
+  fig: { marginHorizontal: 16, marginTop: 8, borderRadius: 30, paddingHorizontal: 22, paddingVertical: 16, gap: 2, backgroundColor: B.hue.plain.bg, ...B.glass },
   line: { gap: 2 },
   label: { ...T.strong, color: B.mute },
   value: { ...T.money, color: B.ink },
@@ -350,7 +350,8 @@ const p = H ? StyleSheet.create({
   grow: { flex: 1, minWidth: 0 },
 });
 const g = H ? StyleSheet.create({
-  page: { flex: 1, backgroundColor: B.ground },
+  // Liquid Glass (B270o 75e28243): the page is clear, so the system's violet-to-blue ground (ui/AppBackground) shows
+  page: { flex: 1, backgroundColor: 'transparent' },
   flex: { flex: 1 },
   content: { paddingTop: 4, paddingBottom: 28 },
   bar: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 4 },
@@ -359,8 +360,8 @@ const g = H ? StyleSheet.create({
   title: { ...T.title, color: B.ink },
   sub: { ...T.body, color: B.mute },
   purpose: { marginTop: 4, paddingHorizontal: 16 },
-  deck: { marginHorizontal: 12, marginBottom: 8, padding: 10, gap: 8, borderRadius: 46, backgroundColor: B.float, ...lift },
-  block: { marginHorizontal: 16, marginTop: 8, borderRadius: 32, padding: 20, gap: 10, backgroundColor: B.hue.plain.bg },
+  deck: { marginHorizontal: 12, marginBottom: 8, padding: 10, gap: 8, borderRadius: 46, backgroundColor: B.float, ...lift, ...B.glass },
+  block: { marginHorizontal: 16, marginTop: 8, borderRadius: 32, padding: 20, gap: 10, backgroundColor: B.hue.plain.bg, ...B.glass },
   note: { borderRadius: 24, padding: 16, gap: 4 },
 }) : StyleSheet.create({
   page: { flex: 1, backgroundColor: P.ground },

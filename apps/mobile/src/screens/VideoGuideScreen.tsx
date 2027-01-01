@@ -100,7 +100,7 @@ export default function VideoGuideScreen({ navigation, route }: any) {
 }
 
 const s = StyleSheet.create({
-  container: { flex: 1, backgroundColor: c.canvas },
+  container: { flex: 1, backgroundColor: c.screenGround },
   content: { paddingHorizontal: theme.spacing.md, paddingTop: theme.spacing.xs, paddingBottom: 120, gap: theme.spacing.s3 },
   lead: { ...theme.typography.dense, color: c.inkMuted },
   player: { width: '100%', aspectRatio: 16 / 10, borderRadius: theme.radius.card, overflow: 'hidden', backgroundColor: behindVideo },

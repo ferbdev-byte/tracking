@@ -35,7 +35,7 @@ import { gonTabs } from '../navigation/roleGroups';
 import { UI_GON } from '../navigation/uiGon';
 import { vnd } from '../api/finance';
 import { hapticFeedback } from '../utils/haptics';
-import { DESK_H, Pay, Person, Tile, Tiles } from '../components/look/bloomDesk';
+import { DESK_H, Pay, Person, Tile, Tiles, plainBlock } from '../components/look/bloomDesk';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL || 'https://tracking-ih70.onrender.com';
 // Kiểu D · Vòng Ngọc (B270-3): groups are mist cards with no outline, icon cells are round, and Tôi gets the row "Giao diện"
@@ -92,7 +92,7 @@ function Group({ title, children }: { title?: string; children: React.ReactNode 
   const items = React.Children.toArray(children).filter(Boolean);
   return <View style={st.section}>
     {title ? <Text accessibilityRole="header" style={st.sec}>{title}</Text> : null}
-    <View style={st.grp}>{items.map((child, i) => <View key={i} style={i ? st.sep : undefined}>{child}</View>)}</View>
+    <View style={[st.grp, DESK_H && plainBlock]}>{items.map((child, i) => <View key={i} style={i ? st.sep : undefined}>{child}</View>)}</View>
   </View>;
 }
 
@@ -352,7 +352,7 @@ export default function ProfileScreen({ navigation, route }: any) {
           <View style={st.section}>
             <Text accessibilityRole="header" style={st.sec}>Lương</Text>
             {!hasPayTab ? <Text style={[st.cap, st.secNote]}>Vai trò {label} không có tab Lương. Xem phiếu của chính bạn tại đây.</Text> : null}
-            <View style={st.grp}>
+            <View style={[st.grp, DESK_H && plainBlock]}>
               <Row icon={Banknote} title="Phiếu lương của tôi" subtitle="Xem chi tiết phiếu lương hàng tháng từ kế toán"
                 label={'Phiếu lương của tôi' + (hasUnreadSalarySlip ? ', có mục mới' : '')}
                 right={hasUnreadSalarySlip ? NEW_CHIP : null} onPress={() => go('SalaryList')} />
@@ -416,7 +416,7 @@ export default function ProfileScreen({ navigation, route }: any) {
           </Group> : null}
 
           <TouchableOpacity accessibilityRole="button" accessibilityLabel="Đăng xuất khỏi thiết bị. Dữ liệu chưa đồng bộ sẽ được giữ lại"
-            onPress={() => { hapticFeedback.warning(); setSheet('logout'); }} style={st.logout}>
+            onPress={() => { hapticFeedback.warning(); setSheet('logout'); }} style={[st.logout, DESK_H && plainBlock]}>
             <Text style={st.logoutTitle}>Đăng xuất khỏi thiết bị</Text>
             <Text style={st.logoutSub}>Dữ liệu chưa đồng bộ sẽ được giữ lại</Text>
           </TouchableOpacity>

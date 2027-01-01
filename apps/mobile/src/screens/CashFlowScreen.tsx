@@ -185,7 +185,7 @@ export default function CashFlowScreen({ navigation, route }: any) {
 }
 
 const s = StyleSheet.create({
-  container: { flex: 1, backgroundColor: c.canvas },
+  container: { flex: 1, backgroundColor: c.screenGround },
   content: { paddingHorizontal: sp.md, gap: sp.s3 },
   days: { flexDirection: 'row', alignItems: 'center', gap: sp.s3 },
   dayBtn: { minWidth: 56 },

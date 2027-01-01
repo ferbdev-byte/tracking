@@ -16,6 +16,8 @@ type Icon = React.ComponentType<{ size?: number; color?: string; strokeWidth?: n
  * late and wrong are said by the colour of the words, never by a field of another colour.
  */
 export type DeskHue = Extract<BloomHue, 'violet' | 'plain'>;
+/** The plain glass pane (B270o 75e28243) for a block a screen draws itself, such as the row groups of Tôi. */
+export const plainBlock = { backgroundColor: B.hue.plain.bg, ...B.glass };
 
 /** A big round field of colour with a cookie turning slowly behind what it holds; it comes in from below. */
 export function Field({ hue = 'violet', children, style }: { hue?: DeskHue; children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
@@ -70,7 +72,7 @@ export function Tile({ hue, icon: I, label, sub, value, onPress, a11y, testID, w
   return (
     <Pressable testID={testID} onPress={() => { hapticFeedback.touch(); onPress(); }} accessibilityRole="button" accessibilityLabel={a11y || label}
       style={({ pressed }) => [st.tile, wide ? st.wide : st.half, { backgroundColor: c.bg }, pressed && st.tileDown]}>
-      {I ? <View style={[st.icon, { backgroundColor: c.shape }]}><I size={26} color={c.on} strokeWidth={2.4} /></View> : null}
+      {I ? <View style={[st.icon, { backgroundColor: hue === 'plain' ? B.tint : c.shape }]}><I size={26} color={c.on} strokeWidth={2.4} /></View> : null}
       <View style={wide ? st.grow : st.foot}>
         <Text style={[wide ? T.keyBig : T.title, { color: c.on }]} numberOfLines={3}>{label}</Text>
         {sub ? <Text style={[T.small, { color: c.mute }]} numberOfLines={2}>{sub}</Text> : null}
@@ -88,14 +90,15 @@ export function Tiles({ children, style }: { children: React.ReactNode; style?: 
 }
 
 const st = StyleSheet.create({
-  field: { borderRadius: 44, padding: 24, gap: 6, overflow: 'hidden' },
+  // Liquid Glass (B270o 75e28243): every block has the lit edge and soft drop of the system's glass
+  field: { borderRadius: 44, padding: 24, gap: 6, overflow: 'hidden', ...B.glass },
   shape: { position: 'absolute', right: -80, top: -70 },
   person: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   who: { flex: 1, minWidth: 0, gap: 4, alignItems: 'flex-start' },
   figures: { fontVariant: ['tabular-nums'] },
   down: { transform: [{ scale: 0.98 }] },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  tile: { minHeight: 148, borderRadius: 36, padding: 18, gap: 12, justifyContent: 'space-between', overflow: 'hidden' },
+  tile: { minHeight: 148, borderRadius: 36, padding: 18, gap: 12, justifyContent: 'space-between', overflow: 'hidden', ...B.glass },
   half: { flexBasis: '45%', flexGrow: 1 },
   // width, not flexBasis: a wide tile also stands alone in a column (Đội), where a basis of 100% would be the whole height
   wide: { width: '100%', minHeight: 88, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start', gap: 14 },

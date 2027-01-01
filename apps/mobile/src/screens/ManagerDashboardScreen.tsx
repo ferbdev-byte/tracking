@@ -428,7 +428,7 @@ export default function ManagerDashboardScreen({ navigation, route }: any) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: c.canvas },
+  container: { flex: 1, backgroundColor: c.screenGround },
   iconBtn: { width: 44, height: 44, borderRadius: KIEU_D ? 22 : 16, borderWidth: KIEU_D ? 0 : 1, borderColor: c.line, backgroundColor: c.surface, justifyContent: 'center', alignItems: 'center' },
   scrollContent: { paddingHorizontal: theme.spacing.md, paddingTop: theme.spacing.xs, paddingBottom: TAB_BAR_HEIGHT + 24, gap: theme.spacing.s3 },
   hint: { ...theme.typography.caption, color: c.inkMuted },

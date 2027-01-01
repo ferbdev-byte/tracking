@@ -636,7 +636,7 @@ const partButton = (fg: string) => (KIEU_D ? { variant: 'secondary' as const, st
 const onPartButton = KIEU_D ? c.ink : c.onNavy;
 
 const s = StyleSheet.create({
-  container: { flex: 1, backgroundColor: c.canvas },
+  container: { flex: 1, backgroundColor: c.screenGround },
   lead: { ...theme.typography.dense, color: c.inkMuted },
   sub: { ...theme.typography.bodyStrong, color: c.ink },
   inner: { gap: theme.spacing.xs, padding: theme.spacing.s3, borderRadius: KIEU_D ? 16 : theme.radius.control, backgroundColor: KIEU_D ? c.canvas : c.surface, borderWidth: KIEU_D ? 0 : 1, borderColor: c.line },
