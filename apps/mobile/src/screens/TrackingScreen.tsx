@@ -5,6 +5,8 @@ import RouteSheet from '../components/tracking/RouteSheet';
 import ShiftAction from '../components/tracking/ShiftAction';
 import { UI_HUONG } from '../theme/uiHuong';
 import { ShiftSign, ShiftKeys } from '../components/look/keypad';
+import { BloomShiftSign, BloomShiftKeys } from '../components/look/bloomShift';
+import { useJustStarted } from '../components/look/bloomVui';
 import { ShiftNow } from '../components/look/dayline';
 import { loadHomeToday } from '../services/HomeTodayData';
 import type { RoutePoint } from '../utils/homeToday';
@@ -171,6 +173,8 @@ export default function TrackingScreen({ navigation, route }: any) {
   // at most every 30 s; and the pinned action stub's height, so the last card scrolls clear of it.
   const [routePoints, setRoutePoints] = useState<RoutePoint[]>([]);
   const [stubHeight, setStubHeight] = useState(0);
+  // hướng H: the mascot cheers on the shift's block when the shift has just started on this screen (never in other looks)
+  const justStarted = useJustStarted(shiftStatus, UI_HUONG === "h");
   const routeReadAt = useRef(0);
   useEffect(() => {
     if (!user?.id || Date.now() - routeReadAt.current < 30000) return;
@@ -1850,6 +1854,8 @@ export default function TrackingScreen({ navigation, route }: any) {
           {KIEU_B && <ScreenPurpose guide="Tracking" style={{ paddingHorizontal: sp.s4 }} />}
           {/* B270 (theme/uiHuong.ts, two directions shown to the owner, none chosen yet): E reads the shift as the sign at the top */}
           {UI_HUONG === "e" && inShift && <ShiftSign status={shiftStatus} elapsed={elapsedTime} />}
+          {/* hướng H (chosen 02/01 01:45): the time worked as the shift's block, violet at work, sun on a break */}
+          {UI_HUONG === "h" && inShift && <BloomShiftSign status={shiftStatus} elapsed={elapsedTime} hours={`${SHIFT_HOURS.start} – ${SHIFT_HOURS.end}`} cheer={justStarted} />}
           <View style={styles.pad}>
             <ShiftStatusChips status={shiftStatus} now={now} overtimeStart={overtimeMs} collecting={gpsAllowed} devPaused={devPaused}
               shiftless={!!user?.allowTrackingWithoutShift} hasLocation={!!currentLocation} online={isOnline} pending={pendingCount} />
@@ -1963,6 +1969,9 @@ export default function TrackingScreen({ navigation, route }: any) {
           </View>
         </ScrollView>
         {inShift && UI_HUONG === "e" && <ShiftKeys status={shiftStatus} locked={lockedAfterCutoff} ending={isShiftLoading} endingLabel={shiftLoadingStep} resumeOpen={resumeOpen} resuming={isBreakLoading}
+          breaking={isBreakLoading} online={isOnline} checkinBlocked={checkinBlocked} insetBottom={insets.bottom} onCheckin={() => handleCapturePhoto("REGULAR")} onBreak={handleStartBreak}
+          onEnd={() => handleEndShift(true)} onConfirmEnd={() => handleEndShift()} onResume={handleEndBreak} onHeight={setStubHeight} />}
+        {inShift && UI_HUONG === "h" && <BloomShiftKeys status={shiftStatus} locked={lockedAfterCutoff} ending={isShiftLoading} endingLabel={shiftLoadingStep} resumeOpen={resumeOpen} resuming={isBreakLoading}
           breaking={isBreakLoading} online={isOnline} checkinBlocked={checkinBlocked} insetBottom={insets.bottom} onCheckin={() => handleCapturePhoto("REGULAR")} onBreak={handleStartBreak}
           onEnd={() => handleEndShift(true)} onConfirmEnd={() => handleEndShift()} onResume={handleEndBreak} onHeight={setStubHeight} />}
         {inShift && UI_HUONG === "d" && <ShiftAction status={shiftStatus} elapsed={elapsedTime} speed={currentLocation?.speed} paused={!gpsAllowed || devPaused}

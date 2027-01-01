@@ -9,6 +9,7 @@ import { hapticFeedback } from '../utils/haptics';
 import { UI_HUONG } from '../theme/uiHuong';
 import { TabKeys } from '../components/look/keypad';
 import { TabWords } from '../components/look/dayline';
+import { TabBloom } from '../components/look/bloomTab';
 
 export const PAY_BADGE_SUFFIX = ', có phiếu mới chưa xem';
 const TAB_ICONS: Record<string, typeof Home> = {
@@ -52,6 +53,8 @@ export function BottomTabBar({ state, descriptors, navigation, hidden = {} }: an
   // B270 (theme/uiHuong.ts, two directions shown to the owner, none chosen yet): each draws its own bar over the same routes
   if (UI_HUONG === 'e') return <TabKeys state={state} descriptors={descriptors} navigation={navigation} hidden={hidden} badgeSuffix={PAY_BADGE_SUFFIX} />;
   if (UI_HUONG === 'f') return <TabWords state={state} descriptors={descriptors} navigation={navigation} hidden={hidden} badgeSuffix={PAY_BADGE_SUFFIX} />;
+  // hướng H (chosen 02/01 01:45): the same dock with a lime pill that slides and stretches to the tab pressed
+  if (UI_HUONG === 'h') return <TabBloom state={state} descriptors={descriptors} navigation={navigation} hidden={hidden} badgeSuffix={PAY_BADGE_SUFFIX} icons={TAB_ICONS} />;
   const openName = state.routes[state.index]?.name;
   const tight = KIEU_D && state.routes.filter((r: any) => !(r.name in hidden)).length > 4;
   return (

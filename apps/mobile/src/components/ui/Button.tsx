@@ -15,6 +15,7 @@ import { theme, motionSpec, UI_KIEU, slab } from '../../theme';
 import { isReduceMotionEnabled } from '../../theme/motion';
 import { scaled } from '../../theme/textScale';
 import { UI_GON } from '../../navigation/uiGon';
+import { UI_HUONG } from '../../theme/uiHuong';
 import { hapticFeedback } from '../../utils/haptics';
 
 // Buttons (direction C · Giấy & Mực, owner 10/11/2026): 12 px corners; primary = cobalt fill on a short ink shadow, white
@@ -60,11 +61,14 @@ const FILLED: ButtonVariant[] = ['primary', 'accent'];
 // Đề xuất B240b kiểu A (Expressive đậm): a pressed button also changes shape, its round ends squaring to 12 px corners and
 // springing back round (Material 3 Expressive shape morph). Corners cannot run on the native driver, so in A the press runs
 // on the JS driver; the other looks keep the native-driven sink.
-const MORPH = UI_KIEU === 'a';
 const OUTDOOR = UI_KIEU === 'c';
 // Kiểu D · Vòng Ngọc (B270): pills with flat fills — forest primary (lime in the dark), a pale lime tonal secondary, a
 // danger tint, lime on the forest band — and bold (not rounded-heavy) words so a long label still fits.
 const PEARL = UI_KIEU === 'd';
+// Hướng H · Expressive (chosen 02/01/2027 01:45): D's pills in H's colours (theme/bloom via `fresh`), the rounded heavy
+// words of look/bloom, 64 px for the large size, and the press squares the pill's ends and springs them round (as kiểu A)
+const BLOOM = PEARL && UI_HUONG === 'h';
+const MORPH = UI_KIEU === 'a' || BLOOM;
 
 export default function Button({
   onPress,
@@ -99,7 +103,7 @@ export default function Button({
     if (isDisabled || isReduceMotionEnabled()) return;
     Animated.spring(scale, { toValue, ...(toValue < 1 ? theme.motion.spring.press : theme.motion.spring.release), useNativeDriver: !MORPH }).start();
   };
-  const morph = MORPH ? { borderRadius: scale.interpolate({ inputRange: [motionSpec.pressScale, 1], outputRange: [12, 28], extrapolate: 'clamp' }) } : null;
+  const morph = MORPH ? { borderRadius: scale.interpolate({ inputRange: [motionSpec.pressScale, 1], outputRange: BLOOM ? [14, 32] : [12, 28], extrapolate: 'clamp' }) } : null;
 
   const handlePressIn = () => {
     if (isDisabled) return;
@@ -157,7 +161,7 @@ const styles = StyleSheet.create({
   size_sm: { minHeight: theme.touchTarget.minHeight, paddingHorizontal: theme.spacing.md, paddingVertical: theme.spacing.xs, ...(UI_GON ? { minHeight: 56 } : null) },
   // B240c kiểu C: taller for gloves and sun (52 / 60)
   size_md: { minHeight: UI_GON ? 56 : OUTDOOR ? 52 : theme.touchTarget.buttonHeight, paddingHorizontal: theme.spacing.xl, paddingVertical: theme.spacing.sm },
-  size_lg: { minHeight: OUTDOOR || PEARL ? 60 : theme.touchTarget.largeButtonHeight, paddingHorizontal: theme.spacing.xl, paddingVertical: theme.spacing.s3 },
+  size_lg: { minHeight: BLOOM ? 64 : OUTDOOR || PEARL ? 60 : theme.touchTarget.largeButtonHeight, paddingHorizontal: theme.spacing.xl, paddingVertical: theme.spacing.s3 },
   // D: the pearl button — 6 px of the pill shows around a 52 px pearl; the title is centred on the whole pill (the pearl's
   // width is given back on its right)
   size_pearl: { minHeight: 64, padding: 6, justifyContent: 'flex-start' },
@@ -187,7 +191,7 @@ const styles = StyleSheet.create({
     : { backgroundColor: c.surface, borderColor: c.surface, ...theme.shadows.float },
   onDark: PEARL ? { backgroundColor: theme.hero.chip, borderColor: theme.hero.chip } : { backgroundColor: 'transparent', borderColor: theme.hero.inkMuted, ...(OUTDOOR ? { borderWidth: 1.5 } : null) },
   // Text (C: '800' is the signage face; button words stay Work Sans bold. D: '800' is the rounded title face; button words stay bold)
-  textBase: { fontWeight: OUTDOOR || PEARL ? '700' : '800', textAlign: 'center', letterSpacing: OUTDOOR || PEARL ? 0 : -0.2 },
+  textBase: { fontWeight: OUTDOOR || (PEARL && !BLOOM) ? '700' : '800', textAlign: 'center', letterSpacing: OUTDOOR || (PEARL && !BLOOM) ? 0 : -0.2 },
   // B116: button words are 16 px at least (18 on the main action) and grow with A+
   textSize_sm: scaled(16, 22),
   textSize_md: scaled(16, 22),

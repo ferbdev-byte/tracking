@@ -7,6 +7,7 @@ import { UI_HUONG } from '../theme/uiHuong';
 import { HomeKeypad, HomeKeys } from '../components/look/keypad';
 import { HomeDayline } from '../components/look/dayline';
 import { HomeExpressive } from '../components/look/bloomHome';
+import { useJustStarted } from '../components/look/bloomVui';
 import { getCashFlow, untaggedDay } from '../api/cashFlow';
 import { getAdvances } from '../api/salaryAdvance';
 import { listPapers, sendKeptPapers } from '../api/papers';
@@ -104,6 +105,8 @@ export default function HomeScreen({ navigation }: any) {
   useEffect(() => { const sub = DeviceEventEmitter.addListener('shift_gps_problem', setGpsProblem); return () => sub.remove(); }, []);
   const [clockSkew, setClockSkew] = useState<number | null>(null);
   const [elapsedTime, setElapsedTime] = useState("00h 00m");
+  // hướng H: the mascot cheers when the shift has just started while Hôm nay is up (look/bloomVui; never in other looks)
+  const justStarted = useJustStarted(shiftStatus, UI_HUONG === 'h' && !isLoading);
   const [now, setNow] = useState(Date.now());
   const [todos, setTodos] = useState<Todo[] | null>(null);
   const [todoError, setTodoError] = useState(false);
@@ -494,12 +497,12 @@ export default function HomeScreen({ navigation }: any) {
       <Animated.View style={{ opacity: fadeAnim, transform: [{ translateY: slideAnim }] }}>
         {gon ? <Gon shift={{ loading: isLoading && !profile, canStart: canStartAttendance(now, profile?.role || ''), shiftStart, onStart: handleStartPress, onCheckin: handleCheckinPress, onEnd: handleEndPress, endOpen }}
           role={profile?.role} name={profile?.fullName || profile?.username || 'Bạn'} status={shiftStatus} elapsed={elapsedTime}
-          hours={gonHours} stub={showStub} online={isOnline} pending={queueCount} gpsOff={!hasLocationPerm || !locationOn}
+          hours={gonHours} stub={showStub} online={isOnline} pending={queueCount} gpsOff={!hasLocationPerm || !locationOn} justStarted={justStarted}
           gpsProblem={gpsProblem} onFixGps={() => { void fixShiftGps(); }}
           tasks={openTasks} todos={todos} money={gonMoney} needs={gonNeeds} onNavigate={(r, params) => { hapticFeedback.touch(); navigation.navigate(r, params); }}
           report={shiftStatus === 'ENDED' && doneToday ? { text: composeDayReport(timeline || [], doneToday), state: reportSend } : null} onSendReport={text => void sendReport(text)} />
         : <HomeDashboard ownerId={profile?.id} name={profile?.fullName || profile?.username || 'Bạn'} avatarUrl={profile?.avatarUrl}
-          status={shiftStatus} elapsed={elapsedTime} online={isOnline} pending={queueCount} locationPermission={hasLocationPerm} locationServices={locationOn} clockSkewMs={clockSkew} gpsProblem={gpsProblem} onFixGps={() => { void fixShiftGps(); }} loading={isLoading && !profile}
+          status={shiftStatus} elapsed={elapsedTime} justStarted={justStarted} online={isOnline} pending={queueCount} locationPermission={hasLocationPerm} locationServices={locationOn} clockSkewMs={clockSkew} gpsProblem={gpsProblem} onFixGps={() => { void fixShiftGps(); }} loading={isLoading && !profile}
           canStart={canStartAttendance(now, profile?.role || '')} exempt={profile?.attendanceMode === 'EXEMPT'}
           salaryUnread={hasUnreadSalary} payrollUnread={hasUnreadPayroll} showStaff={DIRECTORY_ROLES.includes(String(profile?.role || '').toUpperCase())}
           notices={notices} noticeError={noticeError} onRetryNotices={checkPayrollAlerts}
