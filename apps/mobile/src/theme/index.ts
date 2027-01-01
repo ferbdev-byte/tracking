@@ -66,4 +66,4 @@ export * from './uiKieu';
 export * from './uiSac';
 // hướng H for files the tests load with a mocked '../theme' only (TermsGate): the switch and H's own values
 export { UI_HUONG } from './uiHuong';
-export { bloomLook } from './bloom';
+export { bloomLook, bloomSky } from './bloom';

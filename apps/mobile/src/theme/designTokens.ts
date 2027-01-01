@@ -215,7 +215,7 @@ export const palette = {
   // D's main action (ui/Button `pearl`) carries a round pearl: lime with an ink icon in the light, ink with a lime icon in the dark.
   onGlow: TOI ? fresh.onTeal : fresh.ink, pearl: TOI ? fresh.onTeal : fresh.glow, onPearl: TOI ? fresh.glow : fresh.ink,
   // B240b: the ground of the main screens; clear in kiểu B, so the sky drawn behind the app (ui/AppBackground) shows.
-  screenGround: UI_KIEU === 'b' ? 'transparent' : app.canvas,
+  screenGround: UI_KIEU === 'b' || (UI_KIEU === 'd' && UI_HUONG === 'h') ? 'transparent' : app.canvas,
   // Calm names, for new code.
   ...app,
 } as const;

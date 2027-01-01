@@ -19,7 +19,7 @@ function Tab({ on, label, a11y, testID, icon: I, badge, tight, onPress }: { on: 
   const still = useReduceMotion();
   const v = useRef(new Animated.Value(0)).current;
   const to = (x: number) => { if (!still) Animated.spring(v, { toValue: x, speed: x ? 50 : 12, bounciness: x ? 0 : 14, useNativeDriver: true }).start(); };
-  const color = on ? B.hue.lime.on : c.onDockMuted;
+  const color = on ? B.key.on : B.mute;
   return (
     <Pressable testID={testID} accessibilityRole="tab" accessibilityLabel={a11y} accessibilityState={{ selected: on }} aria-selected={on} style={s.tab}
       onPress={onPress} onPressIn={() => to(1)} onPressOut={() => to(0)}>
@@ -79,16 +79,17 @@ export function TabBloom({ state, descriptors, navigation, hidden = {}, badgeSuf
 
 const s = StyleSheet.create({
   dock: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 16 },
-  bar: { height: DOCK_HEIGHT, borderRadius: DOCK_HEIGHT / 2, backgroundColor: c.dock, padding: INSET },
+  // Liquid Glass: a floating pane of glass with a lit edge; the open tab is the main violet, the rest ink grey
+  bar: { height: DOCK_HEIGHT, borderRadius: DOCK_HEIGHT / 2, backgroundColor: B.float, padding: INSET, ...B.glass },
   // the 4 px ring of the ground that cuts the dock out of what scrolls under it (as kiểu D)
   halo: { position: 'absolute', top: -4, left: -4, right: -4, bottom: -4, borderRadius: DOCK_HEIGHT / 2 + 4, borderWidth: 4, borderColor: c.screenGround },
   row: { flex: 1, flexDirection: 'row' },
-  pill: { position: 'absolute', top: 0, bottom: 0, left: 0, borderRadius: (DOCK_HEIGHT - INSET * 2) / 2, backgroundColor: B.hue.lime.bg },
+  pill: { position: 'absolute', top: 0, bottom: 0, left: 0, borderRadius: (DOCK_HEIGHT - INSET * 2) / 2, backgroundColor: B.key.bg },
   tab: { flex: 1, minHeight: 56 },
   face: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, paddingHorizontal: 2 },
   word: { fontFamily: FONT.semibold, fontSize: 13, lineHeight: 16, textAlign: 'center' },
   // five tabs: at 13 the longest word ("Công việc") fills its 66 px cell and the web cuts it (as kiểu D)
   wordTight: { fontSize: 12 },
   wordOn: { fontFamily: FONT.heavy },
-  dot: { position: 'absolute', top: -2, right: -6, width: 11, height: 11, borderRadius: 6, backgroundColor: B.hue.coral.bg, borderWidth: 2, borderColor: c.dock },
+  dot: { position: 'absolute', top: -2, right: -6, width: 11, height: 11, borderRadius: 6, backgroundColor: B.bad, borderWidth: 2, borderColor: B.float },
 });
