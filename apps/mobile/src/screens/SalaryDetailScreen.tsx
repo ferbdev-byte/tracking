@@ -121,8 +121,8 @@ export function SalaryDetailBody({ slip, linkBroken, renewing, showImage, imageL
       {/* MP-054…057, MP-079 (Chức vụ, ảnh/chữ cái đầu) */}
       <Card style={BLOOM ? styles.hLead : undefined} padding={BLOOM ? 'xl' : undefined}>
         <View style={styles.cardBody}>
-          <View style={[styles.head, BLOOM && styles.hHead]}>
-            <View style={[styles.headText, BLOOM && styles.hHeadText]}>
+          <View style={BLOOM ? styles.hHead : styles.head}>
+            <View style={BLOOM ? styles.hHeadText : styles.headText}>
               <Text style={[styles.strong, BLOOM && styles.hTitle]} numberOfLines={KIEU_D ? 2 : 1}>Phiếu lương tháng {slip.month}/{slip.year}</Text>
               <Text style={[styles.caption, BLOOM && styles.hMute]} numberOfLines={1}>{periodLine(slip.periodName)}</Text>
             </View>
@@ -522,7 +522,7 @@ const styles = StyleSheet.create({
   ...(BLOOM ? {
     // the state label above the month so the title is not cut beside it
     hHead: { flexDirection: 'column-reverse', alignItems: 'flex-start', gap: 10 },
-    hHeadText: { flex: 0, alignSelf: 'stretch' },
+    hHeadText: { alignSelf: 'stretch', minWidth: 0 },
     stack: { gap: 16 },
     cardBody: { gap: 14 },
     strong: { ...T.strong, color: B.ink },

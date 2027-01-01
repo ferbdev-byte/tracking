@@ -250,7 +250,7 @@ export default function SalaryListScreen({ navigation, route }: any) {
               aria-selected={selected}
               accessibilityLabel={label + (unread[key] ? ', có phiếu mới chưa xem' : '')}
             >
-              <Text style={[styles.tabText, selected && styles.tabTextSelected]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{label}</Text>
+              <Text style={[styles.tabText, selected && styles.tabTextSelected]} numberOfLines={BLOOM ? 2 : 1} adjustsFontSizeToFit minimumFontScale={0.8}>{label}</Text>
               {/* App v2: a red dot, not a chip, so the label keeps its room in the pill (the label above says it in words). */}
               {unread[key] ? <View style={[styles.newDot, selected && styles.newDotOn]} /> : null}
             </TouchableOpacity>
@@ -345,7 +345,7 @@ const styles = StyleSheet.create({
   ...(BLOOM ? {
     tabs: { flexDirection: 'row', gap: 6, marginHorizontal: 16, marginBottom: 10, padding: 6, borderRadius: 36, backgroundColor: B.hue.plain.bg, ...B.glass },
     // each tab as wide as its words so "Phiếu lương" is not cut on a 390 phone
-    tab: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, borderRadius: 28, paddingHorizontal: 8 },
+    tab: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, borderRadius: 28, paddingHorizontal: 4 },
     tabSelected: { backgroundColor: B.key.bg },
     tabText: { ...T.strong, color: B.ink, flexShrink: 1 },
     newDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: B.key.bg },
