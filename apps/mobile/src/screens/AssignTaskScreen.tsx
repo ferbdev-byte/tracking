@@ -261,5 +261,6 @@ const hs = StyleSheet.create({
   part: { borderRadius: 36, padding: 20, ...plainBlock },
   onPick: { color: B.hue.violet.on },
   onPickMute: { color: B.hue.violet.mute },
-  dockError: { paddingHorizontal: 12 },
+  // the plate is see-through glass: words on it stand on a solid pill, or the page behind shows through them
+  dockError: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, backgroundColor: B.field, overflow: 'hidden' },
 });
