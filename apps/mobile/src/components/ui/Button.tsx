@@ -192,10 +192,10 @@ const styles = StyleSheet.create({
   onDark: PEARL ? { backgroundColor: theme.hero.chip, borderColor: theme.hero.chip } : { backgroundColor: 'transparent', borderColor: theme.hero.inkMuted, ...(OUTDOOR ? { borderWidth: 1.5 } : null) },
   // Text (C: '800' is the signage face; button words stay Work Sans bold. D: '800' is the rounded title face; button words stay bold)
   textBase: { fontWeight: OUTDOOR || (PEARL && !BLOOM) ? '700' : '800', textAlign: 'center', letterSpacing: OUTDOOR || (PEARL && !BLOOM) ? 0 : -0.2 },
-  // B116: button words are 16 px at least (18 on the main action) and grow with A+; H: 17 and 19, as look/bloom's keys
+  // B116: button words are 16 px at least (18 on the main action) and grow with A+
   textSize_sm: scaled(16, 22),
-  textSize_md: BLOOM ? scaled(17, 22) : scaled(16, 22),
-  textSize_lg: BLOOM ? scaled(19, 24) : scaled(18, 24),
+  textSize_md: scaled(16, 22),
+  textSize_lg: scaled(18, 24),
   text_primary: { color: b.onCoral },
   text_accent: { color: b.onCoral },
   text_secondary: { color: c.ink },
