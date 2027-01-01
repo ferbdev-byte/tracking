@@ -98,8 +98,8 @@ export default function CashFlowScreen({ navigation, route }: any) {
           <Board tone={left ? 'live' : flow ? 'rest' : 'plain'} top={`Ngày ${dayWords(day, today).toLowerCase()}`} figure={left ? String(left) : null} tail={left ? ' dòng' : null}
             word={flow && !left ? 'Đã phân loại hết' : 'Chưa phân loại'} note={sorting ? 'Đang chỉ hiện dòng chưa phân loại. Chạm để bỏ lọc.' : left ? 'Chạm để chỉ xem các dòng này.' : null}
             onPress={() => setFilter(sorting ? 'all' : 'untagged')} a11y={`Lọc Chưa phân loại${sorting ? ', đang chọn' : ''}`} />
-          <Band compact role="tab" on={filter === 'in'} title="Thu" value={`+${vnd(sum('IN'))}`} good bigValue hue="mint" onPress={() => setFilter(filter === 'in' ? 'all' : 'in')} a11y={`Lọc Thu${filter === 'in' ? ', đang chọn' : ''}`} />
-          <Band compact role="tab" on={filter === 'out'} title="Chi" value={`−${vnd(sum('OUT'))}`} bigValue hue="coral" onPress={() => setFilter(filter === 'out' ? 'all' : 'out')} a11y={`Lọc Chi${filter === 'out' ? ', đang chọn' : ''}`} />
+          <Band compact role="tab" on={filter === 'in'} title="Thu" value={`+${vnd(sum('IN'))}`} good bigValue onPress={() => setFilter(filter === 'in' ? 'all' : 'in')} a11y={`Lọc Thu${filter === 'in' ? ', đang chọn' : ''}`} />
+          <Band compact role="tab" on={filter === 'out'} title="Chi" value={`−${vnd(sum('OUT'))}`} bigValue onPress={() => setFilter(filter === 'out' ? 'all' : 'out')} a11y={`Lọc Chi${filter === 'out' ? ', đang chọn' : ''}`} />
           {error && !flow ? <StateView kind="error" error={error} onRetry={() => load(day)} />
             : !flow ? <StateView kind="loading" title="Đang tải dòng tiền…" />
             : !lines.length ? <Block>

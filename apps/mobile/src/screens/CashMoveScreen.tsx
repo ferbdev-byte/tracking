@@ -21,8 +21,8 @@ import { DESK_H as H, Field } from '../components/look/bloomDesk';
 const c = theme.colors, t = theme.typography, sp = theme.spacing;
 // Kiểu D · Vòng Ngọc (B270-3): the one "Ghi …" button carries the pearl
 const KIEU_D = UI_KIEU === 'd';
-// Hướng H (B270-3o): the cash in the books heads the screen as a sun field (coral below zero) with its amount large, the
-// amount field is big, the date and the account sit in plain blocks, and "Ghi …" floats on a plate at the foot.
+// Hướng H (B270-3o): the cash in the books heads the screen as the field of the one main colour with its amount large, the
+// amount field is big, the date and the account sit in pale blocks, and "Ghi …" floats on a plate at the foot.
 // a no-break space keeps "đ" on the line of its number (the button title wraps on a 360 dp phone)
 const money = (digits: string) => `${groupDigits(digits)} đ`;
 const fresh = (): CashMoveForm => ({ id: String(uuid.v4()), amount: '', date: vnToday(), accountId: '', reference: '' });
@@ -95,9 +95,9 @@ export default function CashMoveScreen({ navigation, route }: any) {
       <SafeAreaView style={s.container} edges={['left', 'right']}>
         <ScreenHeader title={w.title} onBack={() => navigation.goBack()} />
         <View style={s.content}>
-          <Field hue="mint">
-            <Text style={[T.title, { color: B.hue.mint.on }]} accessibilityRole="alert">{w.done} {money(form.amount)}</Text>
-            <Text style={[T.body, { color: B.hue.mint.on }]}>{done.text}</Text>
+          <Field hue="plain">
+            <Text style={[T.title, { color: B.hue.plain.on }]} accessibilityRole="alert">{w.done} {money(form.amount)}</Text>
+            <Text style={[T.body, { color: B.hue.plain.on }]}>{done.text}</Text>
           </Field>
           <BloomKey big label={`Ghi lần ${w.verb} khác`} onPress={again} />
           <BloomKey tone="plain" label="Về Kế toán" onPress={() => navigation.goBack()} />
@@ -121,7 +121,6 @@ export default function CashMoveScreen({ navigation, route }: any) {
     );
   }
 
-  const cashHue = cash?.balance.startsWith('-') ? 'coral' : 'sun';
   // the account part, in H set in a plain block of its own
   const account = (<>
     <Text style={s.label}>{w.accountLabel}</Text>
@@ -138,9 +137,9 @@ export default function CashMoveScreen({ navigation, route }: any) {
       <ScrollView contentContainerStyle={[s.content, H && hs.content]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <Text style={s.hint}>{w.help}</Text>
         {cash ? H ? (
-          <Field hue={cashHue}>
-            <Text style={[T.strong, { color: B.hue[cashHue].mute }]}>Tiền mặt theo sổ hiện có</Text>
-            <Text style={[T.money, hs.figures, { color: B.hue[cashHue].on }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{money(cash.balance)}</Text>
+          <Field hue="violet">
+            <Text style={[T.strong, { color: B.hue.violet.mute }]}>Tiền mặt theo sổ hiện có</Text>
+            <Text style={[T.money, hs.figures, { color: B.hue.violet.on }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{money(cash.balance)}</Text>
           </Field>
         ) : <Text style={s.body}>Tiền mặt theo sổ hiện có: <Text style={s.strong}>{money(cash.balance)}</Text></Text> : null}
 
@@ -168,7 +167,7 @@ export default function CashMoveScreen({ navigation, route }: any) {
           </>
         ) : !lock ? <Button title="Thêm mã giao dịch / số phiếu" variant="ghost" size="sm" onPress={() => setMoreOpen(true)} style={{ alignSelf: 'flex-start' }} /> : null}
 
-        {tried && problems.length ? <View style={s.problems} accessibilityRole="alert">{problems.map(p => <Text key={p} style={[s.error, H && hs.onBad]}>• {p}</Text>)}</View> : null}
+        {tried && problems.length ? <View style={s.problems} accessibilityRole="alert">{problems.map(p => <Text key={p} style={s.error}>• {p}</Text>)}</View> : null}
         {error ? <Text style={s.error} accessibilityRole="alert">{error}</Text> : null}
         {sent && !dupAsk ? <Text style={s.warn}>Nội dung được giữ nguyên như lúc gửi để không ghi trùng. Bấm nút để hoàn tất.</Text> : null}
         {dupAsk ? (
@@ -202,9 +201,9 @@ const s = StyleSheet.create({
   body: H ? { ...T.body, color: B.ink } : { ...t.body, color: c.ink },
   strong: H ? { ...T.strong, color: B.ink } : { ...t.bodyStrong, color: c.ink },
   hint: H ? { ...T.body, color: B.mute } : { ...t.caption, color: c.inkMuted },
-  warnText: H ? { ...T.strong, color: B.hue.sun.on, backgroundColor: B.hue.sun.bg, borderRadius: 20, padding: 14, overflow: 'hidden' } : { ...t.caption, color: c.warningText },
+  warnText: H ? { ...T.strong, color: B.hue.plain.on, backgroundColor: B.hue.plain.bg, borderRadius: 20, padding: 14, overflow: 'hidden' } : { ...t.caption, color: c.warningText },
   error: H ? { ...T.strong, color: B.bad } : { ...t.bodyStrong, color: c.dangerText },
-  warn: H ? { ...T.body, color: B.hue.sun.on, backgroundColor: B.hue.sun.bg, padding: 16, borderRadius: 24, overflow: 'hidden' }
+  warn: H ? { ...T.body, color: B.hue.plain.on, backgroundColor: B.hue.plain.bg, padding: 16, borderRadius: 24, overflow: 'hidden' }
     : { ...t.body, color: c.warningText, backgroundColor: c.warningTint, padding: sp.s3, borderRadius: theme.radius.control },
   input: H ? { ...T.body, color: B.ink, minHeight: 64, borderWidth: 3, borderColor: B.fieldLine, borderRadius: 24, paddingHorizontal: 18, backgroundColor: B.field }
     : { ...t.body, color: c.ink, minHeight: 48, borderWidth: 1, borderColor: c.borderControl, borderRadius: theme.radius.control, paddingHorizontal: sp.s3, backgroundColor: c.surface },
@@ -214,7 +213,7 @@ const s = StyleSheet.create({
   amount: H ? { ...T.money, flex: 1, minWidth: 0, minHeight: 88, borderRadius: 28, fontVariant: ['tabular-nums'] }
     : KIEU_D ? { ...t.figure, flex: 1, minWidth: 0, minHeight: 56 } : { flex: 1, minWidth: 0, fontSize: 24, lineHeight: 32, fontWeight: '600', fontVariant: ['tabular-nums'], minHeight: 56 },
   unit: H ? { ...T.title, color: B.mute } : { ...t.sectionTitle, color: c.inkMuted },
-  problems: H ? { gap: 4, padding: 16, borderRadius: 24, backgroundColor: B.bad } : { gap: 4, padding: sp.s3, borderRadius: theme.radius.control, backgroundColor: c.dangerTint },
+  problems: H ? { gap: 4, padding: 16, borderRadius: 24, backgroundColor: B.hue.plain.bg } : { gap: 4, padding: sp.s3, borderRadius: theme.radius.control, backgroundColor: c.dangerTint },
 });
 
 // H only (B270-3o): plain blocks for the date and the account, and the room the floating plate needs under the form
@@ -223,5 +222,4 @@ const hs = StyleSheet.create({
   figures: { fontVariant: ['tabular-nums'] },
   block: { backgroundColor: B.hue.plain.bg, borderRadius: 28, paddingHorizontal: 20, paddingVertical: 14, minHeight: 64, gap: 4 },
   shrink: { flex: 1, minWidth: 0, marginTop: 0 },
-  onBad: { color: B.onBad },
 });

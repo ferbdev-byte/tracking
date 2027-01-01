@@ -12,10 +12,15 @@ import { pickReceiptPhoto, sendError } from '../utils/receiptPhoto';
 import { vnd } from '../api/finance';
 import { dayLabel } from '../api/salaryAdvance';
 import { attachPhoto, downloadDocument, EntryDoc, EntryGoods, entryStateText, EntryView, getEntry, groupDigits, KIND_TEXT, quantityText } from '../api/accountingEntry';
+import { bloomLook as B } from '../theme/bloom';
+import { BloomKey, T } from '../components/look/bloom';
+import { DESK_H as H, Field } from '../components/look/bloomDesk';
 
 const c = theme.colors, t = theme.typography, sp = theme.spacing;
 // Kiểu D · Vòng Ngọc (B270-3): "Chụp chứng từ" is the screen's pearl button, on its own row above "Chọn ảnh"
 const KIEU_D = UI_KIEU === 'd';
+// Hướng H (B270-3o): the record heads the screen as the field of the one main colour, its amount large; "Chụp chứng từ"
+// is the one solid key, "Chọn ảnh" the plain one under it.
 const MAX_DOCS = 5;
 // files the phone does not open itself (Giai đoạn 4: an Excel or Word file from the document inbox can be a record's document)
 const OTHER_KIND: Record<string, string> = {
@@ -112,6 +117,19 @@ export default function EntryDetailScreen({ navigation, route }: any) {
   const e = view?.entry;
   const state = e ? entryStateText(e) : null;
   const canAdd = !!e && e.status !== 'CANCELLED' && (view?.documents.length || 0) < MAX_DOCS;
+  const k = B.hue.violet;
+  // what the record is, how much, its state words: a card in D, the violet field in H
+  const head = e && state ? <>
+    <Text style={[s.amount, H && { color: k.on }, H && vnd(e.amount).length > 12 && hs.amountLong]} accessibilityLabel={`Số tiền ${vnd(e.amount)}`}>{vnd(e.amount)}</Text>
+    <Text style={[s.body, H && { color: k.on }]}>{e.party} · {dayLabel(e.date)}</Text>
+    <View style={[s.row, { flexWrap: 'wrap' }]}>
+      <Chip label={state.record} tone={e.status === 'APPROVED' ? 'ok' : e.status === 'CANCELLED' ? 'mute' : 'warn'} />
+      <Chip label={state.money} tone={Number(e.paid) > 0 ? 'ok' : 'warn'} />
+      {!view!.documents.length && ['EXPENSE', 'PAYABLE', 'TRANSFER_OUT'].includes(e.kind) ? <Chip label="Thiếu chứng từ" tone="warn" /> : null}
+    </View>
+    {Number(e.remaining) > 0 && Number(e.paid) > 0 ? <Text style={[s.hint, H && { color: k.mute }]}>Còn lại {vnd(e.remaining)}.</Text> : null}
+    {!view!.documents.length && e.missingDocumentReason ? <Text style={[s.hint, H && { color: k.mute }]}>Lý do chưa có chứng từ: {e.missingDocumentReason}</Text> : null}
+  </> : null;
 
   return (
     <ScreenReveal><SafeAreaView style={s.container} edges={['left', 'right']}>
@@ -122,25 +140,21 @@ export default function EntryDetailScreen({ navigation, route }: any) {
           : error && !view ? <StateView kind="error" error={error} title="Chưa tải được hồ sơ" onRetry={() => { setError(null); setView(undefined); void load(); }} />
           : view === null ? <StateView kind="empty" title="Không tìm thấy hồ sơ" message="Hồ sơ không còn hoặc thuộc công ty khác." action={{ label: 'Quay lại', onPress: () => navigation.goBack() }} />
           : e && state ? <>
-            <Card style={s.gap}>
-              <Text style={s.amount} accessibilityLabel={`Số tiền ${vnd(e.amount)}`}>{vnd(e.amount)}</Text>
-              <Text style={s.body}>{e.party} · {dayLabel(e.date)}</Text>
-              <View style={[s.row, { flexWrap: 'wrap' }]}>
-                <Chip label={state.record} tone={e.status === 'APPROVED' ? 'ok' : e.status === 'CANCELLED' ? 'mute' : 'warn'} />
-                <Chip label={state.money} tone={Number(e.paid) > 0 ? 'ok' : 'warn'} />
-                {!view!.documents.length && ['EXPENSE', 'PAYABLE', 'TRANSFER_OUT'].includes(e.kind) ? <Chip label="Thiếu chứng từ" tone="warn" /> : null}
-              </View>
-              {Number(e.remaining) > 0 && Number(e.paid) > 0 ? <Text style={s.hint}>Còn lại {vnd(e.remaining)}.</Text> : null}
-              {!view!.documents.length && e.missingDocumentReason ? <Text style={s.hint}>Lý do chưa có chứng từ: {e.missingDocumentReason}</Text> : null}
-            </Card>
+            {H ? <Field hue="violet">{head}</Field> : <Card style={s.gap}>{head}</Card>}
 
             {view!.goods.length ? <GoodsList goods={view!.goods} kind={e.kind} /> : null}
 
             <Text style={s.section} accessibilityRole="header">Chứng từ ({view!.documents.length})</Text>
-            {notice ? <Text style={[s.strong, { color: c.successText }]} accessibilityRole="alert">{notice}</Text> : null}
+            {notice ? H ? <Field hue="plain"><Text style={[T.strong, { color: B.hue.plain.on }]} accessibilityRole="alert">{notice}</Text></Field>
+              : <Text style={[s.strong, { color: c.successText }]} accessibilityRole="alert">{notice}</Text> : null}
             {view!.documents.length ? <Card style={s.gap}>{view!.documents.map(d => <DocRow key={d.id} doc={d} />)}</Card>
               : <Card><Text style={s.body}>Chưa có chứng từ nào.</Text></Card>}
-            {canAdd ? (
+            {canAdd && H ? (
+              <View style={s.gap}>
+                <BloomKey big icon={Camera} label="Chụp chứng từ" onPress={() => add('camera')} loading={busy} disabled={busy} />
+                <BloomKey tone="plain" icon={ImagePlus} label="Chọn ảnh" onPress={() => add('library')} disabled={busy} />
+              </View>
+            ) : canAdd ? (
               <View style={KIEU_D ? s.gap : s.row}>
                 <Button title="Chụp chứng từ" pearl={KIEU_D ? Camera : undefined} style={KIEU_D ? undefined : { flex: 1 }} icon={KIEU_D ? undefined : <Camera size={18} color={c.onNavy} />} onPress={() => add('camera')} loading={busy} disabled={busy} />
                 <Button title="Chọn ảnh" variant="secondary" style={KIEU_D ? undefined : { flex: 1 }} icon={<ImagePlus size={18} color={c.ink} />} onPress={() => add('library')} disabled={busy} />
@@ -159,15 +173,21 @@ const s = StyleSheet.create({
   content: { paddingHorizontal: sp.md, paddingTop: sp.xs, paddingBottom: 120, gap: sp.s3 },
   gap: { gap: sp.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: sp.sm },
-  section: { ...t.sectionTitle, color: c.ink, marginTop: sp.sm },
+  section: H ? { ...T.title, color: B.ink, marginTop: sp.sm } : { ...t.sectionTitle, color: c.ink, marginTop: sp.sm },
   // D: the figure role carries its own face, so no weight is set on top of it
-  amount: KIEU_D ? { ...t.figureLg, color: c.ink } : { fontSize: 28, lineHeight: 36, fontWeight: '600', color: c.ink, fontVariant: ['tabular-nums'] },
-  body: { ...t.body, color: c.ink },
-  strong: { ...t.bodyStrong, color: c.ink },
-  hint: { ...t.caption, color: c.inkMuted },
-  error: { ...t.bodyStrong, color: c.dangerText },
+  amount: H ? { ...T.money, color: B.ink, fontVariant: ['tabular-nums'] }
+    : KIEU_D ? { ...t.figureLg, color: c.ink } : { fontSize: 28, lineHeight: 36, fontWeight: '600', color: c.ink, fontVariant: ['tabular-nums'] },
+  body: H ? { ...T.strong, color: B.ink } : { ...t.body, color: c.ink },
+  strong: H ? { ...T.strong, color: B.ink } : { ...t.bodyStrong, color: c.ink },
+  hint: H ? { ...T.body, color: B.mute } : { ...t.caption, color: c.inkMuted },
+  error: H ? { ...T.strong, color: B.bad } : { ...t.bodyStrong, color: c.dangerText },
   preview: { width: '100%', height: 320, borderRadius: theme.radius.control, backgroundColor: c.surfaceSunken },
   money: { ...t.bodyStrong, color: c.ink, fontVariant: ['tabular-nums'] },
   goodsRow: { flexDirection: 'row', alignItems: 'center', gap: sp.sm, paddingVertical: sp.xs },
   goodsLine: { borderTopWidth: KIEU_D ? 2 : StyleSheet.hairlineWidth, borderTopColor: KIEU_D ? c.canvas : c.line, paddingTop: sp.sm },
+});
+
+// H only (B270-3o): a long amount steps down a size (the web build does not shrink text to fit)
+const hs = StyleSheet.create({
+  amountLong: { fontSize: 34, lineHeight: 40 },
 });

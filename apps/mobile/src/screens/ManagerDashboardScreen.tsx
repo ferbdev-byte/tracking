@@ -13,9 +13,9 @@ import { formatVnTime } from '../components/DatePickerModal';
 import { StaffDirectory } from './StaffScreen';
 import { approvalQueue } from './LeaveScreen';
 import { hapticFeedback } from '../utils/haptics';
-import { bloomLook as B, type BloomHue } from '../theme/bloom';
+import { bloomLook as B } from '../theme/bloom';
 import { T } from '../components/look/bloom';
-import { DESK_H, Field, Tile } from '../components/look/bloomDesk';
+import { DESK_H, Field, Tile, type DeskHue } from '../components/look/bloomDesk';
 import EmployeeDetail, { callPhone } from '../components/team/EmployeeDetail';
 import {
   Attention, cardLine, dialable, GROUP_LABEL, onLeaveToday, SECTION_LABEL, SECTION_ORDER, teamAttention,
@@ -92,7 +92,8 @@ const PRIVACY_NOTE = 'Danh sách không hiện vị trí. GPS tạm ẩn trướ
 
 const KIND_COLOR = { lost: c.dangerText, stale: c.warningText, late: c.warningText, nocheckin: c.warningText };
 const SECTION_COLOR: Record<TeamSection, string> = { working: c.successText, none: c.line, ended: c.inkSubtle };
-const SECTION_HUE: Record<TeamSection, BloomHue> = { working: 'lime', none: 'sky', ended: 'plain' };
+// anh Cường 02:44: one main colour; lime is kept only for who is in shift now (Đang làm)
+const SECTION_HUE: Record<TeamSection, 'lime' | 'plain'> = { working: 'lime', none: 'plain', ended: 'plain' };
 const SHOW_CALLS = 5;
 
 /** Hướng B, top: who to call now (most urgent first) with a Gọi button each, and the one-line team summary. */
@@ -105,9 +106,9 @@ export function NeedsCall({ items, list, onCall, onOpen }: {
   const summary = `${sum.working}/${sum.total} đang trong ca · ${sum.checkins} lượt check-in`;
   // H: the same list on a field of colour, coral while someone needs a call, mint when nobody does; Gọi is the ink key
   if (DESK_H) {
-    const k = B.hue[items.length ? 'coral' : 'mint'];
+    const k = B.hue[items.length ? 'violet' : 'plain'];
     return (
-      <Field hue={items.length ? 'coral' : 'mint'}>
+      <Field hue={items.length ? 'violet' : 'plain'}>
         {items.length ? <Text style={[T.big, { color: k.on }]} accessibilityRole="header">{items.length} người cần gọi</Text> : (
           <View style={styles.okRow}>
             <CheckCircle2 size={26} color={k.on} />
@@ -221,7 +222,7 @@ export function TeamGroupRow({ section, people, open, onToggle, onOpen }: {
 }
 
 /** A plain navigation row in the same style as the groups (leave queue, shortcuts). */
-function LinkRow({ label, value, Icon, onPress, hue = 'plain' }: { label: string; value?: string | null; Icon: any; onPress: () => void; hue?: BloomHue }) {
+function LinkRow({ label, value, Icon, onPress, hue = 'plain' }: { label: string; value?: string | null; Icon: any; onPress: () => void; hue?: DeskHue }) {
   // H: a wide tile of colour with the same words and count
   if (DESK_H) return <Tile wide hue={hue} icon={Icon} label={label} value={value} onPress={onPress} a11y={value ? `${label}, ${value}` : label} />;
   return (
@@ -404,17 +405,17 @@ export default function ManagerDashboardScreen({ navigation, route }: any) {
               ) : (
                 <>
                   <NeedsCall items={attention} list={employees} onCall={a => call(a.phone)} onOpen={openId} />
-                  <LinkRow label="Bản đồ đội" hue="sky" value={String(employees.filter(e => (e as any).lastLocation).length)} Icon={MapIcon} onPress={() => go('TeamMap')} />
+                  <LinkRow label="Bản đồ đội" value={String(employees.filter(e => (e as any).lastLocation).length)} Icon={MapIcon} onPress={() => go('TeamMap')} />
                   {SECTION_ORDER.map(key => (
                     <TeamGroupRow key={key} section={key} people={sections[key]} open={open.has(key)} onToggle={() => toggle(key)} onOpen={e => setDetail(e)} />
                   ))}
                 </>
               )}
-              <LinkRow label="Đơn nghỉ chờ duyệt" hue={pendingLeaves ? 'sun' : 'plain'} value={pendingLeaves === null ? null : String(pendingLeaves)} Icon={CalendarCheck} onPress={() => go('LeaveScreen', { tab: 'approve' })} />
+              <LinkRow label="Đơn nghỉ chờ duyệt" hue={pendingLeaves ? 'violet' : 'plain'} value={pendingLeaves === null ? null : String(pendingLeaves)} Icon={CalendarCheck} onPress={() => go('LeaveScreen', { tab: 'approve' })} />
             </>
           ) : null}
           <LinkRow label="Nghỉ phép của tôi" Icon={CalendarDays} onPress={() => go('LeaveScreen', { tab: 'mine' })} />
-          <LinkRow label="Báo cáo ngày" hue="violet" Icon={FileText} onPress={() => go('ReportScreen')} />
+          <LinkRow label="Báo cáo ngày" Icon={FileText} onPress={() => go('ReportScreen')} />
           {!denied ? <Text style={styles.hint}>{updatedAt ? `Cập nhật ${updatedAt} · ` : ''}{PRIVACY_NOTE}</Text> : null}
         </ScrollView>
       )}

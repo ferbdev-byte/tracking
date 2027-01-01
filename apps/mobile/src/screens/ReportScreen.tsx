@@ -264,7 +264,8 @@ export default function ReportScreen({ navigation }: any) {
     </>
   );
 
-  const todayHue = todayReport ? 'mint' : 'sky', k = B.hue[todayHue];
+  // one main colour (anh Cường 02:44): the block is pale, "Lưu báo cáo hôm nay" stays the one violet key; the chip says sent or not
+  const k = B.hue.plain;
   const today = (
     <>
       <View style={styles.formHeader}>
@@ -382,7 +383,7 @@ export default function ReportScreen({ navigation }: any) {
         {team && scope === 'team' ? teamView : (
           <>
             {/* H: today's report is a field of colour, sky until it is sent, mint once it is */}
-            {H ? <Field hue={todayHue}>{today}</Field> : <Card>{today}</Card>}
+            {H ? <Field hue="plain">{today}</Field> : <Card>{today}</Card>}
             {history}
           </>
         )}
@@ -426,5 +427,5 @@ const styles = StyleSheet.create({
 // hướng H (B270-3o): the box to type in stands on the field of colour with its own ground; the error is a filled pill
 const hs = StyleSheet.create({
   textArea: { minHeight: 140, borderRadius: 24, borderWidth: 3, borderColor: B.fieldLine, backgroundColor: B.float, color: B.ink, paddingHorizontal: 18 },
-  bad: { alignSelf: 'flex-start', overflow: 'hidden', borderRadius: 14, paddingHorizontal: 12, paddingVertical: 6, backgroundColor: B.bad, color: B.onBad },
+  bad: { color: B.bad },
 });

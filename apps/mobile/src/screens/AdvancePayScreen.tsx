@@ -23,9 +23,9 @@ const c = theme.colors, t = theme.typography, sp = theme.spacing;
 // Kiểu D · Vòng Ngọc (B270-3): "Xác nhận ứng lương" is the screen's pearl button; the people are rows cut from one mist card
 // by a strip of the ground colour, and the amount field in a row takes the ground colour.
 const KIEU_D = UI_KIEU === 'd';
-// Hướng H (B270-3o): each request is a sun field with its amount large and Duyệt as the ink key on it; a person with an
-// amount typed turns lime; "Xác nhận ứng lương" is the one solid key, on a plate floating over the foot of the screen.
-const ASK = B.hue.sun;
+// Hướng H (B270-3o): each request is a field of the one main colour with its amount large and Duyệt as the ink key on it;
+// a person with an amount typed takes the main colour too; "Xác nhận ứng lương" floats on a plate at the foot of the screen.
+const ASK = B.hue.violet;
 
 /** One advance waiting for its transfer: "Đã chuyển khoản" asks once more, then records it (the system moves no money). */
 export function WaitingRow({ a, onDone }: { a: AdvanceRow; onDone: (msg: string) => void }) {
@@ -82,7 +82,7 @@ export function AskRow({ a, onDone }: { a: AdvanceAsk; onDone: (msg: string) => 
     : `Đã duyệt ${formatDong(a.amount)} cho ${a.employeeName}. Nhân viên đã có thông báo. Chuyển khoản xong thì bấm “Đã chuyển khoản” bên dưới.`), 'Chưa duyệt được');
   const refuse = () => act(async () => { await refuseAdvanceAsk(a.id, reason || ''); return `Đã từ chối đề nghị của ${a.employeeName}. Nhân viên đã có thông báo kèm lý do.`; }, 'Chưa từ chối được');
   if (H) return (
-    <Field hue="sun">
+    <Field hue="violet">
       <View style={hs.gap} accessibilityLabel={`Đề nghị của ${a.employeeName}, ${formatDong(a.amount)}, gửi ngày ${formatVnDate(a.createdAt)}`}>
         <Text style={[T.title, { color: ASK.on }]}>{a.employeeName}</Text>
         <Text style={[T.money, hs.figures, { color: ASK.on }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{formatDong(a.amount)}</Text>
@@ -185,7 +185,7 @@ export default function AdvancePayScreen({ navigation }: any) {
       <ScrollView contentContainerStyle={[s.content, H && hs.content]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void load(); }} tintColor={c.navy} />}>
         <Text style={s.hint}>Sau khi xác nhận, nhân viên nhận thông báo. Chuyển khoản xong thì bấm “Đã chuyển khoản” ở danh sách bên dưới.</Text>
-        {notice ? H ? <Field hue="mint"><Text style={[T.strong, { color: B.hue.mint.on }]} accessibilityRole="alert">{notice}</Text></Field>
+        {notice ? H ? <Field hue="plain"><Text style={[T.strong, { color: B.hue.plain.on }]} accessibilityRole="alert">{notice}</Text></Field>
           : <Text style={[s.strong, { color: c.successText }]} accessibilityRole="alert">{notice}</Text> : null}
         {asks.length ? <>
           <Text style={s.section} accessibilityRole="header">Đề nghị của nhân viên ({asks.length})</Text>
@@ -200,8 +200,8 @@ export default function AdvancePayScreen({ navigation }: any) {
           : <Card padding="xs">{shown.map((p, i) => (
             <View key={p.id} style={[s.person, i > 0 && s.line, amounts[p.id] ? s.picked : null]}>
               <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={[s.strong, H && amounts[p.id] ? hs.onLime : null]} numberOfLines={1}>{p.name}</Text>
-                <Text style={[s.hint, H && amounts[p.id] ? hs.onLimeMute : null]} numberOfLines={1}>{p.employeeCode || p.username}{Number(p.openAdvance) > 0 ? ` · đang ứng ${formatDong(p.openAdvance)}` : ''}</Text>
+                <Text style={[s.strong, H && amounts[p.id] ? hs.onPick : null]} numberOfLines={1}>{p.name}</Text>
+                <Text style={[s.hint, H && amounts[p.id] ? hs.onPickMute : null]} numberOfLines={1}>{p.employeeCode || p.username}{Number(p.openAdvance) > 0 ? ` · đang ứng ${formatDong(p.openAdvance)}` : ''}</Text>
               </View>
               <TextInput style={[s.input, s.amount]} value={groupDigits(amounts[p.id] || '')} keyboardType="number-pad" placeholder="0" placeholderTextColor={c.inkSubtle}
                 onChangeText={v => setAmounts(prev => { const d = digitsOf(v); const next = { ...prev }; if (d) next[p.id] = d; else delete next[p.id]; return next; })}
@@ -217,7 +217,7 @@ export default function AdvancePayScreen({ navigation }: any) {
 
         <Text style={s.section} accessibilityRole="header">Chờ chuyển khoản{rows ? ` (${waiting.length})` : ''}</Text>
         {rows === null ? <StateView kind="loading" skeletonRows={2} title="Đang tải khoản ứng…" />
-          : !waiting.length ? H ? <Field hue="mint"><Text style={[T.strong, { color: B.hue.mint.on }]}>Không có khoản ứng nào chờ chuyển khoản trong tháng này.</Text></Field>
+          : !waiting.length ? H ? <Field hue="plain"><Text style={[T.strong, { color: B.hue.plain.on }]}>Không có khoản ứng nào chờ chuyển khoản trong tháng này.</Text></Field>
           : <Card><Text style={[s.strong, { color: c.successText }]}>Không có khoản ứng nào chờ chuyển khoản trong tháng này.</Text></Card>
           : waiting.map(a => <WaitingRow key={a.id} a={a} onDone={msg => { setNotice(msg); void getAdvances(monthKey()).then(setRows).catch(() => undefined); }} />)}
         {rows && rows.length > waiting.length ? <Text style={s.hint}>{rows.length - waiting.length} khoản khác trong tháng đã ghi chuyển khoản hoặc đã trừ lương.</Text> : null}
@@ -247,7 +247,7 @@ const s = StyleSheet.create({
   amount: H ? { ...T.key, width: 148, minHeight: 56, textAlign: 'right', backgroundColor: B.float, fontVariant: ['tabular-nums'] }
     : KIEU_D ? { ...t.amount, width: 140, textAlign: 'right', backgroundColor: c.canvas } : { width: 140, textAlign: 'right', fontWeight: '600', fontVariant: ['tabular-nums'] },
   person: { flexDirection: 'row', alignItems: 'center', gap: sp.sm, minHeight: H ? 76 : 64, paddingHorizontal: sp.s3, paddingVertical: sp.sm },
-  picked: { backgroundColor: H ? B.hue.lime.bg : c.navyTint },
+  picked: { backgroundColor: H ? B.hue.violet.bg : c.navyTint },
   line: H ? { borderTopWidth: 4, borderTopColor: B.ground } : KIEU_D ? { borderTopWidth: 3, borderTopColor: c.canvas } : { borderTopWidth: 1, borderTopColor: c.line },
 });
 
@@ -258,8 +258,9 @@ const hs = StyleSheet.create({
   figures: { fontVariant: ['tabular-nums'] },
   grow: { flex: 1 },
   grow2: { flex: 2 },
-  onLime: { color: B.hue.lime.on },
-  onLimeMute: { color: B.hue.lime.mute },
+  onPick: { color: B.hue.violet.on },
+  onPickMute: { color: B.hue.violet.mute },
   input: { ...T.body, color: B.ink, minHeight: 64, borderWidth: 3, borderColor: B.fieldLine, borderRadius: 24, paddingHorizontal: 18, backgroundColor: B.float },
-  bad: { ...T.strong, color: B.onBad, backgroundColor: B.bad, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 8, overflow: 'hidden' },
+  // an error on the field: only its words are coloured, on a white plate so they read
+  bad: { ...T.strong, color: B.bad, backgroundColor: B.float, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 8, overflow: 'hidden' },
 });

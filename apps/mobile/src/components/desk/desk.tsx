@@ -24,12 +24,13 @@ const H = UI_HUONG === 'h';
 // H: kiểu E's names over bloomLook, so what a screen reads from `look` follows the direction too
 const P = H ? {
   ground: B.ground, ink: B.ink, mute: B.mute, rule: B.fieldLine, key: B.tint, main: B.key.bg, onMain: B.key.on,
-  hold: B.hue.lime.bg, holdDeep: B.limeDeep, onHold: B.hue.lime.on, live: B.hue.lime.bg, onLive: B.hue.lime.on, onLiveMute: B.hue.lime.mute,
+  // anh Cường 02:44: one main colour; lime stays only on the hold key (he-thong: in shift, the hold key)
+  hold: B.hue.lime.bg, holdDeep: B.limeDeep, onHold: B.hue.lime.on, live: B.hue.violet.bg, onLive: B.hue.violet.on, onLiveMute: B.hue.violet.mute,
   rest: B.hue.plain.bg, onRest: B.hue.plain.on, onRestMute: B.hue.plain.mute, bad: B.bad, onBad: B.onBad, good: B.good,
 } : keypadLook;
 export const look = P;
-// what is chosen (the open part, the picked answer): E fills it like the main key, H makes it lime, what is now (he-thong.md §5)
-const PICK = H ? B.hue.lime : { bg: P.main, on: P.onMain };
+// what is chosen (the open part, the picked answer): E fills it like the main key, H with the one main colour
+const PICK = H ? B.hue.violet : { bg: P.main, on: P.onMain };
 const RULE = 3;
 
 export type KeyTone = 'plain' | 'main' | 'bad';
@@ -60,8 +61,8 @@ export function Keys({ children, style }: { children: React.ReactNode; style?: S
 }
 
 type BoardTone = 'plain' | 'live' | 'rest' | 'bad';
-// H: plain is news (sky), live is now (lime), rest is nothing left to do (mint), bad is late or missing (coral)
-const BOARD: Record<BoardTone, { bg: string; on: string; mute: string; shape?: string }> = H ? { plain: B.hue.sky, live: B.hue.lime, rest: B.hue.mint, bad: B.hue.coral } : {
+// H: what asks for the accountant now (live, late or missing) is the violet field, the rest its pale tint; the words say which
+const BOARD: Record<BoardTone, { bg: string; on: string; mute: string; shape?: string }> = H ? { plain: B.hue.plain, live: B.hue.violet, rest: B.hue.plain, bad: B.hue.violet } : {
   plain: { bg: P.ground, on: P.ink, mute: P.mute },
   live: { bg: P.live, on: P.onLive, mute: P.onLiveMute },
   rest: { bg: P.rest, on: P.onRest, mute: P.onRestMute },
@@ -105,19 +106,16 @@ type BandTone = 'plain' | 'mark' | 'bad' | 'rest' | 'live';
  * one key on the right. `onPress` makes the whole band the touch target. `tone="mark"` is a band still waiting for the
  * user (a lime edge; in H the whole block is lime). Children go under the words, full width.
  */
-export function Band({ left, title, sub, value, good, keyLabel, keyTone, onKey, keyA11y, keyTestID, keyDisabled, keyLoading, onPress, a11y, hint, testID, tone = 'plain', compact, children, role, on, bigValue, hue }: {
+export function Band({ left, title, sub, value, good, keyLabel, keyTone, onKey, keyA11y, keyTestID, keyDisabled, keyLoading, onPress, a11y, hint, testID, tone = 'plain', compact, children, role, on, bigValue }: {
   left?: string | null; title?: string | null; sub?: string | null; value?: string | null; good?: boolean; keyLabel?: string | null; keyTone?: KeyTone; onKey?: () => void; keyA11y?: string;
   keyTestID?: string; keyDisabled?: boolean; keyLoading?: boolean; onPress?: () => void; a11y?: string; hint?: string; testID?: string; tone?: BandTone; compact?: boolean;
   children?: React.ReactNode; role?: 'button' | 'radio' | 'checkbox' | 'tab'; on?: boolean; bigValue?: boolean;
-  /** H only: a plain band becomes a field of this colour (Dòng tiền: Thu mint, Chi coral); chosen, it is lime like any tab */
-  hue?: BloomHue;
 }) {
   const bad = tone === 'bad', lime = tone === 'live' || (H && tone === 'mark');
-  const h = H && hue && !on && !bad && !lime ? B.hue[hue] : null;
-  const ink = on ? PICK.on : bad ? P.onBad : lime ? P.onLive : h ? h.on : P.ink, mute = on ? PICK.on : bad ? P.onBad : lime ? P.onLiveMute : h ? h.mute : P.mute;
+  const ink = on ? PICK.on : bad ? P.onBad : lime ? P.onLive : P.ink, mute = on ? PICK.on : bad ? P.onBad : lime ? P.onLiveMute : P.mute;
   // H: the round type is wider, so beside an hour or a long name the amount goes under the words, not squeezing them
   const under = H && !!value && (left != null || (title?.length ?? 0) + value.length > 22);
-  const amount = value ? <Text style={[d.value, bigValue && d.valueBig, under && d.valueUnder, { color: good && !on && !(H && lime) && !h ? P.good : ink }]}>{value}</Text> : null;
+  const amount = value ? <Text style={[d.value, bigValue && d.valueBig, under && d.valueUnder, { color: good && !on && !(H && lime) ? P.good : ink }]}>{value}</Text> : null;
   const body = <>
     <View style={d.row}>
       {left != null ? <Text style={[d.left, { color: mute }]}>{left}</Text> : null}
@@ -131,7 +129,7 @@ export function Band({ left, title, sub, value, good, keyLabel, keyTone, onKey, 
     </View>
     {children}
   </>;
-  const style = [d.band, compact && d.compact, tone === 'mark' && d.mark, bad && { backgroundColor: P.bad }, tone === 'rest' && { backgroundColor: P.rest }, tone === 'live' && { backgroundColor: P.live }, h && { backgroundColor: h.bg }, on && { backgroundColor: PICK.bg }];
+  const style = [d.band, compact && d.compact, tone === 'mark' && d.mark, bad && { backgroundColor: P.bad }, tone === 'rest' && { backgroundColor: P.rest }, tone === 'live' && { backgroundColor: P.live }, on && { backgroundColor: PICK.bg }];
   return onPress ? <Pressable testID={testID} onPress={onPress} accessibilityRole={role || 'button'} accessibilityLabel={a11y} accessibilityHint={hint}
     accessibilityState={on === undefined ? undefined : role === 'checkbox' ? { checked: on } : { selected: on }} style={({ pressed }) => [style, H && pressed && x.down]}>{body}</Pressable>
     : <View testID={testID} style={style} accessibilityLabel={a11y}>{body}</View>;
@@ -140,18 +138,18 @@ export function Band({ left, title, sub, value, good, keyLabel, keyTone, onKey, 
 // H: an amount as large as fits one line of a phone held at arm's length (the web build does not shrink text)
 const moneySize = (text: string) => (text.length <= 9 ? 44 : text.length <= 12 ? 40 : text.length <= 15 ? 34 : 28);
 /**
- * A figure line: what it is on the left, the number on the right in the heavy face. H: a round block, the number under its
- * name; `hue` makes it a field of that colour (he-thong.md §5: mint money in, coral money out, sun cash), E draws no hue.
+ * A figure line: what it is on the left, the number on the right in the heavy face. H: a round pale block, the number under
+ * its name; money in or below zero is said by the colour of the number only (anh Cường 02:44).
  */
-export function Fig({ label, value, good, bad, note, hue }: { label: string; value: string; good?: boolean; bad?: boolean; note?: string | null; hue?: BloomHue }) {
-  const size = moneySize(value), c = H && hue ? B.hue[hue] : null;
+export function Fig({ label, value, good, bad, note }: { label: string; value: string; good?: boolean; bad?: boolean; note?: string | null }) {
+  const size = moneySize(value);
   return (
-    <View style={[f.fig, c && { backgroundColor: c.bg }]}>
+    <View style={f.fig}>
       <View style={f.line}>
-        <Text style={[f.label, c && { color: c.mute }]}>{label}</Text>
-        <Text style={[f.value, H && { fontSize: size, lineHeight: Math.round(size * 1.15) }, good && { color: P.good }, bad && { color: P.bad }, c && { color: c.on }]} numberOfLines={H ? 1 : undefined}>{value}</Text>
+        <Text style={f.label}>{label}</Text>
+        <Text style={[f.value, H && { fontSize: size, lineHeight: Math.round(size * 1.15) }, good && { color: P.good }, bad && { color: P.bad }]} numberOfLines={H ? 1 : undefined}>{value}</Text>
       </View>
-      {note ? <Text style={[tx.mute, c && { color: c.mute }]}>{note}</Text> : null}
+      {note ? <Text style={tx.mute}>{note}</Text> : null}
     </View>
   );
 }
@@ -173,10 +171,10 @@ export function Block({ children, style, tone }: { children: React.ReactNode; st
   return <View style={[g.block, tone === 'rest' && { backgroundColor: P.rest }, tone === 'live' && { backgroundColor: P.live }, style]}>{children}</View>;
 }
 
-/** A notice inside the page: what happened, in a ruled box; `bad` is filled. H: a field of colour, sky for news, mint when it went well. */
+/** A notice inside the page: what happened, in a ruled box; `bad` is filled. H: one pale field; only the words say wrong or done. */
 export function Note({ tone = 'plain', title, text, children, testID }: { tone?: 'plain' | 'bad' | 'good'; title?: string | null; text?: string | null; children?: React.ReactNode; testID?: string }) {
-  const bad = tone === 'bad', field = H ? (bad ? { bg: B.bad, on: B.onBad } : tone === 'good' ? B.hue.mint : B.hue.sky) : null;
-  const ink = field ? field.on : bad ? P.onBad : tone === 'good' ? P.good : P.ink;
+  const bad = tone === 'bad', field = H ? B.hue.plain : null;
+  const ink = H ? (bad ? P.bad : tone === 'good' ? P.good : B.hue.plain.on) : bad ? P.onBad : tone === 'good' ? P.good : P.ink;
   return (
     <View testID={testID} style={[g.note, field ? { backgroundColor: field.bg } : bad && { backgroundColor: P.bad }]} accessibilityRole={bad ? 'alert' : undefined} accessibilityLiveRegion={bad ? 'assertive' : 'polite'}>
       {title ? <Text style={[tx.strong, { color: ink }]}>{title}</Text> : null}
@@ -307,7 +305,7 @@ const h = H ? StyleSheet.create({
 const d = H ? StyleSheet.create({
   band: { marginHorizontal: 16, marginTop: 8, minHeight: 72, justifyContent: 'center', gap: 10, paddingHorizontal: 20, paddingVertical: 14, borderRadius: 28, backgroundColor: B.hue.plain.bg },
   compact: { minHeight: 64, paddingVertical: 10 },
-  mark: { backgroundColor: B.hue.lime.bg },
+  mark: { backgroundColor: B.hue.violet.bg },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   left: { ...T.strong, width: 58, fontVariant: TAB },
   words: { flex: 1, minWidth: 0, gap: 2 },
@@ -382,7 +380,7 @@ const g = H ? StyleSheet.create({
 const x = StyleSheet.create({
   shape: { position: 'absolute', right: -70, top: -60 },
   down: { transform: [{ scale: 0.98 }] },
-  count: { minWidth: 40, minHeight: 34, borderRadius: 17, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: B.hue.lime.bg },
-  countText: { ...T.strong, fontVariant: TAB, color: B.hue.lime.on },
+  count: { minWidth: 40, minHeight: 34, borderRadius: 17, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: B.hue.violet.bg },
+  countText: { ...T.strong, fontVariant: TAB, color: B.hue.violet.on },
   titleTab: T.big,
 });
