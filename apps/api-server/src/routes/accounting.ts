@@ -1169,6 +1169,6 @@ router.post("/bank/:id/unmatch",safe(async(req,res)=>{const user=actor(req);retu
 router.get("/bank/big-spends",safe(async(req,res)=>{const org=actor(req).organizationId,limit=await spendLimit(prisma,org);const g=await bigSpends(prisma,org,limit,50);return res.json(serialize({limit:limit.toString(),total:g.total,items:g.items.map((r)=>({id:r.id,date:r.date,amount:String(r.amount),description:r.description,account:r.account}))}));}));
 router.post("/bank/:id/spend-ok",safe(async(req,res)=>{await prisma.$transaction(tx=>okBigSpend(tx,actor(req),uuid(req.params.id),req.body));return res.json({ok:true});}));
 // B242 Dòng tiền: money in and out per day (read only) and the hand-picked label of one money-out line.
-router.get("/flow",safe(async(req,res)=>res.json(serialize(await moneyFlow.flow(prisma,actor(req),{day:req.query.day})))));
+router.get("/flow",safe(async(req,res)=>res.json(serialize(await moneyFlow.flow(prisma,actor(req),{day:req.query.day,range:req.query.range})))));
 router.post("/flow/tag",safe(async(req,res)=>res.json(await prisma.$transaction(tx=>moneyFlow.setTag(tx,actor(req),req.body)))));
 export default router;

@@ -24,11 +24,12 @@ test("only the SUPER_ADMIN is the accounting owner", () => {
   assert.ok(shellSrc.includes('export const isAccountingOwner = (role: string | null | undefined) => role === "SUPER_ADMIN";'));
 });
 
-test("the menu (07/11/2026): Tiền công ty and Thiết lập are SUPER_ADMIN-only; the accountant keeps six tabs (B242: Dòng tiền first) and the Hướng dẫn link; the statement list stays read only", () => {
+test("the menu (07/11/2026; B257 three places): Tiền công ty and the Thiết lập gear are SUPER_ADMIN-only; the accountant keeps six tabs and reaches the guide from each page's lesson; the statement list stays read only", () => {
   assert.deepEqual(ACCOUNTING_TABS.filter((t) => t.ownerOnly).map((t) => t.id), ["money", "settings"]);
-  assert.deepEqual(tabsFor(false).map((t) => t.label), ["Dòng tiền", "Hôm nay", "Biến động ACB", "Thu chi", "Ứng và công nợ", "Giấy tờ"]);
+  assert.deepEqual(tabsFor(false).map((t) => t.label), ["Dòng tiền", "Cần xử lý", "Biến động ACB", "Thu chi", "Ứng và công nợ", "Giấy tờ"]);
   assert.ok(shellSrc.includes("const tabs = tabsFor(owner, scrap);") && shellSrc.includes("const owner = isAccountingOwner(useClientRole());"), "the menu filters by role");
-  assert.ok(shellSrc.includes('<Link href="/accounting/guide" className="acct-nav-guide"'), "the accountant opens the guide from the menu");
+  assert.ok(shellSrc.includes('const gear = tabs.find((t) => t.id === "settings");') && shellSrc.includes("{gear && ("), "the gear comes from the role's own tabs (none for the accountant)");
+  assert.ok(shellSrc.includes('<Link href={lessonHref(lesson)} className="acct-btn acct-video-link">'), "the accountant opens the guide from a page's lesson button");
   // the accountant's statement list is the read-only one (/accounting/bank), under Biến động ACB; the work list is not offered
   assert.deepEqual(pagesFor("feed", false).map((p) => p.href), ["/accounting/feed", "/accounting/bank", "/accounting/dot-nap"]);
   assert.equal(tabOf("bank", false), "feed");
@@ -46,14 +47,15 @@ test("every statement-work, report, balance and account-setup page is gated (the
   assert.ok(/blocked \? \(\s*role === null \? <AccountingChecking \/> : <AccountingOwnerOnly role=\{role\} \/>/.test(shell), "children never mount for the accountant");
 });
 
-test("Hôm nay for the accountant: no bank figures requested, no statement button, no funding link, no sure-match hint, no monthly report link", () => {
+test("Cần xử lý (the old Hôm nay) for the accountant: no bank figures requested, no statement button, no funding link, no sure-match hint, no monthly report link", () => {
   const w = src("components/accounting/MyWork.tsx");
   assert.ok(w.includes("owner ? authFetch(`${API}/api/v1/bank-integration/metrics`)"), "metrics only for the SUPER_ADMIN");
   assert.ok(w.includes('.filter((s) => (isOwner || s.key !== "import") && (scrap || s.key !== "debts"))'));
   assert.ok(w.includes('{isOwner && <SureMatchHint />}'));
   assert.ok(w.includes('{isOwner && <button type="button" className="acct-link" onClick={() => router.push("/accounting/cashflow#tien-cap")}'));
   assert.ok(w.includes("{showMonth && isOwner && <Link href=\"/accounting/cofounder\""));
-  assert.ok(w.includes('{isOwner ? "Tiền công ty" : "Số theo sổ"}'));
+  // B257: no money figures on this page for anyone (company money is on Dòng tiền and Tiền công ty, the books' figures on Thu chi)
+  assert.ok(!/companyMoney\(|bookFigures\(|Tiền công ty|Số theo sổ/.test(w));
 });
 
 test("end-of-day checks for the accountant never claim a statement was imported, classified or balanced", () => {

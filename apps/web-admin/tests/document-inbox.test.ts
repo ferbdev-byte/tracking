@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileStates, kindLabel, precheck, sizeLabel, uploadSummary, ACCEPT, DOC_KINDS, docKindLabel, guessKind, libraryQuery, NO_FILTERS, opensInBrowser, PAPER_FIELDS, PAPER_KINDS, paperSavedText, surePapers, type ReadPaper } from "../src/components/accounting/documentInboxLogic";
-import { missingHeading, MISSING_LIMIT } from "../src/components/accounting/myWorkLogic";
+import { goFor, missingHeading, MISSING_LIMIT } from "../src/components/accounting/myWorkLogic";
 
 let passed = 0;
 const test = (name: string, fn: () => void) => { fn(); passed++; console.log(`PASS: ${name}`); };
@@ -101,7 +101,7 @@ test("tải bộ hồ sơ (bước 3): the bundle uses the same filters as the l
   assert.ok(contracts.includes("downloadBundle(`?contractId=${c.id}`)"));
 });
 
-test("khoản chi còn thiếu chứng từ (11/11/2026): the card on Hôm nay opens a page that lists them, each one opens on its Chứng từ tab", () => {
+test("khoản chi còn thiếu chứng từ (11/11/2026): the row on Cần xử lý (B257; was a card on Hôm nay) opens a page that lists them, each one opens on its Chứng từ tab", () => {
   assert.equal(missingHeading(7), "7 khoản chi còn thiếu chứng từ");
   assert.equal(missingHeading(1), "1 khoản chi còn thiếu chứng từ");
   assert.equal(missingHeading(MISSING_LIMIT), "50 khoản chi gần nhất còn thiếu chứng từ", "the server answers at most 50: never called the whole list");
@@ -116,8 +116,7 @@ test("khoản chi còn thiếu chứng từ (11/11/2026): the card on Hôm nay o
   assert.ok(shell.includes("export function requestAccountingEntry(id: string, tab?: string)"));
   const ws = readFileSync(join(__dirname, "../src/components/accounting/AccountingWorkspace.tsx"), "utf8");
   assert.ok(ws.includes("if (asked) void openDetail(asked.id, asked.tab);"));
-  const logic = readFileSync(join(__dirname, "../src/components/accounting/myWorkLogic.ts"), "utf8");
-  assert.ok(logic.includes('title: "Khoản thiếu hóa đơn", count: n, more: n >= MISSING_LIMIT, tab: "papers", go: { kind: "href", href: "/accounting/data" }'), "the card still leads to Giấy tờ");
+  assert.deepEqual(goFor({ id: "MISSING_DOCUMENT", title: "", hint: "", total: 3, items: [] }), { kind: "href", href: "/accounting/data" }, "several: the queue row leads to that list on Giấy tờ");
 });
 
 test("giấy tờ máy đã đọc (B252b): the server's seven kinds and five fields, the phone's words; a batch never takes a yellow field", () => {

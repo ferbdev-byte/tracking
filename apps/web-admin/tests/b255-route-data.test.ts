@@ -11,6 +11,7 @@ import { authFetch } from '../src/lib/auth';
 import { getTodayDateStringGMT7 } from '../src/lib/dateUtils';
 import * as cache from '../src/lib/operationalCache';
 import { routeReads, warmRouteData } from '../src/lib/routeData';
+import { flowQuery } from '../src/components/accounting/moneyFlowLogic';
 
 const src = (p: string) => readFileSync(join(__dirname, '../src', p), 'utf8');
 let passed = 0;
@@ -56,7 +57,8 @@ const periods = `${API}/api/v1/admin/payroll/periods?year=${getTodayDateStringGM
 
   await test('the pages read the same addresses with the same keep times (else the early read would be a second request)', () => {
     const flow = src('components/accounting/MoneyFlow.tsx'), shell = src('components/accounting/AccountingShell.tsx');
-    assert.ok(flow.includes('operationalFetch(`${API}/api/v1/accounting/flow${d ? `?day=${d}` : ""}`, undefined, fresh ? 0 : 30_000)'));
+    assert.ok(flow.includes('operationalFetch(`${API}/api/v1/accounting/flow${flowQuery(range, d)}`, undefined, fresh ? 0 : 30_000)'));
+    assert.equal(flowQuery(null, null), '', 'B257: today is still the bare address the menu warms');
     assert.ok(flow.includes('peekOperationalCache<Flow>(`${API}/api/v1/accounting/flow`)'), 'the kept answer shows at once');
     assert.equal((flow.match(/await load\(day, true\)/g) || []).length, 2, 'after a label press and an approval: read fresh');
     assert.ok(flow.includes('onClick={() => void load(day, true)} aria-label="Tải lại dòng tiền"'));

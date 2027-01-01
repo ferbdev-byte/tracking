@@ -126,7 +126,7 @@ export default function QuickEntryForm({
           <div>
             <label htmlFor={`${uid}-due`} className="acct-label">Hạn thanh toán</label>
             <input id={`${uid}-due`} type="date" value={draft.dueDate} disabled={busy || locked} aria-invalid={err("dueDate") ? true : undefined} onChange={(e) => set({ dueDate: e.target.value })} className={inputStyle} />
-            {err("dueDate") ? <p className="acct-error">{err("dueDate")}</p> : <p className="acct-hint">Quá hạn sẽ hiện ở “Hôm nay”.</p>}
+            {err("dueDate") ? <p className="acct-error">{err("dueDate")}</p> : <p className="acct-hint">Quá hạn sẽ hiện ở “Cần xử lý”.</p>}
           </div>
         )}
       </div>

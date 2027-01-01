@@ -9,12 +9,12 @@ export type GuideSection = { id: string; title: string; steps: string[]; note?: 
 export const QUICK_GUIDE: GuideSection[] = [
   {
     id: "moi-ngay",
-    title: "Mỗi ngày bắt đầu ở “Hôm nay”",
+    title: "Mỗi ngày bắt đầu ở “Cần xử lý”",
     steps: [
-      "Mở Kế toán. Trang đầu tiên là “Hôm nay”. Cột bên trái (trên điện thoại: hàng trên cùng) là các mục, mỗi mục một màu và một dòng nói mục đó dùng để làm gì.",
-      "Các ô lớn ở đầu trang cho biết việc chính: biến động chờ xác nhận, khoản thiếu hóa đơn, ứng chưa quyết toán, công nợ đến hạn, lương chờ ghi chi. Bấm ô để đến đúng chỗ làm.",
-      "Xem cột bên phải: “Số theo sổ” (tạm ứng chưa quyết toán, cảnh báo). Chủ công ty thấy thêm “Tiền công ty” theo ngân hàng: tiền đã nạp, đã chi, còn lại, việc chưa đối soát.",
-      "Làm danh sách “Việc cần xử lý” từ trên xuống. Mỗi dòng có một nút đưa đến đúng chỗ cần làm. Việc xong sẽ tự ẩn.",
+      "Mở Kế toán. Trên cùng có hai chỗ: “Dòng tiền” và “Cần xử lý”. Chủ công ty thấy thêm nút “Thiết lập” ở góc phải.",
+      "“Cần xử lý” là một danh sách việc đang chờ, đánh số từ trên xuống. Mỗi dòng có một nút đưa đến đúng chỗ làm. Việc xong sẽ tự ẩn.",
+      "Giấy tờ máy đã đọc thì xác nhận ngay trong dòng của nó: mở ảnh xem, ô vàng sai thì sửa, rồi bấm “Đúng, lưu”.",
+      "“Dòng tiền” cho biết tiền vào, tiền ra và tiền đang có. Hàng thứ hai của mục này mở các sổ: Biến động ACB, Thu chi, Ứng và công nợ, Giấy tờ.",
       "Cần ghi một khoản mới: dùng các nút ở “Bắt đầu một việc” bên phải.",
     ],
   },
@@ -68,7 +68,7 @@ export const QUICK_GUIDE: GuideSection[] = [
       "Ứng tiền công việc: ở tab “Ứng tiền công việc”, bấm “Ứng tiền công việc”, chọn nhân viên, nhập số tiền và mục đích, chọn đã đưa tiền chưa, rồi bấm “Ghi ứng tiền”.",
       "Khi người nhận nộp chứng từ: mở khoản ứng, bấm “Quyết toán / hoàn ứng”, chọn “Quyết toán chi phí đã sử dụng”.",
       "Khi người nhận trả lại tiền thừa: mở khoản ứng, bấm “Quyết toán / hoàn ứng”, chọn “Đã nhận hoàn tiền”.",
-      "Khoản còn treo hiện ở “Hôm nay” cho đến khi quyết toán xong. Quyết toán chi phí không tạo thêm một lần chi.",
+      "Khoản còn treo hiện ở “Cần xử lý” cho đến khi quyết toán xong. Quyết toán chi phí không tạo thêm một lần chi.",
     ],
   },
   {

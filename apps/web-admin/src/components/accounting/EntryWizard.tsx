@@ -580,7 +580,7 @@ function MoneyStep({ draft, set, errors, uid, payroll, editing, request, showErr
         <div>
           <label htmlFor={`${uid}-due`} className="acct-label">Hạn thanh toán</label>
           <input id={`${uid}-due`} type="date" value={draft.dueDate} aria-invalid={errors.dueDate ? true : undefined} onChange={(e) => set({ dueDate: e.target.value })} className={inputStyle} />
-          {errors.dueDate ? <p className="acct-error">{errors.dueDate}</p> : <p className="acct-hint">Quá hạn sẽ hiện ở trang Hôm nay.</p>}
+          {errors.dueDate ? <p className="acct-error">{errors.dueDate}</p> : <p className="acct-hint">Quá hạn sẽ hiện ở Cần xử lý.</p>}
         </div>
       )}
       <div>
