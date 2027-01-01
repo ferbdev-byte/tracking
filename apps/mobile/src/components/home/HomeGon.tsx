@@ -89,7 +89,7 @@ export default function HomeGon(p: HomeGonProps) {
               <Text style={s.cardTitle}>Báo cáo hôm nay</Text>
               <Text style={s.reportText}>{p.report.text}</Text>
               {p.report.state === 'sent' ? <Text style={s.sent} accessibilityRole="alert">Đã gửi báo cáo hôm nay.</Text>
-                : <Button title="Gửi báo cáo" variant="accent" size="lg" loading={p.report.state === 'busy'} onPress={() => p.onSendReport?.(p.report!.text)} />}
+                : <Button title="Gửi báo cáo" variant="accent" size="lg" pearl={UI_KIEU === 'd'} loading={p.report.state === 'busy'} onPress={() => p.onSendReport?.(p.report!.text)} />}
               {p.report.state === 'error' ? <Text style={s.problem} accessibilityRole="alert">Chưa gửi được. Kiểm tra mạng rồi bấm lại.</Text> : null}
             </View>
           ) : null}

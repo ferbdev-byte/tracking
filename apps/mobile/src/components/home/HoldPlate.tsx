@@ -1,20 +1,19 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
 import { ArrowRight } from 'lucide-react-native';
-import { theme, slab, holdTones, stateBlocks, UI_KIEU } from '../../theme';
+import { theme, slab, holdTones, stateBlocks, UI_KIEU, type StateBlockKey } from '../../theme';
 import { useReduceMotion } from '../../theme/motion';
 import { hapticFeedback } from '../../utils/haptics';
 
 const HOLD_MS = 900;
-// Kiểu D · Vòng Ngọc (B270): the hold is the pearl button — a pill with the round pearl at its left end, in one of the two
-// tones of theme holdTones: `ink` on the lime block (start the shift), `lime` on the forest block (end it). Disabled, it is
-// a quiet inset on the mist block.
+// Kiểu D · Vòng Ngọc (B270): the hold is the pearl button — a pill with the round pearl at its left end, in one of the
+// tones of theme holdTones: `ink` on the lime block (start the shift), `lime` on the forest block (end it), `band` the quiet
+// one on the forest block. Disabled, it is a quiet inset in the tones of the block it lies on (`block`).
 const PEARL = UI_KIEU === 'd';
-const OFF = PEARL ? stateBlocks.ended : null;
 const toneStyle = (h: { plate: string; sweep: string; pearl: string; label: string; sub: string }) => StyleSheet.create({
   plate: { backgroundColor: h.plate }, sweep: { backgroundColor: h.sweep }, mark: { backgroundColor: h.pearl }, label: { color: h.label }, sub: { color: h.sub },
 });
-const TONE = PEARL ? { ink: toneStyle(holdTones.ink), lime: toneStyle(holdTones.lime) } : null;
+const TONE = PEARL ? { ink: toneStyle(holdTones.ink), lime: toneStyle(holdTones.lime), band: toneStyle(holdTones.band) } : null;
 
 /**
  * "Giữ để vào ca" (đề xuất B240c kiểu C · Bảng hiệu ngoài trời): the gold plate on the forest slab. Held down, a deeper gold
@@ -22,12 +21,14 @@ const TONE = PEARL ? { ink: toneStyle(holdTones.ink), lime: toneStyle(holdTones.
  * sweep drains back, so a pocket tap never clocks anyone in (the rule of SlideToStart and MorphStart). Screen readers get one
  * button whose activate action starts the shift. Under Reduce Motion the plate does not sink; the sweep still shows the hold.
  */
-export default function HoldPlate({ label, sub, onComplete, onActivate, disabled = false, accessibilityLabel, accessibilityHint, tone = 'ink' }: {
+export default function HoldPlate({ label, sub, onComplete, onActivate, disabled = false, accessibilityLabel, accessibilityHint, tone = 'ink', block = 'ended' }: {
   label: string; sub?: string; onComplete: () => void; onActivate?: () => void; disabled?: boolean; accessibilityLabel: string; accessibilityHint?: string;
-  /** Kiểu D: the block it lies on — `ink` on the lime block, `lime` on the forest block (theme holdTones). */
-  tone?: 'ink' | 'lime';
+  /** Kiểu D: `ink` on the lime block, `lime` on the forest block, `band` the quiet hold on the forest block (theme holdTones). */
+  tone?: keyof typeof holdTones;
+  /** Kiểu D: the state block it lies on while disabled (the mist block unless said); its inset, mark and muted words. */
+  block?: StateBlockKey;
 }) {
-  const d = TONE?.[tone];
+  const d = TONE?.[tone], off = PEARL && disabled ? stateBlocks[block] : null;
   const reduceMotion = useReduceMotion();
   const hold = useRef(new Animated.Value(0)).current, press = useRef(new Animated.Value(0)).current;
   const run = useRef<Animated.CompositeAnimation | null>(null), done = useRef(false);
@@ -62,12 +63,12 @@ export default function HoldPlate({ label, sub, onComplete, onActivate, disabled
     <Pressable onPressIn={begin} onPressOut={release} disabled={disabled}
       accessibilityRole="button" accessibilityLabel={accessibilityLabel} accessibilityHint={accessibilityHint} accessibilityState={{ disabled }} aria-disabled={disabled}
       accessibilityActions={[{ name: 'activate' }]} onAccessibilityAction={() => { if (!disabled) (onActivate ?? onComplete)(); }}>
-      <Animated.View style={[s.plate, d?.plate, disabled && s.plateOff, { transform: [{ scale: press.interpolate({ inputRange: [0, 1], outputRange: [1, 0.97] }) }] }]}>
+      <Animated.View style={[s.plate, d?.plate, disabled && s.plateOff, off && { backgroundColor: off.soft }, { transform: [{ scale: press.interpolate({ inputRange: [0, 1], outputRange: [1, 0.97] }) }] }]}>
         {!disabled && <Animated.View pointerEvents="none" style={[s.sweep, d?.sweep, { transform: [{ scaleX: hold }] }]} />}
-        <View style={[s.mark, d?.mark, disabled && s.markOff]}><ArrowRight size={24} color={disabled ? (OFF ? OFF.onMuted : slab.onMuted) : PEARL ? holdTones[tone].onPearl : slab.plate} strokeWidth={2.8} /></View>
+        <View style={[s.mark, d?.mark, disabled && s.markOff, off && { backgroundColor: off.track }]}><ArrowRight size={24} color={off ? off.onMuted : disabled ? slab.onMuted : PEARL ? holdTones[tone].onPearl : slab.plate} strokeWidth={2.8} /></View>
         <View style={s.words}>
-          <Text style={[s.label, d?.label, disabled && s.wordsOff]} numberOfLines={2}>{label}</Text>
-          {sub ? <Text style={[s.sub, d?.sub, disabled && s.wordsOff]} numberOfLines={2}>{sub}</Text> : null}
+          <Text style={[s.label, d?.label, disabled && s.wordsOff, off && { color: off.onMuted }]} numberOfLines={2}>{label}</Text>
+          {sub ? <Text style={[s.sub, d?.sub, disabled && s.wordsOff, off && { color: off.onMuted }]} numberOfLines={2}>{sub}</Text> : null}
         </View>
       </Animated.View>
     </Pressable>
@@ -83,8 +84,8 @@ const s = StyleSheet.create({
   label: { ...theme.typography.bodyStrong, fontSize: 19, lineHeight: 24, color: slab.onPlate },
   sub: { ...theme.typography.dense, fontSize: 15, lineHeight: 20, color: slab.onPlate },
   // outside the start window: a quiet inset on the slab, sage words (7.6:1 on forest), no gold
-  // D: on the mist block, muted words at 4.5:1 on the inset (tests/ui-kieu.test.cjs)
-  plateOff: { backgroundColor: OFF ? OFF.soft : 'rgba(255, 255, 255, 0.1)' },
-  markOff: { backgroundColor: OFF ? OFF.track : 'rgba(255, 255, 255, 0.12)' },
-  wordsOff: { color: OFF ? OFF.onMuted : slab.onMuted },
+  // D: the inset, the mark and the words take the tones of its block instead (`off`); 4.5:1 on each (tests/ui-kieu.test.cjs)
+  plateOff: { backgroundColor: 'rgba(255, 255, 255, 0.1)' },
+  markOff: { backgroundColor: 'rgba(255, 255, 255, 0.12)' },
+  wordsOff: { color: slab.onMuted },
 });
