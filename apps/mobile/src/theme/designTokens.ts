@@ -1,6 +1,7 @@
 // Canonical values for apps/mobile/DESIGN.md. RN dimensions use logical pixels.
 import { UI_KIEU } from './uiKieu';
 import { UI_SAC } from './uiSac';
+import { UI_HUONG } from './uiHuong';
 // `calm` mirrors designs/fieldpulse-accounting/project/tokens.json (Calm Enterprise, light) one-to-one: the web's palette,
 // kept as the reference the app's colours are measured against (the app no longer follows it: owner 09/11/2026).
 export const calm = {
@@ -106,7 +107,33 @@ export const FRESH = { 'hien-tai': paper, a: expressive, b: glassy, c: outdoor, 
 export const FRESH_TOI = pearlNight;
 /** True while the app draws kiểu D in the dark. */
 export const TOI = UI_KIEU === 'd' && UI_SAC === 'toi';
-export const fresh = TOI ? pearlNight : FRESH[UI_KIEU];
+// B270, hướng E · Phím lớn (theme/uiHuong.ts; not chosen yet): the parts of the app not rebuilt yet take E's black and white
+// under D's key names — black is the action colour in the sun, the lime at night.
+const keypad = { ...pearl, ink: '#0A0A0A', inkMuted: '#3D3D3D', line: '#BDBDBD', sunken: '#E4E4E4', card: '#F1F1F1', edge: '#5C5C5C', teal: '#0A0A0A', tealDeep: '#000000', onTint: '#0A0A0A', dock: '#0A0A0A' } as const;
+const keypadNight = { ...pearlNight, ground: '#000000', ink: '#FFFFFF', inkMuted: '#CFCFCF', line: '#3A3A3A', sunken: '#242424', card: '#161616', edge: '#9A9A9A', onTeal: '#0A0A0A', dock: '#161616', onDock: '#FFFFFF', onDockMuted: '#CFCFCF' } as const;
+export const fresh = UI_KIEU === 'd' && UI_HUONG === 'e' ? (TOI ? keypadNight : keypad) : TOI ? pearlNight : FRESH[UI_KIEU];
+const LIME = '#D2F34C', LIME_DEEP = '#B4D62A', BLACK = '#0A0A0A';
+/**
+ * Hướng E · Phím lớn (components/look/keypad.tsx). In the sun: black on white, nothing greyer than #3D3D3D. At night: white
+ * on black. The hi-vis lime is the running shift (the sign) and the key that is held; `main` is a keypad's one filled key.
+ */
+export const keypadLook = TOI ? {
+  ground: '#000000', ink: '#FFFFFF', mute: '#CFCFCF', rule: '#FFFFFF', key: '#000000', main: LIME, onMain: BLACK,
+  hold: LIME, holdDeep: LIME_DEEP, onHold: BLACK, live: LIME, onLive: BLACK, onLiveMute: '#33400A',
+  rest: '#242424', onRest: '#FFFFFF', onRestMute: '#CFCFCF', bad: '#FF7A6B', onBad: BLACK, good: LIME,
+} as const : {
+  ground: '#FFFFFF', ink: BLACK, mute: '#3D3D3D', rule: BLACK, key: '#FFFFFF', main: BLACK, onMain: '#FFFFFF',
+  hold: LIME, holdDeep: LIME_DEEP, onHold: BLACK, live: LIME, onLive: BLACK, onLiveMute: '#33400A',
+  rest: '#E9E9E9', onRest: BLACK, onRestMute: '#3D3D3D', bad: '#C4261D', onBad: '#FFFFFF', good: '#146637',
+} as const;
+/** Hướng F · Dòng ngày (components/look/dayline.tsx): the forest and the lime; the line and its marks carry the screen, no boxes. */
+export const daylineLook = TOI ? {
+  ground: '#071A13', ink: '#F1F5EC', mute: '#A9BBB0', spine: '#2E5C49', done: '#2E7D57', onDone: '#FFFFFF', now: LIME, onNow: '#0B2A1F',
+  ring: '#7E9A8B', soft: '#0F2A20', bad: '#FF9384', good: '#8FE3A8',
+} as const : {
+  ground: '#FFFFFF', ink: '#0B2A1F', mute: '#4A5A52', spine: '#0E3B2C', done: '#0E3B2C', onDone: '#FFFFFF', now: LIME, onNow: '#0B2A1F',
+  ring: '#6F8076', soft: '#F0F3EC', bad: '#B3261E', good: '#146637',
+} as const;
 // C: the slab at the bottom (tab bar and the screen's main action, one forest block with 28 px top corners) and the gold
 // plate the main action is drawn on. `overlap` is how far an action block slides under the tab bar to join it.
 export const slab = { bg: outdoor.teal, on: outdoor.onTeal, onMuted: outdoor.onTealMuted, plate: outdoor.glow, plateDeep: '#D9A514', onPlate: outdoor.teal, radius: 28, overlap: 28 } as const;

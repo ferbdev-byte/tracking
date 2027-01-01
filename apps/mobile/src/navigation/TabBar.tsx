@@ -6,6 +6,9 @@ import { Home, Clock, User, Users, ClipboardList, Receipt, Landmark, ArrowLeftRi
 import { theme, DOCK_HEIGHT, UI_KIEU, glass, slab } from '../theme';
 import { useReduceMotion } from '../theme/motion';
 import { hapticFeedback } from '../utils/haptics';
+import { UI_HUONG } from '../theme/uiHuong';
+import { TabKeys } from '../components/look/keypad';
+import { TabWords } from '../components/look/dayline';
 
 export const PAY_BADGE_SUFFIX = ', có phiếu mới chưa xem';
 const TAB_ICONS: Record<string, typeof Home> = {
@@ -46,6 +49,9 @@ export function TabIcon({ focused, children }: { focused: boolean; children: Rea
 /** `hidden` (đề xuất B240f): route name → the button that lights while that route is open; those routes get no button. */
 export function BottomTabBar({ state, descriptors, navigation, hidden = {} }: any) {
   const insets = useSafeAreaInsets();
+  // B270 (theme/uiHuong.ts, two directions shown to the owner, none chosen yet): each draws its own bar over the same routes
+  if (UI_HUONG === 'e') return <TabKeys state={state} descriptors={descriptors} navigation={navigation} hidden={hidden} badgeSuffix={PAY_BADGE_SUFFIX} />;
+  if (UI_HUONG === 'f') return <TabWords state={state} descriptors={descriptors} navigation={navigation} hidden={hidden} badgeSuffix={PAY_BADGE_SUFFIX} />;
   const openName = state.routes[state.index]?.name;
   const tight = KIEU_D && state.routes.filter((r: any) => !(r.name in hidden)).length > 4;
   return (

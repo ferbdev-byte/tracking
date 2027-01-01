@@ -10,7 +10,7 @@ import { stopBackgroundTracking } from '../services/BackgroundTasks';
 import { stopHeartbeatService } from '../services/HeartbeatService';
 import { disconnectSocket } from '../services/SocketClient';
 import { acceptTerms, hasTermsReceipt, loadTerms, TermsDocument } from '../services/TermsService';
-import { theme, UI_KIEU } from '../theme';
+import { theme, TOI, UI_KIEU } from '../theme';
 
 const LOAD_ERROR = 'Chưa tải được điều khoản. Hãy kết nối mạng và thử lại.';
 const SESSION_ERROR = 'Phiên đăng nhập không còn hiệu lực. Vui lòng đăng nhập lại.';
@@ -74,7 +74,7 @@ export default function TermsGate({ children }: { children: React.ReactNode }) {
   // the words of the consent button: its only child outside kiểu D (tests find the button by them)
   const agree = <Text style={s.primaryText}>{busy ? 'Đang lưu xác nhận…' : 'Đồng ý và tiếp tục'}</Text>;
   return <SafeAreaView style={s.root}>
-    <StatusBar style="dark" />
+    <StatusBar style={TOI ? 'light' : 'dark'} />
     <ScrollView contentContainerStyle={s.content}>
       <View style={s.card}>
         <View style={s.head}>
