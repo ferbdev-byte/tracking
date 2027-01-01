@@ -110,14 +110,14 @@ export default function AssignTaskScreen({ navigation, route }: any) {
     <ScreenReveal><SafeAreaView style={s.container} edges={['left', 'right']}>
       <ScreenHeader guide="AssignTask" title="Giao việc mới" subtitle="Người nhận được thông báo ngay" onBack={() => navigation.goBack()} />
       <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-        <Card style={s.gap}><Stack>
+        <Card style={s.gap}>
           <Text style={s.label} nativeID="lbl-name">Việc cần làm</Text>
           <TextInput style={s.input} value={name} onChangeText={setName} placeholder="Ví dụ: Chụp kệ hàng siêu thị Co.op" placeholderTextColor={c.inkSubtle} maxLength={200} accessibilityLabelledBy="lbl-name" accessibilityLabel="Việc cần làm" />
           <Text style={s.label} nativeID="lbl-desc">Ghi chú cho người làm <Text style={s.hint}>(không bắt buộc)</Text></Text>
           <TextInput style={[s.input, { minHeight: 84, textAlignVertical: 'top' }]} value={desc} onChangeText={setDesc} multiline maxLength={1000} placeholder="Cần làm gì, gặp ai, chú ý gì" placeholderTextColor={c.inkSubtle} accessibilityLabel="Ghi chú cho người làm" />
-        </Stack></Card>
+        </Card>
 
-        <Card style={s.gap}><Stack>
+        <Card style={s.gap}>
           <View style={s.rowBetween}>
             <Text style={s.label} accessibilityRole="header">Giao cho</Text>
             <Text style={s.hint}>{picked.size ? `Đã chọn ${picked.size}` : 'Chưa chọn ai'}</Text>
@@ -131,9 +131,9 @@ export default function AssignTaskScreen({ navigation, route }: any) {
             : shown.length === 0 ? <Text style={s.hint}>{query.trim() ? `Không có ai khớp "${query.trim()}".` : 'Chưa có ai trong phạm vi bạn quản lý.'}</Text>
             : shown.map(e => <PersonPick key={e.id} emp={e} on={picked.has(e.id)} onToggle={() => toggle(e.id)} />)}
           <Text style={s.hint}>Chọn nhiều người: mỗi người nhận một việc riêng. Kế toán không nhận việc trên app.</Text>
-        </Stack></Card>
+        </Card>
 
-        <Card style={s.gap}><Stack>
+        <Card style={s.gap}>
           <Text style={s.label} accessibilityRole="header">Hạn</Text>
           <View style={s.pills} accessibilityRole="radiogroup">
             {DUE.map(([k, l]) => (
@@ -146,9 +146,9 @@ export default function AssignTaskScreen({ navigation, route }: any) {
             <Text style={s.label} nativeID="lbl-time">Trước giờ</Text>
             <TextInput style={[s.input, { fontVariant: ['tabular-nums'] }]} value={time} onChangeText={setTime} keyboardType="numbers-and-punctuation" maxLength={5} accessibilityLabel="Hạn trước giờ, dạng giờ phút" />
           </> : null}
-        </Stack></Card>
+        </Card>
 
-        <Card style={s.gap}><Stack>
+        <Card style={s.gap}>
           <View style={s.rowBetween}>
             <Text style={s.label} accessibilityRole="header">Điểm cần đến <Text style={s.hint}>(không bắt buộc)</Text></Text>
             <Text style={s.hint}>{points.length}/{TASK_POINTS_MAX}</Text>
@@ -167,7 +167,7 @@ export default function AssignTaskScreen({ navigation, route }: any) {
             </View>
           ) : null}
           <Text style={s.hint}>Người làm thấy các điểm theo thứ tự, bấm "Đã đến" ở từng điểm và mở chỉ đường.</Text>
-        </Stack></Card>
+        </Card>
 
         <Card>
           <View style={s.rowBetween}>
@@ -199,8 +199,6 @@ const c = theme.colors;
 // Kiểu D · Vòng Ngọc (B270-3): every block is a mist card, so what sits inside it (fields, people, pills, points) is white
 // with no outline; a chosen person turns pale lime; the submit button is the screen's pearl button.
 const KIEU_D = UI_KIEU === 'd';
-// ui/Card keeps the `gap` of its `style` on the outer layer, away from the children: D stacks them in a box of its own (the other looks keep the old spacing)
-const Stack = ({ children }: { children: React.ReactNode }) => (KIEU_D ? <View style={s.gap}>{children}</View> : <>{children}</>);
 const onCard = KIEU_D ? c.canvas : c.surface;
 const s = StyleSheet.create({
   container: { flex: 1, backgroundColor: c.canvas },

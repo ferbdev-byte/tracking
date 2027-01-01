@@ -18,8 +18,6 @@ import { Choice } from './QuickEntryScreen';
 const c = theme.colors, t = theme.typography, sp = theme.spacing;
 // Kiểu D · Vòng Ngọc (B270-3): the one "Ghi …" button carries the pearl
 const KIEU_D = UI_KIEU === 'd';
-// ui/Card keeps the `gap` of its `style` on the outer layer, away from the children: D stacks them in a box of its own (the other looks keep the old spacing)
-const Stack = ({ children }: { children: React.ReactNode }) => (KIEU_D ? <View style={s.gap}>{children}</View> : <>{children}</>);
 // a no-break space keeps "đ" on the line of its number (the button title wraps on a 360 dp phone)
 const money = (digits: string) => `${groupDigits(digits)} đ`;
 const fresh = (): CashMoveForm => ({ id: String(uuid.v4()), amount: '', date: vnToday(), accountId: '', reference: '' });
@@ -92,10 +90,10 @@ export default function CashMoveScreen({ navigation, route }: any) {
       <SafeAreaView style={s.container} edges={['left', 'right']}>
         <ScreenHeader title={w.title} onBack={() => navigation.goBack()} />
         <View style={s.content}>
-          <Card style={s.gap}><Stack>
+          <Card style={s.gap}>
             <Text style={[s.h2, { color: c.successText }]} accessibilityRole="alert">{w.done} {money(form.amount)}</Text>
             <Text style={s.body}>{done.text}</Text>
-          </Stack></Card>
+          </Card>
           <Button title="Về Kế toán" variant="secondary" onPress={() => navigation.goBack()} />
           <Button title={`Ghi lần ${w.verb} khác`} pearl={KIEU_D} onPress={again} />
         </View>

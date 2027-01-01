@@ -16,8 +16,6 @@ import { SCREEN_GUIDES } from '../utils/screenGuides';
 const c = theme.colors, t = theme.typography, sp = theme.spacing;
 // Kiểu D · Vòng Ngọc (B270-3): the one main button of each step carries the pearl
 const KIEU_D = UI_KIEU === 'd';
-// ui/Card keeps the `gap` of its `style` on the outer layer, away from the children: D stacks them in a box of its own (the other looks keep the old spacing)
-const Stack = ({ children }: { children: React.ReactNode }) => (KIEU_D ? <View style={s.gap}>{children}</View> : <>{children}</>);
 const UUID =/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 type Step = 'shoot' | 'busy' | 'pick' | 'done';
 // the header's "Màn này để …" line (B116: every screen has one, from utils/screenGuides.ts)
@@ -138,16 +136,16 @@ export default function ReceiptCaptureScreen({ navigation, route }: any) {
         {step === 'busy' ? <StateView kind="loading" title={busyText} /> : null}
 
         {step === 'pick' ? <>
-          <Card style={s.gap}><Stack>
+          <Card style={s.gap}>
             <Text style={s.strong}>{rows.length ? 'Máy đọc được' : 'Máy chưa đọc được số tiền.'}</Text>
             {rows.map(([k, v]) => <View key={k} style={s.row}><Text style={s.text}>{k}</Text><Text style={s.strong}>{v}</Text></View>)}
-          </Stack></Card>
+          </Card>
           {line ? <>
-            <Card style={s.gap} accessibilityLabel={`${lineText(line)}, ${line.description}`}><Stack>
+            <Card style={s.gap} accessibilityLabel={`${lineText(line)}, ${line.description}`}>
               <Text style={s.strong}>{lineText(line)}</Text>
               <Text style={s.text} numberOfLines={2}>{line.description}</Text>
               <Text style={s.text}>{line.accountName}</Text>
-            </Stack></Card>
+            </Card>
             <Button title="Đúng, lưu" size="lg" pearl={KIEU_D ? Check : undefined} onPress={() => save(line)} testID="receipt-save" />
             <Button title="Không phải" size="lg" variant="secondary" onPress={() => (at + 1 < lines.length ? setAt(at + 1) : setLines([]))} />
           </> : <>

@@ -17,8 +17,6 @@ const c = theme.colors, t = theme.typography, sp = theme.spacing;
 // Kiểu D · Vòng Ngọc (B270-3): the card is a cell on the ground colour inside the hub's Thu chi block; what it understood is
 // a tonal box inside that cell, with no outline.
 const KIEU_D = UI_KIEU === 'd';
-// ui/Card keeps the `gap` of its `style` on the outer layer, away from the children: D stacks them in a box of its own (the other looks keep the old spacing)
-const Stack = ({ children }: { children: React.ReactNode }) => (KIEU_D ? <View style={s.gap}>{children}</View> : <>{children}</>);
 const EXAMPLES = ['chi 350k mua dầu tiền mặt', 'thu 5tr Hòa Bình chuyển khoản', 'nợ Minh Phát 5tr4 vật tư hạn 30/11', 'ứng 2tr cho An đi công trình'];
 const dmy = (iso: string) => iso.split('-').reverse().join('/');
 type Attempt = { record: QuickRecord; ids: { entryId: string; payId: string }; text: string };
@@ -103,7 +101,7 @@ export default function QuickLineCard({ navigation }: { navigation: { navigate: 
   const line = plan.state === 'empty' ? null : plan.line;
 
   return (
-    <Card style={[s.gap, KIEU_D && s.cell]}><Stack>
+    <Card style={[s.gap, KIEU_D && s.cell]}>
       <Text style={s.title} accessibilityRole="header">Ghi nhanh</Text>
       <Text style={s.hint}>Gõ như khi nói. Hệ thống điền phần còn lại; bạn xem lại rồi bấm Ghi.</Text>
       <TextInput value={text} onFocus={loadContext} onChangeText={change} onSubmitEditing={record} returnKeyType="send" blurOnSubmit={false}
@@ -176,7 +174,7 @@ export default function QuickLineCard({ navigation }: { navigation: { navigate: 
           <Button title="Mở hồ sơ" variant="secondary" onPress={() => navigation.navigate('EntryDetail', { id: done.entryId })} />
         </View>
       ) : null}
-    </Stack></Card>
+    </Card>
   );
 }
 

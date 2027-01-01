@@ -31,8 +31,6 @@ const c = theme.colors, t = theme.typography, sp = theme.spacing;
 // purpose buttons are flat tints with no outline, boxes inside a card have 16 px corners, the arrow sits on a round cell,
 // and the partner list of the sheet is one mist card.
 const KIEU_D = UI_KIEU === 'd';
-// ui/Card keeps the `gap` of its `style` on the outer layer, away from the children: D stacks them in a box of its own (the other looks keep the old spacing)
-const Stack = ({ children }: { children: React.ReactNode }) => (KIEU_D ? <View style={s.gap}>{children}</View> : <>{children}</>);
 const inCard = KIEU_D ? 16 : theme.radius.control;
 type Icon = React.ComponentType<{ size?: number; color?: string; strokeWidth?: number }>;
 const PURPOSE_ICON: Record<string, Icon> = {
@@ -142,14 +140,14 @@ export function LineCard({ line, account, choice, edited, busy, error, settled, 
     // shown only after the server answered: what the books now hold, and the optional paper
     const now = settledLine(line, settled.result);
     return (
-      <Card style={s.gap} accessibilityLabel={`${signedAmount(line)}, ${doneWords({ ...now, entryTitle: null, entryParty: settled.party })}`}><Stack>
+      <Card style={s.gap} accessibilityLabel={`${signedAmount(line)}, ${doneWords({ ...now, entryTitle: null, entryParty: settled.party })}`}>
         <LineHead line={line} account={account} />
         <View style={s.okRow}><AnimatedCheck size={22} /><Text style={s.ok}>{doneWords({ ...now, entryTitle: null, entryParty: settled.party })}</Text></View>
         {now.entryId ? <>
           {now.missingPaper ? <Text style={s.hint}>Có hóa đơn thì chụp luôn; không có thì để sau, khoản hiện “thiếu chứng từ”.</Text> : null}
           <PaperOffer entryId={now.entryId} />
         </> : null}
-      </Stack></Card>
+      </Card>
     );
   }
   const machine = line.state === 'MACHINE' && !edited;
@@ -157,7 +155,7 @@ export function LineCard({ line, account, choice, edited, busy, error, settled, 
   const problem = confirmProblem(line, choice, edited);
   const partyRow = takesParty(choice.classification);
   return (
-    <Card style={s.gap}><Stack>
+    <Card style={s.gap}>
       <LineHead line={line} account={account} />
       {machine ? (
         <View style={s.machine}>
@@ -201,21 +199,21 @@ export function LineCard({ line, account, choice, edited, busy, error, settled, 
           accessibilityLabel={problem ? `Xác nhận: ${problem}` : `Xác nhận ${signedAmount(line)}`} testID={`bank-confirm-${line.id}`} />
       </View>
       {problem && !error ? <Text style={s.hint}>{problem}</Text> : null}
-    </Stack></Card>
+    </Card>
   );
 }
 
 /** A settled line: what it became; the paper can still be added when the record has none. */
 export function DoneRow({ line, account, onAttached }: { line: FeedLine; account?: string | null; onAttached: () => void }) {
   return (
-    <Card style={s.gap} accessibilityLabel={`${signedAmount(line)}, ${doneWords(line)}`}><Stack>
+    <Card style={s.gap} accessibilityLabel={`${signedAmount(line)}, ${doneWords(line)}`}>
       <LineHead line={line} account={account} />
       <Text style={s.doneText}>{doneWords(line)}</Text>
       {line.entryId && line.missingPaper ? <>
         <Chip label="Thiếu hóa đơn" tone="warn" />
         <PaperOffer entryId={line.entryId} onAttached={onAttached} />
       </> : null}
-    </Stack></Card>
+    </Card>
   );
 }
 
