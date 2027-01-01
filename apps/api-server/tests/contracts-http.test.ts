@@ -638,6 +638,29 @@ async function main() {
       assert.equal((await host('/claim')).status, 204, 'nothing left for A');
       assert.equal((await host(`/${s.json.data.id}/check`, { main: [{ loai: 'hop_dong', truong: {} }], second: null, text: '' })).status, 404);
 
+      // 3b. A's fast reading came (a PDF's rules need no call) but its check hangs: Lưu opens with every field yellow once the
+      // check wait passes (18 s, shortened here), not after A's 90 s; the check coming in later is still taken, once
+      process.env.CONTRACT_A_WAIT_MS = '60000';
+      process.env.CONTRACT_CHECK_WAIT_MS = '1200';
+      const late = await upload(t.ad, jpeg());
+      made.push(late.json.data.id);
+      assert.equal((await host('/claim')).json.data.id, late.json.data.id);
+      process.env.ANTHROPIC_API_KEY = k;
+      paper = lease(71, 'CÔNG TY MẪU KIỂM TRỄ');
+      const lf = await reader.readFast(jpeg(), 'image/jpeg');
+      const lm = await reader.readCheck(jpeg(), 'image/jpeg');
+      delete process.env.ANTHROPIC_API_KEY;
+      assert.equal((await host(`/${late.json.data.id}/fast`, { papers: lf })).status, 200);
+      await until(async () => (await draft(late.json.data.id))?.checkState === 'FAILED');
+      d = await draft(late.json.data.id);
+      assert.equal(d.unsure.length, 8, 'every field yellow while A has not checked');
+      assert.equal(await by(late.json.data.id).then((x: any) => x.b), null, 'A read it, not B');
+      assert.equal((await host(`/${late.json.data.id}/check`, { main: lm, second: null, text: '' })).status, 200, "A's late check is taken");
+      d = await draft(late.json.data.id);
+      assert.deepEqual([d.checkState, d.party], ['DONE', 'CÔNG TY MẪU KIỂM TRỄ']);
+      assert.equal((await host(`/${late.json.data.id}/check`, { main: lm, second: null, text: '' })).status, 404, 'once');
+      delete process.env.CONTRACT_CHECK_WAIT_MS;
+
       // 4. the worker on the Host reads B's drafts again: listed with a file link, filled once, never a saved contract
       assert.equal((await host('/review', undefined, 'GET', 'khoa-sai-0123456789-abcdefghijklmnopqrstuv')).status, 404);
       const list = await host('/review', undefined, 'GET');
@@ -663,6 +686,7 @@ async function main() {
       fastFails = null;
       records.resetA();
       delete process.env.CONTRACT_A_WAIT_MS;
+      delete process.env.CONTRACT_CHECK_WAIT_MS;
       delete process.env.HUB_WRITE_TOKEN;
       process.env.ANTHROPIC_API_KEY = k;
       process.env.CONTRACTS_ASSISTANT_KEY = a;
