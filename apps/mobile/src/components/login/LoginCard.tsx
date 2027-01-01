@@ -145,7 +145,7 @@ const LoginCard = forwardRef<LoginCardRef, LoginCardProps>(function LoginCard(
       {isSuccess ? (
         <NoticeBox notice={{ tone: 'ok', message: 'Đăng nhập thành công' }} />
       ) : (
-        <Button onPress={handlePressLogin} disabled={loading} variant="primary" size="lg" accessibilityLabel="Đăng nhập" haptic={false}>
+        <Button onPress={handlePressLogin} disabled={loading} variant="primary" size="lg" accessibilityLabel="Đăng nhập" haptic={false} pearl={UI_KIEU === 'd'}>
           {loading ? (
             <View style={form.inline}>
               <ActivityIndicator color={theme.colors.onNavy} size="small" />
@@ -176,15 +176,16 @@ export const form = StyleSheet.create({
   // Đề xuất B240: paper does not float; the card is drawn in ink on the paper ground.
   // B240b: kiểu A a 32 white card on the cobalt field, kiểu B a solid white card with a soft shadow over the sky
   // B240c kiểu C: no card — the fields lie on the mist ground (white, a 2 px edge at 3.9:1), like a form on a sign board
-  card: UI_KIEU === 'c' ? { gap: 14 }
+  // B270 kiểu D: no card either — tonal fields with a 3.7:1 edge on the white sheet
+  card: UI_KIEU === 'c' || UI_KIEU === 'd' ? { gap: 14 }
     : UI_KIEU === 'a' || UI_KIEU === 'b'
     ? { backgroundColor: c.surface, borderRadius: UI_KIEU === 'a' ? 32 : theme.radius.card, padding: UI_KIEU === 'a' ? 24 : 20, gap: 14, ...theme.shadows.card }
     : { backgroundColor: c.surface, borderRadius: 20, padding: 20, gap: 14, borderWidth: 1.5, borderColor: c.ink },
-  h2: UI_KIEU === 'c' ? { ...theme.typography.sectionTitle, color: c.ink } : { ...theme.typography.sectionTitle, fontSize: 22, lineHeight: 30, color: c.ink },
+  h2: UI_KIEU === 'c' || UI_KIEU === 'd' ? { ...theme.typography.sectionTitle, color: c.ink } : { ...theme.typography.sectionTitle, fontSize: 22, lineHeight: 30, color: c.ink },
   field: { gap: 6 },
   label: { ...theme.typography.bodyStrong, color: c.ink },
   // the field's edge holds 3.6:1 on the card (the old cobalt tint was 1.2:1, too faint in sun)
-  input: { minHeight: 52, borderWidth: 2, borderColor: c.borderControl, borderRadius: theme.radius.control, backgroundColor: UI_KIEU === 'c' ? c.surface : c.canvas, paddingHorizontal: theme.spacing.s3, ...theme.typography.body, fontSize: 16, color: c.ink },
+  input: { minHeight: 52, borderWidth: 2, borderColor: c.borderControl, borderRadius: theme.radius.control, backgroundColor: UI_KIEU === 'c' || UI_KIEU === 'd' ? c.surface : c.canvas, paddingHorizontal: theme.spacing.s3, ...theme.typography.body, fontSize: 16, color: c.ink },
   inputFocused: { borderColor: c.navy, borderWidth: 2 },
   inline: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.xs },
   grow: { flex: 1 },

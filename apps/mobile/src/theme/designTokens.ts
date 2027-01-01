@@ -171,6 +171,9 @@ export const palette = {
   skeletonBase: app.surfaceSunken, skeletonHighlight: app.canvas,
   // The ink dock (tab bar) and the lime marker of direction C.
   dock: fresh.dock, onDock: fresh.onDock, onDockMuted: fresh.onDockMuted, glow: fresh.glow,
+  // B270: words and icons on the lime (`glow`) — the ink in every light look, the forest ink in D's dark, where `ink` is light.
+  // D's main action (ui/Button `pearl`) carries a round pearl: lime with an ink icon in the light, ink with a lime icon in the dark.
+  onGlow: TOI ? fresh.onTeal : fresh.ink, pearl: TOI ? fresh.onTeal : fresh.glow, onPearl: TOI ? fresh.glow : fresh.ink,
   // B240b: the ground of the main screens; clear in kiểu B, so the sky drawn behind the app (ui/AppBackground) shows.
   screenGround: UI_KIEU === 'b' ? 'transparent' : app.canvas,
   // Calm names, for new code.
@@ -183,7 +186,8 @@ export const brand = {
   coral: fresh.teal, coralHover: fresh.tealDeep, coralTint: fresh.tealTint, onCoral: app.onNavy,
   sky: fresh.inkMuted, heroGlass: fresh.sunken, heroTrack: fresh.line,
   blue: fresh.teal, blueTint: fresh.sunken, teal: fresh.teal, tealTint: fresh.sunken, violet: fresh.teal, violetTint: fresh.sunken,
-  dotActive: fresh.teal, dotBreak: TOI ? fresh.amber : calm.warningText, dotOvertime: fresh.teal, dotIdle: TOI ? fresh.edge : calm.borderControl, badge: fresh.badge,
+  // D: the break and idle dots sit on a tonal card, so they take the look's own gold ink and edge (3:1 on the card, light and dark)
+  dotActive: fresh.teal, dotBreak: UI_KIEU === 'd' ? fresh.amber : calm.warningText, dotOvertime: fresh.teal, dotIdle: UI_KIEU === 'd' ? fresh.edge : calm.borderControl, badge: fresh.badge,
 } as const;
 
 // Layout (direction B): pill controls 52 px, 24 px cards, 28 px sheets, 18 px screen gutter.

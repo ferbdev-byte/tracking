@@ -3,6 +3,8 @@
 // DEMO bar, the in-page API) can reach the app; and that the C fonts are whole TrueType files with every Vietnamese letter and
 // ₫, the very families the app's text asks for, loaded by expo-font before the first screen. The DEMO icon of the demo APK
 // (APP_VARIANT=demo) is checked in tests/app-variant.test.cjs.
+// B270 (demo branch demo/app-redesign-0101, not approved yet): the look this branch ships is kiểu D · Vòng Ngọc, so the same
+// checks now hold for D and its Google Sans Flex cuts. The file keeps its name.
 // Run: node tests/kieu-c-that.test.cjs
 'use strict';
 const assert = require('node:assert/strict');
@@ -14,9 +16,9 @@ const ts = require('typescript');
 const root = path.join(__dirname, '..');
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
 
-// 1. Every build opens in kiểu C: uiKieu.ts is one constant that reads nothing from the run (env, storage, URL, imports).
+// 1. Every build opens in kiểu D: uiKieu.ts is one constant that reads nothing from the run (env, storage, URL, imports).
 const code = read('src/theme/uiKieu.ts').replace(/\/\/.*$/gm, '');
-assert.match(code, /export const UI_KIEU = 'c' as UiKieu;/, 'the app ships kiểu C');
+assert.match(code, /export const UI_KIEU = 'd' as UiKieu;/, 'the app ships kiểu D');
 assert.doesNotMatch(code, /\b(process|window|globalThis|localStorage|location|require|import)\b/, 'uiKieu.ts reads nothing at run time');
 
 for (const ext of ['.ts', '.tsx']) require.extensions[ext] = (mod, file) => mod._compile(ts.transpileModule(fs.readFileSync(file, 'utf8'), {
@@ -31,17 +33,18 @@ const { UI_KIEU } = require('../src/theme/uiKieu');
 const { FONT, fontFiles } = require('../src/theme/fonts');
 const files = fontFiles();
 Module._load = load;
-assert.equal(UI_KIEU, 'c');
-assert.deepEqual({ ...FONT }, { regular: 'WorkSans-Regular', medium: 'WorkSans-Regular', semibold: 'WorkSans-Bold', bold: 'WorkSans-Bold', heavy: 'BigShoulders-Bold' },
-  'reading text in Work Sans, titles and figures in Big Shoulders');
+assert.equal(UI_KIEU, 'd');
+assert.deepEqual({ ...FONT }, { regular: 'GoogleSansFlex-Regular', medium: 'GoogleSansFlex-Medium', semibold: 'GoogleSansFlex-SemiBold', bold: 'GoogleSansFlex-Bold', heavy: 'GoogleSansFlex-RoundedExtraBold' },
+  'one family, Google Sans Flex: four text weights, the rounded ExtraBold for titles and figures');
 assert.deepEqual(Object.keys(files).sort(), [...new Set(Object.values(FONT))].sort(), 'expo-font loads exactly the families the text asks for');
 assert.match(read('src/services/AppFonts.ts'), /Font\.loadAsync\(fontFiles\(\)\)/, 'AppFonts hands fontFiles() to expo-font');
 assert.match(read('App.tsx'), /loadAppFonts\(\)/, 'App.tsx loads the fonts before the first screen');
 
-// 2. The C fonts load: a TrueType file with the tables a renderer needs, its family name, a glyph for every letter shown.
+// 2. The D fonts load: a TrueType file with the tables a renderer needs, its family name, a glyph for every letter shown.
 const LETTERS = 'ĂÂĐÊÔƠƯăâđêôơưÀÁẢÃẠẰẮẲẴẶẦẤẨẪẬÈÉẺẼẸỀẾỂỄỆÌÍỈĨỊÒÓỎÕỌỒỐỔỖỘỜỚỞỠỢÙÚỦŨỤỪỨỬỮỰỲÝỶỸỴ'
   + 'àáảãạằắẳẵặầấẩẫậèéẻẽẹềếểễệìíỉĩịòóỏõọồốổỗộờớởỡợùúủũụừứửữựỳýỷỹỵ₫0123456789:,.%-/·ABCXYZabcxyz';
-const FAMILY = { 'WorkSans-Regular': 'Work Sans', 'WorkSans-Bold': 'Work Sans', 'BigShoulders-Bold': 'Big Shoulders' };
+const FAMILY = Object.fromEntries(Object.keys(files).map((family) => [family, 'Google Sans Flex']));
+assert.equal(Object.keys(FAMILY).length, 5, 'five cuts');
 
 function tablesOf(b, tag) {
   assert.ok([0x00010000, 0x74727565].includes(b.readUInt32BE(0)), `${tag}: a TrueType file`);
@@ -107,4 +110,4 @@ const eas = JSON.parse(read('eas.json'));
 assert.equal(eas.build.production.channel, 'production', 'OTA and the APK use the production channel');
 assert.equal((eas.build.production.env || {}).APP_VARIANT, undefined, 'the production build sets no app variant');
 
-console.log(`PASS kieu-c-that: every build ships kiểu C (${Object.keys(files).join(', ')} load, every Vietnamese letter and ₫), no web-demo hook in ${appFiles.length} app files`);
+console.log(`PASS kieu-c-that: every build ships kiểu D (${Object.keys(files).join(', ')} load, every Vietnamese letter and ₫), no web-demo hook in ${appFiles.length} app files`);

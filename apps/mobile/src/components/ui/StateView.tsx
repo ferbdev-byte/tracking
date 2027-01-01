@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet, StyleProp, ViewStyle } from 'react-native';
-import { theme } from '../../theme';
+import { theme, UI_KIEU } from '../../theme';
 import Button from './Button';
 import Skeleton from './Skeleton';
 
@@ -152,7 +152,8 @@ const messageColor: Record<Exclude<StateKind, 'loading'>, string> = {
 };
 
 const styles = StyleSheet.create({
-  block: { gap: theme.spacing.sm, padding: theme.spacing.md, borderRadius: theme.radius.card, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface },
+  // Kiểu D (B270): a tonal block without an outline, like every card; an error or a busy server still draws its coloured edge
+  block: { gap: theme.spacing.sm, padding: theme.spacing.md, borderRadius: theme.radius.card, borderWidth: 1, borderColor: UI_KIEU === 'd' ? c.surface : c.line, backgroundColor: c.surface },
   title: { ...theme.typography.bodyStrong },
   message: { ...theme.typography.body, color: c.inkMuted },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm, marginTop: theme.spacing.xs },

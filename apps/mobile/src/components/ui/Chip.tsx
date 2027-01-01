@@ -28,6 +28,7 @@ export const chipColors: Record<ChipTone, { bg: string; fg: string }> = {
 // Đề xuất B240 (25/12/2026): a state is colour + icon + words, never colour alone. A chip given its own icon keeps it.
 const TONE_ICON: Record<ChipTone, typeof Check> = { ok: Check, warn: Clock, danger: X, info: Info, mute: Minus };
 const OUTDOOR = UI_KIEU === 'c';
+const ROOMY = UI_KIEU === 'a' || OUTDOOR || UI_KIEU === 'd';
 
 /**
  * Đề xuất B240c kiểu C: the state's sign, read like a road sign before its word — round for done or live, a diamond for
@@ -55,8 +56,8 @@ export default function Chip({ label, tone = 'mute', icon, style, accessibilityL
 }
 
 const styles = StyleSheet.create({
-  // B240b: round tags in kiểu A and B (theme/uiKieu.ts), a little roomier in A
-  chip: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', paddingHorizontal: UI_KIEU === 'a' || OUTDOOR ? 12 : 10, paddingVertical: UI_KIEU === 'a' || OUTDOOR ? 6 : 4, borderRadius: UI_KIEU === 'hien-tai' ? 8 : theme.radius.full },
+  // B240b: round tags in kiểu A and B (theme/uiKieu.ts), a little roomier in A, C and D
+  chip: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', paddingHorizontal: ROOMY ? 12 : 10, paddingVertical: ROOMY ? 6 : 4, borderRadius: UI_KIEU === 'hien-tai' ? 8 : theme.radius.full },
   icon: { marginRight: OUTDOOR ? 7 : theme.spacing.xs },
   label: { ...theme.typography.captionBold },
 });

@@ -182,12 +182,12 @@ export default function LoginScreen({ navigation }: { navigation: any }) {
       <StatusBar style={UI_KIEU === 'a' || UI_KIEU === 'c' ? 'light' : 'dark'} />
       <LoginBlobs />
       <ParticleNetwork isSuccess={isSuccess} onSuccessAnimationDone={handleNavigateHome} />
-      <SafeAreaView style={styles.safeArea}>
+      <SafeAreaView style={styles.safeArea} edges={UI_KIEU === 'd' ? ['top', 'left', 'right'] : undefined}>
         <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
           <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
             <ScrollView contentContainerStyle={styles.scrollContent} bounces={false} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
               <ScreenReveal fill={false}><LoginHeader /></ScreenReveal>
-              <View style={UI_KIEU === 'c' ? styles.sheet : undefined}>
+              <View style={SHEET ? styles.sheet : undefined}>
               <ScreenReveal fill={false} delay={90}><LoginCard
                 ref={cardRef}
                 username={username}
@@ -231,15 +231,19 @@ export default function LoginScreen({ navigation }: { navigation: any }) {
   );
 }
 
+// The form lies on a sheet that rises over the header: kiểu C and kiểu D.
+const SHEET = UI_KIEU === 'c' || UI_KIEU === 'd';
 const styles = StyleSheet.create({
   // B240b: kiểu A sets Đăng nhập on one cobalt field (white words, the white card), kiểu B on the sky
   // B240c kiểu C: the forest sign at the top (LoginHeader), the form on the mist ground that rises over it with 28 px corners
   // and runs to the bottom of the page
-  container: { flex: 1, backgroundColor: UI_KIEU === 'a' ? stateBlocks.before.bg : UI_KIEU === 'c' ? fresh.teal : theme.colors.screenGround },
+  // B270 kiểu D: the lime poster at the top (LoginHeader, the ring of LoginBlobs), the form on the ground sheet that rises
+  // over it with the block's 36 px corners and runs under the gesture bar (no lime strip below it)
+  container: { flex: 1, backgroundColor: UI_KIEU === 'a' ? stateBlocks.before.bg : UI_KIEU === 'c' ? fresh.teal : UI_KIEU === 'd' ? theme.colors.glow : theme.colors.screenGround },
   safeArea: { flex: 1 },
-  scrollContent: { flexGrow: 1, paddingHorizontal: theme.spacing.md, paddingTop: theme.spacing.xl, paddingBottom: UI_KIEU === 'c' ? 0 : theme.spacing.xxl },
+  scrollContent: { flexGrow: 1, paddingHorizontal: theme.spacing.md, paddingTop: theme.spacing.xl, paddingBottom: SHEET ? 0 : theme.spacing.xxl },
   sheet: { flexGrow: 1, marginHorizontal: -theme.spacing.md, paddingHorizontal: theme.spacing.md, paddingTop: theme.spacing.lg, paddingBottom: theme.spacing.xxl,
-    backgroundColor: theme.colors.screenGround, borderTopLeftRadius: 28, borderTopRightRadius: 28 },
+    backgroundColor: theme.colors.screenGround, borderTopLeftRadius: UI_KIEU === 'd' ? theme.radius.xl : 28, borderTopRightRadius: UI_KIEU === 'd' ? theme.radius.xl : 28 },
   links: { flexDirection: 'row', flexWrap: 'wrap', columnGap: theme.spacing.md },
   footnote: { marginTop: theme.spacing.s3, ...(UI_KIEU === 'a' ? { color: fresh.onTealMuted } : null) },
 });

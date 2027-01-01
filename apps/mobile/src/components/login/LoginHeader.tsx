@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import LogoMotion from '../brand/LogoMotion';
 import { afterLaunchPicture } from '../brand/launchState';
-import { theme, fresh, UI_KIEU } from '../../theme';
+import { theme, fresh, stateBlocks, UI_KIEU } from '../../theme';
 
 // MS-058 / MS-162: brand row, overline, page title "Chào ngày mới." and one supporting line.
 // Direction "C · Giấy & Mực": dark type on the paper ground, the dragon on an ink tile, in the brand row, never over the
@@ -32,15 +32,18 @@ export default function LoginHeader() {
 // B240b kiểu A: the header sits on Đăng nhập's cobalt field, so its words turn white and light lilac (4.5:1 on cobalt).
 // B240c kiểu C: it is the forest sign at the top of Đăng nhập — white words, sage notes (7.6:1), the gold dragon straight on
 // the forest (no tile), the title at the 46 px sign size.
-const KIEU_C = UI_KIEU === 'c', ON_DARK = UI_KIEU === 'a' || KIEU_C;
-const ON = ON_DARK ? fresh.onTeal : fresh.ink, ON_MUTED = ON_DARK ? fresh.onTealMuted : fresh.inkMuted;
+// B270 kiểu D: it is the lime poster at the top of Đăng nhập — ink words and moss notes (the "before" block's, 6:1 on the
+// lime, the same in the dark), the dragon on a round ink pearl.
+const KIEU_C = UI_KIEU === 'c', KIEU_D = UI_KIEU === 'd', ON_DARK = UI_KIEU === 'a' || KIEU_C;
+const ON = KIEU_D ? stateBlocks.before.on : ON_DARK ? fresh.onTeal : fresh.ink, ON_MUTED = KIEU_D ? stateBlocks.before.onMuted : ON_DARK ? fresh.onTealMuted : fresh.inkMuted;
 const s = StyleSheet.create({
-  hero: { gap: theme.spacing.sm, marginBottom: theme.spacing.xl, paddingTop: KIEU_C ? 88 : 120 },
+  hero: { gap: theme.spacing.sm, marginBottom: theme.spacing.xl, paddingTop: KIEU_C ? 88 : KIEU_D ? 72 : 120 },
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.s3, marginBottom: theme.spacing.md },
   mark: KIEU_C ? { width: 52, height: 52, alignItems: 'center', justifyContent: 'center' }
+    : KIEU_D ? { width: 52, height: 52, borderRadius: 26, backgroundColor: stateBlocks.before.on, alignItems: 'center', justifyContent: 'center' }
     : { width: 52, height: 52, borderRadius: 14, backgroundColor: fresh.dock, alignItems: 'center', justifyContent: 'center', ...theme.shadows.elevated },
-  wordmark: { ...theme.typography.routeTitle, fontSize: KIEU_C ? 26 : 18, color: ON },
+  wordmark: { ...theme.typography.routeTitle, fontSize: KIEU_C ? 26 : KIEU_D ? 22 : 18, color: ON },
   overline: { ...theme.typography.caption, color: ON_MUTED },
-  title: { ...theme.typography.pageTitle, fontSize: UI_KIEU === 'a' ? 44 : KIEU_C ? 46 : 36, lineHeight: UI_KIEU === 'a' ? 50 : KIEU_C ? 56 : 44, color: ON },
+  title: { ...theme.typography.pageTitle, fontSize: UI_KIEU === 'a' || KIEU_D ? 44 : KIEU_C ? 46 : 36, lineHeight: UI_KIEU === 'a' ? 50 : KIEU_C ? 56 : KIEU_D ? 52 : 44, color: ON },
   subtitle: { ...theme.typography.body, color: ON_MUTED },
 });

@@ -85,8 +85,10 @@ for (const [floor, ground] of [[floorCobalt, fresh.teal], [floorCobalt, FRESH['h
   pairs.push([blend(`rgba(255, 253, 248, ${floor})`, track), track]);
 }
 assert.ok(ratio(fresh.glow, fresh.teal) >= 3, 'the lime live line reads on the cobalt stub');
-// 2c. B240d: the owner chose kiểu C (26/12/2026 07:35), so every build ships C; only the web demo swaps theme/uiKieu.ts.
-assert.equal(UI_KIEU, 'c', 'every build ships kiểu C, never Hiện tại, A or B');
+// 2c. B240d: the owner chose kiểu C (26/12/2026 07:35), so every build shipped C; only the web demo swaps theme/uiKieu.ts.
+// B270 (demo branch demo/app-redesign-0101, not approved yet): this branch ships kiểu D · Vòng Ngọc. Its dark scheme
+// (theme/uiSac.ts) cannot be read here (Node reads Sáng): tests/ui-kieu.test.cjs checks both schemes.
+assert.equal(UI_KIEU, 'd', 'this branch ships kiểu D, never Hiện tại, A, B or C');
 // Kiểu A and B reuse every key name, so every pair above must also read on their values; status words on their grounds.
 for (const k of ['a', 'b'] as const) {
   const f = FRESH[k];
@@ -136,7 +138,7 @@ for (const [name, tint] of Object.entries(tints)) {
 
 // 3c. App v2 navy band (owner 06/11/2026: "làm lại hoàn toàn giao diện app … khá đi"): every word and status hue on the
 // band reads 4.5:1, on the navy ground and on the band's inner chips; the band ground is the web's navy.
-assert.equal(hero.ground, fresh.teal, 'the band is kiểu C\'s forest, the colour of the slab (B240d; Giấy & Mực used the web navy)');
+assert.equal(hero.ground, fresh.teal, 'the band is the forest of the action colour (kiểu C\'s slab, kiểu D\'s running shift; Giấy & Mực used the web navy)');
 for (const bg of [hero.ground, hero.chip]) for (const fg of [hero.ink, hero.inkMuted, hero.live, hero.pause, hero.overtime]) {
   assert.ok(ratio(fg, bg) >= 4.5, `${fg} on the navy band ${bg} (${ratio(fg, bg).toFixed(2)})`);
 }
@@ -158,6 +160,8 @@ assert.ok(roles.length >= 18, 'every role but mono is set through f(FONT.…)');
 // ui/HeroFigure only (size 'xl'), still one line that shrinks to fit.
 // Đề xuất B240c kiểu C: Big Shoulders is narrow, so C's figures go to 96 (Hôm nay's clock to 144), still only through
 // ui/HeroFigure; every other C role keeps the 13..47 rule and every line keeps 1.2 × the size.
+// B270 kiểu D: its table (`pearlType`) follows C's in the source, so it is read as `outdoor` and held to the same limits;
+// its own figures are smaller (60, 72 on the block).
 const isHeroRole = (key: string) => /^heroFigure/.test(key);
 const heroMax = (r: { key: string; outdoor: boolean }) => (r.outdoor ? (r.key === 'heroFigureXl' ? 144 : 96) : r.key === 'heroFigureXl' ? 84 : 64);
 assert.ok(roles.some(r => r.outdoor) && roles.some(r => !r.outdoor), 'both type tables are read: Giấy & Mực\'s and kiểu C\'s (shipped)');
@@ -176,13 +180,15 @@ for (const text of ['Chưa có', 'Chưa tải được', '…', 'Đang tải…'
 assert.deepEqual([appFontStyle({ fontWeight: '700' }, false), appFontStyle({}, false), appFontStyle({}, true), appFontStyle({ fontFamily: 'monospace', fontWeight: '600' }, false)],
   [{ fontFamily: FONT.bold, fontWeight: 'normal' }, { fontFamily: FONT.regular }, null, null], 'weight picks the family; nested text inherits; monospace is left alone');
 for (const file of ['Manrope-Regular', 'Manrope-Medium', 'Manrope-SemiBold', 'BricolageGrotesque-Bold', 'BricolageGrotesque-ExtraBold']) assert.ok(fs.statSync(path.join(__dirname, `../assets/fonts/${file}.ttf`)).size > 80000, `${file} font file shipped`);
-// B240d: the app ships kiểu C's fonts; Manrope and Bricolage stay in the bundle for the web demo's other looks.
-assert.deepEqual(Object.values(FONT), ['WorkSans-Regular', 'WorkSans-Regular', 'WorkSans-Bold', 'WorkSans-Bold', 'BigShoulders-Bold'], 'the app fonts (kiểu C): Work Sans for text, Big Shoulders for titles and figures');
+// B240d: the app shipped kiểu C's fonts; Manrope and Bricolage stay in the bundle for the web demo's other looks.
+// B270: kiểu D reads in one family, five cuts of Google Sans Flex.
+assert.deepEqual(Object.values(FONT), ['GoogleSansFlex-Regular', 'GoogleSansFlex-Medium', 'GoogleSansFlex-SemiBold', 'GoogleSansFlex-Bold', 'GoogleSansFlex-RoundedExtraBold'], 'the app fonts (kiểu D): Google Sans Flex for text, its rounded ExtraBold for titles and figures');
+assert.match(fs.readFileSync(path.join(__dirname, '../assets/fonts/GoogleSansFlex-OFL.txt'), 'utf8'), /SIL Open Font License/, 'Google Sans Flex ships with its licence');
 assert.match(fs.readFileSync(path.join(__dirname, '../assets/fonts/OFL.txt'), 'utf8'), /Bricolage Grotesque Project Authors[\s\S]*SIL Open Font License[\s\S]*Manrope Project Authors[\s\S]*SIL Open Font License/, 'the licences shipped are the two fonts\' licences');
 assert.equal(appFontStyle({ fontWeight: '800' }, false)!.fontFamily, FONT.heavy, '800 is the ExtraBold file, never a faked bold');
 // Direction B shapes: pill buttons and chips, cards 24, sheets 28 (radius.ts imports nothing, so it loads here).
 const { radius } = require('../src/theme/radius');
-assert.deepEqual([radius.pill, radius.card, radius.sheet, radius.control], [16, 22, 28, 16], 'kiểu C radii (B240d): buttons and sign plates 16, cards 22, the slab and sheets 28, no pills');
+assert.deepEqual([radius.pill, radius.card, radius.sheet, radius.control, radius.tile, radius.xl], [9999, 28, 32, 20, 24, 36], 'kiểu D radii (B270), concentric: pills, cards 28, sheets 32, inputs 20, tiles 24, the state block 36');
 
 // 4. Foundation files use tokens only: no raw hex colours.
 const foundation = ['src/navigation/AppNavigator.tsx', 'src/navigation/TabBar.tsx', 'src/components/FieldButton.tsx',
