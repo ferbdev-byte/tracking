@@ -294,7 +294,7 @@ export default function HomeDashboard(p: HomeDashboardProps) {
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text style={[s.date, hs?.muted]}>{today}</Text>
         {/* 3 lines: a long name wraps instead of being cut where text cannot shrink (web, very large font scale) */}
-        <Text style={[s.greeting, hs?.greeting]} accessibilityRole="header" numberOfLines={3} adjustsFontSizeToFit minimumFontScale={0.7}>{greeting[0]}{'\n'}{greeting[1]}</Text>
+        <Text style={[s.greeting, hs?.greeting]} accessibilityRole="header" numberOfLines={3} adjustsFontSizeToFit minimumFontScale={0.7}>{greeting[0]}{'\n'}{KIEU_D ? <Text style={s.greetingSub}>{greeting[1]}</Text> : greeting[1]}</Text>
       </View>
       <AnimatedButton onPress={() => p.onNavigate('Notifications')} style={[s.iconButton, hs?.chip]} accessibilityRole="button" accessibilityLabel={unread ? `${unread} thông báo chưa đọc, mở hộp thông báo` : 'Không có thông báo chưa đọc, mở hộp thông báo'}>
         <Bell size={20} color={hs ? tone.on : c.ink} strokeWidth={2} />
@@ -417,7 +417,10 @@ const s = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'flex-start', gap: sp.s3 },
   date: { ...t.caption, color: c.inkMuted },
   // kiểu C: the clock is the sign on Hôm nay, so the greeting steps down to a 30 px title
-  greeting: { ...(KIEU_C ? t.h1 : t.pageTitleXl), color: c.ink },
+  // D: the first line is the page title (as "Chào Hà" on the slimmed page), the second a quiet 22 px line under it, so the
+  // greeting takes two lines and the attendance card stays above the pinned block
+  greeting: { ...(KIEU_C ? t.h1 : KIEU_D ? t.pageTitle : t.pageTitleXl), color: c.ink },
+  greetingSub: KIEU_D ? { ...t.h2, color: c.inkMuted } : {},
   iconButton: { width: 46, height: 46, borderRadius: KIEU_D ? 23 : 12, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center', ...theme.shadows.card },
   count: { position: 'absolute', top: -5, right: -5, minWidth: 20, height: 20, paddingHorizontal: 5, borderRadius: 10, backgroundColor: fresh.badge, borderWidth: 2, borderColor: c.canvas, alignItems: 'center', justifyContent: 'center' },
   countText: { fontSize: 12, lineHeight: 14, fontWeight: '800', color: c.onNavy, fontVariant: ['tabular-nums'] },
