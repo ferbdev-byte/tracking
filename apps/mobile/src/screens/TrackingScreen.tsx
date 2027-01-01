@@ -3,6 +3,9 @@ import ShiftStartPanel from '../components/tracking/ShiftStartPanel';
 import TrackingInstrument from '../components/tracking/TrackingInstrument';
 import RouteSheet from '../components/tracking/RouteSheet';
 import ShiftAction from '../components/tracking/ShiftAction';
+import { UI_HUONG } from '../theme/uiHuong';
+import { ShiftSign, ShiftKeys } from '../components/look/keypad';
+import { ShiftNow } from '../components/look/dayline';
 import { loadHomeToday } from '../services/HomeTodayData';
 import type { RoutePoint } from '../utils/homeToday';
 import ShiftStatusChips from '../components/tracking/ShiftStatusChips';
@@ -1845,6 +1848,8 @@ export default function TrackingScreen({ navigation, route }: any) {
           {KIEU_B && <BlurView pointerEvents="none" intensity={50} tint="default" style={StyleSheet.absoluteFill} />}
           {KIEU_B && <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.sheetVeil]} />}
           {KIEU_B && <ScreenPurpose guide="Tracking" style={{ paddingHorizontal: sp.s4 }} />}
+          {/* B270 (theme/uiHuong.ts, two directions shown to the owner, none chosen yet): E reads the shift as the sign at the top */}
+          {UI_HUONG === "e" && inShift && <ShiftSign status={shiftStatus} elapsed={elapsedTime} />}
           <View style={styles.pad}>
             <ShiftStatusChips status={shiftStatus} now={now} overtimeStart={overtimeMs} collecting={gpsAllowed} devPaused={devPaused}
               shiftless={!!user?.allowTrackingWithoutShift} hasLocation={!!currentLocation} online={isOnline} pending={pendingCount} />
@@ -1875,6 +1880,12 @@ export default function TrackingScreen({ navigation, route }: any) {
               motion={visualMotion} bottomInset={0} onStart={handleStartShift} />
           ) : (
             <View style={styles.activeShiftView}>
+              {/* B270 hướng F: the mark of now carries the time worked and every action of the shift */}
+              {UI_HUONG === "f" && <View style={{ marginHorizontal: -sp.s4 }}>
+                <ShiftNow status={shiftStatus} elapsed={elapsedTime} locked={lockedAfterCutoff} ending={isShiftLoading} endingLabel={shiftLoadingStep} resumeOpen={resumeOpen}
+                  resuming={isBreakLoading} breaking={isBreakLoading} online={isOnline} checkinBlocked={checkinBlocked} onCheckin={() => handleCapturePhoto("REGULAR")} onBreak={handleStartBreak}
+                  onEnd={() => handleEndShift(true)} onConfirmEnd={() => handleEndShift()} onResume={handleEndBreak} />
+              </View>}
               <View>
                 <Text style={styles.note}>
                   {new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })} · {new Date().toLocaleDateString("vi-VN", { weekday: "long", day: "2-digit", month: "2-digit", year: "numeric" })}
@@ -1890,7 +1901,7 @@ export default function TrackingScreen({ navigation, route }: any) {
 
                 {(shiftStatus === "ACTIVE" || shiftStatus === "OVERTIME") && <>
                   <PlaceHint location={gpsAllowed ? currentLocation : null} />
-                  <Button title="Check-in ảnh" size="lg" pearl={KIEU_D ? Camera : undefined} onPress={() => handleCapturePhoto("REGULAR")} disabled={checkinBlocked} accessibilityLabel="Check In hiện trường" />
+                  {!MOVED && <Button title="Check-in ảnh" size="lg" pearl={KIEU_D ? Camera : undefined} onPress={() => handleCapturePhoto("REGULAR")} disabled={checkinBlocked} accessibilityLabel="Check In hiện trường" />}
                   {!!checkinWhy && <Text style={styles.note}>{checkinWhy}</Text>}
                 </>}
 
@@ -1907,7 +1918,7 @@ export default function TrackingScreen({ navigation, route }: any) {
                 {lockedAfterCutoff ? <>
                   <Button title={`Ca đã kết thúc lúc ${SHIFT_HOURS.end}`} variant="secondary" disabled onPress={() => {}} />
                   <Text style={styles.note}>Máy chủ tự đóng ca lúc {SHIFT_HOURS.end}; trên máy ca chuyển sang "Đã kết thúc" trong vòng 10 giây.</Text>
-                </> : <View style={styles.row}>
+                </> : MOVED ? null : <View style={styles.row}>
                   {(shiftStatus === "ACTIVE" || shiftStatus === "OVERTIME") && <Button title="Tạm rời ca" variant="secondary" style={{ flex: 1 }} onPress={handleStartBreak} loading={isBreakLoading} disabled={!isOnline} accessibilityLabel="Tạm rời ca" />}
                   {/* Đề xuất B240: in shift, Kết thúc ca is the slide on the action stub (ShiftAction); on a break the stub resumes, so it stays here */}
                   {shiftStatus === "ON_BREAK" && <Button title={isShiftLoading ? shiftLoadingStep || "Đang kết thúc ca..." : "Kết thúc ca"} variant="danger" style={{ flex: 1 }} onPress={() => handleEndShift()} disabled={isShiftLoading} accessibilityLabel="Kết thúc ca" />}
@@ -1951,7 +1962,10 @@ export default function TrackingScreen({ navigation, route }: any) {
           )}
           </View>
         </ScrollView>
-        {inShift && <ShiftAction status={shiftStatus} elapsed={elapsedTime} speed={currentLocation?.speed} paused={!gpsAllowed || devPaused}
+        {inShift && UI_HUONG === "e" && <ShiftKeys status={shiftStatus} locked={lockedAfterCutoff} ending={isShiftLoading} endingLabel={shiftLoadingStep} resumeOpen={resumeOpen} resuming={isBreakLoading}
+          breaking={isBreakLoading} online={isOnline} checkinBlocked={checkinBlocked} insetBottom={insets.bottom} onCheckin={() => handleCapturePhoto("REGULAR")} onBreak={handleStartBreak}
+          onEnd={() => handleEndShift(true)} onConfirmEnd={() => handleEndShift()} onResume={handleEndBreak} onHeight={setStubHeight} />}
+        {inShift && UI_HUONG === "d" && <ShiftAction status={shiftStatus} elapsed={elapsedTime} speed={currentLocation?.speed} paused={!gpsAllowed || devPaused}
           locked={lockedAfterCutoff} ending={isShiftLoading} endingLabel={shiftLoadingStep} resumeOpen={resumeOpen} resuming={isBreakLoading}
           insetBottom={insets.bottom} shiftStart={shiftStart} onEnd={() => handleEndShift(true)} onConfirmEnd={() => handleEndShift()} onResume={handleEndBreak} onHeight={setStubHeight} />}
       </SafeAreaView>
@@ -1966,6 +1980,8 @@ export default function TrackingScreen({ navigation, route }: any) {
 
 const c = theme.colors, t = theme.typography, sp = theme.spacing;
 const KIEU_A = UI_KIEU === "a", KIEU_B = UI_KIEU === "b", KIEU_D = UI_KIEU === "d";
+// B270 hướng E and F: Check-in, Tạm rời ca and Kết thúc ca leave the page for the direction's own place (keypad / mark of now)
+const MOVED = UI_HUONG !== "d";
 // The camera and the photo preview are a dark room with light words. Kiểu D takes the dock's pair, which stays dark in its
 // dark look too (there `ink` is light and `onNavy` is ink).
 const CAM = KIEU_D ? { ground: c.dock, on: c.onDock } : { ground: c.ink, on: c.onNavy };

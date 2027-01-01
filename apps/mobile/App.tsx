@@ -23,7 +23,7 @@ import { clearDiagnosticData, getGpsDatabaseFullCounts } from './src/services/Di
 import { getUnsyncedLocations } from './src/services/LocationQueue';
 import { getUnsyncedCheckins } from './src/services/CheckinQueue';
 import { getUnsyncedAttendances } from './src/services/AttendanceQueue';
-import { theme } from './src/theme';
+import { theme, TOI, UI_KIEU } from './src/theme';
 import LaunchIntro from './src/components/brand/LaunchIntro';
 import { checkDeviceSecurity } from './src/services/SecurityService';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -196,8 +196,8 @@ export default function App() {
         <View style={[boot.screen, { padding: theme.spacing.md, gap: theme.spacing.s3 }]}>
           <Text accessibilityRole="header" style={boot.title}>Khởi tạo ứng dụng thất bại</Text>
           <Text selectable style={boot.detail}>Lỗi: {bootError?.message}</Text>
-          <UiButton title="Thử lại" onPress={initializeApp} style={{ alignSelf: 'stretch' }} />
-          <StatusBar style="dark" />
+          <UiButton title="Thử lại" onPress={initializeApp} style={{ alignSelf: 'stretch' }} pearl={UI_KIEU === 'd'} />
+          <Bar />
         </View>
       </SafeAreaProvider>
     );
@@ -216,19 +216,22 @@ export default function App() {
             <NavigationContainer ref={navigationRef}>
               {/* Calm (owner 06/11/2026, taste-skill redesign): every signed-in screen opens on a white header like the web,
                   so status-bar content is dark. Login and the terms gate push the same style on top. */}
-              <StatusBar style="dark" />
+              <Bar />
               <AppNavigator initialRouteName={initialRoute === 'Login' ? 'Login' : 'MainTabs'} />
               <AppUpdateNotice />
             </NavigationContainer>
           </ScreenErrorBoundary>
         </SafeAreaProvider>
       ) : (
-        <View style={boot.screen}><StatusBar style="dark" /></View>
+        <View style={boot.screen}><Bar /></View>
       )}
       {!introDone && <LaunchIntro ready={bootStatus === 'ready'} onShown={hideSystemSplash} onDone={() => setIntroDone(true)} />}
     </GestureHandlerRootView>
   );
 }
+
+// D in the dark (theme/uiSac): the night ground needs light status-bar content. Every other look is light and keeps dark content.
+const Bar = () => (TOI ? <StatusBar style="light" /> : <StatusBar style="dark" />);
 
 const boot = StyleSheet.create({
   screen: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: theme.colors.canvas },

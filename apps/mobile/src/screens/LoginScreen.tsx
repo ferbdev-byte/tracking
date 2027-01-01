@@ -29,7 +29,10 @@ import LoginBlobs from '../components/login/LoginBlobs';
 import LoginCard, { LoginCardRef, LoginNotice, form } from '../components/login/LoginCard';
 import Button from '../components/ui/Button';
 import ScreenReveal from '../components/ui/ScreenReveal';
-import { theme, fresh, stateBlocks, UI_KIEU } from '../theme';
+import { theme, fresh, stateBlocks, UI_KIEU, TOI } from '../theme';
+import { UI_HUONG } from '../theme/uiHuong';
+import { LoginKeypad } from '../components/look/keypad';
+import { LoginDayline } from '../components/look/dayline';
 
 const API_URL =
   process.env.EXPO_PUBLIC_API_URL && process.env.EXPO_PUBLIC_API_URL !== 'undefined'
@@ -175,6 +178,25 @@ export default function LoginScreen({ navigation }: { navigation: any }) {
     catch (error) { setNotice({ tone: 'danger', title: 'Xác minh email', message: identityError(error) }); }
     finally { setLoading(false); }
   };
+
+  // B270 (theme/uiHuong.ts, two directions shown to the owner, none chosen yet): the same state and actions in the direction's own view
+  const Moi = UI_HUONG === 'e' ? LoginKeypad : UI_HUONG === 'f' ? LoginDayline : null;
+  if (Moi) return (
+    <View style={[styles.container, { backgroundColor: theme.colors.screenGround }]}>
+      <StatusBar style={TOI ? 'light' : 'dark'} />
+      <ParticleNetwork isSuccess={isSuccess} onSuccessAnimationDone={handleNavigateHome} />
+      <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+          <ScrollView contentContainerStyle={{ flexGrow: 1 }} bounces={false} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+            <Moi username={username} setUsername={value => { setUsername(value); setNotice(null); }} password={password} setPassword={value => { setPassword(value); setNotice(null); }}
+              totpCode={totpCode} setTotpCode={setTotpCode} rememberMe={rememberMe} setRememberMe={setRememberMe} loading={loading} isSuccess={isSuccess} slow={showSlowWarning} notice={notice}
+              onLogin={handleLogin} onGoogle={handleGoogle} onRegister={() => setRegisterOpen(true)} onResend={resendEmail} />
+            <RegistrationPanel visible={registerOpen} onClose={() => setRegisterOpen(false)} onRegistered={(email: string) => { setUsername(email); setRegisterOpen(false); }} />
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+    </View>
+  );
 
   return (
     <View style={styles.container}>

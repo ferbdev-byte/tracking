@@ -2,6 +2,7 @@
 // 12 px corners (no pills), inputs and icon squares 10–12, cards 16, figure tiles 14, sheets 22. `full` is for what is truly
 // round (avatar, dot, badge). `pill` keeps its name because screens use it; it is the chip/button corner now.
 import { UI_KIEU } from './uiKieu';
+import { UI_HUONG } from './uiHuong';
 
 const paper = {
   xs: 6,
@@ -31,6 +32,9 @@ const outdoor = { xs: 8, sm: 12, md: 14, lg: 22, xl: 28, xxl: 28, full: 9999, co
 // inputs 20, and true pills for buttons and chips.
 const pearl = { xs: 8, sm: 14, md: 20, lg: 28, xl: 36, xxl: 36, full: 9999, control: 20, card: 28, tile: 24, pill: 9999, sheet: 32 } as const;
 
-export const radius: { readonly [K in keyof typeof paper]: number } = UI_KIEU === 'a' ? expressive : UI_KIEU === 'b' ? glassy : UI_KIEU === 'c' ? outdoor : UI_KIEU === 'd' ? pearl : paper;
+// B270, hướng E · Phím lớn (theme/uiHuong.ts; not chosen yet): square, like a key and a sign; only a dot stays round.
+const square = { xs: 0, sm: 0, md: 0, lg: 0, xl: 0, xxl: 0, full: 9999, control: 0, card: 0, tile: 0, pill: 0, sheet: 0 } as const;
+
+export const radius: { readonly [K in keyof typeof paper]: number } = UI_KIEU === 'a' ? expressive : UI_KIEU === 'b' ? glassy : UI_KIEU === 'c' ? outdoor : UI_KIEU === 'd' ? (UI_HUONG === 'e' ? square : pearl) : paper;
 
 export type Radius = typeof radius;
