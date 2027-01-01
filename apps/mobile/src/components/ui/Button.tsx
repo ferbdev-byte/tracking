@@ -48,6 +48,11 @@ export interface ButtonProps {
    * On the forest block pass `variant="inverse"` too: the lime pill with an ink pearl.
    */
   pearl?: boolean | PearlIcon;
+  /**
+   * Kiểu D, with `pearl`: the pearl button that floats over a list («Giao việc», «Tạo đơn»). It is as wide as its words and,
+   * like the dock, wears a 4 px ring of the ground instead of a shadow. Place it with `style` (position, right, bottom).
+   */
+  hug?: boolean;
 }
 
 const c = theme.colors, b = theme.brand;
@@ -78,6 +83,7 @@ export default function Button({
   accessibilityHint,
   testID,
   pearl,
+  hug,
 }: ButtonProps) {
   const scale = useRef(new Animated.Value(1)).current;
   const isDisabled = disabled || loading;
@@ -119,14 +125,15 @@ export default function Button({
       testID={testID}
     >
       <Animated.View style={[styles.base, asPearl ? styles.size_pearl : sizeStyle, variantStyle, isDisabled && styles.disabled, style, morph, { transform: [{ scale }] }]}>
+        {asPearl && hug ? <View pointerEvents="none" style={styles.halo} /> : null}
         {loading ? (
           <ActivityIndicator size="small" style={asPearl ? styles.pearlBusy : undefined}
             color={variant === 'onDark' ? theme.hero.ink : FILLED.includes(variant) ? b.onCoral : PEARL && variant === 'inverse' ? c.onGlow : c.navy} />
         ) : asPearl && Pearl ? (
           <>
             <View style={[styles.pearl, onBand && styles.pearlOnBand]}><Pearl size={24} color={onBand ? c.glow : c.onPearl} strokeWidth={2.4} /></View>
-            {title ? <Text style={[styles.textBase, styles.textSize_lg, onBand ? styles.text_inverse : styles.text_primary, styles.pearlTitle, textStyle]}>{title}</Text>
-              : <View style={[styles.contentRow, styles.pearlTitle]}>{children}</View>}
+            {title ? <Text style={[styles.textBase, styles.textSize_lg, onBand ? styles.text_inverse : styles.text_primary, styles.pearlTitle, hug && styles.pearlTitleHug, textStyle]}>{title}</Text>
+              : <View style={[styles.contentRow, styles.pearlTitle, hug && styles.pearlTitleHug]}>{children}</View>}
           </>
         ) : (
           <View style={styles.contentRow}>
@@ -158,6 +165,11 @@ const styles = StyleSheet.create({
   pearlOnBand: { backgroundColor: c.onGlow },
   pearlTitle: { flex: 1, marginRight: 52, paddingHorizontal: theme.spacing.sm },
   pearlBusy: { flex: 1 },
+  // D, `hug`: the floating pearl button — as wide as its words (the explicit grow, shrink and basis keep the words on one
+  // line on the web); a 4 px ring of the ground cuts it out of the list under it, as the dock (navigation/TabBar).
+  // -5 = the ring's 4 px and the pill's own 1 px border
+  pearlTitleHug: { flex: 0, flexGrow: 0, flexShrink: 0, flexBasis: 'auto', marginRight: theme.spacing.s3 },
+  halo: { position: 'absolute', top: -5, left: -5, right: -5, bottom: -5, borderRadius: theme.radius.pill, borderWidth: 4, borderColor: c.screenGround },
   // Variants: one filled navy button (the web's primary), one white secondary with a control border, text-only ghost
   primary: { backgroundColor: b.coral, borderColor: b.coral, ...(OUTDOOR || PEARL ? null : theme.shadows.elevated) },
   accent: { backgroundColor: b.coral, borderColor: b.coral, ...(OUTDOOR || PEARL ? null : theme.shadows.elevated) },

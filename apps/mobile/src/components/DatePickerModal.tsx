@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, Modal, TouchableOpacity } from 'react-native';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react-native';
-import { theme } from '../theme';
+import { theme, UI_KIEU } from '../theme';
+
+const KIEU_D = UI_KIEU === 'd';
 
 // Vietnam time (UTC+7, no DST) helpers shared by the work/leave/report/team screens, so "today"
 // and every shown time are Vietnamese wall-clock values regardless of the device time zone.
@@ -69,11 +71,13 @@ export default function DatePickerModal({ visible, onClose, onSelect, minDate, i
   const offset = first === 0 ? 6 : first - 1; // Monday first
   const shift = (delta: number) => setMonth(({ y, m }) => ({ y: m + delta < 0 ? y - 1 : m + delta > 11 ? y + 1 : y, m: (m + delta + 12) % 12 }));
 
+  const today = vnDateKey();
   const cells: React.ReactNode[] = [];
   for (let i = 0; i < offset; i++) cells.push(<View key={`empty-${i}`} style={styles.dayCell} />);
   for (let day = 1; day <= daysInMonth; day++) {
     const dateStr = `${month.y}-${pad(month.m + 1)}-${pad(day)}`;
     const disabled = !!minDate && dateStr < minDate;
+    const mark = KIEU_D && !disabled && dateStr === today; // D: today wears the pearl
     cells.push(
       <TouchableOpacity
         key={dateStr}
@@ -81,10 +85,11 @@ export default function DatePickerModal({ visible, onClose, onSelect, minDate, i
         onPress={() => { onSelect(dateStr); onClose(); }}
         disabled={disabled}
         accessibilityRole="button"
-        accessibilityLabel={`Ngày ${day} tháng ${month.m + 1} năm ${month.y}${disabled ? ', không chọn được' : ''}`}
+        accessibilityLabel={`Ngày ${day} tháng ${month.m + 1} năm ${month.y}${disabled ? ', không chọn được' : mark ? ', hôm nay' : ''}`}
         accessibilityState={{ disabled }}
       >
-        <Text style={[styles.dayText, disabled && styles.disabledText]}>{day}</Text>
+        {mark ? <View style={styles.today}><Text style={styles.todayText}>{day}</Text></View>
+          : <Text style={[styles.dayText, disabled && styles.disabledText]}>{day}</Text>}
       </TouchableOpacity>
     );
   }
@@ -125,18 +130,21 @@ export default function DatePickerModal({ visible, onClose, onSelect, minDate, i
 const c = theme.colors;
 const styles = StyleSheet.create({
   overlay: { flex: 1, backgroundColor: c.overlay, justifyContent: 'center', alignItems: 'center', padding: theme.spacing.md },
-  panel: { backgroundColor: c.surface, borderRadius: theme.radius.card, borderWidth: 1, borderColor: c.line, width: '100%', padding: theme.spacing.md, ...theme.shadows.drawer },
-  panelInline: { shadowOpacity: 0, elevation: 0, marginTop: theme.spacing.sm },
+  // D: a dialog on the page's white with the sheet's corners and no line; inside a sheet it is a mist card
+  panel: { backgroundColor: KIEU_D ? c.canvas : c.surface, borderRadius: KIEU_D ? theme.radius.sheet : theme.radius.card, borderWidth: KIEU_D ? 0 : 1, borderColor: c.line, width: '100%', padding: theme.spacing.md, ...theme.shadows.drawer },
+  panelInline: { shadowOpacity: 0, elevation: 0, marginTop: theme.spacing.sm, ...(KIEU_D ? { backgroundColor: c.surface, borderRadius: theme.radius.card } : null) },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: theme.spacing.sm },
   title: { ...theme.typography.sectionTitle, color: c.ink, flex: 1 },
   iconBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: theme.radius.control },
   monthSelector: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: theme.spacing.sm },
   monthText: { ...theme.typography.bodyStrong, color: c.ink },
-  weekDays: { flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: c.line, paddingBottom: theme.spacing.sm, marginBottom: theme.spacing.xs },
+  weekDays: { flexDirection: 'row', borderBottomWidth: KIEU_D ? 0 : 1, borderBottomColor: c.line, paddingBottom: theme.spacing.sm, marginBottom: theme.spacing.xs },
   weekDayText: { flex: 1, textAlign: 'center', ...theme.typography.caption, color: c.inkMuted },
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
   dayCell: { width: '14.28%', minHeight: 44, justifyContent: 'center', alignItems: 'center' },
   dayText: { ...theme.typography.body, color: c.ink },
   disabledText: { color: c.inkSubtle, textDecorationLine: 'line-through' },
+  today: { width: 36, height: 36, borderRadius: 18, backgroundColor: c.pearl, alignItems: 'center', justifyContent: 'center' },
+  todayText: { ...theme.typography.bodyStrong, color: c.onPearl },
   note: { ...theme.typography.caption, color: c.inkMuted, marginTop: theme.spacing.xs },
 });

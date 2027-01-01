@@ -35,7 +35,9 @@ export default function Card({
     Animated.spring(scale, { toValue, ...(toValue < 1 ? theme.motion.spring.press : theme.motion.spring.release), useNativeDriver: true }).start();
   };
 
-  const inner = <View style={[styles.innerContainer, { padding: theme.spacing[padding] ?? theme.spacing.md }]}>{children}</View>;
+  // a `gap` in `style` is meant for the card's children, and they sit in the inner view (no StyleSheet.flatten: tests stub it away)
+  const gap = Object.assign({}, ...([style] as any[]).flat(9)).gap;
+  const inner = <View style={[styles.innerContainer, { padding: theme.spacing[padding] ?? theme.spacing.md, gap }]}>{children}</View>;
   const content = (
     <Animated.View style={[styles.base, styles[variant] || styles.surface, style, onPress ? { transform: [{ scale }] } : undefined]}>
       {useBlur ? <BlurView intensity={30} tint="light" style={styles.blurWrapper}>{inner}</BlurView> : inner}

@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import AnimatedButton from '../AnimatedButton';
-import { theme } from '../../theme';
+import { theme, UI_KIEU } from '../../theme';
 import type { TintName } from '../../theme/designTokens';
 import CountUp from './CountUp';
 
@@ -57,5 +57,6 @@ const s = StyleSheet.create({
   value: { ...theme.typography.figure },
   valueLg: { ...theme.typography.figureLg },
   note: { ...theme.typography.caption, color: c.inkMuted },
-  noteWarn: { color: c.warningText, fontWeight: '600' },
+  // D: the bold caption's own family, no weight on top of a family (theme/typography.ts)
+  noteWarn: UI_KIEU === 'd' ? { color: c.warningText, fontFamily: theme.typography.captionBold.fontFamily } : { color: c.warningText, fontWeight: '600' },
 });
