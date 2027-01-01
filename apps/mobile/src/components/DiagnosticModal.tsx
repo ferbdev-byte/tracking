@@ -190,10 +190,10 @@ export default function DiagnosticModal({ visible, onClose }: DiagnosticModalPro
             {loading && !loadedAt ? <StateView kind="loading" title="Đang đọc dữ liệu chẩn đoán..." /> : <>
             <View style={styles.card}>
               <Text style={styles.cardHeader}>1. Trạng thái hệ thống hiện tại</Text>
-              {kv('AppState', <Chip tone={appStateVal === 'active' ? 'ok' : 'warn'} label={appStateVal.toUpperCase()} />)}
+              {kv('AppState', <Chip tone={appStateVal === 'active' ? 'ok' : 'warn'} label={KIEU_D ? appStateVal : appStateVal.toUpperCase()} />)}
               {kv('Policy hiện tại', <Chip tone={policyVal === 'ALLOWED' ? 'ok' : 'warn'} label={policyVal} />)}
               {kv('isSyncing', <Chip tone={isSyncingVal ? 'warn' : 'ok'} label={isSyncingVal ? 'TRUE (Đang gửi)' : 'FALSE (Rảnh)'} />)}
-              {kv('Background Task', <Chip tone={isBgActive ? 'ok' : 'danger'} label={isBgActive ? 'ĐÃ ĐĂNG KÝ' : 'CHƯA ĐĂNG KÝ'} />)}
+              {kv('Background Task', <Chip tone={isBgActive ? 'ok' : 'danger'} label={isBgActive ? (KIEU_D ? 'Đã đăng ký' : 'ĐÃ ĐĂNG KÝ') : (KIEU_D ? 'Chưa đăng ký' : 'CHƯA ĐĂNG KÝ')} />)}
               {kv('Cũ nhất chờ gửi', oldestPendingTime ? new Date(oldestPendingTime).toLocaleTimeString('vi-VN') : 'Không có (0 điểm)')}
             </View>
 
