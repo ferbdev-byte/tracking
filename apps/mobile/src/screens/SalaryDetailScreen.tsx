@@ -21,7 +21,7 @@ import { Button, Card, Chip, ScreenHeader, StateView, errorStatus } from '../com
 import { theme, UI_KIEU } from '../theme';
 import { isReduceMotionEnabled } from '../theme/motion';
 import { hapticFeedback } from '../utils/haptics';
-import { Kv, PayIconButton, StatusChip, fmtDate, isOffline, payErrorState } from './PayrollListScreen';
+import { Kv, PayBlock, PayIconButton, StatusChip, fmtDate, isOffline, payErrorState } from './PayrollListScreen';
 
 const c = theme.colors;
 const KIEU_D = UI_KIEU === 'd'; // kiểu D · Vòng Ngọc (B270)
@@ -148,47 +148,41 @@ export function SalaryDetailBody({ slip, linkBroken, renewing, showImage, imageL
       </Card>
 
       {/* MP-058…064 */}
-      <Card>
-        <View style={styles.cardBody}>
-          <Text style={styles.section} accessibilityRole="header">Chi tiết các khoản lương</Text>
-          {slip.standardWorkDays != null || slip.actualWorkDays != null ? (
-            <View style={styles.grid}>
-              <Kv label="Công chuẩn" value={slip.standardWorkDays != null ? `${slip.standardWorkDays} công` : '-'} />
-              <Kv label="Công thực tế" value={slip.actualWorkDays != null ? `${slip.actualWorkDays} công` : '-'} tone="ok" />
+      <PayBlock title="Chi tiết các khoản lương">
+        {slip.standardWorkDays != null || slip.actualWorkDays != null ? (
+          <View style={styles.grid}>
+            <Kv label="Công chuẩn" value={slip.standardWorkDays != null ? `${slip.standardWorkDays} công` : '-'} />
+            <Kv label="Công thực tế" value={slip.actualWorkDays != null ? `${slip.actualWorkDays} công` : '-'} tone="ok" />
+          </View>
+        ) : null}
+        {!b.hasItems ? (
+          <Text style={styles.emptyItems}>Phiếu lương chi tiết đang được kế toán cập nhật</Text>
+        ) : (
+          <>
+            {([['Các khoản thu nhập', b.income, false], ['Các khoản khác', b.other, false], ['Các khoản khấu trừ', b.deduction, true]] as const).map(([title, list, deduction]) =>
+              list.length ? (
+                <View key={title} style={styles.group}>
+                  <Text style={styles.overline} accessibilityRole="header">{title}</Text>
+                  {list.map(item => <ItemRow key={item.id} item={item} deduction={deduction} />)}
+                </View>
+              ) : null
+            )}
+            <View style={styles.summary}>
+              <SumRow label="Tổng thu nhập" value={formatVND(b.totalIncome)} />
+              {b.totalOther > 0 ? <SumRow label="Tổng khoản khác" value={formatVND(b.totalOther)} /> : null}
+              {b.totalDeduction > 0 ? <SumRow label="Tổng khấu trừ" value={`-${formatVND(b.totalDeduction)}`} danger /> : null}
+              <SumRow label="Thực lĩnh" value={formatVND(b.net)} strong />
             </View>
-          ) : null}
-          {!b.hasItems ? (
-            <Text style={styles.emptyItems}>Phiếu lương chi tiết đang được kế toán cập nhật</Text>
-          ) : (
-            <>
-              {([['Các khoản thu nhập', b.income, false], ['Các khoản khác', b.other, false], ['Các khoản khấu trừ', b.deduction, true]] as const).map(([title, list, deduction]) =>
-                list.length ? (
-                  <View key={title} style={styles.group}>
-                    <Text style={styles.overline} accessibilityRole="header">{title}</Text>
-                    {list.map(item => <ItemRow key={item.id} item={item} deduction={deduction} />)}
-                  </View>
-                ) : null
-              )}
-              <View style={styles.summary}>
-                <SumRow label="Tổng thu nhập" value={formatVND(b.totalIncome)} />
-                {b.totalOther > 0 ? <SumRow label="Tổng khoản khác" value={formatVND(b.totalOther)} /> : null}
-                {b.totalDeduction > 0 ? <SumRow label="Tổng khấu trừ" value={`-${formatVND(b.totalDeduction)}`} danger /> : null}
-                <SumRow label="Thực lĩnh" value={formatVND(b.net)} strong />
-              </View>
-            </>
-          )}
-        </View>
-      </Card>
+          </>
+        )}
+      </PayBlock>
 
       {/* MP-078/079: fields the API already returns for the employee's own slip */}
       {extra.length || slip.note ? (
-        <Card>
-          <View style={styles.cardBody}>
-            <Text style={styles.section} accessibilityRole="header">Thông tin thêm từ phiếu</Text>
-            {extra.map(row => <SumRow key={row.label} label={row.label} value={row.value} />)}
-            {slip.note ? <Text style={styles.text}>Ghi chú kế toán: {slip.note}</Text> : null}
-          </View>
-        </Card>
+        <PayBlock title="Thông tin thêm từ phiếu">
+          {extra.map(row => <SumRow key={row.label} label={row.label} value={row.value} />)}
+          {slip.note ? <Text style={styles.text}>Ghi chú kế toán: {slip.note}</Text> : null}
+        </PayBlock>
       ) : null}
 
       {/* MP-065…069, MP-076 */}
@@ -464,7 +458,7 @@ export default function SalaryDetailScreen({ route, navigation }: any) {
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: c.canvas },
   scroll: { paddingHorizontal: theme.spacing.md, paddingBottom: theme.spacing.xxl, gap: theme.spacing.s3 },
-  stack: { gap: theme.spacing.s3 },
+  stack: { gap: KIEU_D ? theme.spacing.md : theme.spacing.s3 },
   cardBody: { gap: theme.spacing.s3 },
   head: { flexDirection: 'row', alignItems: 'flex-start', gap: theme.spacing.sm },
   headText: { flex: 1, minWidth: 0 },
@@ -473,7 +467,6 @@ const styles = StyleSheet.create({
   text: { ...theme.typography.body, color: c.ink },
   caption: { ...theme.typography.caption, color: c.inkMuted },
   overline: { ...theme.typography.overline, color: c.inkMuted },
-  section: { ...theme.typography.sectionTitle, color: c.ink },
   // App v2: money in the app font with tabular figures (no monospace); the net amount is the screen's largest figure.
   net: { ...theme.typography.display, fontSize: 34, lineHeight: 42, color: c.ink },
   money: { ...theme.typography.amount, fontWeight: '500', color: c.ink },

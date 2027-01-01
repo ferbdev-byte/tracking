@@ -69,6 +69,13 @@ export function Kv({ label, value, tone }: { label: string; value: string; tone?
   );
 }
 
+/** A titled block of a pay detail. Kiểu D: the title stands on the white ground above its mist card; the other looks keep it inside the card. */
+export function PayBlock({ title, children }: { title: string; children: React.ReactNode }) {
+  const head = <Text style={styles.sectionTitle} accessibilityRole="header">{title}</Text>;
+  if (!KIEU_D) return <Card><View style={styles.cardBody}>{head}{children}</View></Card>;
+  return <View style={styles.block}>{head}<Card><View style={styles.cardBody}>{children}</View></Card></View>;
+}
+
 export function CardFooter({ left }: { left: string }) {
   return (
     <View style={styles.footer}>
@@ -310,6 +317,7 @@ const styles = StyleSheet.create({
   separator: { height: theme.spacing.s3 },
   iconButton: { width: 44, height: 44, borderRadius: KIEU_D ? theme.radius.full : theme.radius.control, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center' },
   cardBody: { gap: theme.spacing.s3 },
+  block: { gap: theme.spacing.s3, marginTop: theme.spacing.xs },
   head: { flexDirection: 'row', alignItems: 'flex-start', gap: theme.spacing.sm },
   headText: { flex: 1, minWidth: 0 },
   cardTitle: { ...theme.typography.bodyStrong, color: c.ink },

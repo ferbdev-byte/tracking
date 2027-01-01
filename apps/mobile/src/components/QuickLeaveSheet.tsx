@@ -6,6 +6,7 @@
 import React, { useRef, useState } from 'react';
 import { View, Text, StyleSheet, TextInput, TouchableOpacity } from 'react-native';
 import axios from 'axios';
+import { Check } from 'lucide-react-native';
 import { Button, Sheet } from './ui';
 import { vnDateKey } from './DatePickerModal';
 import { getAuthToken } from '../services/TokenStorage';
@@ -64,7 +65,7 @@ export default function QuickLeaveSheet({ visible, onClose, onMore }: { visible:
     <Sheet visible={visible} onClose={close} title="Xin nghỉ" closeLabel="Đóng xin nghỉ">
       {answer?.ok ? <View style={s.body}>
         <Text style={s.done} accessibilityRole="alert">{answer.text}</Text>
-        <Button size="lg" title="Xong" onPress={close} />
+        <Button size="lg" title="Xong" pearl={KIEU_D && Check} onPress={close} />
       </View> : <View style={s.body}>
         <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Nghỉ ${dayText(shown)}. Chạm để đổi ngày`} onPress={() => setPickDay(v => !v)} style={s.day}>
           <Text style={s.dayLabel}>Nghỉ ngày</Text>
@@ -106,7 +107,7 @@ const s = StyleSheet.create({
   chipOn: { backgroundColor: KIEU_D ? c.navy : c.navyTint, borderColor: c.navy },
   chipText: { ...theme.typography.bodyStrong, color: c.ink },
   chipTextOn: { color: KIEU_D ? c.onNavy : c.navy },
-  ask: { ...theme.typography.bodyStrong, color: c.ink, marginTop: theme.spacing.xs },
+  ask: { ...(KIEU_D ? theme.typography.captionBold : theme.typography.bodyStrong), color: KIEU_D ? c.inkMuted : c.ink, marginTop: theme.spacing.xs },
   reasons: { flexDirection: 'row', gap: theme.spacing.sm },
   reason: { flex: 1 },
   other: { gap: theme.spacing.sm },

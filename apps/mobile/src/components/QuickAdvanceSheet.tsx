@@ -5,6 +5,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, StyleSheet, TextInput } from 'react-native';
 import uuid from 'react-native-uuid';
+import { Check } from 'lucide-react-native';
 import { Button, Sheet } from './ui';
 import { askAdvance, cancelAdvanceRequest, formatDong, getMyAdvanceRequests, MyAdvanceRequest, requestStateText } from '../api/salaryAdvance';
 import { digitsOf, groupDigits } from '../api/accountingEntry';
@@ -72,7 +73,7 @@ export default function QuickAdvanceSheet({ visible, onClose, onMore }: { visibl
       <View style={s.body}>
         {answer?.ok ? <>
           <Text style={s.done} accessibilityRole="alert">{answer.text}</Text>
-          <Button size="lg" title="Xong" onPress={onClose} />
+          <Button size="lg" title="Xong" pearl={KIEU_D && Check} onPress={onClose} />
         </> : <>
           {mine === null ? <Text style={s.hint}>Đang tải…</Text> : null}
           {mine === 'error' ? <Text style={s.error} accessibilityRole="alert">Chưa xin ứng trên app được. Báo kế toán giúp bạn.</Text> : null}
@@ -110,7 +111,7 @@ const s = StyleSheet.create({
   // the request that waits: the same gap as the sheet's body; D: the sheet is the white ground, so it stands in a mist tile
   wait: { gap: theme.spacing.s3, ...(KIEU_D ? { padding: theme.spacing.md, borderRadius: theme.radius.card, backgroundColor: c.surface } : null) },
   title: { ...theme.typography.sectionTitle, color: c.ink },
-  label: { ...theme.typography.bodyStrong, color: c.ink },
+  label: KIEU_D ? { ...theme.typography.captionBold, color: c.inkMuted } : { ...theme.typography.bodyStrong, color: c.ink },
   row: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm },
   input: { minHeight: 52, borderWidth: 1, borderColor: c.borderControl, borderRadius: theme.radius.control, paddingHorizontal: theme.spacing.s3, fontSize: 18, color: c.ink, backgroundColor: c.surface },
   amount: { flex: 1, minWidth: 0, fontSize: 22, fontWeight: '600', fontVariant: ['tabular-nums'] },

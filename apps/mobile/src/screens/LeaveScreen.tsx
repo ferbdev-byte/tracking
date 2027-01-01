@@ -724,7 +724,8 @@ const styles = StyleSheet.create({
   segText: { ...theme.typography.bodyStrong, color: c.inkMuted },
   segTextOn: { color: c.onNavy },
   hint: { ...theme.typography.caption, color: c.inkMuted },
-  label: { ...theme.typography.bodyStrong, color: c.ink, marginBottom: theme.spacing.xs, marginTop: theme.spacing.s3 },
+  // D: a field's label is the small bold caption above it
+  label: { ...(KIEU_D ? theme.typography.captionBold : theme.typography.bodyStrong), color: KIEU_D ? c.inkMuted : c.ink, marginBottom: KIEU_D ? theme.spacing.sm : theme.spacing.xs, marginTop: KIEU_D ? theme.spacing.md : theme.spacing.s3 },
   input: { borderWidth: 1, borderColor: c.borderControl, borderRadius: theme.radius.control, paddingHorizontal: theme.spacing.s3, paddingVertical: theme.spacing.s3, ...theme.typography.body, backgroundColor: c.surface, color: c.ink },
   inputPicker: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm, borderWidth: 1, borderColor: c.borderControl, borderRadius: theme.radius.control, paddingHorizontal: theme.spacing.s3, minHeight: 48, backgroundColor: c.surface },
   pickerValue: { ...theme.typography.bodyStrong, color: c.ink },

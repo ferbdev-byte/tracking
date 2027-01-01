@@ -15,7 +15,7 @@ import {
 import { Card, ScreenHeader, StateView, errorStatus } from '../components/ui';
 import { theme, UI_KIEU } from '../theme';
 import { hapticFeedback } from '../utils/haptics';
-import { Kv, PayIconButton, StatusChip, days, fmtDate, isOffline, payErrorState } from './PayrollListScreen';
+import { Kv, PayBlock, PayIconButton, StatusChip, days, fmtDate, isOffline, payErrorState } from './PayrollListScreen';
 
 const c = theme.colors;
 const KIEU_D = UI_KIEU === 'd'; // kiểu D · Vòng Ngọc (B270)
@@ -43,39 +43,30 @@ export function PayrollDetailBody({ slip }: { slip: PayrollSlipDetail }) {
         </View>
       </Card>
 
-      <Card>
-        <View style={styles.cardBody}>
-          <Text style={styles.section} accessibilityRole="header">Thông tin công & Giờ làm</Text>
-          <View style={styles.grid}>
-            <Kv label="Công chuẩn" value={days(slip.standardWorkDays)} />
-            <Kv label="Công thực tế" value={days(slip.actualWorkDays)} />
-            <Kv label="Công tính" value={days(slip.effectiveWorkDays)} />
-            <Kv label="Tăng ca" value={`${slip.overtimeHours ?? 0} giờ`} tone="ok" />
-          </View>
-          {slip.isOverStandard ? (
-            <Text style={styles.note}>Bạn đã hoàn thành đủ công chuẩn. Phần vượt ({slip.overDays} ngày) được ghi nhận vào giờ tăng ca.</Text>
-          ) : null}
+      <PayBlock title="Thông tin công & Giờ làm">
+        <View style={styles.grid}>
+          <Kv label="Công chuẩn" value={days(slip.standardWorkDays)} />
+          <Kv label="Công thực tế" value={days(slip.actualWorkDays)} />
+          <Kv label="Công tính" value={days(slip.effectiveWorkDays)} />
+          <Kv label="Tăng ca" value={`${slip.overtimeHours ?? 0} giờ`} tone="ok" />
         </View>
-      </Card>
+        {slip.isOverStandard ? (
+          <Text style={styles.note}>Bạn đã hoàn thành đủ công chuẩn. Phần vượt ({slip.overDays} ngày) được ghi nhận vào giờ tăng ca.</Text>
+        ) : null}
+      </PayBlock>
 
-      <Card>
-        <View style={styles.cardBody}>
-          <Text style={styles.section} accessibilityRole="header">Thời gian nghỉ trong tháng</Text>
-          <View style={styles.grid}>
-            <Kv label="Số ngày nghỉ" value={`${slip.leaveDays ?? 0} ngày`} tone="warn" />
-            <Kv label="Số giờ nghỉ" value={`${slip.leaveHours ?? 0} giờ`} tone="warn" />
-          </View>
-          <Text style={styles.caption}>Số ngày và giờ nghỉ theo ghi nhận bảng chấm công trong tháng.</Text>
+      <PayBlock title="Thời gian nghỉ trong tháng">
+        <View style={styles.grid}>
+          <Kv label="Số ngày nghỉ" value={`${slip.leaveDays ?? 0} ngày`} tone="warn" />
+          <Kv label="Số giờ nghỉ" value={`${slip.leaveHours ?? 0} giờ`} tone="warn" />
         </View>
-      </Card>
+        <Text style={styles.caption}>Số ngày và giờ nghỉ theo ghi nhận bảng chấm công trong tháng.</Text>
+      </PayBlock>
 
       {slip.note ? (
-        <Card>
-          <View style={styles.cardBody}>
-            <Text style={styles.section} accessibilityRole="header">Ghi chú từ quản trị</Text>
-            <Text style={styles.text}>{slip.note}</Text>
-          </View>
-        </Card>
+        <PayBlock title="Ghi chú từ quản trị">
+          <Text style={styles.text}>{slip.note}</Text>
+        </PayBlock>
       ) : null}
     </View>
   );
@@ -162,12 +153,11 @@ export default function PayrollDetailScreen({ route, navigation }: any) {
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: c.canvas },
   scroll: { paddingHorizontal: theme.spacing.md, paddingBottom: theme.spacing.xxl, gap: theme.spacing.s3 },
-  stack: { gap: theme.spacing.s3 },
+  stack: { gap: KIEU_D ? theme.spacing.md : theme.spacing.s3 },
   cardBody: { gap: theme.spacing.s3 },
   head: { flexDirection: 'row', alignItems: 'flex-start', gap: theme.spacing.sm },
   headText: { flex: 1, minWidth: 0 },
   title: { ...theme.typography.bodyStrong, color: c.ink },
-  section: { ...theme.typography.sectionTitle, color: c.ink },
   text: { ...theme.typography.body, color: c.ink },
   caption: { ...theme.typography.caption, color: c.inkMuted },
   overline: { ...theme.typography.overline, color: c.inkMuted },
