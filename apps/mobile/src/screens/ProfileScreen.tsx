@@ -35,7 +35,7 @@ import { gonTabs } from '../navigation/roleGroups';
 import { UI_GON } from '../navigation/uiGon';
 import { vnd } from '../api/finance';
 import { hapticFeedback } from '../utils/haptics';
-import { DESK_H, Pay, Person, Tile, Tiles, plainBlock } from '../components/look/bloomDesk';
+import { DESK_H, Pay, Person, Tile, Tiles, plainBlock, deskRow } from '../components/look/bloomDesk';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL || 'https://tracking-ih70.onrender.com';
 // Kiểu D · Vòng Ngọc (B270-3): groups are mist cards with no outline, icon cells are round, and Tôi gets the row "Giao diện"
@@ -75,7 +75,7 @@ type IconType = typeof Bell;
 // Hook-free row helpers: a tappable row (chevron) or a read-only label/value row.
 function Row({ icon: Icon, title, subtitle, onPress, right, below, label }: { icon?: IconType; title: string; subtitle?: string; onPress?: () => void; right?: React.ReactNode; below?: React.ReactNode; label?: string }) {
   const body = <>
-    {Icon ? <View style={st.ri}><Icon size={20} color={c.navy} /></View> : null}
+    {Icon ? <View style={st.ri}><Icon size={DESK_H ? 24 : 20} color={c.navy} /></View> : null}
     <View style={st.rt}><Text style={st.rowTitle}>{title}</Text>{subtitle ? <Text style={st.cap}>{subtitle}</Text> : null}{below}</View>
     {right}
     {onPress ? <ChevronRight size={18} color={c.inkSubtle} /> : null}
@@ -531,18 +531,18 @@ const st = StyleSheet.create({
   code: { ...theme.typography.caption, color: c.inkMuted, fontVariant: ['tabular-nums'], textAlign: 'center' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'center' },
   section: { gap: theme.spacing.sm },
-  sec: { ...theme.typography.sectionTitle, color: c.ink, paddingHorizontal: theme.spacing.xs, marginTop: theme.spacing.md },
+  sec: DESK_H ? deskRow.section : { ...theme.typography.sectionTitle, color: c.ink, paddingHorizontal: theme.spacing.xs, marginTop: theme.spacing.md },
   secNote: { paddingHorizontal: theme.spacing.xs },
   grp: { backgroundColor: c.surface, borderWidth: KIEU_D ? 0 : 1, borderColor: c.line, borderRadius: theme.radius.card, overflow: 'hidden' },
   sep: { borderTopWidth: 3, borderTopColor: c.canvas },
-  row: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.s3, minHeight: 64, paddingVertical: theme.spacing.s3, paddingHorizontal: theme.spacing.md },
+  row: DESK_H ? deskRow.row : { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.s3, minHeight: 64, paddingVertical: theme.spacing.s3, paddingHorizontal: theme.spacing.md },
   rowAction: { paddingHorizontal: theme.spacing.md, paddingBottom: theme.spacing.s3 },
-  ri: { width: 40, height: 40, borderRadius: KIEU_D ? 20 : 16, backgroundColor: c.navyTint, alignItems: 'center', justifyContent: 'center' },
+  ri: DESK_H ? deskRow.icon : { width: 40, height: 40, borderRadius: KIEU_D ? 20 : 16, backgroundColor: c.navyTint, alignItems: 'center', justifyContent: 'center' },
   rt: { flex: 1, minWidth: 0, gap: 2 },
   who: { alignItems: 'center', gap: 4 },
-  rowTitle: { ...theme.typography.bodyStrong, color: c.ink },
+  rowTitle: DESK_H ? deskRow.title : { ...theme.typography.bodyStrong, color: c.ink },
   value: { ...theme.typography.body, color: c.ink },
-  cap: { ...theme.typography.caption, color: c.inkMuted },
+  cap: DESK_H ? deskRow.sub : { ...theme.typography.caption, color: c.inkMuted },
   body: { ...theme.typography.body, color: c.inkMuted },
   error: { ...theme.typography.body, color: c.dangerText },
   // D: a dangerous action is a pale red pill with no outline, like the system's `danger` button

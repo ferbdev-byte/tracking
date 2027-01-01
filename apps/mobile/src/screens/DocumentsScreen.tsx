@@ -12,6 +12,9 @@ import { pickReceiptPhoto, sendError } from '../utils/receiptPhoto';
 import { getMissingDocuments, MissingDoc, vnd } from '../api/finance';
 import { dayLabel } from '../api/salaryAdvance';
 import { attachPhoto, getInboxFiles, InboxFile, linkInboxFile, saveToInbox } from '../api/accountingEntry';
+import { bloomLook as B } from '../theme/bloom';
+import { BloomDock, BloomKey, T } from '../components/look/bloom';
+import { DESK_H as H, plainBlock } from '../components/look/bloomDesk';
 
 const c = theme.colors, t = theme.typography, sp = theme.spacing;
 // Kiểu D · Vòng Ngọc (B270-3): "Gửi chứng từ" is the screen's pearl button, so "Chụp ảnh" steps down to a secondary; the
@@ -24,12 +27,16 @@ function Option({ on, label, title, sub, right, onPress, line }: { on: boolean; 
     <Pressable onPress={onPress} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={label} style={[s.item, line && s.line, on && s.itemOn]}>
       <View style={[s.radio, on && s.radioOn]} />
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={s.strong} numberOfLines={1}>{title}</Text>
-        <Text style={s.hint} numberOfLines={1}>{sub}</Text>
+        <Text style={[s.strong, H && on && hs.on]} numberOfLines={1}>{title}</Text>
+        <Text style={[s.hint, H && on && hs.onMute]} numberOfLines={1}>{sub}</Text>
       </View>
-      {right ? <Text style={s.money}>{right}</Text> : null}
+      {right ? <Text style={[s.money, H && on && hs.on]}>{right}</Text> : null}
     </Pressable>
   );
+}
+/** A list or a notice: a card, in H a pane of glass (B270o 75e28243). */
+function Part({ children, tight }: { children: React.ReactNode; tight?: boolean }) {
+  return H ? <View style={[hs.part, tight && hs.tight]}>{children}</View> : <Card padding={tight ? 'xs' : undefined}>{children}</Card>;
 }
 
 /**
@@ -114,6 +121,11 @@ export default function DocumentsScreen({ navigation }: any) {
             <Text style={[s.strong, { flex: 1 }]} numberOfLines={1}>Đã chọn chứng từ chờ gắn: {fromInbox.name}</Text>
             <Button title="Bỏ chọn" variant="ghost" size="sm" onPress={() => setFileId(null)} />
           </View>
+        ) : H ? (
+          <View style={s.gap}>
+            <BloomKey big icon={Camera} label="Chụp ảnh" onPress={() => void pick('camera')} />
+            <BloomKey tone="plain" icon={ImagePlus} label="Chọn ảnh" onPress={() => void pick('library')} />
+          </View>
         ) : (
           <View style={s.row}>
             <Button title="Chụp ảnh" variant={KIEU_D ? 'secondary' : 'primary'} style={{ flex: 1 }} icon={<Camera size={18} color={KIEU_D ? c.ink : c.onNavy} />} onPress={() => pick('camera')} />
@@ -123,47 +135,65 @@ export default function DocumentsScreen({ navigation }: any) {
         {inbox.length && !uri ? (
           <>
             <Text style={s.hint}>Hoặc chọn chứng từ đã lưu chờ gắn ({inbox.length}):</Text>
-            <Card padding="xs">{inbox.slice(0, 10).map((f, i) => (
+            <Part tight>{inbox.slice(0, 10).map((f, i) => (
               <Option key={f.id} on={f.id === fileId} line={i > 0} onPress={() => setFileId(f.id)} label={`Chứng từ chờ gắn ${f.name}, lưu lúc ${formatVnTime(f.createdAt)}`}
                 title={f.name} sub={`${f.uploadedByName} · ${formatVnTime(f.createdAt)}${f.source === 'MOBILE' ? ' · từ điện thoại' : ''}`} />
-            ))}</Card>
+            ))}</Part>
           </>
         ) : null}
 
         <Text style={s.section} accessibilityRole="header">2. Hồ sơ cần gắn{list ? ` (${list.length} đang thiếu chứng từ)` : ''}</Text>
         {list === null ? <StateView kind="loading" skeletonRows={3} title="Đang tải hồ sơ thiếu chứng từ…" />
           : listError && !list.length ? <StateView kind="error" error={listError} title="Chưa tải được hồ sơ thiếu chứng từ" onRetry={() => { setList(null); void load(); }} />
-          : !list.length ? <Card><Text style={[s.strong, { color: c.successText }]}>Không có hồ sơ nào thiếu chứng từ.</Text><Text style={s.hint}>Thêm chứng từ cho hồ sơ khác: mở hồ sơ đó rồi bấm “Chụp chứng từ”.</Text></Card>
-          : <Card padding="xs">{list.map((d, i) => (
+          : !list.length ? <Part><Text style={[s.strong, { color: H ? B.good : c.successText }]}>Không có hồ sơ nào thiếu chứng từ.</Text><Text style={s.hint}>Thêm chứng từ cho hồ sơ khác: mở hồ sơ đó rồi bấm “Chụp chứng từ”.</Text></Part>
+          : <Part tight>{list.map((d, i) => (
             <Option key={d.id} on={d.id === chosen} line={i > 0} onPress={() => setChosen(d.id)} label={`${d.title}, ${d.party}, ${vnd(d.amount)}, ngày ${dayLabel(d.date)}`}
               title={d.title} sub={`${d.party} · ${dayLabel(d.date)}`} right={vnd(d.amount, false)} />
-          ))}</Card>}
+          ))}</Part>}
 
-        {error ? <Text style={s.error} accessibilityRole="alert">{error}</Text> : null}
-        <Button title={busy ? 'Đang gửi…' : fileId ? 'Gắn vào hồ sơ' : 'Gửi chứng từ'} size="lg" pearl={KIEU_D} onPress={send} loading={busy && !!chosen} disabled={busy || (!uri && !fileId) || !chosen}
-          accessibilityHint="Lưu chứng từ vào hồ sơ đã chọn" />
-        {(!uri && !fileId) || !chosen ? <Text style={s.hint}>{!uri && !fileId ? 'Chụp hoặc chọn ảnh trước.' : 'Chọn hồ sơ cần gắn, hoặc bấm “Lưu chờ gắn sau”.'}</Text> : null}
+        {error && !H ? <Text style={s.error} accessibilityRole="alert">{error}</Text> : null}
+        {H ? null : <Button title={busy ? 'Đang gửi…' : fileId ? 'Gắn vào hồ sơ' : 'Gửi chứng từ'} size="lg" pearl={KIEU_D} onPress={send} loading={busy && !!chosen} disabled={busy || (!uri && !fileId) || !chosen}
+          accessibilityHint="Lưu chứng từ vào hồ sơ đã chọn" />}
+        {!H && ((!uri && !fileId) || !chosen) ? <Text style={s.hint}>{!uri && !fileId ? 'Chụp hoặc chọn ảnh trước.' : 'Chọn hồ sơ cần gắn, hoặc bấm “Lưu chờ gắn sau”.'}</Text> : null}
         <Text style={s.hint}>Chứng từ lưu riêng tư trong hệ thống của công ty, chỉ Kế toán và chủ xem được. Chưa lưu lên Google Drive; chưa có bản sao trên máy.</Text>
       </ScrollView>
+      {/* H: Gửi floats on the plate at the foot, with what it still waits for (or what went wrong) right above it */}
+      {H ? <BloomDock>
+        {error ? <Text style={[s.error, hs.dockText]} accessibilityRole="alert">{error}</Text>
+          : (!uri && !fileId) || !chosen ? <Text style={[s.hint, hs.dockText]}>{!uri && !fileId ? 'Chụp hoặc chọn ảnh trước.' : 'Chọn hồ sơ cần gắn, hoặc bấm “Lưu chờ gắn sau”.'}</Text> : null}
+        <BloomKey big label={busy ? 'Đang gửi…' : fileId ? 'Gắn vào hồ sơ' : 'Gửi chứng từ'} onPress={() => void send()} loading={busy && !!chosen} disabled={busy || (!uri && !fileId) || !chosen}
+          hint="Lưu chứng từ vào hồ sơ đã chọn" />
+      </BloomDock> : null}
     </SafeAreaView></ScreenReveal>
   );
 }
 
+// Hướng H (B270-3o): the two ways to get the photo are big keys, each list is a pane of glass whose rows are 72 tall and
+// turn the main violet when chosen, and Gửi chứng từ floats at the foot
 const s = StyleSheet.create({
   container: { flex: 1, backgroundColor: c.screenGround },
-  content: { paddingHorizontal: sp.md, paddingTop: sp.xs, paddingBottom: 120, gap: sp.s3 },
+  content: { paddingHorizontal: sp.md, paddingTop: sp.xs, paddingBottom: H ? 200 : 120, gap: sp.s3 },
   gap: { gap: sp.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: sp.sm },
-  section: { ...t.sectionTitle, color: c.ink, marginTop: sp.sm },
-  strong: { ...t.bodyStrong, color: c.ink },
-  hint: { ...t.caption, color: c.inkMuted },
-  error: { ...t.bodyStrong, color: c.dangerText },
-  money: { ...t.bodyStrong, color: c.ink, fontVariant: ['tabular-nums'] },
-  preview: { width: '100%', height: 260, borderRadius: theme.radius.card, backgroundColor: c.surfaceSunken },
-  picked: { flexDirection: 'row', alignItems: 'center', gap: sp.sm, padding: sp.s3, borderRadius: theme.radius.control, backgroundColor: c.navyTint },
-  item: { flexDirection: 'row', alignItems: 'center', gap: sp.s3, minHeight: 60, paddingHorizontal: sp.s3, paddingVertical: sp.sm },
-  itemOn: { backgroundColor: c.navyTint },
-  line: KIEU_D ? { borderTopWidth: 3, borderTopColor: c.canvas } : { borderTopWidth: 1, borderTopColor: c.line },
-  radio: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: c.borderControl },
-  radioOn: { borderColor: c.navy, borderWidth: 6 },
+  section: H ? { ...T.title, color: B.ink, marginTop: sp.sm } : { ...t.sectionTitle, color: c.ink, marginTop: sp.sm },
+  strong: H ? { ...T.strong, color: B.ink } : { ...t.bodyStrong, color: c.ink },
+  hint: H ? { ...T.small, color: B.mute } : { ...t.caption, color: c.inkMuted },
+  error: H ? { ...T.strong, color: B.bad } : { ...t.bodyStrong, color: c.dangerText },
+  money: H ? { ...T.strong, color: B.ink, fontVariant: ['tabular-nums'] } : { ...t.bodyStrong, color: c.ink, fontVariant: ['tabular-nums'] },
+  preview: { width: '100%', height: 260, borderRadius: H ? 28 : theme.radius.card, backgroundColor: c.surfaceSunken },
+  picked: H ? { flexDirection: 'row', alignItems: 'center', gap: sp.sm, padding: 16, borderRadius: 28, ...plainBlock }
+    : { flexDirection: 'row', alignItems: 'center', gap: sp.sm, padding: sp.s3, borderRadius: theme.radius.control, backgroundColor: c.navyTint },
+  item: H ? { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 72, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 24 }
+    : { flexDirection: 'row', alignItems: 'center', gap: sp.s3, minHeight: 60, paddingHorizontal: sp.s3, paddingVertical: sp.sm },
+  itemOn: { backgroundColor: H ? B.hue.violet.bg : c.navyTint },
+  line: H ? { marginTop: 6 } : KIEU_D ? { borderTopWidth: 3, borderTopColor: c.canvas } : { borderTopWidth: 1, borderTopColor: c.line },
+  radio: H ? { width: 28, height: 28, borderRadius: 14, borderWidth: 3, borderColor: B.fieldLine } : { width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: c.borderControl },
+  radioOn: H ? { borderColor: B.hue.violet.on, borderWidth: 9 } : { borderColor: c.navy, borderWidth: 6 },
+});
+const hs = StyleSheet.create({
+  part: { borderRadius: 32, padding: 16, gap: 8, ...plainBlock },
+  tight: { padding: 6, gap: 0 },
+  on: { color: B.hue.violet.on },
+  onMute: { color: B.hue.violet.mute },
+  dockText: { paddingHorizontal: 12 },
 });
