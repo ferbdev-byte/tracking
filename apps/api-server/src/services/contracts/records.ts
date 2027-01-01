@@ -302,6 +302,7 @@ export async function upload(db: Client, by: By, input: { id?: unknown; buffer: 
     const early = readByMachine(buf, type).then((m) => m.reading, () => null);
     waitingB.set(id, early);
     setTimeout(() => void takeOver(db, by.organizationId, id, "SLOW").catch(() => console.error("[contracts] machine reading not stored")), A_WAIT_MS()).unref();
+    setTimeout(() => void checkLate(db, by.organizationId, id).catch(() => console.error("[contracts] late check not marked")), CHECK_WAIT_MS()).unref();
     fileQueued.emit("file");
   }
   return { contract: (await one(db, by.organizationId, id))!, already: false };
@@ -321,6 +322,19 @@ export function tripA(why: string) {
   if (why !== "CREDIT" && why !== "BUDGET") return;
   aOffUntil = Date.now() + A_OFF_MS;
   console.log(`[contracts] A off for 30 minutes (${why})`);
+}
+/**
+ * A's check not back this long after the upload (its checks on the Host took 6 to 18 s, 31/12/2026): Lưu opens with every field
+ * yellow, as for a failed check, instead of waiting out A's 90 s; a check that still comes in later is taken (owner 01/01/2027 18:20).
+ */
+const CHECK_WAIT_MS = () => Number(process.env.CONTRACT_CHECK_WAIT_MS || 18_000);
+/** Waiting for the Host's check: queued and not checked yet, or marked late by checkLate. */
+const CHECK_OPEN = Prisma.sql`"reading"->>'queue'='true' AND ("checkState"='PENDING' OR ("checkState"='FAILED' AND "reading"->>'late'='true'))`;
+async function checkLate(db: Client, org: string, id: string) {
+  const n = await db.$executeRaw`UPDATE "ContractRecord" SET "checkState"='FAILED',"reading"="reading"||'{"late":true}'::jsonb,
+    "unsure"=CASE WHEN "status"='DRAFT' OR NOT "confirmed" THEN ${JSON.stringify(FIELDS)}::jsonb ELSE "unsure" END,"updatedAt"=NOW()
+    WHERE "id"=${id} AND "organizationId"=${org} AND ${QUEUED} AND "readState"='READ'`;
+  if (n) console.log(`[contracts] check ${id.slice(0, 8)} by A late, Lưu open`);
 }
 /** B's reading of a file queued for A, started at the upload. */
 const waitingB = new Map<string, Promise<Reading | null>>();
@@ -442,7 +456,7 @@ export async function hostFast(db: DB, org: string, id: string, papers: unknown)
 }
 /** The Host's two readings (or that it did not read: `failed`, "BUDGET" at the money cap), stored as this process's own check is. */
 export async function hostCheck(db: Client, org: string, id: string, body: any) {
-  const r = (await db.$queryRaw<{ readState: string }[]>`SELECT "readState" FROM "ContractRecord" WHERE "id"=${id} AND "organizationId"=${org} AND ${QUEUED}`)[0];
+  const r = (await db.$queryRaw<{ readState: string }[]>`SELECT "readState" FROM "ContractRecord" WHERE "id"=${id} AND "organizationId"=${org} AND ${CHECK_OPEN}`)[0];
   if (!r) return false;
   if (body?.failed) {
     // A did not read it (the Host's money cap, out of money, refused, down, slow): B takes the file at once, with no fast reading
