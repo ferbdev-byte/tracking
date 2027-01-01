@@ -26,6 +26,7 @@ import ScreenPurpose from '../ui/ScreenPurpose';
 import { UI_HUONG } from '../../theme/uiHuong';
 import { bloomLook as B, type BloomHue } from '../../theme/bloom';
 import { Cookie, Spin, T as BT } from '../look/bloom';
+import { Vui } from '../look/bloomVui';
 
 interface Notice { id: string; title: string; body?: string; kind?: string; onPress: () => void }
 export interface Todo { key: string; count: number; tone: ChipTone; title: string; sub: string; route: string }
@@ -33,6 +34,8 @@ export interface TeamToday { total: number; checkedIn: number; notCheckedIn: num
 export interface FinanceToday { tasks: number; missing: number; adjustments: number | null; route: string }
 export interface HomeDashboardProps {
   ownerId?: string; name: string; avatarUrl?: string; status: string; elapsed: string;
+  /** Hướng H: the shift has just started while Hôm nay is up (look/bloomVui useJustStarted): the mascot cheers by the greeting. */
+  justStarted?: boolean;
   online: boolean; pending: number; locationPermission: boolean; loading: boolean;
   /** B192d: the phone's location switch (undefined = not read yet, treated as on); clock gap with the server (ClockSkew). */
   locationServices?: boolean; clockSkewMs?: number | null;
@@ -300,7 +303,10 @@ export default function HomeDashboard(p: HomeDashboardProps) {
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text style={[s.date, hs?.muted]}>{today}</Text>
         {/* 3 lines: a long name wraps instead of being cut where text cannot shrink (web, very large font scale) */}
-        <Text style={[s.greeting, hs?.greeting]} accessibilityRole="header" numberOfLines={3} adjustsFontSizeToFit minimumFontScale={0.7}>{greeting[0]}{'\n'}{KIEU_D ? <Text style={s.greetingSub}>{greeting[1]}</Text> : greeting[1]}</Text>
+        {(() => {
+          const words = <Text style={[s.greeting, hs?.greeting]} accessibilityRole="header" numberOfLines={3} adjustsFontSizeToFit minimumFontScale={0.7}>{greeting[0]}{'\n'}{KIEU_D ? <Text style={s.greetingSub}>{greeting[1]}</Text> : greeting[1]}</Text>;
+          return BLOOM && p.justStarted ? <Vui kind="vao-ca" size={76}>{words}</Vui> : words;
+        })()}
       </View>
       <AnimatedButton onPress={() => p.onNavigate('Notifications')} style={[s.iconButton, hs?.chip]} accessibilityRole="button" accessibilityLabel={unread ? `${unread} thông báo chưa đọc, mở hộp thông báo` : 'Không có thông báo chưa đọc, mở hộp thông báo'}>
         <Bell size={20} color={hs ? tone.on : c.ink} strokeWidth={2} />

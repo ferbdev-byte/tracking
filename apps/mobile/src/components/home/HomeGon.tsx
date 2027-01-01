@@ -17,6 +17,8 @@ export type GonMoney = { in: number; out: number; cash: number | null };
 export type GonNeeds = { untagged: number; untaggedDay?: string | null; asks: number; advances: number; papers: number; missing: number; tasks: number };
 export type HomeGonProps = {
   role?: string | null; name: string; status: string; elapsed: string; hours: string; online: boolean; pending: number; gpsOff: boolean;
+  /** Hướng H: the shift has just started while Hôm nay is up (look/bloomVui useJustStarted); the look may cheer. */
+  justStarted?: boolean;
   /** B251 L1: what keeps background GPS off during the shift; one red card with the one button that fixes it */
   gpsProblem?: 'permission' | 'services' | 'stopped' | null; onFixGps?: () => void;
   tasks: AssignedTask[] | null; todos: Todo[] | null; money?: GonMoney | null; needs?: GonNeeds | null;
