@@ -65,7 +65,7 @@ export default function CashOpeningForm({ current, onDone, onCancel }: {
 
 const s = StyleSheet.create({
   // Kiểu D (B270-3): a cell on the ground colour inside the hub's Thu chi block, no outline; the field in it stays tonal with its edge
-  box: { gap: sp.sm, padding: sp.s3, borderRadius: theme.radius.control, borderWidth: UI_KIEU === 'd' ? 0 : 1, borderColor: c.line, backgroundColor: UI_KIEU === 'd' ? c.canvas : c.surface },
+  box: { gap: sp.sm, padding: sp.s3, borderRadius: UI_KIEU === 'd' ? 16 : theme.radius.control, borderWidth: UI_KIEU === 'd' ? 0 : 1, borderColor: c.line, backgroundColor: UI_KIEU === 'd' ? c.canvas : c.surface },
   row: { flexDirection: 'row', alignItems: 'center', gap: sp.sm },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: sp.sm },
   strong: { ...t.bodyStrong, color: c.ink },
@@ -73,6 +73,6 @@ const s = StyleSheet.create({
   hint: { ...t.caption, color: c.inkMuted },
   error: { ...t.bodyStrong, color: c.dangerText },
   input: { ...t.body, color: c.ink, minHeight: 48, borderWidth: 1, borderColor: c.borderControl, borderRadius: theme.radius.control, paddingHorizontal: sp.s3, backgroundColor: c.surface },
-  amount: { flex: 1, minWidth: 0, fontSize: 22, lineHeight: 30, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  amount: UI_KIEU === 'd' ? { ...t.figure, flex: 1, minWidth: 0, minHeight: 56 } : { flex: 1, minWidth: 0, fontSize: 22, lineHeight: 30, fontWeight: '600', fontVariant: ['tabular-nums'] },
   unit: { ...t.sectionTitle, color: c.inkMuted },
 });

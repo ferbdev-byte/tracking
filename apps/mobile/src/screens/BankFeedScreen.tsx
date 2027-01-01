@@ -419,10 +419,11 @@ const s = StyleSheet.create({
   doneText: { ...t.bodyStrong, color: c.successText },
   status: { flexDirection: 'row', alignItems: 'center', gap: sp.xs },
   statusText: { ...t.captionBold },
-  headRow: { flexDirection: 'row', alignItems: 'center', gap: sp.sm },
+  // D: the wide figure face left no room beside the time (an eight-digit amount was cut), so the time takes the line below
+  headRow: KIEU_D ? { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: sp.sm, rowGap: 2 } : { flexDirection: 'row', alignItems: 'center', gap: sp.sm },
   arrow: KIEU_D ? { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' } : { width: 32, height: 32, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   amount: { ...t.figure, flex: 1 },
-  when: { ...t.caption, color: c.inkMuted, fontVariant: ['tabular-nums'] },
+  when: { ...t.caption, color: c.inkMuted, fontVariant: ['tabular-nums'], width: KIEU_D ? '100%' : undefined },
   question: { ...t.bodyStrong, color: c.ink },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: sp.sm },
   purpose: { flexBasis: '47%', flexGrow: 1, minHeight: 64, gap: 2, padding: sp.s3, borderRadius: inCard, borderWidth: KIEU_D ? 0 : 1 },

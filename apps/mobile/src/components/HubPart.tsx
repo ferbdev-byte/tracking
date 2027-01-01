@@ -43,8 +43,10 @@ export default function HubPart({ tint, icon: Glyph, title, purpose, badge, badg
           <View style={s.text}>
             <Text style={[s.title, { color: tint.fg }]} accessibilityRole="header">{title}</Text>
             <Text style={s.purpose}>{purpose}</Text>
+            {/* D: the count sits under the words, so a long one no longer squeezes the title into two lines */}
+            {KIEU_D && badge ? <PartBadge text={badge} tint={tint} soft={badgeSoft} /> : null}
           </View>
-          {badge ? <PartBadge text={badge} tint={tint} soft={badgeSoft} /> : null}
+          {!KIEU_D && badge ? <PartBadge text={badge} tint={tint} soft={badgeSoft} /> : null}
         </View>
         {children}
       </View>
@@ -60,6 +62,6 @@ const s = StyleSheet.create({
   text: { flex: 1, minWidth: 0, gap: 2 },
   title: { ...theme.typography.sectionTitle },
   purpose: { ...theme.typography.dense, color: c.inkMuted },
-  badge: { alignSelf: 'flex-start', maxWidth: 150, paddingHorizontal: 10, paddingVertical: 4, borderRadius: theme.radius.pill },
+  badge: { alignSelf: 'flex-start', maxWidth: KIEU_D ? '100%' : 150, marginTop: KIEU_D ? 4 : 0, paddingHorizontal: 10, paddingVertical: 4, borderRadius: theme.radius.pill },
   badgeText: { ...theme.typography.captionBold, fontVariant: ['tabular-nums'] },
 });

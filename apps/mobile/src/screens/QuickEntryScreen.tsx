@@ -291,7 +291,7 @@ const s = StyleSheet.create({
   unit: { ...t.sectionTitle, color: c.inkMuted },
   computed: { backgroundColor: c.surfaceSunken },
   choice: { flexDirection: 'row', flexWrap: 'wrap', gap: sp.sm },
-  choiceItem: { flexGrow: 1, flexBasis: '30%', minHeight: 48, borderRadius: KIEU_D ? theme.radius.pill : theme.radius.control, borderWidth: 1, borderColor: c.borderControl, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center', paddingHorizontal: sp.s3 },
+  choiceItem: { flexGrow: 1, flexBasis: '30%', minHeight: 48, borderRadius: KIEU_D ? theme.radius.pill : theme.radius.control, borderWidth: KIEU_D ? 0 : 1, borderColor: c.borderControl, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center', paddingHorizontal: sp.s3 },
   choiceOn: { backgroundColor: c.navy, borderColor: c.navy },
   choiceText: { ...t.bodyStrong, color: c.ink },
   picked: { flexDirection: 'row', alignItems: 'center', gap: sp.sm, padding: sp.s3, borderRadius: theme.radius.control, backgroundColor: c.navyTint },

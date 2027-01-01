@@ -30,7 +30,8 @@ export default function WriteScreen({ navigation }: any) {
         <Button title="Ghi nhanh 1 dòng" size="lg" variant="secondary" icon={<PenLine size={24} color={c.ink} />} onPress={() => go('QuickEntry')} style={s.big} />
         <Text style={s.more}>Việc khác</Text>
         <View style={s.list}>
-          {MORE.map(m => <ListRow key={m.route} title={m.title} onPress={() => go(m.route)} />)}
+          {/* D: no cut above the first row, or the white strip notches the group's round corners */}
+          {MORE.map((m, i) => <ListRow key={m.route} first={KIEU_D && i === 0} title={m.title} onPress={() => go(m.route)} />)}
         </View>
       </ScrollView>
     </SafeAreaView>

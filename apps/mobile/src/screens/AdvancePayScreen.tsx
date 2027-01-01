@@ -40,7 +40,7 @@ export function WaitingRow({ a, onDone }: { a: AdvanceRow; onDone: (msg: string)
   };
   return (
     <Card style={s.gap} accessibilityLabel={`${a.employeeName}, ${formatDong(a.amount)}, ngày ${dayLabel(a.advanceDate)}, ${st.label}`}>
-      <View style={s.row}>
+      <View style={[s.row, KIEU_D && s.stack]}>
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={s.strong}>{a.employeeName}</Text>
           <Text style={s.hint}>{formatDong(a.amount)} · ngày {dayLabel(a.advanceDate)}</Text>
@@ -202,6 +202,8 @@ const s = StyleSheet.create({
   content: { paddingHorizontal: sp.md, paddingTop: sp.xs, paddingBottom: 120, gap: sp.s3 },
   gap: { gap: sp.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: sp.sm },
+  // D: the state chip goes under the words; beside them it broke "1.500.000 đ · ngày 01/01/2027" in two
+  stack: { flexDirection: 'column', alignItems: 'flex-start', gap: sp.xs },
   section: { ...t.sectionTitle, color: c.ink, marginTop: sp.sm },
   strong: { ...t.bodyStrong, color: c.ink },
   hint: { ...t.caption, color: c.inkMuted },

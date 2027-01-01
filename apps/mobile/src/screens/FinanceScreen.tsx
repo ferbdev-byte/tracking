@@ -206,14 +206,14 @@ export function CashCard({ cash, onMove, owner = false, openingForm = null, onOp
       {!v.opening && !owner ? <Text style={s.hint}>{OPENING_ACCOUNTANT_HINT}</Text> : null}
       {owner ? (openingForm ?? <Button title={v.opening ? 'Sửa tiền mặt đầu kỳ' : OPENING_TITLE} variant="ghost" size="sm" style={{ alignSelf: 'flex-start' }}
         onPress={() => onOpening?.()} accessibilityLabel={v.opening ? 'Sửa tiền mặt đếm được đầu kỳ' : 'Khai tiền mặt đếm được đầu kỳ'} testID="cash-opening" />) : null}
-      <Button title={cashMoveWords('DEPOSIT').title} size="lg" style={tinted(HUB_PARTS.cash.fg)} icon={<ArrowDownLeft size={20} color={c.onNavy} />} onPress={() => onMove('DEPOSIT')}
+      <Button title={cashMoveWords('DEPOSIT').title} size="lg" {...partButton(HUB_PARTS.cash.fg)} icon={<ArrowDownLeft size={20} color={onPartButton} />} onPress={() => onMove('DEPOSIT')}
         accessibilityLabel="Nộp tiền mặt vào tài khoản công ty" testID="cash-deposit" />
       <Button title={cashMoveWords('WITHDRAWAL').title} variant="secondary" style={cell} icon={<ArrowUpRight size={18} color={c.ink} />} onPress={() => onMove('WITHDRAWAL')}
         accessibilityLabel="Rút tiền mặt từ tài khoản công ty" testID="cash-withdraw" />
       {v.deposits.length ? (
         <Card padding="xs" style={cell}>
           {v.deposits.slice(0, 3).map((d, i) => (
-            <View key={d.id} style={[s.task, i > 0 && s.taskLine, i > 0 && cut(HUB_PARTS.cash.bg)]} accessible
+            <View key={d.id} style={[s.task, KIEU_D && s.taskStacked, i > 0 && s.taskLine, i > 0 && cut(HUB_PARTS.cash.bg)]} accessible
               accessibilityLabel={`${dayLabel(d.date)}, ${cashMoveWords(d.kind).short} ${vnd(d.amount)}${d.accountName ? `, ${d.accountName}` : ''}, ${d.seenOnBank ? 'ACB đã báo, đã khớp' : 'chờ ACB báo'}`}>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={s.strong}>{cashMoveWords(d.kind).short} {vnd(d.amount, false)} đ</Text>
@@ -343,7 +343,7 @@ export default function FinanceScreen({ navigation, route }: any) {
               : balance.value === null ? <Card style={cell}><Text style={s.body}>Chưa thiết lập số dư đầu kỳ (làm trên web Kế toán › Thiết lập › Sổ quỹ ACB (cũ)).</Text></Card>
               : <FigureTile size="lg" tint="blue" icon={Landmark} label="Số dư Sổ quỹ ACB (tính từ số dư đầu kỳ)" value={Math.round(Number(balance.value) || 0)} format={n => vnd(n)}
                   note={updated ? `Cập nhật ${formatVnTime(updated)}` : undefined} accessibilityLabel={`Số dư ${vnd(balance.value)}`} style={cell} />}
-            <Button title={bank?.toConfirm ? `Xác nhận ${bank.toConfirm} khoản` : 'Mở Biến động ACB'} size="lg" style={tinted(HUB_PARTS.bank.fg)} onPress={() => go('BankFeed')}
+            <Button title={bank?.toConfirm ? `Xác nhận ${bank.toConfirm} khoản` : 'Mở Biến động ACB'} size="lg" {...partButton(HUB_PARTS.bank.fg)} onPress={() => go('BankFeed')}
               accessibilityLabel={bank?.toConfirm ? `Mở Biến động ACB: ${bank.toConfirm} khoản chờ xác nhận` : 'Mở Biến động ACB'} testID="hub-bank-open" />
           </HubPart>
 
@@ -401,7 +401,7 @@ export default function FinanceScreen({ navigation, route }: any) {
               : !missing.ok ? <StateView kind="error" error={missing.error} title="Chưa tải được danh sách thiếu chứng từ" onRetry={load} />
               : <MissingDocs list={missing.value} onOpen={id => go('EntryDetail', { id })} />}
             {inbox.length ? <Text style={s.hint}>Có {inbox.length} chứng từ đã lưu chờ gắn hồ sơ: mở “Chụp chứng từ” để gắn.</Text> : null}
-            <Button title="Chụp và gắn chứng từ" size="lg" style={tinted(HUB_PARTS.papers.fg)} icon={<Camera size={20} color={c.onNavy} />} onPress={() => go('Documents')}
+            <Button title="Chụp và gắn chứng từ" size="lg" {...partButton(HUB_PARTS.papers.fg)} icon={<Camera size={20} color={onPartButton} />} onPress={() => go('Documents')}
               accessibilityLabel="Chụp và gắn chứng từ vào hồ sơ" />
           </HubPart>
 
@@ -427,16 +427,19 @@ export default function FinanceScreen({ navigation, route }: any) {
 
 /** A part's main button in the part's own colour (white text holds 4.5:1 on every part colour). */
 const tinted = (fg: string) => ({ backgroundColor: fg, borderColor: fg });
+// Kiểu D: forest is the one action colour, so a part's own button is a quiet white one; the other looks fill it with the part's colour
+const partButton = (fg: string) => (KIEU_D ? { variant: 'secondary' as const, style: cell } : { style: tinted(fg) });
+const onPartButton = KIEU_D ? c.ink : c.onNavy;
 
 const s = StyleSheet.create({
   container: { flex: 1, backgroundColor: c.canvas },
   lead: { ...theme.typography.dense, color: c.inkMuted },
   sub: { ...theme.typography.bodyStrong, color: c.ink },
-  inner: { gap: theme.spacing.xs, padding: theme.spacing.s3, borderRadius: theme.radius.control, backgroundColor: KIEU_D ? c.canvas : c.surface, borderWidth: KIEU_D ? 0 : 1, borderColor: c.line },
+  inner: { gap: theme.spacing.xs, padding: theme.spacing.s3, borderRadius: KIEU_D ? 16 : theme.radius.control, backgroundColor: KIEU_D ? c.canvas : c.surface, borderWidth: KIEU_D ? 0 : 1, borderColor: c.line },
   statusRow: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.xs },
   statusText: { ...theme.typography.captionBold },
   debts: { flexDirection: 'row', gap: theme.spacing.sm },
-  debt: { flex: 1, minWidth: 0, gap: 2, padding: theme.spacing.s3, borderRadius: theme.radius.control, backgroundColor: KIEU_D ? c.canvas : c.surface, borderWidth: KIEU_D ? 0 : 1, borderColor: c.line },
+  debt: { flex: 1, minWidth: 0, gap: 2, padding: theme.spacing.s3, borderRadius: KIEU_D ? 16 : theme.radius.control, backgroundColor: KIEU_D ? c.canvas : c.surface, borderWidth: KIEU_D ? 0 : 1, borderColor: c.line },
   content: { paddingHorizontal: theme.spacing.md, paddingTop: theme.spacing.xs, paddingBottom: 120, gap: theme.spacing.s3 },
   gap: { gap: theme.spacing.sm },
   hint: { ...theme.typography.caption, color: c.inkMuted },
@@ -456,6 +459,8 @@ const s = StyleSheet.create({
   task: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.s3, padding: theme.spacing.s3, minHeight: 56 },
   // D: rows are stubs cut from one card, a 3 px strip of the ground between them (as ui/ListRow)
   taskLine: KIEU_D ? { borderTopWidth: 3, borderTopColor: c.canvas } : { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line },
+  // D: the bank-match chip goes under the words; beside them it squeezed "Nộp 10.000.000 đ" into three lines
+  taskStacked: { flexDirection: 'column', alignItems: 'flex-start', gap: theme.spacing.xs },
   // Việc cần làm (B116 GĐ1): 16 px and up, one button per job
   job: { gap: theme.spacing.xs, padding: theme.spacing.s3 },
   jobTitle: { ...theme.typography.h3, color: c.ink },

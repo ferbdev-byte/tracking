@@ -68,10 +68,10 @@ const PUSH_COPY: Record<Push, { chip: string; tone: 'ok' | 'warn' | 'mute'; sub:
 
 type IconType = typeof Bell;
 // Hook-free row helpers: a tappable row (chevron) or a read-only label/value row.
-function Row({ icon: Icon, title, subtitle, onPress, right, label }: { icon?: IconType; title: string; subtitle?: string; onPress?: () => void; right?: React.ReactNode; label?: string }) {
+function Row({ icon: Icon, title, subtitle, onPress, right, below, label }: { icon?: IconType; title: string; subtitle?: string; onPress?: () => void; right?: React.ReactNode; below?: React.ReactNode; label?: string }) {
   const body = <>
     {Icon ? <View style={st.ri}><Icon size={20} color={c.navy} /></View> : null}
-    <View style={st.rt}><Text style={st.rowTitle}>{title}</Text>{subtitle ? <Text style={st.cap}>{subtitle}</Text> : null}</View>
+    <View style={st.rt}><Text style={st.rowTitle}>{title}</Text>{subtitle ? <Text style={st.cap}>{subtitle}</Text> : null}{below}</View>
     {right}
     {onPress ? <ChevronRight size={18} color={c.inkSubtle} /> : null}
   </>;
@@ -262,6 +262,7 @@ export default function ProfileScreen({ navigation, route }: any) {
   const name = profile?.fullName || profile?.username || 'Chưa cập nhật';
   const initials = initialsOf(profile?.fullName || profile?.username);
   const pushCopy = PUSH_COPY[push];
+  const pushChip = <Chip tone={pushCopy.tone} label={pushCopy.chip} accessibilityLabel={`Thông báo đẩy: ${pushCopy.chip}`} />;
   const loadKind = loadError ? errorStateKind(loadError) : null;
 
   return (
@@ -373,9 +374,10 @@ export default function ProfileScreen({ navigation, route }: any) {
           <Group title="Cài đặt ứng dụng">
             <View>
               <Row icon={ALargeSmall} title="Cỡ chữ" subtitle={`Đang dùng: ${sizeNow.title}`} onPress={() => { setTextNote(null); setSheet('text'); }} />
-              {KIEU_D ? <Row icon={SunMoon} title="Giao diện" subtitle={`Đang dùng: ${LOOKS.find(l => l[0] === UI_SAC)![1]}`} onPress={() => { setTextNote(null); setSheet('look'); }} /> : null}
-            <Row icon={BookOpen} title="Xem lại hướng dẫn" subtitle="Hướng dẫn 1 phút khi mới dùng app" onPress={openFirstRunGuide} />
-            <Row icon={Bell} title="Thông báo đẩy" subtitle={pushCopy.sub} right={<Chip tone={pushCopy.tone} label={pushCopy.chip} accessibilityLabel={`Thông báo đẩy: ${pushCopy.chip}`} />} />
+              {/* D: these rows share one block, so each takes the group's cut itself; the push chip sits under its words (beside them it squeezed the title) */}
+              {KIEU_D ? <View style={st.sep}><Row icon={SunMoon} title="Giao diện" subtitle={`Đang dùng: ${LOOKS.find(l => l[0] === UI_SAC)![1]}`} onPress={() => { setTextNote(null); setSheet('look'); }} /></View> : null}
+            <View style={KIEU_D ? st.sep : undefined}><Row icon={BookOpen} title="Xem lại hướng dẫn" subtitle="Hướng dẫn 1 phút khi mới dùng app" onPress={openFirstRunGuide} /></View>
+            <View style={KIEU_D ? st.sep : undefined}><Row icon={Bell} title="Thông báo đẩy" subtitle={pushCopy.sub} right={KIEU_D ? undefined : pushChip} below={KIEU_D ? pushChip : undefined} /></View>
               {push === 'off' ? <View style={st.rowAction}><Button variant="secondary" title="Mở cài đặt thông báo của máy" onPress={() => { void Linking.openSettings(); }} /></View> : null}
             </View>
             <Row icon={ShieldCheck} title="Quyền riêng tư" subtitle="Bảo vệ vị trí sau giờ làm" onPress={() => setSheet('privacy')} />
@@ -479,7 +481,7 @@ export default function ProfileScreen({ navigation, route }: any) {
 const c = theme.colors;
 // B240f: the pay card of the slimmed Tôi
 const gs = StyleSheet.create({
-  pay: { marginHorizontal: theme.spacing.md, marginTop: theme.spacing.md, padding: theme.spacing.lg, gap: 4, minHeight: 120 },
+  pay: { marginHorizontal: UI_KIEU === 'd' ? 0 : theme.spacing.md, marginTop: theme.spacing.md, padding: theme.spacing.lg, gap: 4, minHeight: 120 },
   payLabel: { ...theme.typography.bodyLg, color: c.inkMuted },
   payValue: { ...theme.typography.figureLg, color: c.ink },
   payHint: { ...theme.typography.bodyLg, color: c.navy },
@@ -521,7 +523,8 @@ const st = StyleSheet.create({
   cap: { ...theme.typography.caption, color: c.inkMuted },
   body: { ...theme.typography.body, color: c.inkMuted },
   error: { ...theme.typography.body, color: c.dangerText },
-  logout: { minHeight: 56, borderRadius: theme.radius.pill, borderWidth: 1, borderColor: c.dangerText, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center', paddingVertical: theme.spacing.sm, marginTop: theme.spacing.sm },
+  // D: a dangerous action is a pale red pill with no outline, like the system's `danger` button
+  logout: { minHeight: 56, borderRadius: theme.radius.pill, borderWidth: KIEU_D ? 0 : 1, borderColor: c.dangerText, backgroundColor: KIEU_D ? c.dangerTint : c.surface, alignItems: 'center', justifyContent: 'center', paddingVertical: theme.spacing.sm, marginTop: theme.spacing.sm },
   logoutTitle: { ...theme.typography.bodyStrong, color: c.dangerText },
   logoutSub: { ...theme.typography.caption, color: c.dangerText },
   sheetBody: { gap: theme.spacing.s3, paddingBottom: theme.spacing.md },
