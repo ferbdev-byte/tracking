@@ -110,11 +110,11 @@ assert.ok(rowFor('PRIVACY_PAUSED', 'ENDED').includes('>Đã kết thúc ca<') &&
 assert.ok(rowFor('BACKGROUND', 'ACTIVE').includes('>Gần đây<') && rowFor('OVERTIME', 'OVERTIME').includes('>Tăng ca<') && rowFor('ON_BREAK', 'ON_BREAK').includes('>Tạm rời ca<'), 'người đang trong ca không còn ghi "Chưa vào ca"');
 console.log('✓ 3. DashboardUI: nhãn trạng thái (6 mức tín hiệu + chạy nền, tăng ca, tạm rời ca, chờ GPS, kết thúc ca), lần cuối thấy, dòng aria-pressed + chip chú ý "{n}m"');
 
-// 4. EmployeeList (DB-098…100, 110, 111, 118, 119)
-const base = { attentionMarkers: [], normalMarkers: [], filteredMarkers: [], employees: [], now: nowMs, selectedEmployeeId: null, setSelectedEmployeeId: noop, isInitialLoading: false };
+// 4. EmployeeList (DB-098…100, 110, 111, 118, 119). Giờ cố định 10:00 VN (trong giờ GPS): câu rỗng không phụ thuộc giờ máy chạy test
+const base = { attentionMarkers: [], normalMarkers: [], filteredMarkers: [], employees: [], now: Date.parse('2026-11-03T03:00:00Z'), selectedEmployeeId: null, setSelectedEmployeeId: noop, isInitialLoading: false };
 assert.ok(r(EmployeeList, { ...base, isInitialLoading: true }).includes('aria-busy="true"'));
 assert.ok(r(EmployeeList, base).includes('Chưa có nhân viên nào vào ca hôm nay'));
-assert.ok(r(EmployeeList, { ...base, employees: [{ id: 'u1' }] }).includes('Không có nhân viên trong danh sách'));
+assert.ok(r(EmployeeList, { ...base, employees: [{ id: 'u1' }] }).includes('Chưa ai trong ca có vị trí trên bản đồ. Bấm các ô số để xem từng người.'));
 assert.ok(r(EmployeeList, { ...base, hasActiveFilters: true }).includes('Không tìm thấy nhân viên phù hợp với bộ lọc'));
 const sug = (n: number) => Array.from({ length: n }, (_, i) => ({ filterKey: `k${i}`, label: i === 0 ? 'Phòng Kho' : 'Trạng thái: Cần chú ý', gainCount: 3, onRemove: noop }));
 html = r(EmployeeList, { ...base, hasActiveFilters: true, filterSuggestions: sug(2), onResetFilters: noop });
@@ -122,11 +122,18 @@ assert.ok(html.includes('Không tìm thấy nhân viên') && html.includes('Khô
 assert.ok(html.includes('aria-label="Bỏ lọc Phòng Kho, hiển thị thêm 3 kết quả"') && html.includes('title="Bỏ bộ lọc này"') && html.includes('(+3 kết quả)'));
 assert.ok(html.includes('Xóa toàn bộ bộ lọc') && html.includes('role="status"'), '≥2 gợi ý → nút xóa toàn bộ');
 assert.ok(!r(EmployeeList, { ...base, hasActiveFilters: true, filterSuggestions: sug(1), onResetFilters: noop }).includes('Xóa toàn bộ bộ lọc'), '1 gợi ý → không có nút xóa toàn bộ');
+// Ngoài giờ GPS trang ẩn cả danh sách (page.tsx) trong khi các ô số vẫn đếm: câu rỗng nói danh sách tạm ẩn và giờ mở lại, không hứa "(+N kết quả)"
+const pausedAt = (iso: string, extra = {}) => r(EmployeeList, { ...base, employees: [{ id: 'u1' }], now: Date.parse(iso), ...extra });
+assert.ok(pausedAt('2026-11-03T19:00:00Z').includes('Ngoài khung giờ GPS, danh sách tạm ẩn để bảo vệ quyền riêng tư. Mở lại lúc 07:30.'), '02:00 VN');
+assert.ok(pausedAt('2026-11-03T11:00:00Z').includes('Mở lại lúc 07:30 sáng mai.'), '18:00 VN');
+assert.ok(pausedAt('2026-11-03T05:00:00Z').includes('Mở lại lúc 13:00.'), '12:00 VN, nghỉ trưa');
+html = pausedAt('2026-11-03T19:00:00Z', { hasActiveFilters: true, filterSuggestions: sug(2), onResetFilters: noop });
+assert.ok(html.includes('Ngoài khung giờ GPS') && !html.includes('Xóa toàn bộ bộ lọc') && !html.includes('(+3 kết quả)'), 'ngoài khung giờ GPS không gợi ý bỏ lọc');
 const m2 = { ...marker, userId: 'u2', userName: 'Lê C', trackingStatus: 'LIVE' };
-html = r(EmployeeList, { ...base, attentionMarkers: [marker], normalMarkers: [m2], filteredMarkers: [marker, m2], employees: [{ id: 'u1' }, { id: 'u2' }] });
+html = r(EmployeeList, { ...base, now: nowMs, attentionMarkers: [marker], normalMarkers: [m2], filteredMarkers: [marker, m2], employees: [{ id: 'u1' }, { id: 'u2' }] });
 assert.ok(html.includes('Cần chú ý') && html.includes('>Nhân viên<') && html.indexOf('Cần chú ý') < html.indexOf('>Nhân viên<'));
 assert.equal(count(html, 'class="calm-row"'), 2);
-console.log('✓ 4. EmployeeList: skeleton, 3 câu rỗng, chip gợi ý + Xóa toàn bộ bộ lọc khi ≥2, nhóm Cần chú ý trước Nhân viên');
+console.log('✓ 4. EmployeeList: skeleton, 3 câu rỗng, câu ngoài giờ GPS (giờ mở lại, không gợi ý bỏ lọc), chip gợi ý + Xóa toàn bộ bộ lọc khi ≥2, nhóm Cần chú ý trước Nhân viên');
 
 // 5. ActivityFeed (DB-150…155)
 const feedBase = { isOpen: true, activities: [], onSelectCheckin: noop, onSelectEmployee: noop, employees: [{ id: 'u1', fullName: 'Nguyễn Văn A', employeeCode: 'nv001' }], geofences: [] };
@@ -199,8 +206,15 @@ try {
   assert.ok(!html.includes('Người Miễn') && !html.includes('Miễn Vào Trễ'), 'người miễn chấm công không bị cảnh báo chưa vào ca, không bị tính trễ (B179)');
   assert.ok(html.includes('title="Xem lộ trình hôm nay"') && html.includes('title="Xem chi tiết nhân viên"') && html.includes('>Lộ trình<') && html.includes('>Chi tiết<'));
   assert.ok(!html.includes('Bảng cảnh báo thông minh'), 'modal đóng mặc định');
+  // Ca còn mở từ hôm trước không tính là "đang làm" hôm nay (cùng luật ô Vào ca), nhưng vẫn có cảnh báo mất tín hiệu; ca mở hôm nay vẫn tính
+  html = r(AlertAssistant, { ...alertBase, employees: [...staff,
+    { id: 'e10', fullName: 'Ca Hôm Qua', username: 'cahq', role: 'USER', trackingStatus: 'GPS_PENDING', shift: { status: 'ACTIVE', startTime: '2026-11-02T12:00:00Z' } },
+    { id: 'e11', fullName: 'Ca Hôm Nay', username: 'cahn', role: 'USER', trackingStatus: 'GPS_PENDING', shift: { status: 'ACTIVE', startTime: '2026-11-03T01:00:00Z' } },
+  ] });
+  assert.ok(html.includes('Hôm nay: 1 đang làm, 0 trễ, 2 cần chú ý'), 'trước đây: 2 đang làm');
+  assert.ok(html.includes('aria-label="2 cảnh báo"') && html.includes('Ca Hôm Qua') && !html.includes('Ca Hôm Nay'));
 } finally { Date.now = realNow; }
-console.log('✓ 7. AlertAssistant: đang quét, rỗng, quy tắc 1 + chip Vừa + Lộ trình/Chi tiết, loại ADMIN, không emoji');
+console.log('✓ 7. AlertAssistant: đang quét, rỗng, quy tắc 1 + chip Vừa + Lộ trình/Chi tiết, loại ADMIN, không emoji, ca mở từ hôm trước không tính đang làm');
 
 // 8. EmployeeDetailModal (DB-220…235)
 const employee = {
