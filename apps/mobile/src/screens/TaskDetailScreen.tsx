@@ -9,7 +9,7 @@ import { directionsUrl } from '../utils/leafletHtml';
 import { theme } from '../theme';
 import { gonOn, UI_GON } from '../navigation/uiGon';
 import { AnimatedCheck, Button, Chip, ScreenHeader, StateView, Sheet, errorStatus } from '../components/ui';
-import { BigKey, Dock, DOCK_ROOM, Head, Lead } from '../components/look/parts';
+import { BigKey, Cheer, Dock, DOCK_ROOM, Head, Lead, Pop } from '../components/look/parts';
 import { formatVnDate, formatVnTime } from '../components/DatePickerModal';
 import { completeTask, dueLabel, isOverdue, TASK_PHOTO_MAX } from '../api/tasks';
 import { DOCUMENT_PHOTO, shrinkCheckinPhoto } from '../utils/checkinPhoto';
@@ -261,7 +261,7 @@ export default function TaskDetailScreen({ route, navigation }: any) {
 
       <Sheet visible={doneOpen} onClose={closeDone} title="Báo xong việc">
         <ScrollView style={{ maxHeight: 600 }} contentContainerStyle={styles.doneBody} keyboardShouldPersistTaps="handled">
-          {doneOk ? <View style={styles.doneOk}><AnimatedCheck size={96} /><Text style={styles.doneOkText} accessibilityRole="alert">Đã xong</Text></View> : <>
+          {doneOk ? <View style={styles.doneOk}><Cheer><AnimatedCheck size={96} /></Cheer><Text style={styles.doneOkText} accessibilityRole="alert">Đã xong</Text></View> : <>
           {!gon && <Text style={styles.taskDesc}>{task.requirePhoto ? 'Người giao cần ít nhất 1 ảnh.' : 'Ảnh và ghi chú không bắt buộc.'} Tối đa {TASK_PHOTO_MAX} ảnh.</Text>}
           {/* big slots across the sheet: one photo fills the width, so what was shot can be checked in the sun */}
           <View style={styles.photos}>
@@ -284,7 +284,7 @@ export default function TaskDetailScreen({ route, navigation }: any) {
           {doneError ? <Text style={styles.error} accessibilityRole="alert">{doneError}</Text> : null}
           {gon && autoAt ? <>
             <View style={styles.countRow}>
-              <View style={styles.countPlate} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"><Text style={styles.countNum}>{secs}</Text></View>
+              <View style={styles.countPlate} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"><Pop key={secs}><Text style={styles.countNum}>{secs}</Text></Pop></View>
               <Text style={styles.countText} accessibilityRole="alert">Tự gửi sau 5 giây.</Text>
             </View>
             <BigKey tone="plain" label={task.requirePhoto ? 'Chụp lại' : 'Hủy'} onPress={task.requirePhoto ? () => void shoot() : closeDone} />

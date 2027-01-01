@@ -3,6 +3,7 @@
 // round (avatar, dot, badge). `pill` keeps its name because screens use it; it is the chip/button corner now.
 import { UI_KIEU } from './uiKieu';
 import { UI_HUONG } from './uiHuong';
+import { bloomRadius } from './bloom';
 
 const paper = {
   xs: 6,
@@ -35,6 +36,6 @@ const pearl = { xs: 8, sm: 14, md: 20, lg: 28, xl: 36, xxl: 36, full: 9999, cont
 // B270, hướng E · Phím lớn (theme/uiHuong.ts; not chosen yet): square, like a key and a sign; only a dot stays round.
 const square = { xs: 0, sm: 0, md: 0, lg: 0, xl: 0, xxl: 0, full: 9999, control: 0, card: 0, tile: 0, pill: 0, sheet: 0 } as const;
 
-export const radius: { readonly [K in keyof typeof paper]: number } = UI_KIEU === 'a' ? expressive : UI_KIEU === 'b' ? glassy : UI_KIEU === 'c' ? outdoor : UI_KIEU === 'd' ? (UI_HUONG === 'e' ? square : pearl) : paper;
+export const radius: { readonly [K in keyof typeof paper]: number } = UI_KIEU === 'a' ? expressive : UI_KIEU === 'b' ? glassy : UI_KIEU === 'c' ? outdoor : UI_KIEU === 'd' ? (UI_HUONG === 'e' ? square : UI_HUONG === 'h' ? bloomRadius : pearl) : paper;
 
 export type Radius = typeof radius;

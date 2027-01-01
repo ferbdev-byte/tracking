@@ -2,6 +2,7 @@
 import { UI_KIEU } from './uiKieu';
 import { UI_SAC } from './uiSac';
 import { UI_HUONG } from './uiHuong';
+import { bloomFresh } from './bloom';
 // `calm` mirrors designs/fieldpulse-accounting/project/tokens.json (Calm Enterprise, light) one-to-one: the web's palette,
 // kept as the reference the app's colours are measured against (the app no longer follows it: owner 09/11/2026).
 export const calm = {
@@ -111,7 +112,9 @@ export const TOI = UI_KIEU === 'd' && UI_SAC === 'toi';
 // under D's key names — black is the action colour in the sun, the lime at night.
 const keypad = { ...pearl, ink: '#0A0A0A', inkMuted: '#3D3D3D', line: '#BDBDBD', sunken: '#E4E4E4', card: '#F1F1F1', edge: '#5C5C5C', teal: '#0A0A0A', tealDeep: '#000000', onTint: '#0A0A0A', dock: '#0A0A0A' } as const;
 const keypadNight = { ...pearlNight, ground: '#000000', ink: '#FFFFFF', inkMuted: '#CFCFCF', line: '#3A3A3A', sunken: '#242424', card: '#161616', edge: '#9A9A9A', onTeal: '#0A0A0A', dock: '#161616', onDock: '#FFFFFF', onDockMuted: '#CFCFCF' } as const;
-export const fresh = UI_KIEU === 'd' && UI_HUONG === 'e' ? (TOI ? keypadNight : keypad) : TOI ? pearlNight : FRESH[UI_KIEU];
+// B270-2, hướng H · Expressive (theme/bloom.ts; not chosen): the same keys in lilac-white, aubergine and violet
+const bloom = { ...(TOI ? pearlNight : pearl), ...bloomFresh };
+export const fresh = UI_KIEU === 'd' && UI_HUONG === 'h' ? bloom : UI_KIEU === 'd' && UI_HUONG === 'e' ? (TOI ? keypadNight : keypad) : TOI ? pearlNight : FRESH[UI_KIEU];
 const LIME = '#D2F34C', LIME_DEEP = '#B4D62A', BLACK = '#0A0A0A';
 /**
  * Hướng E · Phím lớn (components/look/keypad.tsx). In the sun: black on white, nothing greyer than #3D3D3D. At night: white

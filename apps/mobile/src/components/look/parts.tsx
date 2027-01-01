@@ -6,7 +6,12 @@ import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { theme } from '../../theme';
+import { UI_HUONG } from '../../theme/uiHuong';
 import { Button } from '../ui';
+import { BloomCheer, BloomDock, BloomHead, BloomKey, BloomLead, BloomPop } from './bloom';
+
+// hướng H · Expressive (vòng 3, not chosen; theme/uiHuong.ts): the same parts, drawn by look/bloom
+const H = UI_HUONG === 'h';
 
 type Icon = React.ComponentType<{ size?: number; color?: string; strokeWidth?: number }>;
 
@@ -15,6 +20,7 @@ export function Lead({ top, word, sub, note, tone = 'plain', children, style }: 
   top?: string | null; word?: string | null; sub?: string | null; note?: string | null; tone?: 'plain' | 'bad' | 'quiet' | 'fill'; children?: React.ReactNode; style?: StyleProp<ViewStyle>;
 }) {
   const fill = tone === 'fill';
+  if (H) return <BloomLead top={top} word={word} sub={sub} note={note} tone={tone} style={style}>{children}</BloomLead>;
   return (
     <View style={[s.lead, fill && s.leadFill, style]}>
       {top ? <Text style={[s.leadTop, fill && s.onFillMuted]}>{top}</Text> : null}
@@ -28,6 +34,7 @@ export function Lead({ top, word, sub, note, tone = 'plain', children, style }: 
 
 /** The head of a group of rows. */
 export function Head({ children, right }: { children: string; right?: React.ReactNode }) {
+  if (H) return <BloomHead right={right}>{children}</BloomHead>;
   return <View style={s.head}><Text style={s.headText} accessibilityRole="header">{children}</Text>{right}</View>;
 }
 
@@ -92,6 +99,7 @@ export function Fact({ label, value, note, tone, big, first }: { label: string; 
 export function BigKey({ label, onPress, icon: I, tone = 'main', loading, disabled, a11y, hint, style }: {
   label: string; onPress: () => void; icon?: Icon; tone?: 'main' | 'plain' | 'bad'; loading?: boolean; disabled?: boolean; a11y?: string; hint?: string; style?: StyleProp<ViewStyle>;
 }) {
+  if (H) return <BloomKey big label={label} onPress={onPress} icon={I} tone={tone} loading={loading} disabled={disabled} a11y={a11y} hint={hint} style={style} />;
   return (
     <Button title={label} size="lg" variant={tone === 'main' ? 'primary' : tone === 'bad' ? 'danger' : 'secondary'} onPress={onPress} loading={loading} disabled={disabled}
       icon={I ? <I size={22} color={tone === 'plain' ? c.ink : c.onNavy} strokeWidth={2.4} /> : undefined} accessibilityLabel={a11y} accessibilityHint={hint} style={[s.key, style]} />
@@ -103,7 +111,17 @@ export const DOCK_ROOM = 124;
 /** The block pinned to the bottom edge for the screen's main keys, clear of the phone's gesture bar. */
 export function Dock({ children, a11y }: { children: React.ReactNode; a11y?: string }) {
   const insets = useSafeAreaInsets();
+  if (H) return <BloomDock a11y={a11y}>{children}</BloomDock>;
   return <View style={[s.dock, { paddingBottom: Math.max(insets.bottom, theme.spacing.s3) }]} accessibilityLabel={a11y}>{children}</View>;
+}
+
+/** The seconds of a countdown (key it by the second): in hướng H each lands with a bounce, else it is drawn as it is. */
+export function Pop({ children }: { children: React.ReactNode }) {
+  return H ? <BloomPop>{children}</BloomPop> : <>{children}</>;
+}
+/** The mark of a finished job: in hướng H it lands with shapes flying out from behind it, else it is drawn as it is. */
+export function Cheer({ children }: { children: React.ReactNode }) {
+  return H ? <BloomCheer>{children}</BloomCheer> : <>{children}</>;
 }
 
 const c = theme.colors;

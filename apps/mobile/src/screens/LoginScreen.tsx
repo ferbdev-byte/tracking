@@ -33,6 +33,7 @@ import { theme, fresh, stateBlocks, UI_KIEU, TOI } from '../theme';
 import { UI_HUONG } from '../theme/uiHuong';
 import { LoginKeypad } from '../components/look/keypad';
 import { LoginDayline } from '../components/look/dayline';
+import { LoginExpressive } from '../components/look/bloomHome';
 
 const API_URL =
   process.env.EXPO_PUBLIC_API_URL && process.env.EXPO_PUBLIC_API_URL !== 'undefined'
@@ -180,7 +181,7 @@ export default function LoginScreen({ navigation }: { navigation: any }) {
   };
 
   // B270 (theme/uiHuong.ts, two directions shown to the owner, none chosen yet): the same state and actions in the direction's own view
-  const Moi = UI_HUONG === 'e' ? LoginKeypad : UI_HUONG === 'f' ? LoginDayline : null;
+  const Moi = UI_HUONG === 'e' ? LoginKeypad : UI_HUONG === 'f' ? LoginDayline : UI_HUONG === 'h' ? LoginExpressive : null;
   if (Moi) return (
     <View style={[styles.container, { backgroundColor: theme.colors.screenGround }]}>
       <StatusBar style={TOI ? 'light' : 'dark'} />

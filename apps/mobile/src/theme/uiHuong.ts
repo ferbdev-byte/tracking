@@ -3,5 +3,6 @@
 // 'f' is Dòng ngày (the working day as one line of marks). Nothing is chosen yet, so every build of the branch still draws
 // 'd'; the web demo (scratch, outside git) swaps this file to show the other two. Imports nothing: the theme loads it in
 // Node tests that cannot load react-native.
-export type UiHuong = 'd' | 'e' | 'f';
+// B270-2, vòng 3 (owner 23:53 turned E and F down): 'h' is Expressive (theme/bloom.ts, components/look/bloom.tsx), not chosen either.
+export type UiHuong = 'd' | 'e' | 'f' | 'h';
 export const UI_HUONG = 'd' as UiHuong;
