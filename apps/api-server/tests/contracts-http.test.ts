@@ -639,7 +639,7 @@ async function main() {
       assert.equal((await host(`/${s.json.data.id}/check`, { main: [{ loai: 'hop_dong', truong: {} }], second: null, text: '' })).status, 404);
 
       // 3b. A's fast reading came (a PDF's rules need no call) but its check hangs: Lưu opens with every field yellow once the
-      // check wait passes (18 s, shortened here), not after A's 90 s; the check coming in later is still taken, once
+      // check wait passes (15 s, shortened here), not after A's 90 s; the check coming in later is still taken, once
       process.env.CONTRACT_A_WAIT_MS = '60000';
       process.env.CONTRACT_CHECK_WAIT_MS = '1200';
       const late = await upload(t.ad, jpeg());
