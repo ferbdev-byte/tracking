@@ -144,7 +144,11 @@ export const slab = { bg: outdoor.teal, on: outdoor.onTeal, onMuted: outdoor.onT
 export const outdoorStatus = { successText: '#146637', successTint: '#DDF3E2', warningText: '#6B4E00', warningTint: '#FFF1C2', dangerText: '#B3261E', dangerTint: '#FBE5E2' } as const;
 // D: the same status words in the light (they sit in the forest family); in the dark, light words on deep tints.
 export const nightStatus = { successText: '#8FE3A8', successTint: '#133A25', warningText: '#F4D277', warningTint: '#3F3210', dangerText: '#FF9384', dangerTint: '#4A1A15' } as const;
-const lookStatus = TOI ? nightStatus : UI_KIEU === 'c' || UI_KIEU === 'd' ? outdoorStatus : null;
+const lookStatus0 = TOI ? nightStatus : UI_KIEU === 'c' || UI_KIEU === 'd' ? outdoorStatus : null;
+// Hướng H (Liquid Glass ít màu, anh Cường 02:44): success, warnings and errors colour their words only, never a whole
+// block, so their tints are the plain glass.
+const lookStatus = lookStatus0 && UI_KIEU === 'd' && UI_HUONG === 'h'
+  ? { ...lookStatus0, successTint: bloomLook.hue.plain.bg, warningTint: bloomLook.hue.plain.bg, dangerTint: bloomLook.hue.plain.bg } : lookStatus0;
 
 // A: the block at the top of Hôm nay and Ca làm takes the shift's colour — cobalt before, lime in shift, lilac on a break,
 // ink once it ended. `on`/`onMuted`/`accent` are its words and marks (4.5:1, tests/mobile-design.test.ts); `track`, `soft`
