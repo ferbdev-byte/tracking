@@ -392,7 +392,10 @@ async function main() {
     }
     const month = await acc('sa', 'GET', '/flow?range=month');
     const by = (id: string) => month.json.lines.find((l: any) => l.id === id);
-    assert.deepEqual([by(kOld3).alerts, by(kSalary).tag, by(kInternal).counted], [['NEW'], 'SALARY', false], 'an older day keeps its warning, label and not-counted note');
+    assert.deepEqual([by(kSalary).tag, by(kInternal).counted], ['SALARY', false], 'the label and the not-counted note stay in a range');
+    // kOld3 is 10 days back, so "tháng này" holds it only from the 11th (this check failed on 01/01/2027); the loop above
+    // already checks which lines each range holds on any date
+    if (d(10) >= MONTH) assert.deepEqual(by(kOld3).alerts, ['NEW'], 'an older day keeps its warning');
     assert.equal((await acc('sa', 'GET', '/flow')).json.range, null, 'no range: the lines of one day, as before');
     assert.equal((await acc('sa', 'GET', `/flow?range=week&day=${d(1)}`)).json.day, T, 'a range always ends today');
     assert.equal((await acc('it', 'GET', '/flow?range=month')).status, 403, 'IT: a range shows nothing either');
