@@ -67,7 +67,7 @@ export default function ActionStub({ shape, live = false, head, children, style,
     <View style={[s.root, style]} onLayout={e => { const { width: w, height: h } = e.nativeEvent.layout; setBox({ w, h }); onHeight?.(h); }}>
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, s.ground, { transform: [
         { scaleY: settle.interpolate({ inputRange: [0, 1], outputRange: [KIEU_A ? 0.72 : 0.8, 1] }) }, { scaleX: settle.interpolate({ inputRange: [0, 1], outputRange: [KIEU_A ? 1.06 : 1.03, 1] }) }] }]}>
-        {KIEU_D ? <View style={[StyleSheet.absoluteFill, s.block, fill ? { backgroundColor: fill } : null]} />
+        {KIEU_D ? <><View style={s.halo} /><View style={[StyleSheet.absoluteFill, s.block, fill ? { backgroundColor: fill } : null]} /></>
           : KIEU_B ? <View style={[StyleSheet.absoluteFill, s.glass]}><BlurView intensity={50} tint="default" style={StyleSheet.absoluteFill} /><View style={[StyleSheet.absoluteFill, s.veil]} /></View>
           : KIEU_C ? <View style={[StyleSheet.absoluteFill, s.slabTop]} />
           : box.w > 0 ? <Svg width={box.w} height={box.h}>
@@ -88,6 +88,9 @@ const s = StyleSheet.create({
   root: { alignSelf: 'stretch' },
   ground: { transformOrigin: 'bottom' },
   block: { backgroundColor: FILL, borderRadius: R },
+  // D: a 4 px ring of the ground cuts the floating block out of the cards that scroll under it (as the pearl is cut out of
+  // its ring); the dock has the same ring (navigation/TabBar)
+  halo: { position: 'absolute', top: -4, left: -4, right: -4, bottom: -4, borderRadius: R + 4, backgroundColor: theme.colors.screenGround },
   slabTop: { backgroundColor: FILL, borderTopLeftRadius: R, borderTopRightRadius: R },
   glass: { borderRadius: R, overflow: 'hidden', borderWidth: 1, borderColor: glass.edge, ...theme.shadows.drawer },
   veil: { backgroundColor: glass.sheet },
