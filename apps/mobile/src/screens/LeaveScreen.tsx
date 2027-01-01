@@ -685,7 +685,8 @@ export default function LeaveScreen({ navigation, route }: any) {
         </View>
       </Sheet>
 
-      <Toast visible={!!toast} message={toast?.message || ''} type={toast?.type} onDismiss={() => setToast(null)} />
+      {/* a new message is a new toast: the timer of the one before (Toast restarts it only on visible) would take it away early */}
+      <Toast key={toast?.message || ''} visible={!!toast} message={toast?.message || ''} type={toast?.type} onDismiss={() => setToast(null)} />
     </SafeAreaView></ScreenReveal>
   );
 }
