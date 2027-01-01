@@ -10,6 +10,10 @@ import { Card, FigureTile, HeroFigure, ScreenHeader, StateView, Skeleton } from 
 import DayBars from '../components/timesheet/DayBars';
 import type { TintName } from '../theme/designTokens';
 import { hapticFeedback } from '../utils/haptics';
+import { Lead } from '../components/look/parts';
+import { T } from '../components/look/bloom';
+import { bloomLook as B } from '../theme/bloom';
+import { UI_HUONG } from '../theme/uiHuong';
 import {
   calendarCells, DAY_LABEL, DayState, dayTitle, hours, initialDay, monthRange, shiftMonth, TimesheetDay, TimesheetSummary, vnToday,
 } from '../utils/myTimesheet';
@@ -17,6 +21,7 @@ import {
 const API_URL = process.env.EXPO_PUBLIC_API_URL || 'https://tracking-ih70.onrender.com';
 const c = theme.colors;
 const KIEU_D = UI_KIEU === 'd'; // kiểu D · Vòng Ngọc (B270)
+const BLOOM = KIEU_D && UI_HUONG === 'h';
 // Day states are real states, so they keep status colours (small calendar cells). "Quên kết ca" is the only light cell
 // with danger text so it never reads like an ordinary day off.
 // D: the days stand on a mist card, so a late day takes the full warning colour (its tint is lost on the mist), a leave day
@@ -47,7 +52,17 @@ export function SummaryTiles({ s }: { s: TimesheetSummary | null }) {
     <View style={st.tiles}>
       {[t.slice(0, 3), t.slice(3)].map((row, r) => (
         <View key={r} style={st.tileRow}>
-          {row.map(([k, v, tint, tone]) => <FigureTile key={k} label={k} value={v} tint={tint} valueTone={tone} accessibilityLabel={`${k}: ${v}`} style={st.tileCell} />)}
+          {row.map(([k, v, tint, tone]) => {
+            if (!BLOOM) return <FigureTile key={k} label={k} value={v} tint={tint} valueTone={tone} accessibilityLabel={`${k}: ${v}`} style={st.tileCell} />;
+            // H: the same tints as fields of colour; a count that needs a look turns coral (danger) or sun (warning)
+            const h = B.hue[tone === 'danger' ? 'coral' : tone === 'warn' ? 'sun' : tint === 'blue' ? 'sky' : tint === 'amber' ? 'sun' : tint === 'violet' ? 'violet' : 'plain'];
+            return (
+              <View key={k} accessible accessibilityLabel={`${k}: ${v}`} style={[st.hTile, { backgroundColor: h.bg }]}>
+                <Text style={[T.title, { color: h.on }]} numberOfLines={1}>{v}</Text>
+                <Text style={[T.small, { color: h.mute }]} numberOfLines={1}>{k}</Text>
+              </View>
+            );
+          })}
         </View>
       ))}
     </View>
@@ -99,11 +114,13 @@ export default function MyTimesheetScreen({ navigation }: any) {
           : <>
             {/* Đề xuất B240: the month's one big number, then every day as a bar across the full width (tap or drag to pick a day) */}
             <View accessible accessibilityLabel={`Ngày công tháng ${ym.m}: ${data.summary?.totalWorkDays ?? 0}`}>
-              <Text style={st.hint}>Ngày công tháng {ym.m} (tạm tính)</Text>
-              <HeroFigure value={String(data.summary?.totalWorkDays ?? 0)} tail=" công" />
+              {BLOOM ? <Lead tone="fill" top={`Ngày công tháng ${ym.m} (tạm tính)`} word={`${data.summary?.totalWorkDays ?? 0} công`} /> : <>
+                <Text style={st.hint}>Ngày công tháng {ym.m} (tạm tính)</Text>
+                <HeroFigure value={String(data.summary?.totalWorkDays ?? 0)} tail=" công" />
+              </>}
             </View>
             <SummaryTiles s={data.summary} />
-            <Card style={{ gap: theme.spacing.s3 }}>
+            <Card style={[{ gap: theme.spacing.s3 }, BLOOM && st.hCard]} padding={BLOOM ? 'xl' : undefined}>
               <DayBars cells={cells} details={data.details} selected={day} colors={DAY_COLOR} onSelect={setDay} />
               <View style={st.key}>
                 {(['ok', 'late', 'leave', 'absent', 'forgot', 'off'] as DayState[]).map(k => (
@@ -113,7 +130,7 @@ export default function MyTimesheetScreen({ navigation }: any) {
             </Card>
 
             {day && selState ? (
-              <Card style={{ gap: theme.spacing.xs }}>
+              <Card style={[{ gap: theme.spacing.xs }, BLOOM && st.hCard]} padding={BLOOM ? 'xl' : undefined}>
                 <View style={st.rowBetween}>
                   <Text style={st.dayTitle} accessibilityRole="header">{dayTitle(day)}</Text>
                   <View style={[st.badge, { backgroundColor: DAY_COLOR[selState].bg }]}><Text style={[st.badgeText, { color: DAY_COLOR[selState].fg }]}>{DAY_LABEL[selState]}</Text></View>
@@ -156,4 +173,22 @@ const st = StyleSheet.create({
   // D: rows of a mist card are cut by strips of the ground, not by a hairline
   kv: { flexDirection: 'row', justifyContent: 'space-between', gap: theme.spacing.s3, paddingVertical: KIEU_D ? theme.spacing.sm : theme.spacing.xs, borderTopWidth: KIEU_D ? 2 : 1, borderTopColor: KIEU_D ? c.canvas : c.line },
   val: { ...theme.typography.bodyStrong, color: c.ink, fontVariant: ['tabular-nums'], flexShrink: 1, textAlign: 'right' },
+  hTile: { flex: 1, minWidth: 0, minHeight: 88, borderRadius: 28, paddingHorizontal: 14, paddingVertical: 12, justifyContent: 'flex-end', gap: 2 },
+  hCard: {},
+  // hướng H (B270-2o): the month's count on a violet lead (look/parts Lead), the six counts fields of colour round 28, the
+  // chart and the day on quiet blocks round 36; no word under 15
+  ...(BLOOM ? {
+    content: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 120, gap: 16 },
+    hint: { ...T.small, color: B.mute },
+    monthBtn: { width: 56, height: 56, borderRadius: 28, backgroundColor: B.hue.plain.bg, alignItems: 'center', justifyContent: 'center' },
+    month: { flex: 1, textAlign: 'center', ...T.key, color: B.ink },
+    tiles: { gap: 10 },
+    tileRow: { flexDirection: 'row', gap: 10 },
+    dayTitle: { ...T.title, color: B.ink },
+    badge: { paddingHorizontal: 14, paddingVertical: 6, borderRadius: 999 },
+    badgeText: { ...T.small },
+    kv: { flexDirection: 'row', justifyContent: 'space-between', gap: 14, paddingVertical: 12, borderTopWidth: 2, borderTopColor: B.ground },
+    val: { ...T.strong, color: B.ink, fontVariant: ['tabular-nums'], flexShrink: 1, textAlign: 'right' },
+    hCard: { borderRadius: 36, backgroundColor: B.hue.plain.bg },
+  } as const : {}),
 });

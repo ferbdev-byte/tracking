@@ -4,6 +4,9 @@ import { DAY_LABEL, DayCell, DayState, hours, TimesheetDay, vnToday } from '../.
 import { useReduceMotion } from '../../theme/motion';
 import { hapticFeedback } from '../../utils/haptics';
 import { theme, UI_KIEU } from '../../theme';
+import { T } from '../look/bloom';
+import { bloomLook as B } from '../../theme/bloom';
+import { UI_HUONG } from '../../theme/uiHuong';
 
 const H = 176;
 const KIEU_D = UI_KIEU === 'd'; // kiểu D · Vòng Ngọc (B270)
@@ -107,4 +110,6 @@ const s = StyleSheet.create({
   today: { backgroundColor: KIEU_D ? c.navy : c.glow },
   axis: { height: 20 },
   label: { ...theme.typography.caption, position: 'absolute', width: 28, textAlign: 'center', color: c.inkMuted, fontVariant: ['tabular-nums'] },
+  // hướng H (B270-2o): no word under 15, the day numbers too
+  ...(UI_KIEU === 'd' && UI_HUONG === 'h' ? { label: { ...T.small, position: 'absolute', width: 28, textAlign: 'center', color: B.mute, fontVariant: ['tabular-nums'] } } as const : {}),
 });
