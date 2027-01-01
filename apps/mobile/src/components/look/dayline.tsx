@@ -27,7 +27,7 @@ export function Mark({ time, state = 'next', title, sub, children, first, last }
     <View style={m.row}>
       <Text style={[m.time, state === 'now' && m.timeNow]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{time || ''}</Text>
       <View style={m.rail}>
-        <View style={[m.line, first && m.lineFirst, last && m.lineLast]} />
+        {first && last ? null : <View style={[m.line, first && m.lineFirst, last && m.lineLast]} />}
         <View style={[m.node, state === 'done' ? m.nodeDone : state === 'now' ? m.nodeNow : m.nodeNext]}>
           {state === 'done' ? <Check size={16} color={D.onDone} strokeWidth={3.4} /> : null}
         </View>
@@ -235,7 +235,7 @@ export function LoginDayline(v: LoginVm) {
           {v.username.includes('@') ? <Pressable accessibilityRole="button" disabled={v.loading} onPress={v.onResend} style={f.tap}><Text style={f.link}>Gửi lại email xác minh</Text></Pressable> : null}
         </Mark>
       </View>
-      <Text style={f.hint}>Đăng nhập bằng tên đăng nhập hoặc mã nhân viên (không phân biệt hoa thường) hoặc email.</Text>
+      <Text style={[f.hint, { paddingHorizontal: 20 }]}>Đăng nhập bằng tên đăng nhập hoặc mã nhân viên (không phân biệt hoa thường) hoặc email.</Text>
     </View>
   );
 }
@@ -275,8 +275,8 @@ export function ShiftNow(p: {
 const LINE = 4;
 const m = StyleSheet.create({
   row: { flexDirection: 'row' },
-  time: { width: 62, paddingTop: 14, paddingRight: 4, textAlign: 'right', fontSize: 17, lineHeight: 24, fontWeight: '700', color: D.mute, fontVariant: ['tabular-nums'] },
-  timeNow: { color: D.ink, fontWeight: '800' },
+  time: { width: 72, paddingTop: 14, paddingLeft: 6, paddingRight: 4, textAlign: 'right', fontSize: 17, lineHeight: 24, fontWeight: '700', color: D.mute, fontVariant: ['tabular-nums'] },
+  timeNow: { color: D.ink, fontWeight: '800', fontSize: 16 }, // "Bây giờ" is the widest label of the column
   rail: { width: 44, alignItems: 'center' },
   line: { position: 'absolute', top: 0, bottom: 0, width: LINE, borderRadius: LINE / 2, backgroundColor: D.spine },
   lineFirst: { top: 26 },
@@ -298,7 +298,8 @@ const f = StyleSheet.create({
   section: { fontSize: 20, lineHeight: 26, fontWeight: '700', color: D.ink },
   problem: { fontSize: 18, lineHeight: 26, fontWeight: '700', color: D.bad, paddingHorizontal: 20 },
   tap: { minHeight: 48, justifyContent: 'center' },
-  figure: { fontSize: 72, lineHeight: 78, fontWeight: '800', color: D.ink, fontVariant: ['tabular-nums'], letterSpacing: -1 },
+  // 58: "02:36:59" has to fit the mark's column on a 360 dp phone (the web build does not shrink text to fit)
+  figure: { fontSize: 58, lineHeight: 64, fontWeight: '800', color: D.ink, fontVariant: ['tabular-nums'], letterSpacing: -1 },
   tail: { fontSize: 34, fontWeight: '800', color: D.mute, letterSpacing: 0 },
   body: { fontSize: 18, lineHeight: 26, fontWeight: '500', color: D.ink },
   sent: { fontSize: 20, lineHeight: 26, fontWeight: '700', color: D.good },
@@ -306,7 +307,7 @@ const f = StyleSheet.create({
   moneyRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: 12 },
   moneyLabel: { fontSize: 18, lineHeight: 26, fontWeight: '600', color: D.mute },
   moneyValue: { fontSize: 32, lineHeight: 40, fontWeight: '800', color: D.ink, fontVariant: ['tabular-nums'] },
-  input: { minHeight: 60, borderRadius: 30, borderWidth: 2, borderColor: D.ring, backgroundColor: D.soft, paddingHorizontal: 22, fontSize: 19, fontWeight: '500', color: D.ink },
+  input: { minHeight: 60, borderRadius: 30, borderWidth: 2, borderColor: D.ring, backgroundColor: D.soft, paddingHorizontal: 18, fontSize: 17, fontWeight: '500', color: D.ink },
   pass: { paddingRight: 60 },
   eye: { position: 'absolute', right: 6, top: 6, width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
   hint: { fontSize: 15, lineHeight: 21, fontWeight: '500', color: D.mute, paddingHorizontal: 0 },

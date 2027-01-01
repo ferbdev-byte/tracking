@@ -118,7 +118,7 @@ const LIME = '#D2F34C', LIME_DEEP = '#B4D62A', BLACK = '#0A0A0A';
  * on black. The hi-vis lime is the running shift (the sign) and the key that is held; `main` is a keypad's one filled key.
  */
 export const keypadLook = TOI ? {
-  ground: '#000000', ink: '#FFFFFF', mute: '#CFCFCF', rule: '#FFFFFF', key: '#000000', main: LIME, onMain: BLACK,
+  ground: '#000000', ink: '#FFFFFF', mute: '#CFCFCF', rule: '#FFFFFF', key: '#000000', main: '#FFFFFF', onMain: BLACK,
   hold: LIME, holdDeep: LIME_DEEP, onHold: BLACK, live: LIME, onLive: BLACK, onLiveMute: '#33400A',
   rest: '#242424', onRest: '#FFFFFF', onRestMute: '#CFCFCF', bad: '#FF7A6B', onBad: BLACK, good: LIME,
 } as const : {
