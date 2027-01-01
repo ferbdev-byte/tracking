@@ -18,6 +18,14 @@ type Icon = React.ComponentType<{ size?: number; color?: string; strokeWidth?: n
 export type DeskHue = Extract<BloomHue, 'violet' | 'plain'>;
 /** The plain glass pane (B270o 75e28243) for a block a screen draws itself, such as the row groups of Tôi. */
 export const plainBlock = { backgroundColor: B.hue.plain.bg, ...B.glass };
+/** A row of a settings list in H (Tôi, Cài đặt & tài khoản): 72 tall, a round icon on the pale tint, the name at 19. */
+export const deskRow = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 72, paddingVertical: 12, paddingHorizontal: 18 },
+  icon: { width: 48, height: 48, borderRadius: 24, backgroundColor: B.tint, alignItems: 'center', justifyContent: 'center' },
+  title: { ...T.strong, fontSize: 19, lineHeight: 25, color: B.ink },
+  sub: { ...T.small, color: B.mute },
+  section: { ...T.title, color: B.ink, paddingHorizontal: 6, marginTop: 18 },
+});
 
 /** A big round field of colour with a cookie turning slowly behind what it holds; it comes in from below. */
 export function Field({ hue = 'violet', children, style }: { hue?: DeskHue; children: React.ReactNode; style?: StyleProp<ViewStyle> }) {

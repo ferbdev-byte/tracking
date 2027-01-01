@@ -307,7 +307,7 @@ export default function ReportScreen({ navigation }: any) {
 
       <Button
         title="Lưu báo cáo hôm nay"
-        pearl={KIEU_D}
+        pearl={KIEU_D && !H}
         onPress={() => handleSubmit(0)}
         loading={submitting}
         style={{ marginTop: theme.spacing.s3 }}
