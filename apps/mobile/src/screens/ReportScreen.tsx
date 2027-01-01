@@ -269,7 +269,7 @@ export default function ReportScreen({ navigation }: any) {
   const today = (
     <>
       <View style={styles.formHeader}>
-        <View style={{ flex: 1 }}>
+        <View style={{ flex: 1, minWidth: 200 }}>
           <Text style={[styles.sectionTitle, H && { color: k.on }]} accessibilityRole="header">Báo cáo hôm nay</Text>
           <Text style={[styles.hint, H && { color: k.mute }]}>{formatVnWeekday(todayKey)} · giờ Việt Nam</Text>
         </View>
@@ -405,7 +405,8 @@ const styles = StyleSheet.create({
   segItemOn: { backgroundColor: c.navy },
   segText: { ...theme.typography.bodyStrong, color: c.inkMuted },
   segTextOn: { color: c.onNavy },
-  formHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: theme.spacing.sm, marginBottom: theme.spacing.s3 },
+  // wrap: a long chip ("Đã gửi lúc … (có thể sửa)") goes under the title instead of squeezing it to one word a line
+  formHeader: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: theme.spacing.sm, marginBottom: theme.spacing.s3 },
   sectionTitle: { ...theme.typography.sectionTitle, color: c.ink },
   label: { ...theme.typography.bodyStrong, color: c.ink, marginBottom: theme.spacing.xs },
   hint: { ...theme.typography.caption, color: c.inkMuted },
