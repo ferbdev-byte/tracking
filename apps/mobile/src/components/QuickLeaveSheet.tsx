@@ -12,8 +12,12 @@ import { vnDateKey } from './DatePickerModal';
 import { getAuthToken } from '../services/TokenStorage';
 import { theme, UI_KIEU } from '../theme';
 import { hapticFeedback } from '../utils/haptics';
+import { T } from './look/bloom';
+import { bloomLook as B } from '../theme/bloom';
+import { UI_HUONG } from '../theme/uiHuong';
 
 const KIEU_D = UI_KIEU === 'd'; // kiểu D · Vòng Ngọc (B270)
+const BLOOM = KIEU_D && UI_HUONG === 'h';
 const API_URL = process.env.EXPO_PUBLIC_API_URL || 'https://tracking-ih70.onrender.com';
 const WEEKDAY = ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
 
@@ -123,4 +127,24 @@ const s = StyleSheet.create({
   hint: { ...theme.typography.bodyLg, color: c.inkMuted },
   error: { ...theme.typography.bodyLg, color: c.dangerText },
   done: { ...theme.typography.sectionTitle, color: c.successText, paddingVertical: theme.spacing.md },
+  // hướng H (B270-2o): the day a sky block round 36 with the day big, the day chips round plates (the chosen one the action
+  // key), the field round 22 with a heavy line; no word under 15
+  ...(BLOOM ? {
+    day: { backgroundColor: B.hue.sky.bg, borderRadius: 36, padding: 20, gap: 4 },
+    dayLabel: { ...T.small, color: B.hue.sky.mute },
+    dayValue: { ...T.title, color: B.hue.sky.on },
+    dayHint: { ...T.small, color: B.hue.sky.mute },
+    chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+    chip: { minHeight: 56, paddingHorizontal: 20, borderRadius: 28, backgroundColor: B.hue.plain.bg, justifyContent: 'center' },
+    chipOn: { backgroundColor: B.key.bg },
+    chipText: { ...T.strong, color: B.ink },
+    chipTextOn: { color: B.key.on },
+    ask: { ...T.small, color: B.mute, marginTop: 6 },
+    reasons: { flexDirection: 'row', gap: 10 },
+    input: { minHeight: 64, borderWidth: 2, borderColor: B.fieldLine, borderRadius: 22, paddingHorizontal: 18, ...T.body, color: B.ink, backgroundColor: B.field },
+    inputOn: { borderColor: B.key.bg, borderWidth: 3 },
+    hint: { ...T.body, color: B.mute },
+    error: { ...T.body, color: B.bad },
+    done: { ...T.title, color: B.good, paddingVertical: 16 },
+  } as const : {}),
 });
