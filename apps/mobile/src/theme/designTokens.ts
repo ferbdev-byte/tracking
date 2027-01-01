@@ -2,7 +2,7 @@
 import { UI_KIEU } from './uiKieu';
 import { UI_SAC } from './uiSac';
 import { UI_HUONG } from './uiHuong';
-import { bloomFresh } from './bloom';
+import { bloomFresh, bloomLook } from './bloom';
 // `calm` mirrors designs/fieldpulse-accounting/project/tokens.json (Calm Enterprise, light) one-to-one: the web's palette,
 // kept as the reference the app's colours are measured against (the app no longer follows it: owner 09/11/2026).
 export const calm = {
@@ -242,6 +242,11 @@ export const hero = UI_KIEU === 'c' ? {
   // C: the band is the forest of the slab, gold for what is live (tests/mobile-design.test.ts)
   ground: outdoor.teal, groundDeep: outdoor.tealDeep, ink: '#FFFFFF', inkMuted: outdoor.onTealMuted, line: '#2E5C49', track: '#24503F', chip: '#1C4636',
   live: outdoor.glow, pause: '#F7E7A6', overtime: '#9FD8B4', idle: '#8FA89A',
+} as const : UI_KIEU === 'd' && UI_HUONG === 'h' ? {
+  // H (theme/bloom.ts, not chosen): the band is the violet field of the running shift, the same in the sun and at night; the
+  // status hues are the light cuts of H's colours that hold 4.5:1 on the violet (lime 4.9, sun 4.8, mint 4.7, lilac 4.9)
+  ground: bloomLook.hue.violet.bg, groundDeep: '#4529D6', ink: bloomLook.hue.violet.on, inkMuted: bloomLook.hue.violet.mute, line: '#7358FF', track: '#4529D6', chip: '#4529D6',
+  live: bloomLook.hue.lime.bg, pause: '#FFE27A', overtime: '#A9F0CF', idle: '#E9E3FF',
 } as const : UI_KIEU === 'd' ? {
   // D: the band is the forest of the running shift (a little lighter than the ground in the dark), the pearl's lime for what is live
   ground: TOI ? '#123F30' : pearl.teal, groundDeep: TOI ? '#0E3326' : pearl.tealDeep, ink: '#FFFFFF', inkMuted: pearl.onTealMuted, line: '#2E5C49', track: '#24503F', chip: '#1C4636',

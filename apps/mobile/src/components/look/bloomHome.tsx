@@ -9,6 +9,8 @@ import { bloomLook as B, type BloomHue } from '../../theme/bloom';
 import HoldPlate, { type HoldSkin } from '../home/HoldPlate';
 import { GpsProblemCard, gpsCardOf } from '../home/HomeDashboard';
 import type { HomeGonProps } from '../home/HomeGon';
+import { vnClock } from '../home/LiveClock';
+import type { DayShift } from './dayline';
 import type { LoginVm } from './keypad';
 import { roleGroups } from '../../navigation/roleGroups';
 import { dueLabel } from '../../api/tasks';
@@ -36,8 +38,35 @@ function Need({ n, title, sub, keyLabel, main, onPress, a11y, i }: { n?: number;
   );
 }
 
+/** The time worked in words, large numbers and small units ("2 giờ 05 phút"); "00h 00m" read as a broken clock (Claude chat 02/01 01:46). */
+function Worked({ elapsed, on, mute }: { elapsed: string; on: string; mute: string }) {
+  const [h = 0, m = 0] = (elapsed.match(/\d+/g) || []).map(Number);
+  if (!h && !m) return <Text style={[T.big, { color: on }]}>Vừa vào ca</Text>;
+  const n = h >= 10 ? T.huge : T.giant, unit = [T.title, { color: mute }];
+  return <Text style={[n, { color: on }]}>{h ? <>{h}<Text style={unit}> giờ </Text>{String(m).padStart(2, '0')}</> : m}<Text style={unit}> phút</Text></Text>;
+}
+
+/** The one thing to do about the shift now (the rules of HomeAction), in the page under the shift block: the band floating over the tab
+ *  bar covered the list (Claude chat 02/01 01:46). The accountant gets only the start and the end, the rule of the stub in HomeScreen. */
+function ShiftKeys({ status, sh, onNavigate, accountant }: { status: string; sh: DayShift; onNavigate: HomeGonProps['onNavigate']; accountant?: boolean }) {
+  const action = homeAction(status, sh.canStart);
+  const open = () => onNavigate('TrackingTab');
+  if (sh.onEnd && sh.endOpen && status === 'ACTIVE') return <HoldPlate skin={HOLD} label="Giữ để kết thúc ca" sub="Giữ nút khoảng 1 giây" onComplete={sh.onEnd} accessibilityLabel="Kết thúc ca" accessibilityHint="Lấy vị trí, gửi máy chủ rồi kết thúc ca" />;
+  if (accountant && status !== 'NO_SHIFT') return null;
+  if (action === 'checkin') return (
+    <View style={s.keyRow}>
+      <BloomKey big icon={Camera} label="Chụp ảnh check-in" onPress={sh.onCheckin || open} a11y="Check-in ảnh tại điểm" hint="Mở Ca làm và bật camera" style={s.grow} />
+      <BloomKey big tone="plain" label="Ca làm" onPress={open} a11y="Mở Ca làm" />
+    </View>
+  );
+  if (action === 'resume') return <BloomKey big label="Mở Ca làm để tiếp tục" onPress={open} />;
+  if (action === 'history') return <BloomKey big tone="plain" label="Xem lịch sử check-in & ca" onPress={() => onNavigate('CheckinHistory')} />;
+  return <HoldPlate skin={HOLD} label={sh.loading ? 'Đang tải…' : 'Giữ để vào ca'} sub="Giữ nút khoảng 1 giây" onComplete={sh.onStart} disabled={sh.loading || !sh.canStart} accessibilityLabel="Bắt đầu ca"
+    accessibilityHint="Kiểm tra quyền vị trí, lấy GPS, gửi máy chủ rồi mở Ca làm" />;
+}
+
 /** Hôm nay, bản gọn (the props and rules of home/HomeGon), as a bento: the shift is the largest block, today's work the rest. */
-export function HomeExpressive(p: HomeGonProps) {
+export function HomeExpressive(p: HomeGonProps & { shift?: DayShift }) {
   const groups = roleGroups(p.role), accountant = groups.includes('accounting');
   const first = p.name.trim().split(' ').at(-1) || p.name;
   const word = STATUS[p.status] || 'Chưa vào ca', running = !!STATUS[p.status] && p.status !== 'ENDED';
@@ -47,28 +76,32 @@ export function HomeExpressive(p: HomeGonProps) {
   const shift = B.hue[p.status === 'ACTIVE' || p.status === 'OVERTIME' ? 'violet' : p.status === 'ON_BREAK' ? 'sun' : 'plain'];
   const open = `Ca ${p.hours}, ${word}${running ? ` · ${p.elapsed}` : ''}. Mở Ca làm`;
   const next = p.tasks?.find(x => x.dueAt);
+  const since = p.shift?.shiftStart ? vnClock(p.shift.shiftStart) : null;
+  const keys = p.shift ? <ShiftKeys status={p.status} sh={p.shift} onNavigate={p.onNavigate} accountant={accountant} /> : null;
   return (
     <View style={s.page}>
       <Rise><Text style={[T.big, { color: B.ink }]} accessibilityRole="header">Chào {first}</Text></Rise>
-      {accountant ? (p.stub ? null : (
-        <Rise i={1}>
+      {accountant ? (
+        <Rise i={1} style={s.stack}>
           <Squish round={28} style={[s.line, { backgroundColor: shift.bg }]} onPress={() => p.onNavigate('TrackingTab')} a11y={open}>
             <Text style={[T.strong, s.shrink, { color: shift.on }]} numberOfLines={2}>Ca {p.hours} · {word}{running ? ` · ${p.elapsed}` : ''}</Text>
             <ChevronRight size={22} color={shift.on} strokeWidth={2.6} />
           </Squish>
+          {keys}
         </Rise>
-      )) : (
-        <Rise i={1}>
+      ) : (
+        <Rise i={1} style={s.stack}>
           <Squish round={44} style={[s.hero, { backgroundColor: shift.bg }]} onPress={() => p.onNavigate('TrackingTab')} a11y={open}>
             <Spin style={s.heroShape}><Cookie size={230} color={shift.shape} /></Spin>
             <View style={s.heroTop}>
               {running ? <View style={s.pill}><Text style={[T.small, { color: B.hue.lime.on }]}>{word}</Text></View> : null}
               <Text style={[T.small, { color: shift.mute }]}>Ca {p.hours}</Text>
             </View>
-            {running ? <Text style={[T.giant, { color: shift.on }]}>{p.elapsed.slice(0, -3)}<Text style={[T.big, { color: shift.mute }]}>{p.elapsed.slice(-3)}</Text></Text>
-              : <Text style={[T.huge, { color: shift.on }]}>{word}</Text>}
+            {running ? <Worked elapsed={p.elapsed} on={shift.on} mute={shift.mute} /> : <Text style={[T.huge, { color: shift.on }]}>{word}</Text>}
+            {running && since ? <Text style={[T.strong, { color: shift.mute }]}>Vào lúc {since.hh}:{since.mm}</Text> : null}
             <View style={s.heroFoot}><Text style={[T.strong, { color: shift.on }]}>Mở Ca làm</Text><ChevronRight size={22} color={shift.on} strokeWidth={2.6} /></View>
           </Squish>
+          {keys}
         </Rise>
       )}
       {gpsCard ? <GpsProblemCard card={gpsCard} onFix={p.onFixGps} /> : null}
@@ -84,8 +117,9 @@ export function HomeExpressive(p: HomeGonProps) {
           {p.money ? (
             <>
               <Rise i={2}>
-                <View style={[s.hero, { backgroundColor: B.hue.mint.bg }]}>
-                  <Spin style={s.heroShape}><Cookie size={210} color={B.hue.mint.shape} /></Spin>
+                {/* as tall as its words: the 208 of the shift block left Thu half empty (Claude chat 02/01 01:46) */}
+                <View style={[s.block, s.inBlock, { backgroundColor: B.hue.mint.bg }]}>
+                  <Spin style={s.inShape}><Cookie size={130} color={B.hue.mint.shape} /></Spin>
                   <Text style={[T.strong, { color: B.hue.mint.mute }]}>Thu</Text>
                   <Text style={[T.money, { color: B.hue.mint.on }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>+{vnd(p.money.in)}</Text>
                 </View>
@@ -170,30 +204,6 @@ const HOLD: HoldSkin = {
   sub: { ...T.small, color: B.hue.lime.mute, textAlign: 'center' },
   off: { plate: { backgroundColor: B.hue.plain.bg }, label: { color: B.hue.plain.mute } },
 };
-/** The keys of Hôm nay, floating over the tab bar: the one thing to do about the shift now (the rules of HomeAction). */
-export function HomeBloomKeys(p: {
-  status: string; loading?: boolean; canStart: boolean; onStart: () => void; onCheckin?: () => void; onEnd?: () => void; endOpen?: boolean;
-  onNavigate: (route: string) => void; onHeight?: (height: number) => void;
-}) {
-  const ending = !!(p.onEnd && p.endOpen && p.status === 'ACTIVE');
-  const action = homeAction(p.status, p.canStart);
-  const open = () => p.onNavigate('TrackingTab');
-  return (
-    <View style={s.deck} onLayout={e => p.onHeight?.(e.nativeEvent.layout.height)}>
-      {ending ? <HoldPlate skin={HOLD} label="Giữ để kết thúc ca" sub="Giữ nút khoảng 1 giây" onComplete={p.onEnd!} accessibilityLabel="Kết thúc ca" accessibilityHint="Lấy vị trí, gửi máy chủ rồi kết thúc ca" />
-        : action === 'checkin' ? (
-          <View style={s.keyRow}>
-            <BloomKey big icon={Camera} label="Chụp ảnh check-in" onPress={p.onCheckin || open} a11y="Check-in ảnh tại điểm" hint="Mở Ca làm và bật camera" style={s.grow} />
-            <BloomKey big tone="plain" label="Ca làm" onPress={open} a11y="Mở Ca làm" />
-          </View>
-        )
-        : action === 'resume' ? <BloomKey big label="Mở Ca làm để tiếp tục" onPress={open} />
-        : action === 'history' ? <BloomKey big tone="plain" label="Xem lịch sử check-in & ca" onPress={() => p.onNavigate('CheckinHistory')} />
-        : <HoldPlate skin={HOLD} label={p.loading ? 'Đang tải…' : 'Giữ để vào ca'} sub="Giữ nút khoảng 1 giây" onComplete={p.onStart} disabled={p.loading || !p.canStart} accessibilityLabel="Bắt đầu ca"
-          accessibilityHint="Kiểm tra quyền vị trí, lấy GPS, gửi máy chủ rồi mở Ca làm" />}
-    </View>
-  );
-}
 
 // ---- Đăng nhập
 

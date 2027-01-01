@@ -17,7 +17,13 @@ const files = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (
 assert.match(read('components/home/HomeGon.tsx'), /g\.includes\('office'\) \? \(\s*<Button title="Chụp giấy tờ"[^\n]*onPress=\{\(\) => p\.onNavigate\('ScanPaper'\)\}/, "văn phòng's Chụp giấy tờ opens the machine reader");
 assert.match(read('screens/WriteScreen.tsx'), /<Button title="Chụp giấy tờ"[^\n]*onPress=\{\(\) => go\('ScanPaper'\)\}/, "the accountant's Chụp giấy tờ opens the machine reader");
 const opens = files(root).filter((f) => /(?:navigate|onNavigate|go)\(\s*['"]ScanPaper['"]/.test(fs.readFileSync(f, 'utf8'))).map((f) => path.relative(root, f));
-assert.deepEqual(opens, [path.join('components', 'home', 'HomeGon.tsx'), path.join('screens', 'WriteScreen.tsx')], 'the two Chụp giấy tờ buttons are the way in');
+// the looks of the directions not chosen yet (components/look/*, theme/uiHuong.ts) draw Hôm nay's same button in place of HomeGon, for văn phòng only
+const looks = opens.filter((f) => f.startsWith(path.join('components', 'look') + path.sep));
+for (const f of looks) {
+  const s = read(f), all = (s.match(/onNavigate\('ScanPaper'\)/g) || []).length;
+  assert.equal((s.match(/includes\('office'\) \? [\s\S]{0,400}?onNavigate\('ScanPaper'\)/g) || []).length, all, `${f}: Chụp giấy tờ is văn phòng's only`);
+}
+assert.deepEqual(opens.filter((f) => !looks.includes(f)), [path.join('components', 'home', 'HomeGon.tsx'), path.join('screens', 'WriteScreen.tsx')], 'the two Chụp giấy tờ buttons are the way in');
 assert.doesNotMatch(read('components/home/HomeGon.tsx') + read('screens/WriteScreen.tsx'), /'SendDocument'/, 'the B252a stopgap is gone from the slimmed screens');
 assert.match(read('api/papers.ts'), /if \(e\?\.response\?\.status !== 404\) throw e;\s+for \(const uri of pages\) await saveToInbox\(uri\);\s+return null;/, 'an older server without /papers: the pages go into the old inbox');
 console.log('✓ 1. both Chụp giấy tờ buttons open the /papers screen; an older server gets the pages through the old inbox');
