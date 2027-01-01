@@ -403,7 +403,7 @@ export default function TasksScreen({ navigation, route }: any) {
     <ScreenReveal><SafeAreaView style={styles.container} edges={['left', 'right']}>
       <ScreenHeader guide="Tasks" title={gonOn() ? 'Việc' : 'Công việc'} subtitle={gonOn() ? undefined : canAssign ? 'Việc của bạn và việc bạn giao' : 'Nhiệm vụ được giao cho bạn'} right={refreshButton} />
       <ScrollView
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, canAssign && KIEU_D && styles.fabRoom]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={theme.colors.navy} />}
         showsVerticalScrollIndicator={false}
       >
@@ -521,4 +521,6 @@ const styles = StyleSheet.create({
   fabText: { ...theme.typography.bodyStrong, fontSize: 16, color: theme.colors.onNavy },
   // D: the screen's one pearl button, floating over the list (ui/Button `hug`: as wide as its words, ringed, no shadow)
   fabPearl: { position: 'absolute', right: theme.spacing.md },
+  // D: the floating pearl button is taller than the old pill, so the last card gets room to scroll clear of it
+  fabRoom: { paddingBottom: TAB_BAR_HEIGHT + theme.spacing.xl + theme.spacing.xxxl },
 });
