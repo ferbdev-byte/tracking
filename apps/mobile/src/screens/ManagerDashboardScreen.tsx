@@ -80,8 +80,6 @@ const c = theme.colors;
 // Kiểu D · Vòng Ngọc (B270-3): groups are mist cards with no outline, the people inside are cut by a strip of the ground,
 // the refresh button is round and "Gọi" is a pale lime pill. A screen to look at: no pearl button.
 const KIEU_D = UI_KIEU === 'd';
-// ui/Card keeps the `gap` of its `style` on the outer layer, away from the children: D stacks them in a box of its own (the other looks keep the old spacing)
-const Stack = ({ children }: { children: React.ReactNode }) => (KIEU_D ? <View style={styles.calls}>{children}</View> : <>{children}</>);
 /** Ý 1: one colour per status group (theme tokens only). */
 export const GROUP_COLOR: Record<TeamGroup, string> = {
   live: c.successText, stale: c.warningText, lost: c.dangerText, hidden: theme.brand.blue, ended: c.inkSubtle, none: c.line,
@@ -102,7 +100,7 @@ export function NeedsCall({ items, list, onCall, onOpen }: {
   const shown = all ? items : items.slice(0, SHOW_CALLS);
   const summary = `${sum.working}/${sum.total} đang trong ca · ${sum.checkins} lượt check-in`;
   return (
-    <Card style={[styles.calls, items.length ? { borderColor: c.dangerText } : null]}><Stack>
+    <Card style={[styles.calls, items.length ? { borderColor: c.dangerText } : null]}>
       {items.length ? (
         <Text style={styles.cardTitle} accessibilityRole="header">{items.length} người cần gọi</Text>
       ) : (
@@ -130,7 +128,7 @@ export function NeedsCall({ items, list, onCall, onOpen }: {
         </TouchableOpacity>
       ) : null}
       <Text style={[styles.hint, items.length ? styles.callsFoot : null]}>{summary}</Text>
-    </Stack></Card>
+    </Card>
   );
 }
 
