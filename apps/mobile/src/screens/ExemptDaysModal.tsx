@@ -3,10 +3,12 @@ import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-nati
 import { ChevronLeft, ChevronRight } from 'lucide-react-native';
 import axios from 'axios';
 import { getAuthToken } from '../services/TokenStorage';
-import { theme } from '../theme';
+import { theme, UI_KIEU } from '../theme';
 import { Sheet, StateView } from '../components/ui';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL || 'https://tracking-ih70.onrender.com';
+// Kiểu D · Vòng Ngọc (B270-3): the sheet's ground is white, so days are mist tiles with no outline and the month arrows are round
+const KIEU_D = UI_KIEU === 'd';
 
 interface ExemptDaysModalProps {
   visible: boolean;
@@ -124,17 +126,20 @@ const styles = StyleSheet.create({
   body: { gap: theme.spacing.s3, paddingBottom: theme.spacing.md },
   caption: { ...theme.typography.caption, color: c.inkMuted },
   monthBar: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm },
-  navBtn: { width: 44, height: 44, borderRadius: theme.radius.control, borderWidth: 1, borderColor: c.line, alignItems: 'center', justifyContent: 'center' },
+  navBtn: KIEU_D ? { width: 44, height: 44, borderRadius: 22, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center' }
+    : { width: 44, height: 44, borderRadius: theme.radius.control, borderWidth: 1, borderColor: c.line, alignItems: 'center', justifyContent: 'center' },
   monthCenter: { flex: 1, alignItems: 'center', gap: 2 },
   monthText: { ...theme.typography.bodyStrong, color: c.ink },
-  rule: { backgroundColor: c.navyTint, borderRadius: theme.radius.card, paddingVertical: 10, paddingHorizontal: theme.spacing.s3 },
+  rule: { backgroundColor: c.navyTint, borderRadius: theme.radius.card, paddingVertical: KIEU_D ? theme.spacing.s3 : 10, paddingHorizontal: KIEU_D ? theme.spacing.md : theme.spacing.s3 },
   ruleText: { ...theme.typography.body, color: c.navy },
-  ruleStrong: { fontWeight: '600' },
+  // D: the bold face by name, no weight stacked on the regular one
+  ruleStrong: KIEU_D ? { fontFamily: theme.typography.bodyStrong.fontFamily } : { fontWeight: '600' },
   section: { gap: theme.spacing.sm },
   sectionTitle: { ...theme.typography.overline, color: c.inkMuted },
-  item: { gap: 2, padding: theme.spacing.s3, borderRadius: theme.radius.card, borderWidth: 1, borderColor: c.line },
+  item: KIEU_D ? { gap: 2, padding: theme.spacing.md, borderRadius: theme.radius.card, backgroundColor: c.surface }
+    : { gap: 2, padding: theme.spacing.s3, borderRadius: theme.radius.card, borderWidth: 1, borderColor: c.line },
   date: { ...theme.typography.amount, color: c.ink },
   value: { ...theme.typography.body, color: c.ink },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm },
-  kv: { width: '48%', flexGrow: 1, gap: 2, padding: theme.spacing.sm, borderRadius: theme.radius.control, backgroundColor: c.surfaceSunken },
+  kv: { width: '48%', flexGrow: 1, gap: 2, padding: KIEU_D ? theme.spacing.s3 : theme.spacing.sm, borderRadius: theme.radius.control, backgroundColor: KIEU_D ? c.surface : c.surfaceSunken },
 });

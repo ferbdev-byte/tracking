@@ -12,7 +12,8 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import AnimatedButton from './AnimatedButton';
-import { theme } from '../theme';
+import Button from './ui/Button';
+import { theme, UI_KIEU } from '../theme';
 
 interface FieldButtonProps {
   title: string;
@@ -28,6 +29,8 @@ interface FieldButtonProps {
   textStyle?: StyleProp<TextStyle>;
   accessibilityLabel?: string;
   accessibilityRole?: AccessibilityRole;
+  /** Kiểu D only: the sheet's one main action (ui/Button's pearl). The older looks ignore it. */
+  pearl?: boolean;
 }
 
 export default function FieldButton({
@@ -43,7 +46,14 @@ export default function FieldButton({
   style,
   textStyle,
   accessibilityLabel,
+  pearl,
 }: FieldButtonProps) {
+  // Kiểu D · Vòng Ngọc (B270-3): the system button draws it, so this older button cannot drift from the rest of the app
+  if (UI_KIEU === 'd') {
+    return <Button title={loading && loadingText ? loadingText : title} onPress={onPress} disabled={disabled} loading={loading} pearl={pearl}
+      variant={variant === 'success' || variant === 'warning' ? 'primary' : variant} size={size === 'xl' ? 'lg' : 'md'}
+      icon={icon} iconPosition={iconPosition} style={[styles.wrapper, style]} textStyle={textStyle} accessibilityLabel={accessibilityLabel || title} />;
+  }
   const isInteractive = !disabled && !loading;
 
   const getHeight = () => {

@@ -3,7 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Location from 'expo-location';
-import { theme } from '../theme';
+import { theme, UI_KIEU } from '../theme';
 import { Button, ScreenHeader } from '../components/ui';
 import LeafletMap from '../components/map/LeafletMap';
 import { loadPlaces } from '../components/tracking/PlaceHint';
@@ -37,7 +37,7 @@ export default function MapPickScreen({ navigation }: any) {
         <LeafletMap style={{ flex: 1 }} options={{ places: mapPlaces(places), pick, pickMode: true, center }} onPick={p => { setPick(p); setError(null); }} />
         <TextInput style={s.input} value={name} onChangeText={t => { setName(t); setError(null); }} maxLength={120} placeholder="Tên điểm, ví dụ: Đại lý Minh Phát" placeholderTextColor={theme.colors.inkSubtle} accessibilityLabel="Tên điểm cần đến" />
         {error ? <Text style={s.error} accessibilityRole="alert">{error}</Text> : <Text style={s.hint}>{pick ? `Đã chọn ${pick.lat.toFixed(5)}, ${pick.lng.toFixed(5)}` : 'Vùng xanh là điểm làm việc đã khai báo.'}</Text>}
-        <Button title="Dùng điểm này" size="lg" variant="accent" onPress={done} accessibilityLabel="Dùng điểm này cho việc đang giao" />
+        <Button title="Dùng điểm này" size="lg" variant="accent" pearl={UI_KIEU === 'd'} onPress={done} accessibilityLabel="Dùng điểm này cho việc đang giao" />
       </View>
     </SafeAreaView></ScreenReveal>
   );
