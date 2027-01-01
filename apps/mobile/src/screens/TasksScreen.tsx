@@ -9,6 +9,7 @@ import { theme, TAB_BAR_HEIGHT, dockTop } from '../theme';
 import { gonOn, UI_GON } from '../navigation/uiGon';
 import AnimatedButton from '../components/AnimatedButton';
 import { Card, Chip, ChipTone, ScreenHeader, StateView, Sheet, Button, errorStateKind } from '../components/ui';
+import { Strip, Tile, Tiles } from '../components/look/parts';
 import { formatVnDate, formatVnTime } from '../components/DatePickerModal';
 import {
   loadTasks, Task, PendingTaskUpdate, RejectedTaskUpdate,
@@ -134,30 +135,6 @@ export function RejectedUpdateCard({ item, taskName, onRetry, onDismiss, busy }:
   );
 }
 
-/** One line of state above the list (no network, waiting to send, refused by the server): what it is and what to do. */
-function Strip({ danger, icon, title, message, children }: { danger?: boolean; icon: React.ReactNode; title: string; message: string; children?: React.ReactNode }) {
-  return (
-    <View style={[styles.strip, danger && styles.stripDanger]} accessibilityRole={danger ? 'alert' : undefined}>
-      {icon}
-      <View style={styles.stripWords}>
-        <Text style={[styles.stripTitle, danger && styles.rejectedTitle]}>{title}</Text>
-        <Text style={styles.stripText}>{message}</Text>
-        {children}
-      </View>
-    </View>
-  );
-}
-
-/** A filter drawn as a count to read from a step away: the number, then what it counts. */
-function CountTile({ n, label, on, alarm, three, onPress, accessibilityLabel }: { n: number; label: string; on: boolean; alarm?: boolean; three?: boolean; onPress: () => void; accessibilityLabel: string }) {
-  return (
-    <TouchableOpacity onPress={onPress} style={[styles.tile, three && styles.tile3, on && styles.tileOn]} accessibilityRole="button" accessibilityState={{ selected: on }} aria-selected={on} accessibilityLabel={accessibilityLabel}>
-      <Text style={[styles.tileNum, alarm && !on && styles.dueLate, on && styles.tileTextOn]}>{n}</Text>
-      <Text style={[styles.tileLabel, on && styles.tileTextOn]}>{label}</Text>
-    </TouchableOpacity>
-  );
-}
-
 const assignedTone = (t: AssignedTask, now: number): { label: string; tone: ChipTone } =>
   t.status === 'COMPLETED' ? { label: 'Đã xong', tone: 'ok' } : isOverdue(t, now) ? { label: dueLabel(t, now), tone: 'danger' } : taskStatus(t.status);
 
@@ -185,12 +162,12 @@ export function AssignedList({ list, now, filter, onFilter, onOpen }: { list: As
   });
   return (
     <>
-      <View style={styles.tiles} accessibilityLabel="Lọc việc đã giao">
+      <Tiles a11y="Lọc việc đã giao">
         {chips.map(([k, l]) => {
           const n = filterAssigned(list, k, now).length;
-          return <CountTile key={k} three n={n} label={l} on={filter === k} alarm={k === 'late' && n > 0} onPress={() => onFilter(k)} accessibilityLabel={`${l}, ${n} việc`} />;
+          return <Tile key={k} three n={n} label={l} on={filter === k} alarm={k === 'late' && n > 0} onPress={() => onFilter(k)} a11y={`${l}, ${n} việc`} />;
         })}
-      </View>
+      </Tiles>
       {shown.length === 0 ? (
         <StateView kind="empty" title={filter === 'late' ? 'Không có việc quá hạn' : filter === 'done' ? 'Hôm nay chưa ai báo xong' : 'Chưa có việc đang làm'} message='Bấm "Giao việc" để giao việc mới.' />
       ) : <View style={styles.panel}>{rows}</View>}
@@ -379,12 +356,12 @@ export default function TasksScreen({ navigation, route }: any) {
     body = (
       <>
         {/* the filters are the screen's headline: how many are left, how many are done */}
-        <View style={styles.tiles} accessibilityLabel="Lọc nhiệm vụ theo trạng thái">
+        <Tiles a11y="Lọc nhiệm vụ theo trạng thái">
           {(gonOn() ? GON_FILTERS : TASK_FILTERS).map(f => {
             const n = filterTasks(shown, f.key).length;
-            return <CountTile key={f.key} n={n} label={f.label} on={filter === f.key} onPress={() => setFilter(f.key)} accessibilityLabel={`${f.label}, ${n} nhiệm vụ`} />;
+            return <Tile key={f.key} n={n} label={f.label} on={filter === f.key} onPress={() => setFilter(f.key)} a11y={`${f.label}, ${n} nhiệm vụ`} />;
           })}
-        </View>
+        </Tiles>
         {visible.length === 0 ? (
           <StateView
             kind="empty"
@@ -420,20 +397,20 @@ export default function TasksScreen({ navigation, route }: any) {
         {UI_GON ? null : <Text style={styles.hint}>Tải lại mỗi khi mở tab · kéo xuống để làm mới</Text>}
         {meta?.fromCache ? (
           <Strip
-            icon={<WifiOff size={22} color={theme.colors.warningText} />}
+            icon={WifiOff}
             title={meta.offline ? 'Không có mạng · đang xem danh sách lưu trên máy' : 'Chưa tải được từ máy chủ · đang xem danh sách lưu trên máy'}
             message="Danh sách có thể đã cũ. Kéo xuống để tải lại khi có mạng."
           />
         ) : null}
         {pending.length > 0 ? (
           <Strip
-            icon={<Clock size={22} color={theme.colors.warningText} />}
+            icon={Clock}
             title={`${pending.length} cập nhật công việc chờ đồng bộ`}
             message="Ứng dụng tự gửi theo thứ tự khi có mạng; không cần mở lại màn này."
           />
         ) : null}
         {rejected.length > 0 ? (
-          <Strip danger icon={<AlertTriangle size={22} color={theme.colors.dangerText} />} title={`${rejected.length} cập nhật bị máy chủ từ chối`} message="Thao tác không được ghi nhận. Xem lý do để thử lại hoặc bỏ.">
+          <Strip danger icon={AlertTriangle} title={`${rejected.length} cập nhật bị máy chủ từ chối`} message="Thao tác không được ghi nhận. Xem lý do để thử lại hoặc bỏ.">
             <Button title="Xem lý do" size="sm" variant="secondary" onPress={() => setShowRejected(true)} style={{ alignSelf: 'flex-start' }} />
           </Strip>
         ) : null}
@@ -477,13 +454,6 @@ const styles = StyleSheet.create({
   // the floating "Giao việc" stands over the list, so the last row gets room to scroll clear of it
   fabRoom: { paddingBottom: TAB_BAR_HEIGHT + theme.spacing.xl + 72 },
   hint: { ...theme.typography.caption, color: c.inkMuted },
-  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm },
-  tile: { flexGrow: 1, flexBasis: '40%', minHeight: 84, paddingHorizontal: theme.spacing.md, paddingVertical: theme.spacing.s3, borderRadius: theme.radius.tile, backgroundColor: c.surface, justifyContent: 'center' },
-  tile3: { flexBasis: '28%', paddingHorizontal: theme.spacing.s3 },
-  tileOn: { backgroundColor: c.navy },
-  tileNum: { ...theme.typography.figureLg, color: c.ink },
-  tileLabel: { ...theme.typography.caption, color: c.inkMuted },
-  tileTextOn: { color: c.onNavy },
   card: { width: '100%', gap: theme.spacing.sm },
   due: { ...theme.typography.figure, color: c.ink },
   dueLate: { color: c.dangerText },
@@ -502,11 +472,6 @@ const styles = StyleSheet.create({
   leadTrack: { height: 10, borderRadius: 5, backgroundColor: theme.hero.track },
   leadGo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: theme.spacing.xs, marginTop: theme.spacing.xs },
   leadGoText: { ...theme.typography.bodyStrong, color: theme.hero.ink },
-  strip: { flexDirection: 'row', gap: theme.spacing.s3, padding: theme.spacing.md, borderRadius: theme.radius.tile, backgroundColor: c.warningTint },
-  stripDanger: { backgroundColor: c.dangerTint },
-  stripWords: { flex: 1, gap: theme.spacing.xs },
-  stripTitle: { ...theme.typography.bodyStrong, color: c.warningText },
-  stripText: { ...theme.typography.caption, color: c.ink },
   rejected: { gap: theme.spacing.xs, padding: theme.spacing.md, borderRadius: theme.radius.card, backgroundColor: c.dangerTint },
   rejectedTitle: { ...theme.typography.bodyStrong, color: c.dangerText },
   rejectedText: { ...theme.typography.body, color: c.ink },

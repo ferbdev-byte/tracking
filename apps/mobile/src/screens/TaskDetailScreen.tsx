@@ -9,6 +9,7 @@ import { directionsUrl } from '../utils/leafletHtml';
 import { theme } from '../theme';
 import { gonOn, UI_GON } from '../navigation/uiGon';
 import { AnimatedCheck, Button, Chip, ScreenHeader, StateView, Sheet, errorStatus } from '../components/ui';
+import { BigKey, Dock, DOCK_ROOM, Head, Lead } from '../components/look/parts';
 import { formatVnDate, formatVnTime } from '../components/DatePickerModal';
 import { completeTask, dueLabel, isOverdue, TASK_PHOTO_MAX } from '../api/tasks';
 import { DOCUMENT_PHOTO, shrinkCheckinPhoto } from '../utils/checkinPhoto';
@@ -169,17 +170,10 @@ export default function TaskDetailScreen({ route, navigation }: any) {
 
   // The screen's one main action rides the bottom edge, in reach of a thumb (only one of the three shows at a time).
   const mainAction = isDone ? null
-    : gon ? (
-      <Button title={task.requirePhoto ? 'Chụp ảnh xong việc' : 'Xong việc'} size="lg" style={styles.bigBtn}
-        icon={task.requirePhoto ? <Camera size={22} color={theme.colors.onNavy} /> : <Check size={22} color={theme.colors.onNavy} />}
-        onPress={finishNow} accessibilityLabel="Báo xong việc" />
-    ) : task.status === 'PENDING' ? (
-      <Button title="Bắt đầu làm" size="lg" style={styles.bigBtn} icon={<Play size={22} color={theme.colors.onNavy} />}
-        onPress={() => { void handleUpdateTaskStatus('IN_PROGRESS'); }} accessibilityLabel="Bắt đầu làm nhiệm vụ" />
-    ) : task.status === 'IN_PROGRESS' ? (
-      <Button title="Hoàn thành việc" size="lg" style={styles.bigBtn} icon={<Check size={22} color={theme.colors.onNavy} />}
-        onPress={() => { setDoneError(null); setDoneOpen(true); }} accessibilityLabel="Hoàn thành nhiệm vụ" />
-    ) : null;
+    : gon ? <BigKey label={task.requirePhoto ? 'Chụp ảnh xong việc' : 'Xong việc'} icon={task.requirePhoto ? Camera : Check} onPress={finishNow} a11y="Báo xong việc" />
+    : task.status === 'PENDING' ? <BigKey label="Bắt đầu làm" icon={Play} onPress={() => { void handleUpdateTaskStatus('IN_PROGRESS'); }} a11y="Bắt đầu làm nhiệm vụ" />
+    : task.status === 'IN_PROGRESS' ? <BigKey label="Hoàn thành việc" icon={Check} onPress={() => { setDoneError(null); setDoneOpen(true); }} a11y="Hoàn thành nhiệm vụ" />
+    : null;
 
   // The route is the spine of the screen: one mark per point; the next one stands on its own plate with the big button,
   // a reached one folds to a quiet line.
@@ -204,16 +198,7 @@ export default function TaskDetailScreen({ route, navigation }: any) {
               {isQueued ? <Chip label="Chờ đồng bộ" tone="warn" /> : null}
             </View>
           ) : null}
-          {!isCompleted && (
-            <Button
-              title="Đánh dấu đã đến"
-              variant="secondary"
-              size={isNext ? 'lg' : 'md'}
-              icon={<MapPin size={20} color={theme.colors.ink} />}
-              onPress={() => handleUpdatePointStatus(point.id, 'COMPLETED')}
-              accessibilityLabel={`Đánh dấu đã đến điểm ${point.name}`}
-            />
-          )}
+          {!isCompleted && <BigKey tone="plain" label="Đánh dấu đã đến" icon={MapPin} onPress={() => handleUpdatePointStatus(point.id, 'COMPLETED')} a11y={`Đánh dấu đã đến điểm ${point.name}`} />}
           {Number.isFinite(point.latitude) && Number.isFinite(point.longitude) ? (
             <Button title="Chỉ đường" variant="ghost" size={isCompleted ? 'sm' : 'md'} icon={<Navigation size={18} color={theme.colors.navy} />} style={isCompleted ? styles.guideQuiet : undefined}
               onPress={() => { Linking.openURL(directionsUrl(point.latitude, point.longitude)).catch(() => {}); }} accessibilityLabel={`Chỉ đường tới ${point.name}`} />
@@ -227,7 +212,7 @@ export default function TaskDetailScreen({ route, navigation }: any) {
     <ScreenReveal><SafeAreaView style={styles.container} edges={['left', 'right']}>
       <ScreenHeader guide="TaskDetail" title="Chi tiết công việc" subtitle={UI_GON ? undefined : task.name} onBack={() => navigation.goBack()} />
 
-      <ScrollView contentContainerStyle={[styles.scrollContent, { paddingBottom: (mainAction ? 124 : 32) + insets.bottom }]} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[styles.scrollContent, { paddingBottom: (mainAction ? DOCK_ROOM : 32) + insets.bottom }]} showsVerticalScrollIndicator={false}>
         {failure ? (
           <StateView kind="error" title={failure.title} message="Không ghi được thao tác vào bộ nhớ máy, nên trạng thái chưa đổi. Bấm lại để thử." onRetry={failure.retry} />
         ) : null}
@@ -245,18 +230,13 @@ export default function TaskDetailScreen({ route, navigation }: any) {
         ) : null}
 
         {/* What a worker needs first: by when, then what. The due time is the biggest line on the screen; no card around it. */}
-        <View style={styles.hero}>
+        <Lead tone={isDone ? 'quiet' : late ? 'bad' : 'plain'} word={task.dueAt ? dueLabel({ status: task.status, dueAt: task.dueAt }) : null} sub={task.name} note={task.description}>
+          <Text style={styles.meta}>{UI_GON && !points.length ? '' : `${done}/${points.length} điểm hẹn · `}Tạo {formatVnDate(task.createdAt)}{task.createdByName ? ` · ${task.createdByName} giao` : ''}</Text>
           <View style={styles.chipRow}>
             <Chip label={st.label} tone={st.tone} />
             {taskPending ? <Chip label="Chờ đồng bộ" tone="warn" /> : null}
             {task.requirePhoto ? <Chip label="Cần ảnh khi xong" tone="info" /> : null}
           </View>
-          {task.dueAt ? (
-            <Text style={[styles.due, late && styles.dueLate, isDone && styles.dueQuiet]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{dueLabel({ status: task.status, dueAt: task.dueAt })}</Text>
-          ) : null}
-          <Text style={styles.taskName} accessibilityRole="header">{task.name}</Text>
-          {task.description ? <Text style={styles.taskDesc}>{task.description}</Text> : null}
-          <Text style={styles.meta}>{UI_GON && !points.length ? '' : `${done}/${points.length} điểm hẹn · `}Tạo {formatVnDate(task.createdAt)}{task.createdByName ? ` · ${task.createdByName} giao` : ''}</Text>
           {isDone ? (
             <View style={styles.doneBand}>
               <View style={styles.doneMark} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"><Check size={24} color={theme.colors.onNavy} strokeWidth={2.6} /></View>
@@ -267,9 +247,9 @@ export default function TaskDetailScreen({ route, navigation }: any) {
             </View>
           ) : null}
           {!UI_GON && <Text style={styles.note}>Chỉ người được giao mới cập nhật được. Thao tác lưu trên máy trước rồi gửi ngay; mất mạng thì vào hàng đợi.</Text>}
-        </View>
+        </Lead>
 
-        {UI_GON && !points.length ? null : <Text style={styles.sectionTitle} accessibilityRole="header">Các điểm cần đến ({points.length})</Text>}
+        {UI_GON && !points.length ? null : <Head>{`Các điểm cần đến (${points.length})`}</Head>}
         {UI_GON && !points.length ? null : points.length === 0 ? (
           <StateView kind="empty" title="Nhiệm vụ này không có điểm cần đến" message="Vẫn bắt đầu và hoàn thành được như bình thường." />
         ) : (
@@ -277,7 +257,7 @@ export default function TaskDetailScreen({ route, navigation }: any) {
         )}
       </ScrollView>
 
-      {mainAction ? <View style={[styles.dock, { paddingBottom: Math.max(insets.bottom, theme.spacing.s3) }]}>{mainAction}</View> : null}
+      {mainAction ? <Dock>{mainAction}</Dock> : null}
 
       <Sheet visible={doneOpen} onClose={closeDone} title="Báo xong việc">
         <ScrollView style={{ maxHeight: 600 }} contentContainerStyle={styles.doneBody} keyboardShouldPersistTaps="handled">
@@ -307,8 +287,8 @@ export default function TaskDetailScreen({ route, navigation }: any) {
               <View style={styles.countPlate} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"><Text style={styles.countNum}>{secs}</Text></View>
               <Text style={styles.countText} accessibilityRole="alert">Tự gửi sau 5 giây.</Text>
             </View>
-            <Button title={task.requirePhoto ? 'Chụp lại' : 'Hủy'} variant="secondary" size="lg" style={styles.bigBtn} onPress={task.requirePhoto ? () => void shoot() : closeDone} />
-          </> : <Button title="Báo xong" size="lg" style={styles.bigBtn} icon={<Check size={22} color={theme.colors.onNavy} />} onPress={submitDone} loading={sending} accessibilityLabel="Gửi báo xong" />}
+            <BigKey tone="plain" label={task.requirePhoto ? 'Chụp lại' : 'Hủy'} onPress={task.requirePhoto ? () => void shoot() : closeDone} />
+          </> : <BigKey label="Báo xong" icon={Check} onPress={submitDone} loading={sending} a11y="Gửi báo xong" />}
           {!UI_GON && <Text style={styles.note}>Không ảnh, không ghi chú: lưu trên máy và gửi khi có mạng. Có ảnh hoặc ghi chú: cần mạng để gửi.</Text>}
           </>}
         </ScrollView>
@@ -322,11 +302,6 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: c.canvas },
   scrollContent: { paddingHorizontal: theme.spacing.md, paddingTop: theme.spacing.xs, gap: theme.spacing.md },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm },
-  hero: { gap: theme.spacing.sm, paddingTop: theme.spacing.sm },
-  due: { ...theme.typography.pageTitle, color: c.ink },
-  dueLate: { color: c.dangerText },
-  dueQuiet: { ...theme.typography.bodyStrong, color: c.inkMuted },
-  taskName: { ...theme.typography.h1, color: c.ink },
   taskDesc: { ...theme.typography.body, color: c.inkMuted },
   meta: { ...theme.typography.caption, color: c.inkMuted },
   note: { ...theme.typography.caption, color: c.inkSubtle },
@@ -334,7 +309,6 @@ const styles = StyleSheet.create({
   doneMark: { width: 44, height: 44, borderRadius: 22, backgroundColor: c.successText, alignItems: 'center', justifyContent: 'center' },
   doneWords: { flex: 1, gap: theme.spacing.xs },
   doneText: { ...theme.typography.bodyStrong, color: c.successText },
-  sectionTitle: { ...theme.typography.sectionTitle, color: c.ink, marginTop: theme.spacing.sm },
   pointRow: { flexDirection: 'row' },
   spine: { width: 44, alignItems: 'center' },
   mark: { width: 36, height: 36, borderRadius: 18, backgroundColor: c.surfaceSunken, alignItems: 'center', justifyContent: 'center' },
@@ -350,8 +324,6 @@ const styles = StyleSheet.create({
   pointNameDone: { ...theme.typography.bodyStrong, color: c.inkMuted },
   pointCoords: { ...theme.typography.mono, color: c.inkMuted },
   guideQuiet: { alignSelf: 'flex-start' },
-  dock: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: theme.spacing.md, paddingTop: theme.spacing.s3, backgroundColor: c.canvas, borderTopWidth: 1, borderTopColor: c.line },
-  bigBtn: { minHeight: 64 },
   doneBody: { gap: theme.spacing.md, paddingBottom: theme.spacing.md },
   photos: { flexDirection: 'row', gap: theme.spacing.sm, height: 168 },
   photoSlot: { flex: 1, borderRadius: theme.radius.control, overflow: 'hidden', backgroundColor: c.surfaceSunken },
