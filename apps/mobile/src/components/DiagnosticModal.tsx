@@ -17,7 +17,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ArrowLeft, RefreshCw } from 'lucide-react-native';
 import { Button, Chip, StateView } from './ui';
-import { theme } from '../theme';
+import { theme, UI_KIEU } from '../theme';
 import {
   getGpsDiagnostic,
   getDiagnosticLogs,
@@ -253,8 +253,8 @@ export default function DiagnosticModal({ visible, onClose }: DiagnosticModalPro
             </>}
 
             <View style={styles.footer}>
-              <Button title="Sao chép / Chia sẻ" onPress={handleCopy} style={{ flex: 1 }} />
-              <Button variant="danger" title="Xóa nhật ký" onPress={handleClear} style={{ flex: 1 }} />
+              <Button title="Sao chép / Chia sẻ" pearl={KIEU_D} onPress={handleCopy} style={KIEU_D ? undefined : { flex: 1 }} />
+              <Button variant="danger" title="Xóa nhật ký" onPress={handleClear} style={KIEU_D ? undefined : { flex: 1 }} />
             </View>
             <Text style={styles.textMuted}>Báo cáo không chứa tọa độ và không chứa nhật ký thô. Mất quyền giữa chừng thì chặn chia sẻ. Nhật ký tự xoá khi đăng nhập / đăng xuất.</Text>
           </>}
@@ -265,19 +265,28 @@ export default function DiagnosticModal({ visible, onClose }: DiagnosticModalPro
 }
 
 const c = theme.colors;
+// Kiểu D · Vòng Ngọc (B270-3): the header sits on the white ground with a round back button, the two tabs are one mist pill
+// (the open one forest), cards are mist with no outline, and the log is 13 px, not 11.
+const KIEU_D = UI_KIEU === 'd';
+const inCard = KIEU_D ? 16 : theme.radius.control;
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: c.canvas },
-  header: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.xs, paddingHorizontal: theme.spacing.s3, paddingVertical: theme.spacing.sm, minHeight: 64, backgroundColor: c.surface, borderBottomWidth: 1, borderBottomColor: c.line },
+  header: KIEU_D ? { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.s3, paddingHorizontal: theme.spacing.md, paddingVertical: theme.spacing.sm, minHeight: 64 }
+    : { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.xs, paddingHorizontal: theme.spacing.s3, paddingVertical: theme.spacing.sm, minHeight: 64, backgroundColor: c.surface, borderBottomWidth: 1, borderBottomColor: c.line },
   headerTitle: { ...theme.typography.routeTitle, color: c.ink },
-  iconButton: { width: 44, height: 44, borderRadius: theme.radius.control, justifyContent: 'center', alignItems: 'center' },
-  tabs: { flexDirection: 'row', backgroundColor: c.surface, borderBottomWidth: 1, borderBottomColor: c.line, paddingHorizontal: theme.spacing.md },
-  tab: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 2, borderBottomColor: 'transparent' },
-  tabOn: { borderBottomColor: c.navy },
-  tabText: { ...theme.typography.body, color: c.inkMuted },
-  tabTextOn: { color: c.navy, fontWeight: '600' },
+  iconButton: KIEU_D ? { width: 44, height: 44, borderRadius: 22, backgroundColor: c.surface, justifyContent: 'center', alignItems: 'center' }
+    : { width: 44, height: 44, borderRadius: theme.radius.control, justifyContent: 'center', alignItems: 'center' },
+  tabs: KIEU_D ? { flexDirection: 'row', backgroundColor: c.surface, borderRadius: theme.radius.pill, padding: 4, marginHorizontal: theme.spacing.md }
+    : { flexDirection: 'row', backgroundColor: c.surface, borderBottomWidth: 1, borderBottomColor: c.line, paddingHorizontal: theme.spacing.md },
+  tab: KIEU_D ? { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: theme.radius.pill }
+    : { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 2, borderBottomColor: 'transparent' },
+  tabOn: KIEU_D ? { backgroundColor: c.navy } : { borderBottomColor: c.navy },
+  tabText: KIEU_D ? { ...theme.typography.bodyStrong, color: c.inkMuted } : { ...theme.typography.body, color: c.inkMuted },
+  tabTextOn: KIEU_D ? { color: c.onNavy } : { color: c.navy, fontWeight: '600' },
   scroll: { flex: 1 },
   scrollContent: { padding: theme.spacing.md, gap: theme.spacing.s3, paddingBottom: theme.spacing.xl },
-  card: { backgroundColor: c.surface, borderRadius: theme.radius.card, paddingVertical: theme.spacing.s3, paddingHorizontal: 14, borderWidth: 1, borderColor: c.line },
+  card: KIEU_D ? { backgroundColor: c.surface, borderRadius: theme.radius.card, padding: theme.spacing.md }
+    : { backgroundColor: c.surface, borderRadius: theme.radius.card, paddingVertical: theme.spacing.s3, paddingHorizontal: 14, borderWidth: 1, borderColor: c.line },
   inline: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm },
   cardTitle: { ...theme.typography.sectionTitle, color: c.ink },
   cardHeader: { ...theme.typography.bodyStrong, color: c.ink, marginBottom: theme.spacing.xs },
@@ -285,16 +294,17 @@ const styles = StyleSheet.create({
   label: { ...theme.typography.body, color: c.inkMuted, flex: 1 },
   value: { ...theme.typography.amount, color: c.ink, textAlign: 'right', flexShrink: 1 },
   textMuted: { ...theme.typography.caption, color: c.inkMuted },
-  droppedList: { marginTop: 6, backgroundColor: c.dangerTint, padding: theme.spacing.sm, borderRadius: theme.radius.control, gap: 2 },
+  droppedList: { marginTop: 6, backgroundColor: c.dangerTint, padding: theme.spacing.sm, borderRadius: inCard, gap: 2 },
   droppedTitle: { ...theme.typography.captionBold, color: c.dangerText },
   droppedItemText: { ...theme.typography.caption, color: c.dangerText },
-  errorBox: { marginTop: 6, backgroundColor: c.surfaceSunken, padding: theme.spacing.sm, borderRadius: theme.radius.control },
-  errorText: { ...theme.typography.mono, fontSize: 11, color: c.dangerText },
-  logTerminal: { backgroundColor: c.surfaceSunken, borderRadius: theme.radius.control, overflow: 'hidden', borderWidth: 1, borderColor: c.line },
-  logLine: { flexShrink: 1, ...theme.typography.mono, fontSize: 11, lineHeight: 16, color: c.ink },
+  errorBox: { marginTop: 6, backgroundColor: c.surfaceSunken, padding: theme.spacing.sm, borderRadius: inCard },
+  errorText: { ...theme.typography.mono, fontSize: KIEU_D ? 13 : 11, color: c.dangerText },
+  logTerminal: { backgroundColor: c.surfaceSunken, borderRadius: inCard, overflow: 'hidden', borderWidth: KIEU_D ? 0 : 1, borderColor: c.line },
+  logLine: { flexShrink: 1, ...theme.typography.mono, fontSize: KIEU_D ? 13 : 11, lineHeight: KIEU_D ? 18 : 16, color: c.ink },
   emptyLogText: { ...theme.typography.body, color: c.inkMuted, textAlign: 'center' },
   logHeader: { gap: 4, marginBottom: 8 },
   logScroll: { maxHeight: 250, flexShrink: 1 },
   logContent: { padding: 10, gap: 4 },
-  footer: { flexDirection: 'row', gap: theme.spacing.sm },
+  // D: the pearl pill needs the full width, so the two buttons stack
+  footer: { flexDirection: KIEU_D ? 'column' : 'row', gap: theme.spacing.sm },
 });

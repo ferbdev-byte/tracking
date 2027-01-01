@@ -6,7 +6,7 @@ import axios from 'axios';
 import { useFocusEffect } from '@react-navigation/native';
 import { RefreshCw } from 'lucide-react-native';
 import { getAuthToken } from '../services/TokenStorage';
-import { theme, TAB_BAR_HEIGHT } from '../theme';
+import { theme, TAB_BAR_HEIGHT, UI_KIEU } from '../theme';
 import { ScreenHeader, Sheet, StateView, errorStatus } from '../components/ui';
 import LeafletMap from '../components/map/LeafletMap';
 import EmployeeDetail from '../components/team/EmployeeDetail';
@@ -79,5 +79,6 @@ const s = StyleSheet.create({
   container: { flex: 1, backgroundColor: theme.colors.canvas },
   body: { flex: 1, paddingHorizontal: theme.spacing.md, paddingBottom: TAB_BAR_HEIGHT + theme.spacing.sm, gap: theme.spacing.sm },
   hint: { ...theme.typography.caption, color: theme.colors.inkMuted },
-  iconBtn: { width: 44, height: 44, borderRadius: theme.radius.control, borderWidth: 1, borderColor: theme.colors.line, backgroundColor: theme.colors.surface, justifyContent: 'center', alignItems: 'center' },
+  // Kiểu D (B270-3): a round button on the mist ground, no outline
+  iconBtn: { width: 44, height: 44, borderRadius: UI_KIEU === 'd' ? 22 : theme.radius.control, borderWidth: UI_KIEU === 'd' ? 0 : 1, borderColor: theme.colors.line, backgroundColor: theme.colors.surface, justifyContent: 'center', alignItems: 'center' },
 });

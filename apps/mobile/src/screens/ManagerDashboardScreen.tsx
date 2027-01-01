@@ -7,7 +7,7 @@ import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect } from '@react-navigation/native';
 import { getAuthToken } from '../services/TokenStorage';
-import { theme, TAB_BAR_HEIGHT } from '../theme';
+import { theme, TAB_BAR_HEIGHT, UI_KIEU } from '../theme';
 import { Card, ChipTone, ScreenHeader, Sheet, StateView, Skeleton, errorStatus } from '../components/ui';
 import { formatVnTime } from '../components/DatePickerModal';
 import { StaffDirectory } from './StaffScreen';
@@ -77,6 +77,9 @@ export function filterEmployees(list: EmployeeItem[], query: string) {
 }
 
 const c = theme.colors;
+// Kiểu D · Vòng Ngọc (B270-3): groups are mist cards with no outline, the people inside are cut by a strip of the ground,
+// the refresh button is round and "Gọi" is a pale lime pill. A screen to look at: no pearl button.
+const KIEU_D = UI_KIEU === 'd';
 /** Ý 1: one colour per status group (theme tokens only). */
 export const GROUP_COLOR: Record<TeamGroup, string> = {
   live: c.successText, stale: c.warningText, lost: c.dangerText, hidden: theme.brand.blue, ended: c.inkSubtle, none: c.line,
@@ -371,12 +374,12 @@ export default function ManagerDashboardScreen({ navigation, route }: any) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: c.canvas },
-  iconBtn: { width: 44, height: 44, borderRadius: 16, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface, justifyContent: 'center', alignItems: 'center' },
+  iconBtn: { width: 44, height: 44, borderRadius: KIEU_D ? 22 : 16, borderWidth: KIEU_D ? 0 : 1, borderColor: c.line, backgroundColor: c.surface, justifyContent: 'center', alignItems: 'center' },
   scrollContent: { paddingHorizontal: theme.spacing.md, paddingTop: theme.spacing.xs, paddingBottom: TAB_BAR_HEIGHT + 24, gap: theme.spacing.s3 },
   hint: { ...theme.typography.caption, color: c.inkMuted },
   shortcut: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.s3, minHeight: 48, paddingHorizontal: theme.spacing.s3, paddingVertical: theme.spacing.sm },
   shortcutText: { ...theme.typography.bodyStrong, color: c.ink },
-  seg: { flexDirection: 'row', backgroundColor: c.surface, borderWidth: 1, borderColor: c.line, borderRadius: theme.radius.pill, padding: 4 },
+  seg: { flexDirection: 'row', backgroundColor: c.surface, borderWidth: KIEU_D ? 0 : 1, borderColor: c.line, borderRadius: theme.radius.pill, padding: 4 },
   segItem: { flex: 1, minHeight: 44, borderRadius: theme.radius.pill, alignItems: 'center', justifyContent: 'center' },
   segItemOn: { backgroundColor: c.navy },
   segText: { ...theme.typography.bodyStrong, color: c.inkMuted },
@@ -387,16 +390,17 @@ const styles = StyleSheet.create({
   callRow: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.s3, minHeight: 48 },
   reason: { ...theme.typography.caption },
   callsFoot: { borderTopWidth: 1, borderTopColor: c.line, paddingTop: theme.spacing.s3 },
-  callPill: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 40, paddingHorizontal: theme.spacing.md, borderRadius: theme.radius.full, borderWidth: 1, borderColor: c.borderControl, backgroundColor: c.surface },
+  callPill: KIEU_D ? { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44, paddingHorizontal: theme.spacing.md, borderRadius: theme.radius.full, backgroundColor: c.navyTint }
+    : { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 40, paddingHorizontal: theme.spacing.md, borderRadius: theme.radius.full, borderWidth: 1, borderColor: c.borderControl, backgroundColor: c.surface },
   callText: { ...theme.typography.captionBold, color: c.navy },
   linkBtn: { alignSelf: 'flex-start', minHeight: 32, justifyContent: 'center' },
   link: { ...theme.typography.captionBold, color: c.navy },
-  group: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.line, borderRadius: theme.radius.card, overflow: 'hidden' },
+  group: { backgroundColor: c.surface, borderWidth: KIEU_D ? 0 : 1, borderColor: c.line, borderRadius: theme.radius.card, overflow: 'hidden' },
   groupHead: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.s3, minHeight: 52, paddingHorizontal: theme.spacing.md },
   groupText: { ...theme.typography.bodyStrong, color: c.ink },
   groupCount: { ...theme.typography.bodyStrong, color: c.inkMuted, fontVariant: ['tabular-nums'] },
   dot: { width: 10, height: 10, borderRadius: 5 },
-  person: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.s3, minHeight: 56, paddingHorizontal: theme.spacing.md, paddingVertical: theme.spacing.sm, borderTopWidth: 1, borderTopColor: c.line },
+  person: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.s3, minHeight: 56, paddingHorizontal: theme.spacing.md, paddingVertical: theme.spacing.sm, borderTopWidth: KIEU_D ? 3 : 1, borderTopColor: KIEU_D ? c.canvas : c.line },
   empName: { ...theme.typography.bodyStrong, color: c.ink },
   empDept: { ...theme.typography.caption, color: c.inkMuted },
 });

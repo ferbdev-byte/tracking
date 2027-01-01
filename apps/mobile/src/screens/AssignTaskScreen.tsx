@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import axios from 'axios';
 import { Check, Search, MapPin, X, Map as MapIcon } from 'lucide-react-native';
 import { getAuthToken } from '../services/TokenStorage';
-import { theme } from '../theme';
+import { theme, UI_KIEU } from '../theme';
 import { Button, Card, ScreenHeader, StateView, Skeleton, Sheet, errorStatus } from '../components/ui';
 import { loadPlaces } from '../components/tracking/PlaceHint';
 import { Place } from '../utils/places';
@@ -180,12 +180,12 @@ export default function AssignTaskScreen({ navigation, route }: any) {
         </Card>
 
         {error ? <Text style={s.error} accessibilityRole="alert">{error}</Text> : null}
-        <Button title={submitLabel(picked.size)} size="lg" variant="accent" onPress={submit} loading={busy} accessibilityLabel={submitLabel(picked.size)} />
+        <Button title={submitLabel(picked.size)} size="lg" variant="accent" pearl={KIEU_D} onPress={submit} loading={busy} accessibilityLabel={submitLabel(picked.size)} />
       </ScrollView>
       <Sheet visible={placeSheet} onClose={() => setPlaceSheet(false)} title="Thêm điểm làm việc">
         <ScrollView style={{ maxHeight: 480 }} contentContainerStyle={{ gap: theme.spacing.sm, paddingBottom: theme.spacing.md }}>
           {places.map(p => (
-            <TouchableOpacity key={p.id} style={s.pick} onPress={() => { setPoints(prev => addPoint(prev, placePoint(p))); setPlaceSheet(false); }} accessibilityRole="button" accessibilityLabel={`Thêm ${p.name}`}>
+            <TouchableOpacity key={p.id} style={[s.pick, KIEU_D && s.pickOnSheet]} onPress={() => { setPoints(prev => addPoint(prev, placePoint(p))); setPlaceSheet(false); }} accessibilityRole="button" accessibilityLabel={`Thêm ${p.name}`}>
               <MapPin size={18} color={c.navy} /><Text style={[s.name, { flex: 1 }]}>{p.name}</Text>
             </TouchableOpacity>
           ))}
@@ -196,6 +196,10 @@ export default function AssignTaskScreen({ navigation, route }: any) {
 }
 
 const c = theme.colors;
+// Kiểu D · Vòng Ngọc (B270-3): every block is a mist card, so what sits inside it (fields, people, pills, points) is white
+// with no outline; a chosen person turns pale lime; the submit button is the screen's pearl button.
+const KIEU_D = UI_KIEU === 'd';
+const onCard = KIEU_D ? c.canvas : c.surface;
 const s = StyleSheet.create({
   container: { flex: 1, backgroundColor: c.canvas },
   content: { paddingHorizontal: theme.spacing.md, paddingTop: theme.spacing.xs, paddingBottom: 120, gap: theme.spacing.s3 },
@@ -203,24 +207,26 @@ const s = StyleSheet.create({
   label: { ...theme.typography.bodyStrong, color: c.ink },
   hint: { ...theme.typography.caption, color: c.inkMuted },
   error: { ...theme.typography.bodyStrong, color: c.dangerText },
-  input: { ...theme.typography.body, color: c.ink, minHeight: 48, borderWidth: 1, borderColor: c.borderControl, borderRadius: theme.radius.control, paddingHorizontal: theme.spacing.s3, paddingVertical: theme.spacing.sm, backgroundColor: c.surface },
+  input: { ...theme.typography.body, color: c.ink, minHeight: 48, borderWidth: 1, borderColor: c.borderControl, borderRadius: theme.radius.control, paddingHorizontal: theme.spacing.s3, paddingVertical: theme.spacing.sm, backgroundColor: onCard },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: theme.spacing.sm },
-  search: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm, borderWidth: 1, borderColor: c.borderControl, borderRadius: theme.radius.control, paddingHorizontal: theme.spacing.s3, minHeight: 48, backgroundColor: c.surface },
+  search: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm, borderWidth: 1, borderColor: c.borderControl, borderRadius: theme.radius.control, paddingHorizontal: theme.spacing.s3, minHeight: 48, backgroundColor: onCard },
   searchInput: { flex: 1, ...theme.typography.body, color: c.ink, paddingVertical: theme.spacing.sm },
-  pick: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.s3, minHeight: 56, paddingHorizontal: theme.spacing.s3, paddingVertical: theme.spacing.sm, borderRadius: theme.radius.control, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface },
+  pick: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.s3, minHeight: 56, paddingHorizontal: theme.spacing.s3, paddingVertical: theme.spacing.sm, borderRadius: KIEU_D ? 16 : theme.radius.control, borderWidth: KIEU_D ? 0 : 1, borderColor: c.line, backgroundColor: onCard },
   pickOn: { borderColor: c.navy, backgroundColor: c.navyTint },
-  av: { width: 36, height: 36, borderRadius: 14, backgroundColor: c.navyTint, alignItems: 'center', justifyContent: 'center' },
+  // the list of work places is on the white sheet, not on a card
+  pickOnSheet: { backgroundColor: c.surface },
+  av: { width: 36, height: 36, borderRadius: KIEU_D ? 18 : 14, backgroundColor: KIEU_D ? c.surface : c.navyTint, alignItems: 'center', justifyContent: 'center' },
   avText: { ...theme.typography.bodyStrong, color: c.navy },
   name: { ...theme.typography.bodyStrong, color: c.ink },
   box: { width: 24, height: 24, borderRadius: 7, borderWidth: 2, borderColor: c.borderControl, alignItems: 'center', justifyContent: 'center' },
   boxOn: { backgroundColor: c.navy, borderColor: c.navy },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm },
-  pill: { minHeight: 44, paddingHorizontal: theme.spacing.md, borderRadius: theme.radius.full, borderWidth: 1, borderColor: c.borderControl, backgroundColor: c.surface, justifyContent: 'center' },
+  pill: { minHeight: 44, paddingHorizontal: theme.spacing.md, borderRadius: theme.radius.full, borderWidth: KIEU_D ? 0 : 1, borderColor: c.borderControl, backgroundColor: onCard, justifyContent: 'center' },
   pillOn: { backgroundColor: c.navy, borderColor: c.navy },
   pillText: { ...theme.typography.bodyStrong, color: c.ink },
   pillTextOn: { color: c.onNavy },
-  point: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.s3, minHeight: 52, paddingHorizontal: theme.spacing.sm, borderRadius: theme.radius.control, backgroundColor: c.surfaceSunken },
-  pointNo: { width: 28, height: 28, borderRadius: 10, backgroundColor: c.navy, alignItems: 'center', justifyContent: 'center' },
+  point: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.s3, minHeight: 52, paddingHorizontal: theme.spacing.sm, borderRadius: KIEU_D ? 16 : theme.radius.control, backgroundColor: KIEU_D ? c.canvas : c.surfaceSunken },
+  pointNo: { width: 28, height: 28, borderRadius: KIEU_D ? 14 : 10, backgroundColor: c.navy, alignItems: 'center', justifyContent: 'center' },
   pointNoText: { ...theme.typography.captionBold, color: c.onNavy },
   remove: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   pointBtns: { flexDirection: 'row', gap: theme.spacing.sm },
