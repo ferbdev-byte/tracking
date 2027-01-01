@@ -119,6 +119,7 @@ async function profileScenario({ stored, server, serverError, push, developer = 
   {
     const { h, calls } = await profileScenario({ stored: { id: 'u1', role: 'USER' }, server: { id: 'u1', role: 'USER' }, push: 'on', kieuD: true });
     assert.ok(h.text().includes('Đang dùng: Nền sáng'));
+    assert.ok(h.text().includes('Mới') && !h.text().includes('MỚI'), 'kiểu D sets no word in capitals: the unread badge reads "Mới"');
     h.byLabel('Giao diện').props.onPress(); h.render();
     assert.equal(h.find(n => n.type === 'Sheet' && n.props.title === 'Giao diện').props.visible, true);
     assert.ok(h.find(n => n.type === 'Button' && n.props.accessibilityLabel === 'Nền sáng, đang dùng'), 'the look in use is marked');
