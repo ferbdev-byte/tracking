@@ -53,7 +53,7 @@ export function BloomShiftKeys(p: {
   const endLabel = p.ending ? p.endingLabel || 'Đang kết thúc ca...' : null;
   return (
     <View pointerEvents="box-none" style={[x.pin, { bottom: dockTop(p.insetBottom) }]}>
-      <View style={[s.deck, x.deck]} onLayout={e => p.onHeight?.(e.nativeEvent.layout.height)}>
+      <View style={x.deck} onLayout={e => p.onHeight?.(e.nativeEvent.layout.height)}>
         {p.status === 'ON_BREAK' ? (
           <>
             <BloomKey big label="Tiếp tục làm việc" onPress={p.onResume} loading={p.resuming} disabled={!p.resumeOpen} />
@@ -83,5 +83,7 @@ const x = StyleSheet.create({
   hero: { minHeight: 0, gap: 4 },
   pill: { alignSelf: 'flex-start' },
   pin: { position: 'absolute', left: 0, right: 0 },
-  deck: { gap: 8 },
+  // the round white plate the keys float on (a lift shadow, no ring), as Hôm nay's deck was
+  deck: { gap: 8, marginHorizontal: 12, marginBottom: 8, padding: 10, borderRadius: 46, backgroundColor: B.float,
+    shadowColor: B.shadow, shadowOpacity: 0.16, shadowRadius: 24, shadowOffset: { width: 0, height: 10 }, elevation: 8 },
 });
