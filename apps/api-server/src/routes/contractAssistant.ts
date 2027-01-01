@@ -75,6 +75,9 @@ router.post("/reader/claim", run(async (req, res) => {
 }));
 router.post("/reader/:id/fast", run(async (req, res) => ((await records.hostFast(prisma, req.org!, req.params.id, req.body?.papers)) ? res.json({ ok: true }) : res.status(404).json({ error: "Không tìm thấy." }))));
 router.post("/reader/:id/check", run(async (req, res) => ((await records.hostCheck(prisma, req.org!, req.params.id, req.body)) ? res.json({ ok: true }) : res.status(404).json({ error: "Không tìm thấy." }))));
+/** Drafts read by machine (B) or whose check failed, for the worker on the Host to read again; its reading fills the draft once. */
+router.get("/reader/review", run(async (req, res) => res.json({ data: await records.toReview(prisma, req.org!) })));
+router.post("/reader/:id/review", run(async (req, res) => ((await records.review(prisma, req.org!, req.params.id, req.body?.papers)) ? res.json({ ok: true }) : res.status(404).json({ error: "Không tìm thấy." }))));
 /** One contract; a paper sent again was not kept, and its id answers with the saved twin (`sameAs` set). */
 router.get("/:id", run(async (req, res) => {
   const c = await records.getOrTwin(prisma, req.org!, req.params.id);
