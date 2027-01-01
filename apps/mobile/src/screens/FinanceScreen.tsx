@@ -208,7 +208,7 @@ export function CashCard({ cash, onMove, owner = false, openingForm = null, onOp
         onPress={() => onOpening?.()} accessibilityLabel={v.opening ? 'Sửa tiền mặt đếm được đầu kỳ' : 'Khai tiền mặt đếm được đầu kỳ'} testID="cash-opening" />) : null}
       <Button title={cashMoveWords('DEPOSIT').title} size="lg" {...partButton(HUB_PARTS.cash.fg)} icon={<ArrowDownLeft size={20} color={onPartButton} />} onPress={() => onMove('DEPOSIT')}
         accessibilityLabel="Nộp tiền mặt vào tài khoản công ty" testID="cash-deposit" />
-      <Button title={cashMoveWords('WITHDRAWAL').title} variant="secondary" style={cell} icon={<ArrowUpRight size={18} color={c.ink} />} onPress={() => onMove('WITHDRAWAL')}
+      <Button title={cashMoveWords('WITHDRAWAL').title} variant="secondary" size={KIEU_D ? 'lg' : 'md'} style={cell} icon={<ArrowUpRight size={KIEU_D ? 20 : 18} color={c.ink} />} onPress={() => onMove('WITHDRAWAL')}
         accessibilityLabel="Rút tiền mặt từ tài khoản công ty" testID="cash-withdraw" />
       {v.deposits.length ? (
         <Card padding="xs" style={cell}>
