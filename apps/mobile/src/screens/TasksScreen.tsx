@@ -9,7 +9,7 @@ import { theme, TAB_BAR_HEIGHT, dockTop } from '../theme';
 import { gonOn, UI_GON } from '../navigation/uiGon';
 import AnimatedButton from '../components/AnimatedButton';
 import { Card, Chip, ChipTone, ScreenHeader, StateView, Sheet, Button, errorStateKind } from '../components/ui';
-import { Strip, Tile, Tiles } from '../components/look/parts';
+import { BigKey, Strip, Tile, Tiles } from '../components/look/parts';
 import { Cookie, Spin, Squish, T } from '../components/look/bloom';
 import { bloomLook as B } from '../theme/bloom';
 import { UI_HUONG } from '../theme/uiHuong';
@@ -422,11 +422,13 @@ export default function TasksScreen({ navigation, route }: any) {
     <ScreenReveal><SafeAreaView style={styles.container} edges={['left', 'right']}>
       <ScreenHeader guide="Tasks" title={gonOn() ? 'Việc' : 'Công việc'} subtitle={gonOn() ? undefined : canAssign ? 'Việc của bạn và việc bạn giao' : 'Nhiệm vụ được giao cho bạn'} right={refreshButton} />
       <ScrollView
-        contentContainerStyle={[styles.scrollContent, canAssign && styles.fabRoom]}
+        contentContainerStyle={[styles.scrollContent, canAssign && !H && styles.fabRoom]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={theme.colors.navy} />}
         showsVerticalScrollIndicator={false}
       >
         {segment}
+        {/* H: no key floats over the list (it covered the first task's "Mở việc"); Giao việc sits in the page, like Hôm nay's keys */}
+        {H && canAssign ? <BigKey label="Giao việc" icon={Plus} onPress={() => navigation.navigate('AssignTask')} a11y="Giao việc mới" /> : null}
         {UI_GON ? null : <Text style={styles.hint}>Tải lại mỗi khi mở tab · kéo xuống để làm mới</Text>}
         {meta?.fromCache ? (
           <Strip
@@ -450,7 +452,7 @@ export default function TasksScreen({ navigation, route }: any) {
         {body}
       </ScrollView>
 
-      {canAssign ? (
+      {canAssign && !H ? (
         <AnimatedButton onPress={() => navigation.navigate('AssignTask')} style={[styles.fab, { bottom: dockTop(insets.bottom) + theme.spacing.sm }]} accessibilityRole="button" accessibilityLabel="Giao việc mới">
           <Plus size={24} color={H ? B.key.on : theme.colors.onNavy} strokeWidth={2.6} /><Text style={styles.fabText}>Giao việc</Text>
         </AnimatedButton>
