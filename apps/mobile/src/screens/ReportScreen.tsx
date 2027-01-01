@@ -397,7 +397,7 @@ const c = theme.colors;
 // Kiểu D · Vòng Ngọc (B270-3): "Lưu báo cáo hôm nay" is the screen's pearl button; the box to type in is white on the mist card
 const KIEU_D = UI_KIEU === 'd';
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: c.canvas },
+  container: { flex: 1, backgroundColor: c.screenGround },
   inset: { marginHorizontal: theme.spacing.md },
   scroll: { paddingHorizontal: theme.spacing.md, paddingTop: theme.spacing.xs, paddingBottom: TAB_BAR_HEIGHT + 30, gap: theme.spacing.s3 },
   seg: { flexDirection: 'row', backgroundColor: c.surface, borderWidth: KIEU_D ? 0 : 1, borderColor: c.line, borderRadius: theme.radius.pill, padding: 4 },

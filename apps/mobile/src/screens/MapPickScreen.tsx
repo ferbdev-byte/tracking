@@ -44,7 +44,7 @@ export default function MapPickScreen({ navigation }: any) {
 }
 
 const s = StyleSheet.create({
-  container: { flex: 1, backgroundColor: theme.colors.canvas },
+  container: { flex: 1, backgroundColor: theme.colors.screenGround },
   body: { flex: 1, paddingHorizontal: theme.spacing.md, paddingBottom: theme.spacing.lg, gap: theme.spacing.sm },
   input: { ...theme.typography.body, color: theme.colors.ink, minHeight: 48, borderWidth: 1, borderColor: theme.colors.borderControl, borderRadius: theme.radius.control, paddingHorizontal: theme.spacing.s3, backgroundColor: theme.colors.surface },
   hint: { ...theme.typography.caption, color: theme.colors.inkMuted },
