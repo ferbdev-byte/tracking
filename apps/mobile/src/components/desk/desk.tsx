@@ -105,16 +105,19 @@ type BandTone = 'plain' | 'mark' | 'bad' | 'rest' | 'live';
  * one key on the right. `onPress` makes the whole band the touch target. `tone="mark"` is a band still waiting for the
  * user (a lime edge; in H the whole block is lime). Children go under the words, full width.
  */
-export function Band({ left, title, sub, value, good, keyLabel, keyTone, onKey, keyA11y, keyTestID, keyDisabled, keyLoading, onPress, a11y, hint, testID, tone = 'plain', compact, children, role, on, bigValue }: {
+export function Band({ left, title, sub, value, good, keyLabel, keyTone, onKey, keyA11y, keyTestID, keyDisabled, keyLoading, onPress, a11y, hint, testID, tone = 'plain', compact, children, role, on, bigValue, hue }: {
   left?: string | null; title?: string | null; sub?: string | null; value?: string | null; good?: boolean; keyLabel?: string | null; keyTone?: KeyTone; onKey?: () => void; keyA11y?: string;
   keyTestID?: string; keyDisabled?: boolean; keyLoading?: boolean; onPress?: () => void; a11y?: string; hint?: string; testID?: string; tone?: BandTone; compact?: boolean;
   children?: React.ReactNode; role?: 'button' | 'radio' | 'checkbox' | 'tab'; on?: boolean; bigValue?: boolean;
+  /** H only: a plain band becomes a field of this colour (Dòng tiền: Thu mint, Chi coral); chosen, it is lime like any tab */
+  hue?: BloomHue;
 }) {
   const bad = tone === 'bad', lime = tone === 'live' || (H && tone === 'mark');
-  const ink = on ? PICK.on : bad ? P.onBad : lime ? P.onLive : P.ink, mute = on ? PICK.on : bad ? P.onBad : lime ? P.onLiveMute : P.mute;
+  const h = H && hue && !on && !bad && !lime ? B.hue[hue] : null;
+  const ink = on ? PICK.on : bad ? P.onBad : lime ? P.onLive : h ? h.on : P.ink, mute = on ? PICK.on : bad ? P.onBad : lime ? P.onLiveMute : h ? h.mute : P.mute;
   // H: the round type is wider, so beside an hour or a long name the amount goes under the words, not squeezing them
   const under = H && !!value && (left != null || (title?.length ?? 0) + value.length > 22);
-  const amount = value ? <Text style={[d.value, bigValue && d.valueBig, under && d.valueUnder, { color: good && !on && !(H && lime) ? P.good : ink }]}>{value}</Text> : null;
+  const amount = value ? <Text style={[d.value, bigValue && d.valueBig, under && d.valueUnder, { color: good && !on && !(H && lime) && !h ? P.good : ink }]}>{value}</Text> : null;
   const body = <>
     <View style={d.row}>
       {left != null ? <Text style={[d.left, { color: mute }]}>{left}</Text> : null}
@@ -128,7 +131,7 @@ export function Band({ left, title, sub, value, good, keyLabel, keyTone, onKey, 
     </View>
     {children}
   </>;
-  const style = [d.band, compact && d.compact, tone === 'mark' && d.mark, bad && { backgroundColor: P.bad }, tone === 'rest' && { backgroundColor: P.rest }, tone === 'live' && { backgroundColor: P.live }, on && { backgroundColor: PICK.bg }];
+  const style = [d.band, compact && d.compact, tone === 'mark' && d.mark, bad && { backgroundColor: P.bad }, tone === 'rest' && { backgroundColor: P.rest }, tone === 'live' && { backgroundColor: P.live }, h && { backgroundColor: h.bg }, on && { backgroundColor: PICK.bg }];
   return onPress ? <Pressable testID={testID} onPress={onPress} accessibilityRole={role || 'button'} accessibilityLabel={a11y} accessibilityHint={hint}
     accessibilityState={on === undefined ? undefined : role === 'checkbox' ? { checked: on } : { selected: on }} style={({ pressed }) => [style, H && pressed && x.down]}>{body}</Pressable>
     : <View testID={testID} style={style} accessibilityLabel={a11y}>{body}</View>;

@@ -70,7 +70,10 @@ export function Tile({ hue, icon: I, label, sub, value, onPress, a11y, testID, w
         <Text style={[wide ? T.keyBig : T.title, { color: c.on }]} numberOfLines={3}>{label}</Text>
         {sub ? <Text style={[T.small, { color: c.mute }]} numberOfLines={2}>{sub}</Text> : null}
       </View>
-      {value ? <Text style={[T.title, st.figures, { color: c.on }]}>{value}</Text> : null}
+      {/* the count (or "Mới") is a lime pill; on a lime tile it turns ink */}
+      {value ? <View style={[st.pill, { backgroundColor: hue === 'lime' ? B.inkKey.bg : B.hue.lime.bg }]}>
+        <Text style={[T.key, st.figures, { color: hue === 'lime' ? B.inkKey.on : B.hue.lime.on }]}>{value}</Text>
+      </View> : null}
     </Pressable>
   );
 }
@@ -89,10 +92,12 @@ const st = StyleSheet.create({
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   tile: { minHeight: 148, borderRadius: 36, padding: 18, gap: 12, justifyContent: 'space-between', overflow: 'hidden' },
   half: { flexBasis: '45%', flexGrow: 1 },
-  wide: { flexBasis: '100%', minHeight: 88, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start', gap: 14 },
+  // width, not flexBasis: a wide tile also stands alone in a column (Đội), where a basis of 100% would be the whole height
+  wide: { width: '100%', minHeight: 88, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start', gap: 14 },
   // pressed: the tile gives a little and its corners tighten (look/bloom Squish, without the spring)
   tileDown: { transform: [{ scale: 0.96 }], borderRadius: 24 },
   icon: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
   foot: { gap: 4 },
+  pill: { minWidth: 48, minHeight: 40, borderRadius: 20, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
   grow: { flex: 1, minWidth: 0, gap: 4 },
 });
