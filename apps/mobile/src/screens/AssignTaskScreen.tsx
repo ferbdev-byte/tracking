@@ -162,8 +162,8 @@ export default function AssignTaskScreen({ navigation, route }: any) {
           ))}
           {points.length < TASK_POINTS_MAX ? (
             <View style={s.pointBtns}>
-              {places.length ? <Button title="Điểm làm việc" variant="secondary" size="sm" style={{ flex: 1 }} icon={<MapPin size={16} color={c.navy} />} onPress={() => setPlaceSheet(true)} accessibilityLabel="Thêm từ điểm làm việc" /> : null}
-              <Button title="Chọn trên bản đồ" variant="secondary" size="sm" style={{ flex: 1 }} icon={<MapIcon size={16} color={c.navy} />} onPress={() => navigation.navigate('MapPick')} accessibilityLabel="Chọn điểm trên bản đồ" />
+              {places.length ? <Button title="Điểm làm việc" variant="secondary" size="sm" style={s.pointBtn} icon={<MapPin size={16} color={c.navy} />} onPress={() => setPlaceSheet(true)} accessibilityLabel="Thêm từ điểm làm việc" /> : null}
+              <Button title="Chọn trên bản đồ" variant="secondary" size="sm" style={s.pointBtn} icon={<MapIcon size={16} color={c.navy} />} onPress={() => navigation.navigate('MapPick')} accessibilityLabel="Chọn điểm trên bản đồ" />
             </View>
           ) : null}
           <Text style={s.hint}>Người làm thấy các điểm theo thứ tự, bấm "Đã đến" ở từng điểm và mở chỉ đường.</Text>
@@ -229,5 +229,7 @@ const s = StyleSheet.create({
   pointNo: { width: 28, height: 28, borderRadius: KIEU_D ? 14 : 10, backgroundColor: c.navy, alignItems: 'center', justifyContent: 'center' },
   pointNoText: { ...theme.typography.captionBold, color: c.onNavy },
   remove: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  pointBtns: { flexDirection: 'row', gap: theme.spacing.sm },
+  // D: one under the other. Side by side, "Chọn trên bản đồ" filled its half up to the edge and had no room left at text size A+
+  pointBtns: { flexDirection: KIEU_D ? 'column' : 'row', gap: theme.spacing.sm },
+  pointBtn: KIEU_D ? {} : { flex: 1 },
 });
