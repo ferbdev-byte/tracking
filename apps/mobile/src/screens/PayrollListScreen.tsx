@@ -61,8 +61,6 @@ export const fmtDate = (iso: string) => new Date(iso).toLocaleDateString('vi-VN'
 export const days = (value: number | null | undefined) => (value != null ? `${value} công` : '--');
 
 export function StatusChip({ isNew }: { isNew: boolean }) {
-  // H (ít màu): one quiet tint label for both words, no green chip
-  if (BLOOM) return <Text style={styles.hChip} numberOfLines={1}>{isNew ? 'Mới' : 'Đã phát hành'}</Text>;
   // D sets no line in capitals: the same words in sentence case
   return isNew ? <Chip label={KIEU_D ? 'Mới' : 'MỚI'} tone="info" style={styles.newChip} /> : <Chip label="Đã phát hành" tone="ok" />;
 }
@@ -345,14 +343,12 @@ const styles = StyleSheet.create({
   footerLink: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   footerLinkText: { ...theme.typography.captionBold, color: c.navy },
   hCard: {},
-  hChip: {},
   // hướng H (B270-2o): the same card a quiet block round 36 (the new one keeps its action-colour outline), the count big,
   // the cells the ground showing through, round 24; no word under 15
   ...(BLOOM ? {
     // the state label sits above the title so the month never gets cut beside it
     head: { flexDirection: 'column-reverse', alignItems: 'flex-start', gap: 10 },
     headText: { alignSelf: 'stretch', minWidth: 0 },
-    hChip: { ...T.small, color: B.ink, backgroundColor: B.tint, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 6, overflow: 'hidden' },
     sectionTitle: { ...T.title, color: B.ink },
     iconButton: { width: 56, height: 56, borderRadius: 28, backgroundColor: B.hue.plain.bg, ...B.glass, alignItems: 'center', justifyContent: 'center' },
     hCard: { borderRadius: 36, backgroundColor: B.hue.plain.bg, ...B.glass },

@@ -693,7 +693,7 @@ export default function LeaveScreen({ navigation, route }: any) {
 const c = theme.colors;
 // hướng H (B270-2o): the same plates drawn round and heavy (look/bloom), the words in Google Sans Flex at H's sizes
 const H = UI_HUONG === 'h';
-const toneInk = (t: ChipTone) => (H ? (t === 'danger' ? B.bad : B.ink) // H ít màu: the word carries the state, only a refusal is red
+const toneInk = (t: ChipTone) => (H ? (t === 'ok' ? B.good : t === 'danger' ? B.bad : B.ink)
   : t === 'ok' ? c.successText : t === 'warn' ? c.warningText : t === 'danger' ? c.dangerText : c.inkMuted);
 // room the list keeps under the bulk block: its line of words, two keys and "Bỏ chọn"
 const BULK_ROOM = 250;
