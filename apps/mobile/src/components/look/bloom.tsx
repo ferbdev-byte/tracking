@@ -132,7 +132,8 @@ export function BloomKey({ label, sub, onPress, tone = 'main', icon: I, big, dis
 // ---- the parts of components/look/parts.tsx, drawn in this look (same props)
 
 /** The soft block of the one family: the violet's tint, ink words, the ground's colour for its shape. */
-export const SOFT = { bg: B.tint, on: B.ink, mute: B.mute, shape: B.ground } as const;
+// shape: the glass edge's white (95 % by day, 14 % at night); the ground's colour drew a black cloud on the night tint
+export const SOFT = { bg: B.tint, on: B.ink, mute: B.mute, shape: B.glass.borderColor } as const;
 
 /** The fact at the top of a screen as a field of the one family: `fill` is the violet, late says it in the refusal colour's words. What follows it stands on the ground. */
 export function BloomLead({ top, word, sub, note, tone = 'plain', children, style }: {
