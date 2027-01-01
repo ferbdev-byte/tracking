@@ -506,7 +506,7 @@ const styles = StyleSheet.create({
   leadGo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: theme.spacing.xs, marginTop: theme.spacing.xs },
   leadGoText: { ...theme.typography.bodyStrong, color: theme.hero.ink },
   // H, one family (owner 02/01 02:44): the refusal is a quiet block whose title alone takes the refusal colour
-  rejected: H ? { gap: 6, padding: 20, borderRadius: 28, backgroundColor: B.hue.plain.bg } : { gap: theme.spacing.xs, padding: theme.spacing.md, borderRadius: theme.radius.card, backgroundColor: c.dangerTint },
+  rejected: H ? { gap: 6, padding: 20, borderRadius: 28, backgroundColor: B.hue.plain.bg, ...B.glass } : { gap: theme.spacing.xs, padding: theme.spacing.md, borderRadius: theme.radius.card, backgroundColor: c.dangerTint },
   rejectedTitle: H ? { ...T.strong, color: B.bad } : { ...theme.typography.bodyStrong, color: c.dangerText },
   rejectedText: { ...theme.typography.body, color: c.ink },
   rejectedMeta: { ...theme.typography.caption, color: c.inkMuted },
@@ -514,14 +514,14 @@ const styles = StyleSheet.create({
   half: { flex: 1 },
   doneTitle: { ...theme.typography.bodyStrong, color: c.ink },
   assignRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: theme.spacing.sm },
-  seg: H ? { flexDirection: 'row', backgroundColor: B.hue.plain.bg, borderRadius: 36, padding: 6, gap: 6 } : { flexDirection: 'row', backgroundColor: c.surfaceSunken, borderRadius: theme.radius.pill, padding: 4 },
+  seg: H ? { flexDirection: 'row', backgroundColor: B.hue.plain.bg, borderRadius: 36, padding: 6, gap: 6, ...B.glass } : { flexDirection: 'row', backgroundColor: c.surfaceSunken, borderRadius: theme.radius.pill, padding: 4 },
   segItem: { flex: 1, minHeight: H ? 60 : 52, borderRadius: theme.radius.pill, alignItems: 'center', justifyContent: 'center' },
   segItemOn: { backgroundColor: H ? B.key.bg : c.navy },
   segText: H ? { ...T.key, color: B.mute } : { ...theme.typography.bodyStrong, color: c.inkMuted },
   segTextOn: { color: H ? B.key.on : c.onNavy },
   // the rows of one group are one panel, cut by strips of the ground (H: one quiet round block per row)
   panel: H ? { gap: 8 } : { backgroundColor: c.surface, borderRadius: theme.radius.card, overflow: 'hidden' },
-  aRow: H ? { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, minHeight: 76, borderRadius: 28, backgroundColor: B.hue.plain.bg }
+  aRow: H ? { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, minHeight: 76, borderRadius: 28, backgroundColor: B.hue.plain.bg, ...B.glass }
     : { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.s3, padding: theme.spacing.md, minHeight: 76 },
   aRowLine: H ? {} : { borderTopWidth: 3, borderTopColor: c.canvas },
   aAv: { width: H ? 52 : 48, height: H ? 52 : 48, borderRadius: theme.radius.full, backgroundColor: H ? B.tint : c.navyTint, alignItems: 'center', justifyContent: 'center' },
@@ -534,7 +534,7 @@ const styles = StyleSheet.create({
   fab: { position: 'absolute', right: theme.spacing.md, minHeight: 64, paddingHorizontal: theme.spacing.xl, borderRadius: theme.radius.full, backgroundColor: H ? B.key.bg : c.navy, flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm, ...theme.shadows.float },
   fabText: H ? { ...T.key, color: B.key.on } : { ...theme.typography.bodyStrong, color: c.onNavy },
   // hướng H task blocks (TaskCard)
-  hCard: { gap: 8, padding: 20, overflow: 'hidden' },
+  hCard: { gap: 8, padding: 20, overflow: 'hidden', ...B.glass },
   hLead: { padding: 24, gap: 10 },
   hShape: { position: 'absolute', right: -70, top: -70 },
   hTrack: { height: 12, borderRadius: 6, overflow: 'hidden' },

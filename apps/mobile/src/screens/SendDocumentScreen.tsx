@@ -71,7 +71,7 @@ export default function SendDocumentScreen({ navigation }: any) {
 }
 
 const s = StyleSheet.create({
-  container: { flex: 1, backgroundColor: c.canvas },
+  container: { flex: 1, backgroundColor: c.screenGround },
   content: { paddingHorizontal: sp.md, paddingTop: sp.xs, paddingBottom: 120, gap: sp.s3 },
   gap: { gap: sp.s3 },
   body: { ...t.bodyLg, color: c.ink },
@@ -87,6 +87,6 @@ const s = StyleSheet.create({
     strong: { ...T.strong, color: B.ink },
     hint: { ...T.small, color: B.mute },
     error: { ...T.strong, color: B.bad },
-    preview: { width: '100%', height: 320, borderRadius: 36, backgroundColor: B.hue.plain.bg },
+    preview: { width: '100%', height: 320, borderRadius: 36, backgroundColor: B.hue.plain.bg, ...B.glass },
   } as const : {}),
 });

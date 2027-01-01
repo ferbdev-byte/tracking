@@ -313,7 +313,7 @@ export default function PayrollListScreen({ navigation, route }: any) {
 }
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: c.canvas },
+  safeArea: { flex: 1, backgroundColor: c.screenGround },
   // Room for the floating tab bar when this list is the Lương tab.
   listContent: { paddingHorizontal: theme.spacing.md, paddingBottom: TAB_BAR_HEIGHT + theme.spacing.md, flexGrow: 1 },
   listHead: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm, paddingVertical: theme.spacing.sm },
@@ -347,8 +347,8 @@ const styles = StyleSheet.create({
   // the cells the ground showing through, round 24; no word under 15
   ...(BLOOM ? {
     sectionTitle: { ...T.title, color: B.ink },
-    iconButton: { width: 56, height: 56, borderRadius: 28, backgroundColor: B.hue.plain.bg, alignItems: 'center', justifyContent: 'center' },
-    hCard: { borderRadius: 36, backgroundColor: B.hue.plain.bg },
+    iconButton: { width: 56, height: 56, borderRadius: 28, backgroundColor: B.hue.plain.bg, ...B.glass, alignItems: 'center', justifyContent: 'center' },
+    hCard: { borderRadius: 36, backgroundColor: B.hue.plain.bg, ...B.glass },
     cardBody: { gap: 14 },
     cardTitle: { ...T.strong, color: B.ink },
     caption: { ...T.small, color: B.mute },

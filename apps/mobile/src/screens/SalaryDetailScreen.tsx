@@ -463,7 +463,7 @@ export default function SalaryDetailScreen({ route, navigation }: any) {
 }
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: c.canvas },
+  safeArea: { flex: 1, backgroundColor: c.screenGround },
   scroll: { paddingHorizontal: theme.spacing.md, paddingBottom: theme.spacing.xxl, gap: theme.spacing.s3 },
   stack: { gap: KIEU_D ? theme.spacing.md : theme.spacing.s3 },
   cardBody: { gap: theme.spacing.s3 },
@@ -540,7 +540,7 @@ const styles = StyleSheet.create({
     toggleText: { ...T.key, color: B.ink },
     previewImage: { width: '100%', height: 320, borderRadius: 24, backgroundColor: B.ground },
     hLead: { borderRadius: 44, backgroundColor: B.hue.violet.bg },
-    hCard: { borderRadius: 36, backgroundColor: B.hue.plain.bg },
+    hCard: { borderRadius: 36, backgroundColor: B.hue.plain.bg, ...B.glass },
     hTitle: { ...T.title, color: B.hue.violet.on },
     hOn: { color: B.hue.violet.on },
     hMute: { color: B.hue.violet.mute },

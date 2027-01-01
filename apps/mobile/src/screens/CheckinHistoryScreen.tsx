@@ -139,7 +139,7 @@ export default function CheckinHistoryScreen({ navigation, route }: any) {
 
 const c = theme.colors, t = theme.typography, sp = theme.spacing;
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: c.canvas },
+  container: { flex: 1, backgroundColor: c.screenGround },
   scrollContent: { padding: sp.s4, paddingBottom: 110, gap: sp.s4 },
   note: { ...t.caption, color: c.inkSubtle },
   body: { ...t.body, color: c.inkMuted },
@@ -170,7 +170,8 @@ const styles = StyleSheet.create({
     note: { ...T.small, color: B.mute },
     body: { ...T.body, color: B.ink },
     dateText: { ...T.title, color: B.ink, flexShrink: 1 },
-    panel: { borderRadius: 36, overflow: 'hidden', gap: 4, backgroundColor: B.ground },
+    // Liquid Glass (owner 02/01 02:49): one pane for the day, its rows frosted over it; the gaps let the ground through
+    panel: { borderRadius: 36, overflow: 'hidden', gap: 3, ...B.glass, backgroundColor: 'transparent' },
     item: { flexDirection: 'row', gap: 14, padding: 14, minHeight: 88, backgroundColor: B.hue.plain.bg },
     pressed: { backgroundColor: B.tint },
     kind: { ...T.strong, color: B.ink },
@@ -180,6 +181,6 @@ const styles = StyleSheet.create({
     watermarkText: { ...T.small, color: theme.hero.ink },
     photoMark: { borderBottomLeftRadius: 28, borderBottomRightRadius: 28, padding: 10 },
     photo: { width: '100%', height: 240, borderRadius: 28, backgroundColor: B.hue.plain.bg },
-    hCard: { borderRadius: 28, backgroundColor: B.hue.plain.bg },
+    hCard: { borderRadius: 28, backgroundColor: B.hue.plain.bg, ...B.glass },
   } as const : {}),
 });

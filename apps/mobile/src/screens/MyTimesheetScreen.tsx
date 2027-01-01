@@ -177,14 +177,14 @@ const st = StyleSheet.create({
   // D: rows of a mist card are cut by strips of the ground, not by a hairline
   kv: { flexDirection: 'row', justifyContent: 'space-between', gap: theme.spacing.s3, paddingVertical: KIEU_D ? theme.spacing.sm : theme.spacing.xs, borderTopWidth: KIEU_D ? 2 : 1, borderTopColor: KIEU_D ? c.canvas : c.line },
   val: { ...theme.typography.bodyStrong, color: c.ink, fontVariant: ['tabular-nums'], flexShrink: 1, textAlign: 'right' },
-  hTile: { flex: 1, minWidth: 0, minHeight: 88, borderRadius: 28, paddingHorizontal: 14, paddingVertical: 12, justifyContent: 'flex-end', gap: 2 },
+  hTile: { flex: 1, minWidth: 0, minHeight: 88, borderRadius: 28, paddingHorizontal: 14, paddingVertical: 12, justifyContent: 'flex-end', gap: 2, ...B.glass },
   hCard: {},
   // hướng H (B270-2o): the month's count on a violet lead (look/parts Lead), the six counts fields of colour round 28, the
   // chart and the day on quiet blocks round 36; no word under 15
   ...(BLOOM ? {
     content: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 120, gap: 16 },
     hint: { ...T.small, color: B.mute },
-    monthBtn: { width: 56, height: 56, borderRadius: 28, backgroundColor: B.hue.plain.bg, alignItems: 'center', justifyContent: 'center' },
+    monthBtn: { width: 56, height: 56, borderRadius: 28, backgroundColor: B.hue.plain.bg, ...B.glass, alignItems: 'center', justifyContent: 'center' },
     month: { flex: 1, textAlign: 'center', ...T.key, color: B.ink },
     tiles: { gap: 10 },
     tileRow: { flexDirection: 'row', gap: 10 },
@@ -193,6 +193,6 @@ const st = StyleSheet.create({
     badgeText: { ...T.small },
     kv: { flexDirection: 'row', justifyContent: 'space-between', gap: 14, paddingVertical: 12, borderTopWidth: 2, borderTopColor: B.ground },
     val: { ...T.strong, color: B.ink, fontVariant: ['tabular-nums'], flexShrink: 1, textAlign: 'right' },
-    hCard: { borderRadius: 36, backgroundColor: B.hue.plain.bg },
+    hCard: { borderRadius: 36, backgroundColor: B.hue.plain.bg, ...B.glass },
   } as const : {}),
 });
