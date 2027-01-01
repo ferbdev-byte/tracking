@@ -113,6 +113,11 @@ if (KIEU === 'd') {
     return '#' + [cr, cg, cb].map((v, i) => Math.round(v * a + u[i] * (1 - a)).toString(16).padStart(2, '0')).join('').toUpperCase();
   };
   const c = theme.colors, f = fresh;
+  // a hold tone as it is drawn: `band` is translucent, its pill over the forest block and its sweep over that pill
+  const holds = Object.values(holdTones).map((t) => {
+    const plate = t.plate.startsWith('rgba') ? blend(t.plate, stateBlocks.live.bg) : t.plate;
+    return { ...t, plate, sweep: t.sweep.startsWith('rgba') ? blend(t.sweep, plate) : t.sweep };
+  });
   const words = [[c.ink, c.canvas], [c.inkMuted, c.canvas], [c.ink, c.surface], [c.inkMuted, c.surface], [c.ink, c.surfaceSunken], [c.inkMuted, c.surfaceSunken],
     [c.navy, c.canvas], [c.navy, c.surface], [c.navy, c.surfaceSunken], [c.navy, c.navyTint], [c.onNavy, c.navy], [c.onNavy, c.navyHover], [brand.onCoral, brand.coral],
     [c.onGlow, c.glow], [c.onPearl, c.pearl], [c.pearl, c.navy], [c.onDock, c.dock], [c.onDockMuted, c.dock], [c.onGlow, c.glow],
@@ -123,14 +128,15 @@ if (KIEU === 'd') {
     ...Object.values(tints).flatMap((tn) => [[tn.fg, tn.bg], [tn.fg, tn.tile], [c.ink, tn.tile], [c.inkMuted, tn.tile]]),
     ...[hero.ground, hero.chip].flatMap((bg) => [hero.ink, hero.inkMuted, hero.live, hero.pause, hero.overtime].map((fg) => [fg, bg])),
     ...Object.values(stateBlocks).flatMap((b) => { const chip = blend(b.chip, b.bg); return [[b.on, b.bg], [b.onMuted, b.bg], [b.accent, b.bg], [b.on, chip], [b.onMuted, chip]]; }),
-    // the pale lime tonal button; the hold pill (home/HoldPlate) at rest and under its sweep, and disabled on the mist block
-    [c.ink, c.navyTint], ...Object.values(holdTones).flatMap((t) => [[t.label, t.plate], [t.label, t.sweep], [t.sub, t.plate], [t.sub, t.sweep], [t.onPearl, t.pearl]]),
-    [stateBlocks.ended.onMuted, blend(stateBlocks.ended.soft, stateBlocks.ended.bg)]];
+    // the pale lime tonal button; the hold pill (home/HoldPlate) at rest and under its sweep, and disabled on each state block
+    [c.ink, c.navyTint], ...holds.flatMap((t) => [[t.label, t.plate], [t.label, t.sweep], [t.sub, t.plate], [t.sub, t.sweep], [t.onPearl, t.pearl]]),
+    ...Object.values(stateBlocks).map((b) => [b.onMuted, blend(b.soft, b.bg)])];
   words.forEach(([fg, bg], i) => assert.ok(/^#[0-9A-F]{6}$/i.test(fg) && /^#[0-9A-F]{6}$/i.test(bg), `${tag} pair ${i} is two solid colours (${fg}, ${bg})`));
   for (const [fg, bg] of words) assert.ok(ratio(fg, bg) >= 4.5, `${tag} ${fg} on ${bg}: ${ratio(fg, bg).toFixed(2)}:1`);
   const shapes = [[c.borderControl, c.surface], [c.borderControl, c.canvas], [hero.idle, hero.ground], [c.glow, c.dock], [brand.badge, c.dock], [brand.badge, c.canvas], [brand.badge, c.surface],
     [f.ring, c.canvas], [f.ring, c.surface], [brand.dotBreak, c.surface], [brand.dotIdle, c.surface], ...Object.values(stateBlocks).map((b) => [b.accent, b.bg]),
-    ...Object.values(holdTones).flatMap((t) => [[t.pearl, t.plate], [t.pearl, t.sweep]]), [holdTones.ink.plate, stateBlocks.before.bg], [holdTones.lime.plate, stateBlocks.live.bg]];
+    // the quiet `band` pill is a tone of its block on purpose: its white pearl is what marks it
+    ...holds.flatMap((t) => [[t.pearl, t.plate], [t.pearl, t.sweep]]), [holdTones.ink.plate, stateBlocks.before.bg], [holdTones.lime.plate, stateBlocks.live.bg], [holdTones.band.pearl, stateBlocks.live.bg]];
   for (const [fg, bg] of shapes) assert.ok(ratio(fg, bg) >= 3, `${tag} shape ${fg} on ${bg}: ${ratio(fg, bg).toFixed(2)}:1`);
   // the lime is a fill that carries ink, never a word or a line on the light ground
   if (!TOI) assert.ok(ratio(c.glow, c.canvas) < 3, `${tag} lime on the white ground is too faint for a word or a line (${ratio(c.glow, c.canvas).toFixed(2)}:1)`);

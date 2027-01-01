@@ -117,7 +117,8 @@ assert.match(overtime, /live-pulse-ring/, 'GPS collecting with a fix shows the l
 assert.match(overtime, /Ca tăng ca của bạn/); assert.match(overtime, /Đã yêu cầu đồng bộ/);
 const stopped = renderToStaticMarkup(h(Instrument, { elapsed: '08:38:00', status: 'ACTIVE', location: { latitude: 10, longitude: 105, accuracy: 9 }, collecting: false, online: true, onSync() {} }));
 assert.match(stopped, /Tạm dừng ghi vị trí/, 'outside the GPS window the instrument says paused');
-// Đề xuất B240 (Theo dõi): the pinned stub says how the phone moves, carries the time worked and ends the shift by sliding.
+// Đề xuất B240 (Theo dõi): the pinned stub says how the phone moves, carries the time worked and ends the shift by sliding
+// (kiểu D · B270: by holding, with the day ring beside the time).
 const ShiftAction = require('../src/components/tracking/ShiftAction.tsx');
 const RouteSheet = require('../src/components/tracking/RouteSheet.tsx').default;
 assert.equal(ShiftAction.motionLine(3.4), 'Đang di chuyển · 12 km/h');
@@ -125,11 +126,13 @@ assert.equal(ShiftAction.motionLine(0.2), 'Đang đứng yên');
 assert.equal(ShiftAction.motionLine(null), ''); assert.equal(ShiftAction.motionLine(-1), '', 'Android reports -1 when it has no speed');
 const stubProps = { status: 'ACTIVE', elapsed: '02:18:31', speed: 3.4, paused: false, locked: false, ending: false, resumeOpen: true, resuming: false, insetBottom: 0, onEnd() {}, onConfirmEnd() {}, onResume() {} };
 const inShiftStub = renderToStaticMarkup(h(ShiftAction.default, stubProps));
-assert.match(inShiftStub, /Đang trong ca · Đang di chuyển · 12 km\/h/); assert.match(inShiftStub, /Trượt để kết thúc ca/);
+assert.match(inShiftStub, /Đang trong ca · Đang di chuyển · 12 km\/h/); assert.match(inShiftStub, />Giữ để kết thúc ca</);
+assert.match(inShiftStub, /aria-label="Kết thúc ca"/); assert.match(inShiftStub, /<path d="M[\d.]+ [\d.]+ A/, 'the day ring is drawn beside the time');
 assert.match(inShiftStub, /aria-label="Thời gian làm việc 02:18:31"/); assert.match(inShiftStub, />02:18<[\s\S]*>:31</);
+assert.match(renderToStaticMarkup(h(ShiftAction.default, { ...stubProps, ending: true, endingLabel: 'Đang gửi' })), /aria-disabled="true"[\s\S]*>Đang gửi</, 'while the shift is ending the hold is off and says the step');
 const breakStub = renderToStaticMarkup(h(ShiftAction.default, { ...stubProps, status: 'ON_BREAK', resumeOpen: false }));
-assert.match(breakStub, /Đang tạm nghỉ/); assert.match(breakStub, /Tiếp tục làm việc/); assert.doesNotMatch(breakStub, /Trượt để kết thúc ca/);
-assert.doesNotMatch(renderToStaticMarkup(h(ShiftAction.default, { ...stubProps, locked: true })), /Trượt để kết thúc ca/, 'after the cut-off the stub only shows the time');
+assert.match(breakStub, /Đang tạm nghỉ/); assert.match(breakStub, /Tiếp tục làm việc/); assert.doesNotMatch(breakStub, /để kết thúc ca/);
+assert.doesNotMatch(renderToStaticMarkup(h(ShiftAction.default, { ...stubProps, locked: true })), /để kết thúc ca/, 'after the cut-off the stub only shows the time');
 assert.match(renderToStaticMarkup(h(ShiftAction.default, { ...stubProps, paused: true })), /Đang trong ca · Tạm dừng ghi vị trí/);
 assert.match(renderToStaticMarkup(h(RouteSheet, { points: [], live: true, paused: false })), /Chưa có lộ trình hôm nay[\s\S]*Lộ trình hiện khi GPS ghi trong ca/);
 const login = renderToStaticMarkup(h(LoginHeader));
