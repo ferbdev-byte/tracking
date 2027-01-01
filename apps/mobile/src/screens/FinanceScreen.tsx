@@ -27,6 +27,7 @@ import { dayLabel } from '../api/salaryAdvance';
 import { getInboxFiles, groupDigits, InboxFile, loadUnsent, QUICK_TEXT, Unsent } from '../api/accountingEntry';
 import QuickLineCard from '../components/QuickLineCard';
 import { DESK_ONLY, taskAction } from '../accounting/taskActions';
+import { MOI, Page, Board, Band, Block, Fig, Head, Key, Keys, Note, Parts, tx, look } from '../components/desk/desk';
 
 const c = theme.colors;
 // Kiểu D · Vòng Ngọc (B270-3): each of the four parts is a flat block in its tint (components/HubPart). What lies inside a
@@ -35,6 +36,7 @@ const KIEU_D = UI_KIEU === 'd';
 const cell = KIEU_D ? { backgroundColor: c.canvas, borderColor: c.canvas } : undefined;
 const cut = (bg: string) => (KIEU_D ? { borderTopColor: bg } : undefined);
 type Me = { id: string | null; role: string | null };
+type HubKey = 'tasks' | 'bank' | 'cash' | 'advance' | 'papers';
 type Load<T> = { ok: true; value: T } | { ok: false; error: unknown } | null;
 const settle = <T,>(p: Promise<T>): Promise<Load<T>> => p.then(value => ({ ok: true as const, value }), error => ({ ok: false as const, error }));
 
@@ -61,6 +63,27 @@ export function AdjustmentCard({ a, me, onDone }: { a: Adjustment; me: Me; onDon
       setError(e?.response?.data?.error || (errorStatus(e) ? `Máy chủ trả ${errorStatus(e)}.` : 'Không có mạng, thử lại.'));
     } finally { setBusy(null); }
   };
+  // Hướng mới (components/desk): one ruled block, the two decisions as two keys of the same size
+  if (MOI) return (
+    <Block>
+      <View style={s.rowBetween}>
+        <Text style={[tx.strong, { flex: 1 }]}>{who}</Text>
+        <Text style={[tx.amount, { color: a.deltaNetSalary >= 0 ? look.good : look.bad }]}>{signedVnd(a.deltaNetSalary)}</Text>
+      </View>
+      <Text style={tx.mute}>Thực nhận {vnd(a.originalNetSalary, false)} → {vnd(a.proposedNetSalary, false)} · {a.requesterName || 'kế toán'} lập lúc {formatVnTime(a.createdAt)}</Text>
+      <Text style={tx.body}>"{a.reason}"</Text>
+      {rejecting ? (
+        <TextInput style={[tx.input, tx.area]} value={note} onChangeText={setNote} multiline maxLength={500} placeholder="Lý do từ chối (ít nhất 5 ký tự)" placeholderTextColor={look.mute} accessibilityLabel="Lý do từ chối" />
+      ) : null}
+      {error ? <Text style={tx.bad} accessibilityRole="alert">{error}</Text> : null}
+      {mayDecide ? (
+        <Keys>
+          <Key label={rejecting ? 'Gửi từ chối' : 'Từ chối'} onPress={() => act('reject')} loading={busy === 'reject'} disabled={!!busy} a11y={`${rejecting ? 'Gửi từ chối' : 'Từ chối'} điều chỉnh của ${a.employeeName || 'nhân viên'}`} />
+          <Key tone="main" label="Duyệt" onPress={() => act('approve')} loading={busy === 'approve'} disabled={!!busy} a11y={`Duyệt điều chỉnh của ${a.employeeName || 'nhân viên'}`} />
+        </Keys>
+      ) : <Text style={tx.mute}>{me.role === 'SUPER_ADMIN' ? 'Bạn lập yêu cầu này nên không tự duyệt được.' : 'Chờ chủ công ty duyệt.'}</Text>}
+    </Block>
+  );
   return (
     <Card style={s.gap} accessibilityLabel={`Điều chỉnh lương ${who}, ${signedVnd(a.deltaNetSalary)} đồng`}>
       <View style={s.rowBetween}>
@@ -95,6 +118,7 @@ export function MonthTiles({ cash, open }: { cash: CashRow[]; open: OpenFigures 
     ['Còn phải thu', Number(open?.receivable ?? 0) || 0, 'blue', HandCoins, null],
     ['Còn phải trả', Number(open?.payable ?? 0) || 0, 'amber', Receipt, overdue],
   ];
+  if (MOI) return <>{tiles.map(([k, v, , , alert]) => <Fig key={k} label={k} value={vnd(v)} good={k === 'Thu tháng này'} note={alert} />)}</>;
   return (
     <View style={s.tiles}>
       {[tiles.slice(0, 2), tiles.slice(2)].map((row, r) => (
@@ -114,6 +138,34 @@ export function MonthTiles({ cash, open }: { cash: CashRow[]; open: OpenFigures 
  * words). A job the phone has no screen for says it is done on the computer.
  */
 export function TaskGroups({ groups, onGo }: { groups: TaskGroup[]; onGo?: (route: string, params?: object) => void }) {
+  // Hướng mới (components/desk): a job is a band with its one key; a long label takes the full width under the words
+  if (MOI) {
+    if (!groups.length) return <Block><Text style={tx.good}>Không có việc kế toán nào đang chờ.</Text></Block>;
+    return (
+      <>
+        {groups.map(g => {
+          const desk = g.items.some(it => !taskAction(g.id, it));
+          return (
+            <View key={g.id} accessibilityLabel={`${g.title}: ${g.total} việc`}>
+              <Head right={String(g.total)}>{g.title}</Head>
+              {g.items.map(it => {
+                const a = taskAction(g.id, it);
+                const money = it.amount ? `${vnd(it.amount, false)} đ` : '';
+                const wide = !!a && a.label.length > 10, press = a ? () => onGo?.(a.route, a.params) : undefined, say = a ? `${a.label}: ${it.title}${money ? `, ${money}` : ''}` : undefined;
+                return (
+                  <Band key={it.id} title={it.title} sub={[money, it.party].filter(Boolean).join(' · ') || null} keyLabel={a && !wide ? a.label : null} onKey={press} keyA11y={say}>
+                    {a && wide ? <Key label={a.label} onPress={press} a11y={say} /> : null}
+                  </Band>
+                );
+              })}
+              {g.total > g.items.length ? <Block><Text style={tx.mute}>Còn {g.total - g.items.length} việc cùng loại.</Text></Block> : null}
+              {desk ? <Block><Text style={tx.mute}>{DESK_ONLY}</Text></Block> : null}
+            </View>
+          );
+        })}
+      </>
+    );
+  }
   if (!groups.length) return <Card><Text style={[s.jobTitle, { color: c.successText }]}>Không có việc kế toán nào đang chờ.</Text></Card>;
   return (
     <View style={s.gap}>
@@ -157,6 +209,7 @@ export const QUICK_ACTIONS = [
 
 /** The rows of the "Ghi khoản" sheet: one row per job, 56 px or taller, a hairline between rows. */
 export function QuickActions({ onGo }: { onGo: (route: string, params?: object) => void }) {
+  if (MOI) return <View style={s.keyList}>{QUICK_ACTIONS.map(a => <Key key={a.key} big label={a.title} sub={a.hint} onPress={() => onGo(a.route, a.params)} a11y={a.title} haptic={false} />)}</View>;
   return (
     <View style={s.sheetList}>
       {QUICK_ACTIONS.map((a, i) => (
@@ -168,6 +221,18 @@ export function QuickActions({ onGo }: { onGo: (route: string, params?: object) 
 
 /** Records still waiting for their receipt: tap one to open it, or "Chụp và gắn chứng từ" to photograph first. */
 export function MissingDocs({ list, onOpen }: { list: MissingDoc[]; onOpen: (id: string) => void }) {
+  if (MOI) {
+    if (!list.length) return <Block><Text style={tx.good}>Không có khoản chi nào đang thiếu chứng từ.</Text></Block>;
+    return (
+      <>
+        {list.slice(0, 5).map(d => (
+          <Band key={d.id} title={d.title} sub={`${d.party} · ${dayLabel(d.date)}`} value={vnd(d.amount, false)} onPress={() => onOpen(d.id)}
+            a11y={`${d.title}, ${vnd(d.amount)}, ngày ${dayLabel(d.date)}, thiếu chứng từ, mở hồ sơ`} />
+        ))}
+        {list.length > 5 ? <Block><Text style={tx.mute}>Còn {list.length - 5} hồ sơ khác: xem ở “Chụp chứng từ”.</Text></Block> : null}
+      </>
+    );
+  }
   if (!list.length) return <Card style={cell}><Text style={[s.strong, { color: c.successText }]}>Không có khoản chi nào đang thiếu chứng từ.</Text></Card>;
   return (
     <Card padding="xs" style={cell}>
@@ -190,12 +255,33 @@ export function CashCard({ cash, onMove, owner = false, openingForm = null, onOp
   /** Tiền mặt đầu kỳ (09/11/2026): only the SUPER_ADMIN declares it; the form itself is the screen's (it keeps the state) */
   owner?: boolean; openingForm?: React.ReactNode; onOpening?: () => void;
 }) {
-  if (cash === null) return <Skeleton height={124} borderRadius={theme.radius.card} />;
-  if (!cash.ok) return <Text style={s.error}>{errorStatus(cash.error) === 403 ? 'Bạn chưa xem được tiền mặt theo sổ.' : 'Chưa tải được tiền mặt theo sổ. Kéo xuống để tải lại.'}</Text>;
+  if (cash === null) return MOI ? <Block><Skeleton height={88} borderRadius={0} /></Block> : <Skeleton height={124} borderRadius={theme.radius.card} />;
+  if (!cash.ok) { const text = errorStatus(cash.error) === 403 ? 'Bạn chưa xem được tiền mặt theo sổ.' : 'Chưa tải được tiền mặt theo sổ. Kéo xuống để tải lại.'; return MOI ? <Block><Text style={tx.bad}>{text}</Text></Block> : <Text style={s.error}>{text}</Text>; }
   const v = cash.value;
   const negative = String(v.balance).startsWith('-');
   const today = v.inToday !== '0' || v.outToday !== '0' ? ` Hôm nay: vào ${vnd(v.inToday)}, ra ${vnd(v.outToday)}.` : '';
   const last = v.lastDeposit ? ` Nộp gần nhất: ${vnd(v.lastDeposit.amount)} ngày ${dayLabel(v.lastDeposit.date)}.` : '';
+  // Hướng mới (components/desk): the figure on its own line, then the two moves as two full-width keys
+  if (MOI) return (
+    <View testID="cash-card">
+      <Fig label="Tiền mặt theo sổ" value={vnd(v.balance)} bad={negative} />
+      <Block>
+        <Text style={tx.mute}>{cashSourceText(v)} Đếm tiền thực tế để đối chiếu.{today}{last}</Text>
+        {v.openingProblem ? <Note text={v.openingProblem} /> : null}
+        {negative ? <Note text={`Số âm nghĩa là có khoản chi tiền mặt mà tiền mặt vào chưa được ghi: tiền rút từ tài khoản (bấm “Rút tiền mặt từ tài khoản”), khoản thu tiền mặt${v.opening ? '' : ', hoặc tiền mặt có sẵn từ trước khi dùng sổ (khai ở “Khai tiền mặt đầu kỳ”)'}. Ghi các khoản đó để số khớp với tiền đếm được.`} /> : null}
+        {!v.opening && !owner ? <Text style={tx.mute}>{OPENING_ACCOUNTANT_HINT}</Text> : null}
+        {owner ? (openingForm ?? <Key label={v.opening ? 'Sửa tiền mặt đầu kỳ' : OPENING_TITLE} onPress={() => onOpening?.()} a11y={v.opening ? 'Sửa tiền mặt đếm được đầu kỳ' : 'Khai tiền mặt đếm được đầu kỳ'} testID="cash-opening" />) : null}
+        <Key label={cashMoveWords('DEPOSIT').title} onPress={() => onMove('DEPOSIT')} a11y="Nộp tiền mặt vào tài khoản công ty" testID="cash-deposit" haptic={false} />
+        <Key label={cashMoveWords('WITHDRAWAL').title} onPress={() => onMove('WITHDRAWAL')} a11y="Rút tiền mặt từ tài khoản công ty" testID="cash-withdraw" haptic={false} />
+      </Block>
+      {v.deposits.slice(0, 3).map(d => (
+        <Band key={d.id} compact title={`${cashMoveWords(d.kind).short} ${vnd(d.amount, false)} đ`} sub={`${dayLabel(d.date)}${d.accountName ? ` · ${d.accountName}` : ''}`}
+          a11y={`${dayLabel(d.date)}, ${cashMoveWords(d.kind).short} ${vnd(d.amount)}${d.accountName ? `, ${d.accountName}` : ''}, ${d.seenOnBank ? 'ACB đã báo, đã khớp' : 'chờ ACB báo'}`}>
+          <Text style={d.seenOnBank ? [tx.mute, { color: look.good, fontWeight: '700' }] : tx.mute}>{d.seenOnBank ? 'ACB đã báo, đã khớp' : 'Chờ ACB báo'}</Text>
+        </Band>
+      ))}
+    </View>
+  );
   return (
     <View style={s.gap} testID="cash-card">
       <FigureTile size="lg" tint="amber" icon={Banknote} label="Tiền mặt theo sổ" value={Math.round(Number(v.balance) || 0)} format={n => vnd(n)} valueTone={negative ? 'warn' : undefined}
@@ -231,9 +317,25 @@ export function CashCard({ cash, onMove, owner = false, openingForm = null, onOp
 /** Biến động ACB on the hub: which account, whether movements arrive by themselves, how many wait for a press. */
 export function BankPartBody({ feed, role }: { feed: Load<BankFeed>; role: string | null }) {
   const p = HUB_PARTS.bank;
-  if (feed === null) return <Skeleton height={56} borderRadius={theme.radius.control} />;
-  if (!feed.ok) return <Text style={s.error}>{errorStatus(feed.error) === 403 ? 'Bạn chưa xem được biến động tài khoản.' : 'Chưa tải được biến động. Kéo xuống để tải lại.'}</Text>;
+  if (feed === null) return MOI ? <Block><Skeleton height={56} borderRadius={0} /></Block> : <Skeleton height={56} borderRadius={theme.radius.control} />;
+  if (!feed.ok) { const text = errorStatus(feed.error) === 403 ? 'Bạn chưa xem được biến động tài khoản.' : 'Chưa tải được biến động. Kéo xuống để tải lại.'; return MOI ? <Block><Text style={tx.bad}>{text}</Text></Block> : <Text style={s.error}>{text}</Text>; }
   const sum = hubBankSummary(feed.value, role)!;
+  if (MOI) return !sum.hasAccount ? (
+    <Block>
+      <Text style={tx.strong}>{sum.account}</Text>
+      <Text style={tx.mute}>Khi chủ giao tài khoản ACB và nối tự động, tiền ra vào sẽ tự hiện ở đây.</Text>
+    </Block>
+  ) : (
+    <Block>
+      <Text style={tx.strong}>{sum.account}</Text>
+      <View style={s.statusRow}>
+        <LivePulse live={!!sum.connection?.live} color={sum.connection?.live ? look.good : look.bad} />
+        <Text style={[tx.mute, { fontWeight: '700', color: sum.connection?.live ? look.good : look.bad }]}>{sum.connection?.text}</Text>
+      </View>
+      {sum.connection?.problem ? <Text style={tx.bad}>{sum.connection.problem}</Text> : null}
+      <Text style={tx.mute}>{sum.toConfirm ? `${sum.toConfirm} khoản chờ bạn xác nhận: chọn khoản đó là gì, bấm một lần là ghi sổ.` : 'Không còn khoản nào chờ xác nhận.'}</Text>
+    </Block>
+  );
   if (!sum.hasAccount) return (
     <View style={s.inner}>
       <Text style={s.strong}>{sum.account}</Text>
@@ -272,6 +374,7 @@ export default function FinanceScreen({ navigation, route }: any) {
   const [refreshing, setRefreshing] = useState(false);
   const [updated, setUpdated] = useState<number | null>(null);
   const [picking, setPicking] = useState(false);
+  const [chosen, setChosen] = useState<HubKey | null>(null); // hướng mới: the part the user opened (null = the screen picks)
 
   const load = useCallback(async () => {
     let userId: string | null = null, role: string | null = null;
@@ -313,7 +416,14 @@ export default function FinanceScreen({ navigation, route }: any) {
   const open = summary?.ok ? summary.value.open : null;
   // the owner who opened Kế toán to decide payroll adjustments finds them first; everyone else sees them after the four parts
   const decideFirst = !!adj?.ok && adj.value.some(a => canDecide(a, me));
-  const adjustments = <>
+  const adjustments = MOI ? <>
+    <Head right={adj?.ok ? String(adj.value.length) : null}>{`Điều chỉnh lương chờ ${me.role === 'SUPER_ADMIN' ? 'bạn ' : ''}duyệt`}</Head>
+    {done ? <Block><Text style={tx.good} accessibilityRole="alert">{done}</Text></Block> : null}
+    {adj === null ? <Block><Skeleton height={88} borderRadius={0} /></Block>
+      : !adj.ok ? <StateView kind={errorStatus(adj.error) === 403 ? 'noPermission' : 'error'} error={adj.error} title="Không tải được điều chỉnh lương" onRetry={load} />
+      : adj.value.length === 0 ? <Block><Text style={tx.good}>Không còn điều chỉnh nào chờ duyệt.</Text></Block>
+      : adj.value.map(a => <AdjustmentCard key={a.id} a={a} me={me} onDone={onDone} />)}
+  </> : <>
     <Text style={s.section} accessibilityRole="header">Điều chỉnh lương chờ {me.role === 'SUPER_ADMIN' ? 'bạn ' : ''}duyệt{adj?.ok ? ` (${adj.value.length})` : ''}</Text>
     {done ? <Text style={[s.strong, { color: c.successText }]} accessibilityRole="alert">{done}</Text> : null}
     {adj === null ? <Skeleton height={140} borderRadius={theme.radius.card} />
@@ -321,6 +431,100 @@ export default function FinanceScreen({ navigation, route }: any) {
       : adj.value.length === 0 ? <Card><Text style={[s.strong, { color: c.successText }]}>Không còn điều chỉnh nào chờ duyệt.</Text></Card>
       : adj.value.map(a => <AdjustmentCard key={a.id} a={a} me={me} onDone={onDone} />)}
   </>;
+
+  // Hướng mới (B270-3, components/desk): no scroll of four coloured cards. The board is the count of jobs and opens the
+  // list of jobs; the four parts are four keys with what waits in each, one part open at a time; the open part's own key
+  // and "Ghi khoản" stand on the deck. Same data, same words, same testIDs as the hub below.
+  if (MOI) {
+    const jobs = tasks?.ok ? tasks.value.reduce((n, g) => n + g.total, 0) : null;
+    const part: HubKey = chosen ?? (jobs ? 'tasks' : 'cash');
+    const record = (main: boolean) => <Key big={main} tone={main ? 'main' : 'plain'} label="Ghi khoản" onPress={() => setPicking(true)} testID="finance-record"
+      a11y="Ghi khoản: chọn chi, thu, ứng lương, ứng tiền công việc hoặc chụp chứng từ" />;
+    return (
+      <>
+        <Page title="Kế toán" sub={`Tháng ${Number(month[1])}/${month[0]}`} guide="Finance" tab={asTab} onBack={asTab ? undefined : () => navigation.goBack()}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} tintColor={look.ink} />}
+          deck={denied ? null : part === 'bank' ? <>
+            <Key big tone="main" label={bank?.toConfirm ? `Xác nhận ${bank.toConfirm} khoản` : 'Mở Biến động ACB'} onPress={() => go('BankFeed')} haptic={false} testID="hub-bank-open"
+              a11y={bank?.toConfirm ? `Mở Biến động ACB: ${bank.toConfirm} khoản chờ xác nhận` : 'Mở Biến động ACB'} />
+            {record(false)}
+          </> : part === 'papers' ? <>
+            <Key big tone="main" label="Chụp và gắn chứng từ" onPress={() => go('Documents')} haptic={false} a11y="Chụp và gắn chứng từ vào hồ sơ" />
+            {record(false)}
+          </> : record(true)}>
+          {denied ? <StateView kind="noPermission" title="Chỉ Kế toán và chủ được xem" message="Tài khoản của bạn không có quyền kế toán." action={asTab ? undefined : { label: 'Quay lại', onPress: () => navigation.goBack() }} /> : <>
+            <Board tone={jobs ? 'live' : jobs === 0 ? 'rest' : 'plain'} figure={jobs ? String(jobs) : null} word={jobs === 0 ? 'Không còn việc cần làm' : 'Việc cần làm'}
+              note={tasks && !tasks.ok ? 'Chưa tải được việc kế toán.' : tasks === null ? 'Đang tải…' : part === 'tasks' ? null : 'Chạm để xem từng việc.'}
+              onPress={() => setChosen('tasks')} a11y={`Việc cần làm${jobs === null ? '' : `: ${jobs} việc`}`} />
+            {decideFirst ? adjustments : null}
+            <Parts a11y="Bốn phần việc kế toán" value={part === 'tasks' ? null : part} onChange={setChosen} items={[
+              { key: 'bank', label: HUB_PARTS.bank.title, sub: bank?.badge, testID: 'hub-bank' },
+              { key: 'cash', label: HUB_PARTS.cash.title, sub: unsent.length ? `${unsent.length} chưa gửi xong` : null, testID: 'hub-cash' },
+              { key: 'advance', label: HUB_PARTS.advance.title, sub: open?.overdue ? `${open.overdue} quá hạn` : null, testID: 'hub-advance' },
+              { key: 'papers', label: HUB_PARTS.papers.title, sub: missing?.ok && missing.value.length ? `${missing.value.length} thiếu` : null, testID: 'hub-papers' },
+            ]} />
+
+            {part === 'tasks' ? <>
+              {tasks === null ? <Block><Skeleton height={88} borderRadius={0} /></Block>
+                : tasks.ok ? <TaskGroups groups={tasks.value} onGo={go} /> : <Block><Text style={tx.bad}>Chưa tải được việc kế toán.</Text></Block>}
+              <Block><Text style={tx.mute}>Đối soát sao kê, nhập Excel, sửa hồ sơ và báo cáo làm trên web Kế toán.</Text></Block>
+            </> : part === 'bank' ? <>
+              <Head>{HUB_PARTS.bank.purpose}</Head>
+              <BankPartBody feed={feed} role={me.role} />
+              {!owner ? null : balance === null ? <Block><Skeleton height={56} borderRadius={0} /></Block>
+                : !balance.ok ? <Block><Text style={tx.bad}>Chưa tải được số dư.</Text></Block>
+                : balance.value === null ? <Block><Text style={tx.body}>Chưa thiết lập số dư đầu kỳ (làm trên web Kế toán › Thiết lập › Sổ quỹ ACB (cũ)).</Text></Block>
+                : <Fig label="Số dư Sổ quỹ ACB (tính từ số dư đầu kỳ)" value={vnd(balance.value)} note={updated ? `Cập nhật ${formatVnTime(updated)}` : null} />}
+            </> : part === 'cash' ? <>
+              <Head>{HUB_PARTS.cash.purpose}</Head>
+              <QuickLineCard navigation={navigation} />
+              <Block><Text style={tx.mute}>Cần ghi đủ thông tin (người nhận, chụp chứng từ ngay): bấm Ghi khoản rồi chọn việc.</Text></Block>
+              {unsent.length ? <>
+                <Head right={String(unsent.length)}>Chưa gửi xong</Head>
+                {unsent.map(u => (
+                  <Band key={u.ids.entryId} title={u.form.title} sub={`${QUICK_TEXT[u.form.kind].title} · ${formatVnTime(u.savedAt)} · mất kết nối khi gửi`} value={groupDigits(u.form.amount)}
+                    onPress={() => go('QuickEntry', { kind: u.form.kind, resume: u.ids.entryId })} a11y={`${QUICK_TEXT[u.form.kind].title}: ${u.form.title}, ${groupDigits(u.form.amount)} đồng, gửi tiếp`}>
+                    <Text style={tx.strong}>Gửi tiếp</Text>
+                  </Band>
+                ))}
+              </> : null}
+              {openingDone ? <Block><Text style={tx.good} accessibilityRole="alert">{openingDone}</Text></Block> : null}
+              <CashCard cash={cash} onMove={kind => go('CashMove', { kind })} owner={owner} onOpening={() => { setOpeningDone(null); setOpeningOpen(true); }}
+                openingForm={openingOpen ? <CashOpeningForm current={cash?.ok ? cash.value.opening ?? null : null} onCancel={() => setOpeningOpen(false)}
+                  onDone={text => { setOpeningOpen(false); setOpeningDone(text); load(); }} /> : null} />
+            </> : part === 'advance' ? <>
+              <Head>{HUB_PARTS.advance.purpose}</Head>
+              <Band title="Ứng lương" sub="Nhập tiền cạnh tên người cần ứng, tự trừ vào lương" keyLabel="Mở" onKey={() => go('AdvancePay')} keyA11y="Ứng lương" />
+              <Band title="Ứng tiền công việc" sub="Đưa tiền đi mua hàng, đi làm việc" keyLabel="Mở" onKey={() => go('QuickEntry', { kind: 'ADVANCE' })} keyA11y="Ứng tiền công việc" />
+              {summary === null ? <Block><Skeleton height={48} borderRadius={0} /></Block>
+                : !summary.ok ? <Block><Text style={tx.bad}>Chưa tải được công nợ.</Text></Block>
+                : <View accessible accessibilityLabel={`Còn phải thu ${vnd(open?.receivable ?? 0)}, còn phải trả ${vnd(open?.payable ?? 0)}`}>
+                    <Fig label="Còn phải thu" value={`${vnd(open?.receivable ?? 0, false)} đ`} />
+                    <Fig label="Còn phải trả" value={`${vnd(open?.payable ?? 0, false)} đ`} />
+                  </View>}
+              <Block><Text style={tx.mute}>Ghi khoản nợ mới ở Ghi nhanh, ví dụ “nợ Minh Phát 5tr vật tư hạn 30/11”.</Text></Block>
+            </> : <>
+              <Head right={missing?.ok ? String(missing.value.length) : null}>Chứng từ còn thiếu</Head>
+              {missing === null ? <Block><Skeleton height={88} borderRadius={0} /></Block>
+                : !missing.ok ? <StateView kind="error" error={missing.error} title="Chưa tải được danh sách thiếu chứng từ" onRetry={load} />
+                : <MissingDocs list={missing.value} onOpen={id => go('EntryDetail', { id })} />}
+              {inbox.length ? <Block><Text style={tx.mute}>Có {inbox.length} chứng từ đã lưu chờ gắn hồ sơ: mở “Chụp chứng từ” để gắn.</Text></Block> : null}
+            </>}
+
+            {!decideFirst ? adjustments : null}
+            <Head>{`Số liệu tháng ${Number(month[1])}/${month[0]}`}</Head>
+            {summary === null ? <Block><Skeleton height={120} borderRadius={0} /></Block>
+              : summary.ok ? <MonthTiles cash={summary.value.cash} open={summary.value.open} /> : <Block><Text style={tx.bad}>Chưa tải được số liệu tháng.</Text></Block>}
+            <Band title="Xem video hướng dẫn" sub="Từng bước của Kế toán" keyLabel="Xem" onKey={() => go('VideoGuide', { role: me.role })} keyA11y="Xem video hướng dẫn từng bước của Kế toán" keyTestID="hub-video-guide" />
+          </>}
+        </Page>
+        <Sheet visible={picking} onClose={() => setPicking(false)} title="Ghi khoản" closeLabel="Đóng chọn loại khoản">
+          <Text style={[tx.mute, s.sheetHint]}>Chọn việc cần ghi. Mỗi việc là một màn, ghi một lần là vào sổ.</Text>
+          <QuickActions onGo={go} />
+        </Sheet>
+      </>
+    );
+  }
 
   return (
     <ScreenReveal><SafeAreaView style={s.container} edges={['left', 'right']}>
@@ -469,6 +673,7 @@ const s = StyleSheet.create({
   count: { minWidth: 32, height: 32, borderRadius: theme.radius.pill, paddingHorizontal: 8, borderWidth: KIEU_D ? 0 : 1, borderColor: c.line, backgroundColor: KIEU_D ? c.surfaceSunken : c.surface, alignItems: 'center', justifyContent: 'center' },
   countText: { ...theme.typography.bodyStrong, color: c.ink, fontVariant: ['tabular-nums'] },
   sheetHint: { marginBottom: theme.spacing.sm },
+  keyList: { gap: 10 },
   // D: the sheet is the ground itself, so its rows are one segmented card
   sheetList: KIEU_D ? { borderRadius: theme.radius.card, backgroundColor: c.surface, overflow: 'hidden' } : { marginHorizontal: -theme.spacing.xl },
 });

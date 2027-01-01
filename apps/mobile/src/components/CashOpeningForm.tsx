@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, TextInput } from 'react-native';
 import { Button } from './ui';
 import DatePickerModal, { formatDay } from './DatePickerModal';
 import { theme, UI_KIEU } from '../theme';
+import { MOI, Key, tx, look } from './desk/desk';
 import { hapticFeedback } from '../utils/haptics';
 import { sendError } from '../utils/receiptPhoto';
 import { digitsOf, groupDigits, vnToday } from '../api/accountingEntry';
@@ -36,6 +37,28 @@ export default function CashOpeningForm({ current, onDone, onCancel }: {
       onDone(openingDoneText(amount, date));
     } catch (e) { setError(sendError(e, 'Chưa khai được tiền mặt đầu kỳ')); } finally { setBusy(false); }
   };
+
+  // Hướng mới (B270-3, components/desk): the count is the largest type of the box; the two keys are stacked, full width
+  if (MOI) return (
+    <View style={s.stack} accessibilityLabel={OPENING_TITLE}>
+      <Text style={tx.strong}>{OPENING_TITLE}</Text>
+      <Text style={tx.mute}>{OPENING_HELP}</Text>
+      <Text style={tx.label}>Tiền mặt đếm được</Text>
+      <View style={s.row}>
+        <TextInput style={[tx.inputBig, s.grow]} value={amount === '0' ? '0' : groupDigits(amount)} editable={!busy} keyboardType="number-pad"
+          onChangeText={v => setAmount(digitsOf(v) || (v.trim() === '0' ? '0' : ''))} placeholder="0" placeholderTextColor={look.mute}
+          accessibilityLabel="Tiền mặt đếm được, đồng" testID="cash-opening-amount" />
+        <Text style={tx.amount}>đ</Text>
+      </View>
+      <Text style={tx.label}>Đếm vào đầu ngày {date === vnToday() ? 'hôm nay, ' : ''}{formatDay(date)}</Text>
+      {!busy ? <Key label="Đổi ngày" onPress={() => setDateOpen(true)} /> : null}
+      <DatePickerModal visible={dateOpen} onClose={() => setDateOpen(false)} onSelect={d => { setDate(d); setDateOpen(false); }} label="Ngày đếm tiền mặt" />
+      {tried && problems.length ? <Text style={tx.bad} accessibilityRole="alert">{problems.join(' ')}</Text> : null}
+      {error ? <Text style={tx.bad} accessibilityRole="alert">{error}</Text> : null}
+      <Key big tone="main" label={busy ? 'Đang ghi…' : 'Ghi tiền mặt đầu kỳ'} onPress={save} loading={busy} disabled={busy} haptic={false} testID="cash-opening-save" />
+      <Key label="Hủy" onPress={onCancel} disabled={busy} />
+    </View>
+  );
 
   return (
     <View style={s.box} accessibilityLabel={OPENING_TITLE}>
@@ -75,4 +98,6 @@ const s = StyleSheet.create({
   input: { ...t.body, color: c.ink, minHeight: 48, borderWidth: 1, borderColor: c.borderControl, borderRadius: theme.radius.control, paddingHorizontal: sp.s3, backgroundColor: c.surface },
   amount: UI_KIEU === 'd' ? { ...t.figure, flex: 1, minWidth: 0, minHeight: 56 } : { flex: 1, minWidth: 0, fontSize: 22, lineHeight: 30, fontWeight: '600', fontVariant: ['tabular-nums'] },
   unit: { ...t.sectionTitle, color: c.inkMuted },
+  stack: { gap: 10 },
+  grow: { flex: 1, minWidth: 0 },
 });

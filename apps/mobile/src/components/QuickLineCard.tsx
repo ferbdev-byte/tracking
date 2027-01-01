@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, TextInput, Pressable } from 'react-native';
 import uuid from 'react-native-uuid';
 import { Button, Card } from './ui';
 import { theme, UI_KIEU } from '../theme';
+import { MOI, Block, Key, Keys, Note, tx, look } from './desk/desk';
 import { hapticFeedback } from '../utils/haptics';
 import { sendError } from '../utils/receiptPhoto';
 import { today } from '../accounting/today';
@@ -99,6 +100,76 @@ export default function QuickLineCard({ navigation }: { navigation: { navigate: 
   const drop = () => { setAttempt(null); setError(null); inFlight.current = false; };
   const kindLabel = (k: string | null) => KIND_CHOICES.find(x => x.kind === k)?.label;
   const line = plan.state === 'empty' ? null : plan.line;
+
+  // Hướng mới (B270-3, components/desk): the line to type, then what was understood in one ruled box; every answer and the
+  // record button are keys. Same steps and ids as below.
+  if (MOI) return (
+    <Block>
+      <Text style={tx.strong} accessibilityRole="header">Ghi nhanh</Text>
+      <Text style={tx.mute}>Gõ như khi nói. Hệ thống điền phần còn lại; bạn xem lại rồi bấm Ghi.</Text>
+      <TextInput value={text} onFocus={loadContext} onChangeText={change} onSubmitEditing={record} returnKeyType="send" blurOnSubmit={false}
+        maxLength={300} autoCorrect={false} placeholder="Ví dụ: chi 350k mua dầu tiền mặt" placeholderTextColor={look.mute}
+        style={tx.input} accessibilityLabel="Ghi nhanh một khoản" testID="quick-line-input" />
+      {!text && !attempt ? (
+        <View style={s.keyList} accessibilityLabel="Câu mẫu">
+          {EXAMPLES.map(ex => <Key key={ex} small label={ex} onPress={() => { loadContext(); change(ex); }} a11y={`Câu mẫu: ${ex}`} />)}
+        </View>
+      ) : null}
+
+      {plan.state === 'salary-advance' ? (
+        <Note title={`Ứng lương${plan.person ? ` cho ${plan.person.name}` : ''}${plan.amount ? ` · ${groupDigits(plan.amount)} đ` : ''}`}
+          text="Ứng lương có màn riêng: chọn nhân viên, nhập tiền, xác nhận một lần; tự trừ vào lương.">
+          <Key label="Mở Ứng lương" onPress={() => navigation.navigate('AdvancePay')} />
+        </Note>
+      ) : null}
+
+      {plan.state === 'ask' || plan.state === 'ready' ? (
+        <Note>
+          <View style={s.top} accessibilityLiveRegion="polite">
+            {kindLabel(plan.kind) ? <Text style={tx.strong}>{kindLabel(plan.kind)}</Text> : null}
+            <Text style={tx.amount}>{line?.amount ? `${groupDigits(line.amount)} đ` : '— đ'}</Text>
+          </View>
+          {plan.state === 'ready' ? plan.facts.map(([k, v]) => (
+            <View key={k} style={s.fact}><Text style={[tx.mute, s.factKeyWide]}>{k}</Text><Text style={[tx.body, s.factGrow]}>{v}</Text></View>
+          )) : null}
+          {plan.state === 'ask' ? <>
+            <Text style={tx.strong} accessibilityRole="alert">{plan.question.text}</Text>
+            {plan.question.choices.length ? (
+              <View style={s.keyList}>
+                {plan.question.choices.map(ch => <Key key={ch.label} label={ch.label} onPress={() => setAnswers({ ...answers, ...ch.answer })} />)}
+              </View>
+            ) : null}
+          </> : null}
+          {dups.length ? <Note text={`Có thể đã nhập rồi: ${dups.map(d => `${d.title} (${groupDigits(String(d.amount))} đ, ${dmy(String(d.date).slice(0, 10))}, ${d.creatorName})`).join('; ')}. Nếu là khoản khác, vẫn ghi được.`} /> : null}
+          {plan.state === 'ready' ? <>
+            <Text style={tx.mute}>
+              {plan.learned.length ? `Tự điền: ${plan.learned.join(', ')}. ` : ''}Bấm Ghi: hệ thống lưu, ghi nhận{plan.record.paid ? ' và ghi tiền' : ''} như màn Ghi khoản. Chưa có chứng từ thì khoản hiện “thiếu chứng từ”, chụp bổ sung sau.
+            </Text>
+            <Key big tone="main" label={`Ghi ${groupDigits(plan.record.amount)} đ`} onPress={record} disabled={!!attempt} loading={busy} haptic={false}
+              a11y={`Ghi ${groupDigits(plan.record.amount)} đồng`} testID="quick-line-record" />
+          </> : null}
+        </Note>
+      ) : null}
+
+      {busy && step ? <Text style={tx.mute} accessibilityLiveRegion="polite">{STEP_TEXT[step]}…</Text> : null}
+      {attempt && error ? (
+        <Note>
+          <Text style={tx.bad} accessibilityRole="alert">Chưa ghi xong “{attempt.text}”: {error}</Text>
+          <Text style={tx.mute}>Bấm Ghi tiếp: hệ thống làm tiếp từ bước còn thiếu, không ghi hai lần.</Text>
+          <Keys>
+            <Key label="Bỏ" onPress={drop} a11y="Bỏ khoản chưa ghi xong" />
+            <Key tone="main" label="Ghi tiếp" onPress={() => void run(attempt)} loading={busy} a11y="Ghi tiếp khoản chưa ghi xong" />
+          </Keys>
+        </Note>
+      ) : null}
+      {done ? (
+        <Note>
+          <Text style={tx.good} accessibilityRole="alert">{done.text}</Text>
+          <Key label="Mở hồ sơ" onPress={() => navigation.navigate('EntryDetail', { id: done.entryId })} />
+        </Note>
+      ) : null}
+    </Block>
+  );
 
   return (
     <Card style={[s.gap, KIEU_D && s.cell]}>
@@ -203,4 +274,7 @@ const s = StyleSheet.create({
   error: { ...t.bodyStrong, color: c.dangerText },
   ok: { ...t.bodyStrong, color: c.successText },
   actions: { flexDirection: 'row', gap: sp.sm },
+  keyList: { gap: 10 },
+  factKeyWide: { width: 124 },
+  factGrow: { flex: 1 },
 });
