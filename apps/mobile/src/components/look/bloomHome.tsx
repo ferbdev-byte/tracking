@@ -5,7 +5,7 @@
 import React, { useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import { Camera, Check, ChevronRight } from 'lucide-react-native';
-import { bloomLook as B, type BloomHue } from '../../theme/bloom';
+import { bloomLook as B } from '../../theme/bloom';
 import HoldPlate, { type HoldSkin } from '../home/HoldPlate';
 import { GpsProblemCard, gpsCardOf } from '../home/HomeDashboard';
 import type { HomeGonProps } from '../home/HomeGon';
@@ -16,22 +16,18 @@ import { roleGroups } from '../../navigation/roleGroups';
 import { dueLabel } from '../../api/tasks';
 import { vnd } from '../../api/finance';
 import { homeAction } from '../../utils/homeToday';
-import { BloomKey, BloomPop, Cookie, Rise, Spin, Squish, T, s } from './bloom';
+import { BloomKey, BloomPop, Cookie, Rise, SOFT, Spin, Squish, T, s } from './bloom';
 import { Vui } from './bloomVui';
 
 // ---- Hôm nay
 
 const STATUS: Record<string, string> = { ACTIVE: 'Đang trong ca', ON_BREAK: 'Đang tạm rời', OVERTIME: 'Đang tăng ca', ENDED: 'Đã hết ca' };
-const TASK_HUES: BloomHue[] = ['sky', 'mint', 'sun'];
-const NEED_HUES: BloomHue[] = ['coral', 'sun', 'sky', 'mint', 'lime', 'violet'];
-
 /** One thing waiting for this person: how many in a cookie, what it is, and the one key that opens it. */
 function Need({ n, title, sub, keyLabel, main, onPress, a11y, i }: { n?: number; title: string; sub?: string | null; keyLabel: string; main?: boolean; onPress: () => void; a11y?: string; i: number }) {
-  const h = B.hue[NEED_HUES[i % NEED_HUES.length]];
   return (
     <Rise i={2 + i}>
       <View style={s.need}>
-        {n != null ? <View style={s.needBadge}><Cookie size={60} color={h.bg} /><Text style={[T.title, s.needN, { color: h.on }]} numberOfLines={1}>{n}</Text></View> : null}
+        {n != null ? <View style={s.needBadge}><Cookie size={60} color={B.tint} /><Text style={[T.title, s.needN, { color: B.ink }]} numberOfLines={1}>{n}</Text></View> : null}
         <View style={s.needWords}><Text style={[T.strong, { color: B.ink }]}>{title}</Text>{sub ? <Text style={[T.small, { color: B.mute }]}>{sub}</Text> : null}</View>
         <BloomKey tone={main ? 'main' : 'plain'} label={keyLabel} onPress={onPress} a11y={a11y || `${keyLabel}: ${n != null ? `${n} ` : ''}${title}`} style={s.needKey} />
       </View>
@@ -52,11 +48,12 @@ function Worked({ elapsed, on, mute }: { elapsed: string; on: string; mute: stri
 function ShiftKeys({ status, sh, onNavigate, accountant }: { status: string; sh: DayShift; onNavigate: HomeGonProps['onNavigate']; accountant?: boolean }) {
   const action = homeAction(status, sh.canStart);
   const open = () => onNavigate('TrackingTab');
-  if (sh.onEnd && sh.endOpen && status === 'ACTIVE') return <HoldPlate skin={HOLD} label="Giữ để kết thúc ca" sub="Giữ nút khoảng 1 giây" onComplete={sh.onEnd} accessibilityLabel="Kết thúc ca" accessibilityHint="Lấy vị trí, gửi máy chủ rồi kết thúc ca" />;
+  if (sh.onEnd && sh.endOpen && status === 'ACTIVE') return <HoldPlate skin={HOLD_END} label="Giữ để kết thúc ca" sub="Giữ nút khoảng 1 giây" onComplete={sh.onEnd} accessibilityLabel="Kết thúc ca" accessibilityHint="Lấy vị trí, gửi máy chủ rồi kết thúc ca" />;
   if (accountant && status !== 'NO_SHIFT') return null;
+  // one above the other: side by side the two labels broke onto two lines (B270o 02/01 02:32)
   if (action === 'checkin') return (
-    <View style={s.keyRow}>
-      <BloomKey big icon={Camera} label="Chụp ảnh check-in" onPress={sh.onCheckin || open} a11y="Check-in ảnh tại điểm" hint="Mở Ca làm và bật camera" style={s.grow} />
+    <View style={s.stack}>
+      <BloomKey big icon={Camera} label="Chụp ảnh check-in" onPress={sh.onCheckin || open} a11y="Check-in ảnh tại điểm" hint="Mở Ca làm và bật camera" />
       <BloomKey big tone="plain" label="Ca làm" onPress={open} a11y="Mở Ca làm" />
     </View>
   );
@@ -74,7 +71,7 @@ export function HomeExpressive(p: HomeGonProps & { shift?: DayShift }) {
   const gpsCard = gpsCardOf(p.status, p.gpsProblem);
   const todos = (p.todos || []).filter(x => x.key !== 'leave' && x.key !== 'tasks' && (x.key !== 'report' || (groups.some(r => r !== 'field') && (accountant || !p.report))));
   const todoRows = todos.map((x, i) => <Need key={x.key} i={i + 4} title={x.title} sub={x.sub} keyLabel="Mở" onPress={() => p.onNavigate(x.route)} a11y={`Mở: ${x.title}`} />);
-  const shift = B.hue[p.status === 'ACTIVE' || p.status === 'OVERTIME' ? 'violet' : p.status === 'ON_BREAK' ? 'sun' : 'plain'];
+  const shift = p.status === 'ACTIVE' || p.status === 'OVERTIME' ? B.hue.violet : p.status === 'ON_BREAK' ? SOFT : B.hue.plain;
   const open = `Ca ${p.hours}, ${word}${running ? ` · ${p.elapsed}` : ''}. Mở Ca làm`;
   const next = p.tasks?.find(x => x.dueAt);
   const since = p.shift?.shiftStart ? vnClock(p.shift.shiftStart) : null;
@@ -100,7 +97,7 @@ export function HomeExpressive(p: HomeGonProps & { shift?: DayShift }) {
             </View>
             {/* the shift has just started while Hôm nay is up: the mascot cheers by the time worked (look/bloomVui, he-thong 9) */}
             {running ? (p.justStarted ? <Vui kind="vao-ca" size={72}><Worked elapsed={p.elapsed} on={shift.on} mute={shift.mute} /></Vui> : <Worked elapsed={p.elapsed} on={shift.on} mute={shift.mute} />)
-              : <Text style={[T.huge, { color: shift.on }]}>{word}</Text>}
+              : <Text style={[T.big, { color: shift.on }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{word}</Text>}
             {running && since ? <Text style={[T.strong, { color: shift.mute }]}>Vào lúc {since.hh}:{since.mm}</Text> : null}
             <View style={s.heroFoot}><Text style={[T.strong, { color: shift.on }]}>Mở Ca làm</Text><ChevronRight size={22} color={shift.on} strokeWidth={2.6} /></View>
           </Squish>
@@ -108,10 +105,10 @@ export function HomeExpressive(p: HomeGonProps & { shift?: DayShift }) {
         </Rise>
       )}
       {gpsCard ? <GpsProblemCard card={gpsCard} onFix={p.onFixGps} /> : null}
-      {!p.online ? <View style={[s.line, { backgroundColor: B.hue.coral.bg }]}><Text style={[T.strong, { color: B.hue.coral.on }]}>Chưa có mạng{p.pending ? ` · ${p.pending} mục chờ gửi` : ''}</Text></View>
+      {!p.online ? <View style={[s.line, { backgroundColor: B.hue.plain.bg }]}><Text style={[T.strong, { color: B.bad }]}>Chưa có mạng{p.pending ? ` · ${p.pending} mục chờ gửi` : ''}</Text></View>
         : p.gpsOff && !gpsCard ? (
-          <Squish round={28} style={[s.line, { backgroundColor: B.hue.coral.bg }]} onPress={() => p.onNavigate('TrackingTab')} a11y="Chưa bật vị trí. Chạm để bật.">
-            <Text style={[T.strong, s.shrink, { color: B.hue.coral.on }]}>Chưa bật vị trí. Chạm để bật.</Text>
+          <Squish round={28} style={[s.line, { backgroundColor: B.hue.plain.bg }]} onPress={() => p.onNavigate('TrackingTab')} a11y="Chưa bật vị trí. Chạm để bật.">
+            <Text style={[T.strong, s.shrink, { color: B.bad }]}>Chưa bật vị trí. Chạm để bật.</Text>
           </Squish>
         ) : null}
       {accountant ? (
@@ -121,14 +118,15 @@ export function HomeExpressive(p: HomeGonProps & { shift?: DayShift }) {
             <>
               <Rise i={2}>
                 {/* as tall as its words: the 208 of the shift block left Thu half empty (Claude chat 02/01 01:46) */}
-                <View style={[s.block, s.inBlock, { backgroundColor: B.hue.mint.bg }]}>
-                  <Spin style={s.inShape}><Cookie size={130} color={B.hue.mint.shape} /></Spin>
-                  <Text style={[T.strong, { color: B.hue.mint.mute }]}>Thu</Text>
-                  <Text style={[T.money, { color: B.hue.mint.on }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>+{vnd(p.money.in)}</Text>
+                {/* money in and out colour only their figures (owner 02/01 02:44) */}
+                <View style={[s.block, s.inBlock, { backgroundColor: B.hue.plain.bg }]}>
+                  <Spin style={s.inShape}><Cookie size={130} color={B.hue.plain.shape} /></Spin>
+                  <Text style={[T.strong, { color: B.mute }]}>Thu</Text>
+                  <Text style={[T.money, { color: B.good }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>+{vnd(p.money.in)}</Text>
                 </View>
               </Rise>
-              <Rise i={3}><View style={[s.sum, { backgroundColor: B.hue.coral.bg }]}><Text style={[T.strong, { color: B.hue.coral.mute }]}>Chi</Text><Text style={[T.title, s.sumValue, { color: B.hue.coral.on }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>−{vnd(p.money.out)}</Text></View></Rise>
-              {p.money.cash != null ? <Rise i={4}><View style={[s.sum, { backgroundColor: B.hue.sun.bg }]}><Text style={[T.strong, { color: B.hue.sun.mute }]}>Tiền mặt còn</Text><Text style={[T.title, s.sumValue, { color: B.hue.sun.on }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{vnd(p.money.cash)}</Text></View></Rise> : null}
+              <Rise i={3}><View style={[s.sum, { backgroundColor: B.hue.plain.bg }]}><Text style={[T.strong, { color: B.mute }]}>Chi</Text><Text style={[T.title, s.sumValue, { color: B.bad }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>−{vnd(p.money.out)}</Text></View></Rise>
+              {p.money.cash != null ? <Rise i={4}><View style={[s.sum, { backgroundColor: B.hue.plain.bg }]}><Text style={[T.strong, { color: B.mute }]}>Tiền mặt còn</Text><Text style={[T.title, s.sumValue, { color: B.ink }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{vnd(p.money.cash)}</Text></View></Rise> : null}
             </>
           ) : <Text style={[T.body, { color: B.mute }]}>{p.money === null ? 'Chưa tải được, kéo xuống để thử lại.' : 'Đang tải…'}</Text>}
           <Text style={[T.title, s.section, { color: B.ink }]} accessibilityRole="header">Cần làm</Text>
@@ -160,19 +158,19 @@ export function HomeExpressive(p: HomeGonProps & { shift?: DayShift }) {
             </Rise>
           ) : null}
           <Rise i={2} style={s.row}>
-            <Squish round={36} wrap={s.cell} style={[s.tile, { backgroundColor: B.hue.plain.bg }]} onPress={() => p.onNavigate('TasksTab')} a11y={`${p.tasks ? p.tasks.length : 0} việc cần làm. Mở tab Việc`}>
-              <Text style={[T.giant, { color: B.hue.plain.on }]}>{p.tasks ? p.tasks.length : '–'}</Text>
-              <Text style={[T.strong, { color: B.hue.plain.mute }]}>việc cần làm</Text>
+            <Squish round={36} wrap={s.cell} style={[s.tile, { backgroundColor: SOFT.bg }]} onPress={() => p.onNavigate('TasksTab')} a11y={`${p.tasks ? p.tasks.length : 0} việc cần làm. Mở tab Việc`}>
+              <Text style={[T.giant, { color: SOFT.on }]}>{p.tasks ? p.tasks.length : '–'}</Text>
+              <Text style={[T.strong, { color: SOFT.mute }]}>việc cần làm</Text>
             </Squish>
             {groups.includes('office') ? (
-              <Squish round={36} wrap={s.cell} style={[s.tile, { backgroundColor: B.hue.sun.bg }]} onPress={() => p.onNavigate('ScanPaper')} a11y="Chụp giấy tờ" hint="Máy đọc giấy và tự xếp đúng loại">
-                <Camera size={44} color={B.hue.sun.on} strokeWidth={2.2} />
-                <Text style={[T.title, { color: B.hue.sun.on }]}>Chụp giấy tờ</Text>
+              <Squish round={36} wrap={s.cell} style={[s.tile, { backgroundColor: B.hue.plain.bg }]} onPress={() => p.onNavigate('ScanPaper')} a11y="Chụp giấy tờ" hint="Máy đọc giấy và tự xếp đúng loại">
+                <Camera size={44} color={B.ink} strokeWidth={2.2} />
+                <Text style={[T.title, { color: B.ink }]}>Chụp giấy tờ</Text>
               </Squish>
             ) : (
-              <View style={[s.cell, s.tile, { backgroundColor: B.hue.coral.bg }]}>
-                <Text style={[T.strong, { color: B.hue.coral.mute }]}>Hạn gần nhất</Text>
-                <Text style={[T.title, { color: B.hue.coral.on }]}>{next?.dueAt ? dueLabel({ status: next.status, dueAt: next.dueAt }) : 'Chưa có hạn'}</Text>
+              <View style={[s.cell, s.tile, { backgroundColor: B.hue.plain.bg }]}>
+                <Text style={[T.strong, { color: B.mute }]}>Hạn gần nhất</Text>
+                <Text style={[T.title, { color: B.ink }]}>{next?.dueAt ? dueLabel({ status: next.status, dueAt: next.dueAt }) : 'Chưa có hạn'}</Text>
               </View>
             )}
           </Rise>
@@ -180,7 +178,7 @@ export function HomeExpressive(p: HomeGonProps & { shift?: DayShift }) {
           {p.tasks === null ? <Text style={[T.body, { color: B.mute }]}>Đang tải…</Text>
             : !p.tasks.length ? <Text style={[T.body, { color: B.mute }]}>Hôm nay chưa có việc được giao.</Text>
             : p.tasks.slice(0, 3).map((task, i) => {
-              const h = B.hue[TASK_HUES[i % TASK_HUES.length]];
+              const h = B.hue.plain;
               return (
                 <Rise key={task.id} i={3 + i}>
                   <View style={[s.block, { backgroundColor: h.bg }]}>
@@ -207,15 +205,24 @@ const HOLD: HoldSkin = {
   sub: { ...T.small, color: B.hue.lime.mute, textAlign: 'center' },
   off: { plate: { backgroundColor: B.hue.plain.bg }, label: { color: B.hue.plain.mute } },
 };
+// the lime is the one mark of the running shift (owner 02/01 02:49), so the key that ends it is the quiet block
+const HOLD_END: HoldSkin = {
+  ...HOLD,
+  plate: { ...HOLD.plate, backgroundColor: B.hue.plain.bg },
+  sweep: { backgroundColor: B.fieldLine },
+  label: { ...HOLD.label, color: B.ink },
+  sub: { ...HOLD.sub, color: B.mute },
+};
 
 // ---- Đăng nhập
 
 function Note({ tone, title, text }: { tone: 'danger' | 'warn' | 'ok' | 'info'; title?: string; text: string }) {
-  const bad = tone === 'danger', h = bad ? { bg: B.bad, on: B.onBad } : tone === 'ok' ? B.hue.mint : tone === 'warn' ? B.hue.sun : B.hue.sky;
+  // a refusal or a success colours only its words; the rest stands on the tint
+  const bad = tone === 'danger', bg = bad || tone === 'ok' ? B.hue.plain.bg : B.tint, on = bad ? B.bad : tone === 'ok' ? B.good : B.ink;
   return (
-    <View style={[s.note, { backgroundColor: h.bg }]} accessibilityRole={bad ? 'alert' : undefined} accessibilityLiveRegion={bad ? 'assertive' : 'polite'}>
-      {title ? <Text style={[T.strong, { color: h.on }]}>{title}</Text> : null}
-      <Text style={[T.body, { color: h.on }]}>{text}</Text>
+    <View style={[s.note, { backgroundColor: bg }]} accessibilityRole={bad ? 'alert' : undefined} accessibilityLiveRegion={bad ? 'assertive' : 'polite'}>
+      {title ? <Text style={[T.strong, { color: on }]}>{title}</Text> : null}
+      <Text style={[T.body, { color: title ? B.ink : on }]}>{text}</Text>
     </View>
   );
 }
@@ -233,7 +240,7 @@ export function LoginExpressive(v: LoginVm) {
     <View style={s.flex}>
       <View style={s.loginTop}>
         <Spin style={s.loginCookie}><Cookie size={250} color={B.hue.violet.shape} /></Spin>
-        <Spin style={s.loginCookie2} secs={40}><Cookie size={120} color={B.hue.coral.bg} /></Spin>
+        <Spin style={s.loginCookie2} secs={40}><Cookie size={120} color={B.tint} /></Spin>
         <View pointerEvents="none" style={s.loginDot} />
         <Rise><Text style={[T.strong, { color: B.hue.violet.mute }]}>Bảo Long Scrap</Text></Rise>
         <Rise i={1}><Text style={[T.huge, { color: B.hue.violet.on }]} accessibilityRole="header">Đăng nhập</Text></Rise>

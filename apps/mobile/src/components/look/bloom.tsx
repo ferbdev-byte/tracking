@@ -8,7 +8,7 @@ import React, { useEffect, useRef } from 'react';
 import { ActivityIndicator, Animated, Easing, Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Check } from 'lucide-react-native';
-import { bloomLook as B, type BloomHue } from '../../theme/bloom';
+import { bloomLook as B } from '../../theme/bloom';
 import { FONT } from '../../theme/fonts';
 import { useReduceMotion } from '../../theme/motion';
 import { hapticFeedback } from '../../utils/haptics';
@@ -84,12 +84,14 @@ export function BloomPop({ from = 1.35, children }: { from?: number; children: R
   return <Animated.View style={{ transform: [{ scale: v }] }}>{children}</Animated.View>;
 }
 
-const BITS: { hue: BloomHue; x: number; y: number; size: number; round: number }[] = [
-  { hue: 'lime', x: -118, y: -62, size: 30, round: 15 }, { hue: 'coral', x: 112, y: -74, size: 24, round: 8 }, { hue: 'sky', x: -92, y: 58, size: 22, round: 11 },
-  { hue: 'sun', x: 124, y: 40, size: 34, round: 12 }, { hue: 'violet', x: -30, y: -104, size: 20, round: 10 }, { hue: 'mint', x: 44, y: 96, size: 26, round: 9 },
-  { hue: 'coral', x: -142, y: 4, size: 16, round: 8 }, { hue: 'lime', x: 64, y: -112, size: 18, round: 6 },
+// one family of colour (owner 02/01 02:44 "nhiều màu sắc quá không được"): the bits are the violet and its tints
+const V = B.hue.violet;
+const BITS: { c: string; x: number; y: number; size: number; round: number }[] = [
+  { c: V.bg, x: -118, y: -62, size: 30, round: 15 }, { c: B.tint, x: 112, y: -74, size: 24, round: 8 }, { c: V.shape, x: -92, y: 58, size: 22, round: 11 },
+  { c: V.mute, x: 124, y: 40, size: 34, round: 12 }, { c: V.bg, x: -30, y: -104, size: 20, round: 10 }, { c: B.tint, x: 44, y: 96, size: 26, round: 9 },
+  { c: V.shape, x: -142, y: 4, size: 16, round: 8 }, { c: V.mute, x: 64, y: -112, size: 18, round: 6 },
 ];
-/** The job is done: what it wraps lands with a bounce while shapes of every hue fly out from behind it. */
+/** The job is done: what it wraps lands with a bounce while shapes of the violet family fly out from behind it. */
 export function BloomCheer({ children }: { children: React.ReactNode }) {
   const reduce = useReduceMotion();
   const v = useRef(new Animated.Value(reduce ? 1 : 0)).current;
@@ -98,7 +100,7 @@ export function BloomCheer({ children }: { children: React.ReactNode }) {
     <View style={s.cheer}>
       <View pointerEvents="none" style={s.cheerCentre}>
         {BITS.map((b, i) => (
-          <Animated.View key={i} style={{ position: 'absolute', left: -b.size / 2, top: -b.size / 2, width: b.size, height: b.size, borderRadius: b.round, backgroundColor: B.hue[b.hue].bg,
+          <Animated.View key={i} style={{ position: 'absolute', left: -b.size / 2, top: -b.size / 2, width: b.size, height: b.size, borderRadius: b.round, backgroundColor: b.c,
             opacity: v.interpolate({ inputRange: [0, 0.15], outputRange: [0, 1], extrapolate: 'clamp' }),
             transform: [{ translateX: v.interpolate({ inputRange: [0, 1], outputRange: [0, b.x] }) }, { translateY: v.interpolate({ inputRange: [0, 1], outputRange: [0, b.y] }) },
               { scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.2, 1] }) }, { rotate: v.interpolate({ inputRange: [0, 1], outputRange: ['0deg', i % 2 ? '-150deg' : '150deg'] }) }] }} />
@@ -115,7 +117,7 @@ export function BloomKey({ label, sub, onPress, tone = 'main', icon: I, big, dis
   a11y?: string; hint?: string; style?: StyleProp<ViewStyle>;
 }) {
   const off = disabled && !loading;
-  const k = off ? { bg: B.hue.plain.bg, on: B.hue.plain.mute } : tone === 'main' ? B.key : tone === 'ink' ? B.inkKey : tone === 'lime' ? B.hue.lime : tone === 'bad' ? { bg: B.bad, on: B.onBad } : { bg: B.tint, on: B.ink };
+  const k = off ? { bg: B.hue.plain.bg, on: B.hue.plain.mute } : tone === 'main' ? B.key : tone === 'ink' ? B.inkKey : tone === 'lime' ? B.hue.lime : tone === 'bad' ? { bg: B.tint, on: B.bad } : { bg: B.tint, on: B.ink };
   return (
     <Squish round={big ? 36 : 32} wrap={style} style={[s.key, big && s.keyBig, { backgroundColor: k.bg }]} onPress={() => { hapticFeedback.touch(); onPress(); }} disabled={disabled} busy={loading} a11y={a11y || label} hint={hint}>
       {loading ? <ActivityIndicator color={k.on} /> : I ? <I size={big ? 26 : 22} color={k.on} strokeWidth={2.6} /> : null}
@@ -129,18 +131,21 @@ export function BloomKey({ label, sub, onPress, tone = 'main', icon: I, big, dis
 
 // ---- the parts of components/look/parts.tsx, drawn in this look (same props)
 
-/** The fact at the top of a screen as a field of colour: late is coral, done is mint. What follows it stands on the ground. */
+/** The soft block of the one family: the violet's tint, ink words, the ground's colour for its shape. */
+export const SOFT = { bg: B.tint, on: B.ink, mute: B.mute, shape: B.ground } as const;
+
+/** The fact at the top of a screen as a field of the one family: `fill` is the violet, late says it in the refusal colour's words. What follows it stands on the ground. */
 export function BloomLead({ top, word, sub, note, tone = 'plain', children, style }: {
   top?: string | null; word?: string | null; sub?: string | null; note?: string | null; tone?: 'plain' | 'bad' | 'quiet' | 'fill'; children?: React.ReactNode; style?: StyleProp<ViewStyle>;
 }) {
-  const h = B.hue[tone === 'bad' ? 'coral' : tone === 'quiet' ? 'mint' : tone === 'fill' ? 'violet' : 'sky'];
+  const h = tone === 'fill' ? B.hue.violet : tone === 'plain' ? SOFT : B.hue.plain;
   return (
     <View style={[s.leadWrap, style]}>
       <Rise>
         <View style={[s.lead, { backgroundColor: h.bg }]}>
           <Spin style={s.leadShape}><Cookie size={190} color={h.shape} /></Spin>
           {top ? <Text style={[T.small, { color: h.mute }]}>{top}</Text> : null}
-          {word ? <Text style={[T.big, { color: h.on }]}>{word}</Text> : null}
+          {word ? <Text style={[T.big, { color: tone === 'bad' ? B.bad : h.on }]}>{word}</Text> : null}
           {sub ? <Text style={[T.title, { color: h.on }]} accessibilityRole="header">{sub}</Text> : null}
           {note ? <Text style={[T.body, { color: h.mute }]}>{note}</Text> : null}
         </View>
@@ -160,10 +165,10 @@ export function BloomDock({ children, a11y }: { children: React.ReactNode; a11y?
 
 /** A count that filters the list below (look/parts Tile): the number large, what it counts under it; the chosen one wears the action colour. */
 export function BloomTile({ n, label, on, alarm, three, tab, onPress, a11y }: { n: number | string; label: string; on: boolean; alarm?: boolean; three?: boolean; tab?: boolean; onPress: () => void; a11y: string }) {
-  const h = on ? { ...B.key, mute: B.key.on } : alarm ? B.hue.coral : B.hue.plain;
+  const h = on ? { ...B.key, mute: B.key.on } : B.hue.plain;
   return (
     <Squish round={28} role={tab ? 'tab' : 'button'} selected={on} onPress={onPress} a11y={a11y} wrap={[s.tileWrap, three && s.tileWrap3]} style={[s.count, { backgroundColor: h.bg }]}>
-      <Text style={[T.big, { color: h.on, fontVariant: TAB }]} numberOfLines={1}>{n}</Text>
+      <Text style={[T.big, { color: alarm && !on ? B.bad : h.on, fontVariant: TAB }]} numberOfLines={1}>{n}</Text>
       <Text style={[T.small, { color: h.mute }]} numberOfLines={2}>{label}</Text>
     </Squish>
   );
@@ -172,13 +177,13 @@ export function BloomTiles({ children, a11y, tabs }: { children: React.ReactNode
   return <View style={s.tiles} accessibilityRole={tabs ? 'tablist' : undefined} accessibilityLabel={a11y}>{children}</View>;
 }
 
-/** One entry of a list in time order (look/parts Entry): the when on a sky disc at the left, what it is at the right, on a quiet block. */
+/** One entry of a list in time order (look/parts Entry): the when on a tint disc at the left, what it is at the right, on a quiet block. */
 export function BloomEntry({ when, whenSub, first, onPress, a11y, children }: { when: string; whenSub?: string | null; first?: boolean; onPress?: () => void; a11y?: string; children: React.ReactNode }) {
   const body = (
     <>
       <View style={s.entryWhen}>
-        <Text style={[T.strong, s.centre, { color: B.hue.sky.on, fontVariant: TAB }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{when}</Text>
-        {whenSub ? <Text style={[T.small, s.centre, { color: B.hue.sky.mute }]}>{whenSub}</Text> : null}
+        <Text style={[T.strong, s.centre, { color: B.ink, fontVariant: TAB }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{when}</Text>
+        {whenSub ? <Text style={[T.small, s.centre, { color: B.mute }]}>{whenSub}</Text> : null}
       </View>
       <View style={s.entryBody}>{children}</View>
     </>
@@ -188,15 +193,15 @@ export function BloomEntry({ when, whenSub, first, onPress, a11y, children }: { 
     : <View style={[s.entry, !first && s.entryGap]}>{body}</View>;
 }
 
-/** One line of state above a list (look/parts Strip): coral when something waits, the refusal colour when the server said no. */
+/** One line of state above a list (look/parts Strip): the tint when something waits; when the server said no, a quiet block whose title is in the refusal colour. */
 export function BloomStrip({ danger, icon: I, title, message, children }: { danger?: boolean; icon?: Icon; title: string; message?: string | null; children?: React.ReactNode }) {
-  const h = danger ? { bg: B.bad, on: B.onBad } : B.hue.coral;
+  const bg = danger ? B.hue.plain.bg : B.tint, on = danger ? B.bad : B.ink;
   return (
-    <View style={[s.strip, { backgroundColor: h.bg }]} accessibilityRole={danger ? 'alert' : undefined}>
-      {I ? <I size={24} color={h.on} strokeWidth={2.6} /> : null}
+    <View style={[s.strip, { backgroundColor: bg }]} accessibilityRole={danger ? 'alert' : undefined}>
+      {I ? <I size={24} color={on} strokeWidth={2.6} /> : null}
       <View style={s.stripWords}>
-        <Text style={[T.strong, { color: h.on }]}>{title}</Text>
-        {message ? <Text style={[T.small, { color: h.on }]}>{message}</Text> : null}
+        <Text style={[T.strong, { color: on }]}>{title}</Text>
+        {message ? <Text style={[T.small, { color: B.ink }]}>{message}</Text> : null}
         {children}
       </View>
     </View>
@@ -216,18 +221,17 @@ export function BloomFact({ label, value, note, tone, big, first }: { label: str
   );
 }
 
-/** Where a thing stands on its way (Được giao, Đang làm, Xong việc): passed stages are mint with a tick, the one now is violet; `at` = steps.length: all passed. */
+/** Where a thing stands on its way (Được giao, Đang làm, Xong việc): passed stages are the tint with a tick, the one now is the filled key; `at` = steps.length: all passed. */
 export function BloomSteps({ steps, at }: { steps: string[]; at: number }) {
   return (
     <View style={s.steps} accessible accessibilityLabel={at >= steps.length ? `${steps[steps.length - 1]}: đủ ${steps.length} bước` : `${steps[at]}: bước ${at + 1} trên ${steps.length}`}>
       {steps.map((word, i) => {
-        const h = i < at ? B.hue.mint : i === at ? B.hue.violet : B.hue.plain;
         return (
           <React.Fragment key={word}>
-            {i ? <View style={[s.stepLine, { backgroundColor: i <= at ? B.hue.mint.bg : B.tint }]} /> : null}
+            {i ? <View style={[s.stepLine, { backgroundColor: i <= at ? B.key.bg : B.tint }]} /> : null}
             <View style={s.step}>
-              <View style={[s.stepDot, { backgroundColor: i > at ? B.tint : h.bg }]}>
-                {i < at ? <Check size={24} color={h.on} strokeWidth={3} /> : <Text style={[T.strong, { color: i === at ? h.on : B.mute }]}>{i + 1}</Text>}
+              <View style={[s.stepDot, { backgroundColor: i < at ? B.tint : i === at ? B.key.bg : B.hue.plain.bg }]}>
+                {i < at ? <Check size={24} color={B.key.bg} strokeWidth={3} /> : <Text style={[T.strong, { color: i === at ? B.key.on : B.mute }]}>{i + 1}</Text>}
               </View>
               <Text style={[T.small, s.centre, { color: i === at ? B.ink : B.mute }]}>{word}</Text>
             </View>
@@ -260,7 +264,7 @@ export const s = StyleSheet.create({
   block: { borderRadius: 36, padding: 20, gap: 10, ...B.glass },
   sum: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 76, borderRadius: 30, paddingHorizontal: 22, paddingVertical: 14, ...B.glass },
   sumValue: { flexShrink: 1, textAlign: 'right', fontVariant: TAB },
-  need: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 32, padding: 14, backgroundColor: B.hue.plain.bg },
+  need: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 32, padding: 14, backgroundColor: B.hue.plain.bg, ...B.glass },
   needBadge: { width: 60, height: 60, alignItems: 'center', justifyContent: 'center' },
   needN: { position: 'absolute', fontVariant: TAB },
   needWords: { flex: 1, gap: 2 },
@@ -282,10 +286,10 @@ export const s = StyleSheet.create({
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   tileWrap: { flexGrow: 1, flexBasis: '40%' },
   tileWrap3: { flexBasis: '28%' },
-  count: { minHeight: 96, paddingHorizontal: 16, paddingVertical: 12, justifyContent: 'center' },
-  entry: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, padding: 12, borderRadius: 28, backgroundColor: B.hue.plain.bg },
+  count: { minHeight: 96, paddingHorizontal: 16, paddingVertical: 12, justifyContent: 'center', ...B.glass },
+  entry: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, padding: 12, borderRadius: 28, backgroundColor: B.hue.plain.bg, ...B.glass },
   entryGap: { marginTop: 8 },
-  entryWhen: { width: 80, minHeight: 56, borderRadius: 22, paddingHorizontal: 6, paddingVertical: 6, backgroundColor: B.hue.sky.bg, alignItems: 'center', justifyContent: 'center' },
+  entryWhen: { width: 80, minHeight: 56, borderRadius: 22, paddingHorizontal: 6, paddingVertical: 6, backgroundColor: B.tint, alignItems: 'center', justifyContent: 'center' },
   entryBody: { flex: 1, gap: 4 },
   strip: { flexDirection: 'row', gap: 12, padding: 16, borderRadius: 28 },
   stripWords: { flex: 1, gap: 4 },
@@ -303,7 +307,7 @@ export const s = StyleSheet.create({
   loginTop: { backgroundColor: B.hue.violet.bg, paddingHorizontal: 24, paddingTop: 96, paddingBottom: 68, overflow: 'hidden', gap: 2 },
   loginCookie: { position: 'absolute', right: -80, top: -70 },
   loginCookie2: { position: 'absolute', left: -36, bottom: -44 },
-  loginDot: { position: 'absolute', right: 120, bottom: 26, width: 44, height: 44, borderRadius: 22, backgroundColor: B.hue.sky.bg },
+  loginDot: { position: 'absolute', right: 120, bottom: 26, width: 44, height: 44, borderRadius: 22, backgroundColor: B.hue.violet.mute },
   form: { marginTop: -40, paddingHorizontal: 20, paddingTop: 24, paddingBottom: 32, gap: 10, borderTopLeftRadius: 44, borderTopRightRadius: 44, backgroundColor: B.ground, flexGrow: 1 },
   label: { color: B.ink, marginTop: 4 },
   hint: { color: B.mute },

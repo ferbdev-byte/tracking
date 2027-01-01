@@ -463,7 +463,7 @@ export default function SalaryDetailScreen({ route, navigation }: any) {
 }
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: c.canvas },
+  safeArea: { flex: 1, backgroundColor: c.screenGround },
   scroll: { paddingHorizontal: theme.spacing.md, paddingBottom: theme.spacing.xxl, gap: theme.spacing.s3 },
   stack: { gap: KIEU_D ? theme.spacing.md : theme.spacing.s3 },
   cardBody: { gap: theme.spacing.s3 },
@@ -534,13 +534,13 @@ const styles = StyleSheet.create({
     emptyItems: { ...T.body, color: B.mute, textAlign: 'center', padding: 16, backgroundColor: B.ground, borderRadius: 24, overflow: 'hidden' },
     group: { gap: 10 },
     summary: { gap: 10, padding: 16, borderRadius: 24, backgroundColor: B.ground },
-    linkWarn: { gap: 10, padding: 16, borderRadius: 24, backgroundColor: B.hue.sun.bg },
-    warnText: { ...T.body, color: B.hue.sun.on },
-    toggle: { minHeight: 56, paddingHorizontal: 24, justifyContent: 'center', borderRadius: 28, backgroundColor: B.hue.lime.bg },
-    toggleText: { ...T.key, color: B.hue.lime.on },
+    linkWarn: { gap: 10, padding: 16, borderRadius: 24, backgroundColor: B.tint },
+    warnText: { ...T.body, color: B.ink },
+    toggle: { minHeight: 56, paddingHorizontal: 24, justifyContent: 'center', borderRadius: 28, backgroundColor: B.tint },
+    toggleText: { ...T.key, color: B.ink },
     previewImage: { width: '100%', height: 320, borderRadius: 24, backgroundColor: B.ground },
     hLead: { borderRadius: 44, backgroundColor: B.hue.violet.bg },
-    hCard: { borderRadius: 36, backgroundColor: B.hue.plain.bg },
+    hCard: { borderRadius: 36, backgroundColor: B.hue.plain.bg, ...B.glass },
     hTitle: { ...T.title, color: B.hue.violet.on },
     hOn: { color: B.hue.violet.on },
     hMute: { color: B.hue.violet.mute },

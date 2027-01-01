@@ -27,7 +27,12 @@ const BLOOM = KIEU_D && UI_HUONG === 'h';
 // D: the days stand on a mist card, so a late day takes the full warning colour (its tint is lost on the mist), a leave day
 // the plum of the "Nghỉ phép" tile (the forest is too close to the worked green), a day off the line colour (one tone
 // under the card) and a day to come is a white gap.
-export const DAY_COLOR: Record<DayState, { bg: string; fg: string }> = {
+// H, one family (owner 02/01 02:44): a worked day is the violet, a late one the ink, leave the tint; only an unexcused absence
+// and an unclosed shift take the refusal colour.
+export const DAY_COLOR: Record<DayState, { bg: string; fg: string }> = BLOOM ? {
+  ok: { bg: B.key.bg, fg: B.key.on }, late: { bg: B.ink, fg: B.ground }, leave: { bg: B.tint, fg: B.ink },
+  absent: { bg: B.bad, fg: B.onBad }, forgot: { bg: B.hue.plain.bg, fg: B.bad }, off: { bg: B.fieldLine, fg: B.mute }, future: { bg: B.ground, fg: B.mute },
+} : {
   ok: { bg: c.successText, fg: c.onNavy }, late: KIEU_D ? { bg: c.warningText, fg: c.onNavy } : { bg: c.warningTint, fg: c.warningText },
   leave: { bg: KIEU_D ? theme.tints.violet.fg : c.navy, fg: c.onNavy },
   absent: { bg: c.dangerText, fg: c.onNavy }, forgot: { bg: c.dangerTint, fg: c.dangerText }, off: { bg: KIEU_D ? c.line : c.surfaceSunken, fg: c.inkMuted }, future: { bg: KIEU_D ? c.canvas : c.surface, fg: c.inkSubtle },
@@ -54,12 +59,11 @@ export function SummaryTiles({ s }: { s: TimesheetSummary | null }) {
         <View key={r} style={st.tileRow}>
           {row.map(([k, v, tint, tone]) => {
             if (!BLOOM) return <FigureTile key={k} label={k} value={v} tint={tint} valueTone={tone} accessibilityLabel={`${k}: ${v}`} style={st.tileCell} />;
-            // H: the same tints as fields of colour; a count that needs a look turns coral (danger) or sun (warning)
-            const h = B.hue[tone === 'danger' ? 'coral' : tone === 'warn' ? 'sun' : tint === 'blue' ? 'sky' : tint === 'amber' ? 'sun' : tint === 'violet' ? 'violet' : 'plain'];
+            // H, one family (owner 02/01 02:44): every count on the quiet block; one that needs a look says it in the refusal colour
             return (
-              <View key={k} accessible accessibilityLabel={`${k}: ${v}`} style={[st.hTile, { backgroundColor: h.bg }]}>
-                <Text style={[T.title, { color: h.on }]} numberOfLines={1}>{v}</Text>
-                <Text style={[T.small, { color: h.mute }]} numberOfLines={1}>{k}</Text>
+              <View key={k} accessible accessibilityLabel={`${k}: ${v}`} style={[st.hTile, { backgroundColor: B.hue.plain.bg }]}>
+                <Text style={[T.title, { color: tone ? B.bad : B.ink }]} numberOfLines={1}>{v}</Text>
+                <Text style={[T.small, { color: B.mute }]} numberOfLines={1}>{k}</Text>
               </View>
             );
           })}
@@ -173,14 +177,14 @@ const st = StyleSheet.create({
   // D: rows of a mist card are cut by strips of the ground, not by a hairline
   kv: { flexDirection: 'row', justifyContent: 'space-between', gap: theme.spacing.s3, paddingVertical: KIEU_D ? theme.spacing.sm : theme.spacing.xs, borderTopWidth: KIEU_D ? 2 : 1, borderTopColor: KIEU_D ? c.canvas : c.line },
   val: { ...theme.typography.bodyStrong, color: c.ink, fontVariant: ['tabular-nums'], flexShrink: 1, textAlign: 'right' },
-  hTile: { flex: 1, minWidth: 0, minHeight: 88, borderRadius: 28, paddingHorizontal: 14, paddingVertical: 12, justifyContent: 'flex-end', gap: 2 },
+  hTile: { flex: 1, minWidth: 0, minHeight: 88, borderRadius: 28, paddingHorizontal: 14, paddingVertical: 12, justifyContent: 'flex-end', gap: 2, ...B.glass },
   hCard: {},
   // hướng H (B270-2o): the month's count on a violet lead (look/parts Lead), the six counts fields of colour round 28, the
   // chart and the day on quiet blocks round 36; no word under 15
   ...(BLOOM ? {
     content: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 120, gap: 16 },
     hint: { ...T.small, color: B.mute },
-    monthBtn: { width: 56, height: 56, borderRadius: 28, backgroundColor: B.hue.plain.bg, alignItems: 'center', justifyContent: 'center' },
+    monthBtn: { width: 56, height: 56, borderRadius: 28, backgroundColor: B.hue.plain.bg, ...B.glass, alignItems: 'center', justifyContent: 'center' },
     month: { flex: 1, textAlign: 'center', ...T.key, color: B.ink },
     tiles: { gap: 10 },
     tileRow: { flexDirection: 'row', gap: 10 },
@@ -189,6 +193,6 @@ const st = StyleSheet.create({
     badgeText: { ...T.small },
     kv: { flexDirection: 'row', justifyContent: 'space-between', gap: 14, paddingVertical: 12, borderTopWidth: 2, borderTopColor: B.ground },
     val: { ...T.strong, color: B.ink, fontVariant: ['tabular-nums'], flexShrink: 1, textAlign: 'right' },
-    hCard: { borderRadius: 36, backgroundColor: B.hue.plain.bg },
+    hCard: { borderRadius: 36, backgroundColor: B.hue.plain.bg, ...B.glass },
   } as const : {}),
 });

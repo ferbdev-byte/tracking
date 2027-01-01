@@ -72,6 +72,6 @@ const styles = StyleSheet.create({
     caption: { ...T.small, color: B.mute, marginTop: 6 },
     detail: { ...T.body, color: B.ink, marginTop: 6 },
     note: { ...T.small, color: B.mute, textAlign: 'center', marginTop: 14 },
-    hCard: { borderRadius: 36, backgroundColor: B.hue.plain.bg },
+    hCard: { borderRadius: 36, backgroundColor: B.hue.plain.bg, ...B.glass },
   } as const : {}),
 });

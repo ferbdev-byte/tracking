@@ -134,7 +134,7 @@ const s = StyleSheet.create({
   // hướng H (B270-2o): the waiting request a quiet block round 36, fields round 22 with a heavy line, the amount in the
   // money size; no word under 15
   ...(BLOOM ? {
-    wait: { gap: 14, padding: 20, borderRadius: 36, backgroundColor: B.hue.plain.bg },
+    wait: { gap: 14, padding: 20, borderRadius: 36, backgroundColor: B.hue.plain.bg, ...B.glass },
     title: { ...T.title, color: B.ink },
     label: { ...T.small, color: B.mute },
     input: { minHeight: 64, borderWidth: 2, borderColor: B.fieldLine, borderRadius: 22, paddingHorizontal: 18, ...T.body, color: B.ink, backgroundColor: B.field },
