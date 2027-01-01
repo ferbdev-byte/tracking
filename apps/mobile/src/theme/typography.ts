@@ -7,6 +7,7 @@ import { TextStyle, Platform } from 'react-native';
 import { FONT } from './fonts';
 import { scaled } from './textScale';
 import { UI_KIEU } from './uiKieu';
+import { UI_HUONG } from './uiHuong';
 import { UI_GON } from '../navigation/uiGon';
 
 const monoFamily = Platform.OS === 'ios' ? 'Menlo' : 'monospace';
@@ -87,6 +88,22 @@ const pearlType = {
 
 // Đề xuất B240f (navigation/uiGon.ts): the slimmed app reads at 17 at least.
 const gonType = UI_GON ? { body: f(FONT.regular, 17, 25), dense: f(FONT.regular, 17, 23), bodyStrong: f(FONT.bold, 17, 25) } : null;
-export const typography: typeof baseType = UI_KIEU === 'c' ? { ...baseType, ...outdoorType, ...gonType } : UI_KIEU === 'd' ? { ...baseType, ...pearlType, ...gonType } : baseType;
+// Hướng H · Expressive (chosen 02/01/2027 01:45; components/look/bloom T): every screen's titles and figures a size larger
+// and tighter, so the screens not rebuilt read in the same voice as the rebuilt ones. Reading text stays as it is.
+// Within tests/mobile-design's limits: under 48 but the heroFigure roles, every line 1.2 × its size for the Vietnamese marks.
+const bloomType = UI_KIEU === 'd' && UI_HUONG === 'h' ? {
+  pageTitle: f(FONT.heavy, 40, 48, { letterSpacing: -1.2 }),
+  pageTitleXl: f(FONT.heavy, 46, 56, { letterSpacing: -1.5 }),
+  routeTitle: f(FONT.heavy, 26, 32, { letterSpacing: -0.5 }),
+  sectionTitle: f(FONT.heavy, 24, 30, { letterSpacing: -0.4 }),
+  h1: f(FONT.heavy, 30, 36, { letterSpacing: -0.6 }),
+  h2: f(FONT.heavy, 24, 30, { letterSpacing: -0.4 }),
+  figureLg: f(FONT.heavy, 34, 42, { fontVariant: tabular, letterSpacing: -0.9 }),
+  figure: f(FONT.heavy, 26, 32, { fontVariant: tabular, letterSpacing: -0.5 }),
+  heroFigure: f(FONT.heavy, 64, 78, { fontVariant: tabular, letterSpacing: -2.2 }),
+  heroFigureSm: f(FONT.heavy, 52, 64, { fontVariant: tabular, letterSpacing: -1.6 }),
+  heroFigureXl: f(FONT.heavy, 80, 96, { fontVariant: tabular, letterSpacing: -2.8 }),
+} : null;
+export const typography: typeof baseType = UI_KIEU === 'c' ? { ...baseType, ...outdoorType, ...gonType } : UI_KIEU === 'd' ? { ...baseType, ...pearlType, ...gonType, ...bloomType } : baseType;
 
 export type Typography = typeof typography;
