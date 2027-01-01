@@ -80,7 +80,7 @@ export default function ScanPaperScreen({ navigation }: any) {
           <PaperCheck paper={step.paper} accountant={accountant} busy={busy} onSave={save} />
         ) : step.at === 'saved' ? (
           <View style={s.gap}>
-            <View style={s.center}><AnimatedCheck size={64} /><Text style={s.big} accessibilityRole="alert">{step.text}</Text></View>
+            <View style={s.center}><AnimatedCheck size={64} color={UI_KIEU === 'd' && UI_HUONG === 'h' ? B.key.bg : undefined} /><Text style={s.big} accessibilityRole="alert">{step.text}</Text></View>
             {again}
             <Button title="Xong" variant="secondary" size="lg" onPress={() => navigation.goBack()} />
           </View>

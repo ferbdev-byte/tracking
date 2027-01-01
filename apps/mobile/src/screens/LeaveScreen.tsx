@@ -195,6 +195,7 @@ export default function LeaveScreen({ navigation, route }: any) {
   const [deciding, setDeciding] = useState(false);
 
   const [toast, setToast] = useState<{ message: string; type: ToastType } | null>(null);
+  const shownToast = toast?.message; // read by the Toast's onDismiss of this render (see the Toast below)
   const mounted = useRef(true);
   useEffect(() => () => { mounted.current = false; }, []);
 
@@ -685,8 +686,9 @@ export default function LeaveScreen({ navigation, route }: any) {
         </View>
       </Sheet>
 
-      {/* a new message is a new toast: the timer of the one before (Toast restarts it only on visible) would take it away early */}
-      <Toast key={toast?.message || ''} visible={!!toast} message={toast?.message || ''} type={toast?.type} onDismiss={() => setToast(null)} />
+      {/* a new message is a new toast: the timer of the one before (Toast restarts it only on visible) would take it away early;
+          and the one before, still sliding out, clears only itself */}
+      <Toast key={toast?.message || ''} visible={!!toast} message={toast?.message || ''} type={toast?.type} onDismiss={() => setToast(t => (t?.message === shownToast ? null : t))} />
     </SafeAreaView></ScreenReveal>
   );
 }
