@@ -171,5 +171,5 @@ const s = StyleSheet.create({
   preview: { width: '100%', height: 320, borderRadius: theme.radius.control, backgroundColor: c.surfaceSunken },
   money: { ...t.bodyStrong, color: c.ink, fontVariant: ['tabular-nums'] },
   goodsRow: { flexDirection: 'row', alignItems: 'center', gap: sp.sm, paddingVertical: sp.xs },
-  goodsLine: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line, paddingTop: sp.sm },
+  goodsLine: { borderTopWidth: KIEU_D ? 2 : StyleSheet.hairlineWidth, borderTopColor: KIEU_D ? c.canvas : c.line, paddingTop: sp.sm },
 });

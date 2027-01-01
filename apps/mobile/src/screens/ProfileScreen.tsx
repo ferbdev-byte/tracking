@@ -40,8 +40,10 @@ const API_URL = process.env.EXPO_PUBLIC_API_URL || 'https://tracking-ih70.onrend
 // Kiểu D · Vòng Ngọc (B270-3): groups are mist cards with no outline, icon cells are round, and Tôi gets the row "Giao diện"
 // (Nền sáng / Nền tối; only kiểu D has a dark ground).
 const KIEU_D = UI_KIEU === 'd';
-// D sets no word in capitals (he-thong.md mục 6); the other looks keep the old badge
-const NEW_BADGE = KIEU_D ? 'Mới' : 'MỚI';
+// D sets no word in capitals (he-thong.md mục 6) and marks "new" with the unread dot, not the cross of a failure; the other looks keep the old badge
+const NEW_CHIP = KIEU_D
+  ? <Chip tone="danger" label="Mới" icon={<View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: theme.colors.dangerText }} />} />
+  : <Chip tone="danger" label="MỚI" />;
 const LOOKS = [['sang', 'Nền sáng'], ['toi', 'Nền tối']] as const;
 
 // MS-077: the server sends the effective role in upper case (rbacRole.name or legacy role).
@@ -335,11 +337,11 @@ export default function ProfileScreen({ navigation, route }: any) {
             <View style={st.grp}>
               <Row icon={Banknote} title="Phiếu lương của tôi" subtitle="Xem chi tiết phiếu lương hàng tháng từ kế toán"
                 label={'Phiếu lương của tôi' + (hasUnreadSalarySlip ? ', có mục mới' : '')}
-                right={hasUnreadSalarySlip ? <Chip tone="danger" label={NEW_BADGE} /> : null} onPress={() => go('SalaryList')} />
+                right={hasUnreadSalarySlip ? NEW_CHIP : null} onPress={() => go('SalaryList')} />
               <View style={st.sep}>
                 <Row icon={FileSpreadsheet} title="Bảng công của tôi" subtitle="Xem chi tiết ngày công, nghỉ & tăng ca"
                   label={'Bảng công của tôi' + (hasUnreadSlip ? ', có mục mới' : '')}
-                  right={hasUnreadSlip ? <Chip tone="danger" label={NEW_BADGE} /> : null} onPress={() => go('PayrollList')} />
+                  right={hasUnreadSlip ? NEW_CHIP : null} onPress={() => go('PayrollList')} />
               </View>
             </View>
           </View>

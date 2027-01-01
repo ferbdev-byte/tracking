@@ -75,7 +75,7 @@ export function EmployeeDetailView({ emp, chip, hidden, now, data, failed }: { e
       <Button title="Nhắn Zalo" variant="secondary" size="sm" style={{ flex: 1 }} icon={<MessageCircle size={18} color={c.navy} />} onPress={() => openZalo(phone)} accessibilityLabel={`Nhắn Zalo cho ${name}`} />
     </View> : <Text style={s.hint}>Chưa có số điện thoại.</Text>}
 
-    <View style={s.row}>
+    <View style={[s.row, KIEU_D && s.stretch]}>
       {[['Đã làm', workedText(emp, now)], ['Check-in', String(Number(emp.checkinCountToday) || 0)], ['Quãng đường', hasRoute ? km(route!.km) : '—']].map(([k, v]) =>
         <View key={k} style={s.stat} accessible accessibilityLabel={`${k}: ${v}`}><Text style={s.statKey}>{k}</Text><Text style={s.statVal}>{v}</Text></View>)}
     </View>
@@ -129,6 +129,8 @@ const CELL = {
 const s = StyleSheet.create({
   body: { gap: sp.s3, paddingBottom: sp.md },
   row: { flexDirection: 'row', alignItems: 'center', gap: sp.sm },
+  // D: the three figure cells share one height when a label wraps to two lines
+  stretch: { alignItems: 'stretch' },
   hint: { ...t.caption, color: c.inkMuted },
   note: { ...t.caption, color: c.inkSubtle },
   stat: { flex: 1, minWidth: 0, padding: KIEU_D ? sp.s3 : sp.sm, borderRadius: theme.radius.control, backgroundColor: KIEU_D ? c.surface : c.surfaceSunken, gap: 2 },

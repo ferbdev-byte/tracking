@@ -290,7 +290,7 @@ const styles = StyleSheet.create({
   inline: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm },
   cardTitle: { ...theme.typography.sectionTitle, color: c.ink },
   cardHeader: { ...theme.typography.bodyStrong, color: c.ink, marginBottom: theme.spacing.xs },
-  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: theme.spacing.s3, minHeight: 36, paddingVertical: 6, borderTopWidth: 1, borderTopColor: c.line },
+  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: theme.spacing.s3, minHeight: 36, paddingVertical: 6, borderTopWidth: KIEU_D ? 2 : 1, borderTopColor: KIEU_D ? c.canvas : c.line },
   label: { ...theme.typography.body, color: c.inkMuted, flex: 1 },
   value: { ...theme.typography.amount, color: c.ink, textAlign: 'right', flexShrink: 1 },
   textMuted: { ...theme.typography.caption, color: c.inkMuted },
