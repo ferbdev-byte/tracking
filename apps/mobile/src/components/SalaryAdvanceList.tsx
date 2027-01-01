@@ -41,7 +41,7 @@ export default function SalaryAdvanceList({ focusId }: { focusId?: string | null
                 <Text style={styles.amount}>{formatDong(a.amount)}</Text>
                 {KIEU_D ? null : meta}
               </View>
-              <Chip label={st.label} tone={st.tone} />
+              {BLOOM ? <Text style={styles.hChip} numberOfLines={1}>{st.label}</Text> : <Chip label={st.label} tone={st.tone} />}
             </View>
             {KIEU_D ? meta : null}
             <Text style={styles.detail}>{st.detail}</Text>
@@ -65,8 +65,13 @@ const styles = StyleSheet.create({
   detail: { ...theme.typography.caption, color: c.inkMuted, marginTop: theme.spacing.xs },
   note: { ...theme.typography.caption, color: c.inkSubtle, textAlign: 'center', marginTop: theme.spacing.s3 },
   hCard: {},
+  hChip: {},
   // hướng H (B270-2o): each advance a quiet block round 36 with its amount in the money size; no word under 15
   ...(BLOOM ? {
+    // the state label above the amount, so a big amount keeps one line instead of breaking at the dot
+    row: { flexDirection: 'column-reverse', alignItems: 'flex-start', gap: 10 },
+    text: { alignSelf: 'stretch', minWidth: 0 },
+    hChip: { ...T.small, color: B.ink, backgroundColor: B.tint, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 6, overflow: 'hidden' },
     list: { padding: 16, paddingBottom: TAB_BAR_HEIGHT + 16, gap: 14 },
     amount: { ...T.money, color: B.ink },
     caption: { ...T.small, color: B.mute, marginTop: 6 },

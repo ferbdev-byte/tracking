@@ -20,6 +20,7 @@ import type { HubTint } from '../accounting/hub';
 import { PAY_TINTS } from '../accounting/payTints';
 import { hapticFeedback } from '../utils/haptics';
 import { T } from '../components/look/bloom';
+import { BigKey } from '../components/look/parts';
 import { bloomLook as B } from '../theme/bloom';
 import { UI_HUONG } from '../theme/uiHuong';
 import { PayrollSection, SlipList, SlipListCopy, SlipTarget, fmtDate } from './PayrollListScreen';
@@ -78,7 +79,7 @@ function SalaryHero({ item, isNew, onPress }: { item: SalarySlipSummary; isNew: 
       {!KIEU_C && !KIEU_D && <Animated.View pointerEvents="none" style={[styles.heroBlob, { transform: [{ translateY: drift.interpolate({ inputRange: [0, 1], outputRange: [0, -6] }) }] }]} />}
       <View style={styles.heroHead}>
         <View style={styles.headText}>
-          <Text style={styles.heroTitle} numberOfLines={1}>{`Lương tháng ${item.month}/${item.year}`}</Text>
+          <Text style={styles.heroTitle} numberOfLines={BLOOM ? 2 : 1}>{`Lương tháng ${item.month}/${item.year}`}</Text>
           <Text style={styles.heroCaption} numberOfLines={1}>{item.salaryPublishedAt ? `Phát hành: ${fmtDate(item.salaryPublishedAt)}` : periodLine(item.periodName)}</Text>
         </View>
         {isNew ? <Text style={styles.heroNew}>{KIEU_D ? 'Mới' : 'MỚI'}</Text> : null}
@@ -99,7 +100,10 @@ function SalaryHero({ item, isNew, onPress }: { item: SalarySlipSummary; isNew: 
         <View style={styles.heroCell}><Text style={styles.heroCellLabel}>Công thực tế</Text><Text style={styles.heroCellValue} numberOfLines={1}>{days ?? '--'}</Text></View>
         <View style={styles.heroCell}><Text style={styles.heroCellLabel}>Trạng thái</Text><Text style={styles.heroCellValue} numberOfLines={1}>Đã phát hành</Text></View>
       </View>
-      {KIEU_D ? (
+      {BLOOM ? (
+        // H (ít màu): a glass key on the violet block, lime stays for the shift only
+        <BigKey tone="plain" label="Xem chi tiết phiếu" onPress={onPress} a11y={`Xem chi tiết ${title.toLowerCase()}`} hint="Mở chi tiết phiếu lương" />
+      ) : KIEU_D ? (
         // D: the tab's one pearl button, the lime pill with an ink pearl that ui/Button draws on the forest block
         <Button pearl variant="inverse" title="Xem chi tiết phiếu" onPress={onPress}
           accessibilityLabel={`Xem chi tiết ${title.toLowerCase()}`} accessibilityHint="Mở chi tiết phiếu lương" />
@@ -255,7 +259,7 @@ export default function SalaryListScreen({ navigation, route }: any) {
       </View>
       <Animated.View style={[styles.pane, { opacity: rise, transform: [{ translateY: rise.interpolate({ inputRange: [0, 1], outputRange: [motionSpec.revealOffset, 0] }) }] }]}>
       <View style={styles.purpose} testID="pay-purpose">
-        <View style={[styles.purposeIcon, { backgroundColor: active.tint.bg }]}><ActiveIcon size={16} color={active.tint.fg} strokeWidth={2} /></View>
+        <View style={[styles.purposeIcon, { backgroundColor: BLOOM ? B.tint : active.tint.bg }]}><ActiveIcon size={16} color={BLOOM ? B.key.bg : active.tint.fg} strokeWidth={2} /></View>
         <Text style={styles.purposeText} accessibilityLiveRegion="polite">{active.purpose}</Text>
       </View>
       <View style={[styles.pane, tab !== 'salary' && styles.hidden]}>
@@ -340,9 +344,12 @@ const styles = StyleSheet.create({
   // switch a round plate with the action key, the older months on quiet blocks with a sky month disc; no word under 15
   ...(BLOOM ? {
     tabs: { flexDirection: 'row', gap: 6, marginHorizontal: 16, marginBottom: 10, padding: 6, borderRadius: 36, backgroundColor: B.hue.plain.bg, ...B.glass },
-    tab: { flex: 1, minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, borderRadius: 28, paddingHorizontal: 6 },
+    // each tab as wide as its words so "Phiếu lương" is not cut on a 390 phone
+    tab: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, borderRadius: 28, paddingHorizontal: 8 },
     tabSelected: { backgroundColor: B.key.bg },
-    tabText: { ...T.key, color: B.ink, flexShrink: 1 },
+    tabText: { ...T.strong, color: B.ink, flexShrink: 1 },
+    newDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: B.key.bg },
+    newDotOn: { backgroundColor: B.key.on },
     tabTextSelected: { color: B.key.on },
     purposeIcon: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
     purposeText: { ...T.small, flex: 1, minWidth: 0, color: B.mute },

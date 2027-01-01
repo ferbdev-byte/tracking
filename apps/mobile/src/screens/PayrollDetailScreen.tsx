@@ -177,6 +177,9 @@ const styles = StyleSheet.create({
   ...(BLOOM ? {
     stack: { gap: 16 },
     cardBody: { gap: 14 },
+    // the state label above the month so the title is not cut beside it
+    head: { flexDirection: 'column-reverse', alignItems: 'flex-start', gap: 10 },
+    headText: { alignSelf: 'stretch', minWidth: 0 },
     title: { ...T.title, color: B.ink },
     text: { ...T.body, color: B.ink },
     caption: { ...T.small, color: B.mute },
