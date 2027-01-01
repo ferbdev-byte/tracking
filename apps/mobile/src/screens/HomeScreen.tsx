@@ -3,6 +3,9 @@ import { sendKept } from '../accounting/receiptFlow';
 import { DIRECTORY_ROLES, gonTabs, homeCards, teamRoute } from '../navigation/roleGroups';
 import { gonOn, UI_GON } from '../navigation/uiGon';
 import HomeGon, { GonMoney, GonNeeds } from '../components/home/HomeGon';
+import { UI_HUONG } from '../theme/uiHuong';
+import { HomeKeypad, HomeKeys } from '../components/look/keypad';
+import { HomeDayline } from '../components/look/dayline';
 import { getCashFlow, untaggedDay } from '../api/cashFlow';
 import { getAdvances } from '../api/salaryAdvance';
 import { listPapers, sendKeptPapers } from '../api/papers';
@@ -449,7 +452,11 @@ export default function HomeScreen({ navigation }: any) {
   // Same request as Ca làm's own slide: TrackingScreen runs handleEndShift(true), the hold being the confirmation.
   const handleEndPress = () => { hapticFeedback.action(); navigation.navigate("TrackingTab", { endShift: Date.now() }); };
   // The accountant's thumb zone stays for the money: the stub comes back only to start or to end the shift.
-  const showStub = !gon || !gonTabs(profile?.role)?.includes('flow') || shiftStatus === 'NO_SHIFT' || endOpen;
+  // B270 (theme/uiHuong.ts, two directions shown to the owner, none chosen yet): E draws the slimmed Hôm nay as a sign with its
+  // keypad standing on the tab keys; F as the line of the day, which carries the shift's action itself (no pinned block).
+  const Gon: React.ComponentType<React.ComponentProps<typeof HomeDayline>> = UI_HUONG === 'e' ? HomeKeypad : UI_HUONG === 'f' ? HomeDayline : HomeGon;
+  const keys = gon && UI_HUONG === 'e';
+  const showStub = !(gon && UI_HUONG === 'f') && (!gon || !gonTabs(profile?.role)?.includes('flow') || shiftStatus === 'NO_SHIFT' || endOpen);
   const gonHours = planHours || `${SHIFT_HOURS.start} – ${SHIFT_HOURS.end}`;
 
   // Cùng luồng với tab Ca làm: TrackingScreen nhận yêu cầu và chạy handleStartShift (quyền → GPS → API → lưu).
@@ -482,7 +489,8 @@ export default function HomeScreen({ navigation }: any) {
     <Animated.ScrollView style={{ flex: 1, backgroundColor: theme.colors.screenGround }} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: CUSTOM_TAB_BAR_HEIGHT + 36 + (showStub ? stubHeight : 0) }} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={theme.colors.navy} />}
       scrollEventThrottle={16} onScroll={UI_KIEU === 'b' ? Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: true }) : undefined}>
       <Animated.View style={{ opacity: fadeAnim, transform: [{ translateY: slideAnim }] }}>
-        {gon ? <HomeGon role={profile?.role} name={profile?.fullName || profile?.username || 'Bạn'} status={shiftStatus} elapsed={elapsedTime}
+        {gon ? <Gon shift={{ loading: isLoading && !profile, canStart: canStartAttendance(now, profile?.role || ''), shiftStart, onStart: handleStartPress, onCheckin: handleCheckinPress, onEnd: handleEndPress, endOpen }}
+          role={profile?.role} name={profile?.fullName || profile?.username || 'Bạn'} status={shiftStatus} elapsed={elapsedTime}
           hours={gonHours} stub={showStub} online={isOnline} pending={queueCount} gpsOff={!hasLocationPerm || !locationOn}
           gpsProblem={gpsProblem} onFixGps={() => { void fixShiftGps(); }}
           tasks={openTasks} todos={todos} money={gonMoney} needs={gonNeeds} onNavigate={(r, params) => { hapticFeedback.touch(); navigation.navigate(r, params); }}
@@ -505,8 +513,10 @@ export default function HomeScreen({ navigation }: any) {
     </Animated.ScrollView>
     {/* Đề xuất B240: the one action of Hôm nay as a ticket stub in the thumb zone, standing on the dock's top edge */}
     {/* B240c kiểu C: edge to edge, slid under the tab bar so the two make one forest slab */}
-    <View pointerEvents="box-none" style={UI_KIEU === 'c' ? { position: 'absolute', left: 0, right: 0, bottom: dockTop(insets.bottom) - slab.overlap } : { position: 'absolute', left: UI_KIEU === 'd' ? 16 : 12, right: UI_KIEU === 'd' ? 16 : 12, bottom: dockTop(insets.bottom) + 8 }}>
-      {showStub ? <HomeAction style={UI_KIEU === 'c' ? { paddingBottom: slab.overlap } : undefined} status={shiftStatus} elapsed={elapsedTime} loading={isLoading && !profile} canStart={canStartAttendance(now, profile?.role || '')}
+    <View pointerEvents="box-none" style={keys ? { position: 'absolute', left: 0, right: 0, bottom: dockTop(insets.bottom) } : UI_KIEU === 'c' ? { position: 'absolute', left: 0, right: 0, bottom: dockTop(insets.bottom) - slab.overlap } : { position: 'absolute', left: UI_KIEU === 'd' ? 16 : 12, right: UI_KIEU === 'd' ? 16 : 12, bottom: dockTop(insets.bottom) + 8 }}>
+      {showStub && keys ? <HomeKeys status={shiftStatus} loading={isLoading && !profile} canStart={canStartAttendance(now, profile?.role || '')} onStart={handleStartPress} onCheckin={handleCheckinPress}
+        onEnd={handleEndPress} endOpen={endOpen} onNavigate={route => { hapticFeedback.touch(); navigation.navigate(route); }} onHeight={setStubHeight} />
+        : showStub ? <HomeAction style={UI_KIEU === 'c' ? { paddingBottom: slab.overlap } : undefined} status={shiftStatus} elapsed={elapsedTime} loading={isLoading && !profile} canStart={canStartAttendance(now, profile?.role || '')}
         shiftStart={shiftStart} breakMinutes={breakMinutes} onStart={handleStartPress} onCheckin={handleCheckinPress} onEnd={gon ? handleEndPress : undefined} endOpen={endOpen} hours={gon ? gonHours : undefined}
         onNavigate={route => { hapticFeedback.touch(); navigation.navigate(route); }} onHeight={setStubHeight} /> : null}
     </View>
