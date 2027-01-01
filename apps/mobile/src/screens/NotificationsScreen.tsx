@@ -9,12 +9,18 @@ import { Card, ScreenHeader, StateView, Skeleton } from '../components/ui';
 import { hapticFeedback } from '../utils/haptics';
 import { AppNotification, getMyNotifications, markAllNotificationsRead, markNotificationRead } from '../api/payroll';
 import { groupInbox, inboxDestination, inboxKind, InboxKind, inboxWhen } from '../utils/inbox';
+import { T } from '../components/look/bloom';
+import { bloomLook as B } from '../theme/bloom';
+import { UI_HUONG } from '../theme/uiHuong';
 
 const c = theme.colors;
 const KIEU_D = UI_KIEU === 'd'; // kiểu D · Vòng Ngọc (B270)
 // Calm: one icon look for every kind (navy line icon in a hairline square); the icon shape tells the kinds apart.
 // D: a round disc in the tint of its meaning (theme.tints): pay gold, work river blue, leave plum, the rest slate.
-const disc = (name: 'amber' | 'blue' | 'violet' | 'slate', fg: string) => KIEU_D ? { bg: theme.tints[name].bg, fg: theme.tints[name].fg } : { bg: c.surface, fg };
+// H: one family of colour (owner 02/01 02:44): every kind on a disc of the ground with a violet icon; the shape tells them apart
+const BLOOM = KIEU_D && UI_HUONG === 'h';
+const disc = (name: 'amber' | 'blue' | 'violet' | 'slate', fg: string) => BLOOM ? { bg: B.ground, fg: B.key.bg }
+  : KIEU_D ? { bg: theme.tints[name].bg, fg: theme.tints[name].fg } : { bg: c.surface, fg };
 const KIND: Record<InboxKind, { Icon: any; bg: string; fg: string }> = {
   pay: { Icon: Receipt, ...disc('amber', c.navy) },
   task: { Icon: ClipboardCheck, ...disc('blue', c.navy) },
@@ -137,4 +143,29 @@ const s = StyleSheet.create({
   dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: c.navy, marginTop: 7 },
   empty: { alignItems: 'center', gap: theme.spacing.sm, padding: theme.spacing.lg, backgroundColor: c.surface, borderRadius: theme.radius.card },
   emptyTitle: { ...theme.typography.sectionTitle, color: c.ink },
+  // hướng H (B270-2o): a group one block round 36 cut by strips of the ground, the kind on a disc of its colour, the switch a
+  // round plate with the action key, "Đọc hết" a lime pill; no word under 15
+  ...(BLOOM ? {
+    content: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 120, gap: 16 },
+    hint: { ...T.small, color: B.mute },
+    readAll: { minHeight: 56, paddingHorizontal: 20, justifyContent: 'center', borderRadius: 28, backgroundColor: B.tint },
+    readAllText: { ...T.key, color: B.ink },
+    seg: { flexDirection: 'row', gap: 6, backgroundColor: B.hue.plain.bg, borderRadius: 36, padding: 6, ...B.glass },
+    segItem: { flex: 1, minHeight: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
+    segOn: { backgroundColor: B.key.bg },
+    segText: { ...T.key, color: B.ink },
+    segTextOn: { color: B.key.on },
+    group: { ...T.strong, color: B.mute },
+    panel: { backgroundColor: B.hue.plain.bg, borderRadius: 36, overflow: 'hidden', ...B.glass },
+    item: { flexDirection: 'row', alignItems: 'flex-start', gap: 14, padding: 18, minHeight: 72 },
+    itemLine: { borderTopWidth: 4, borderTopColor: B.ground },
+    itemUnread: { backgroundColor: B.tint },
+    ic: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
+    title: { ...T.body, color: B.ink },
+    titleUnread: { ...T.strong },
+    body: { ...T.small, color: B.ink },
+    dot: { width: 12, height: 12, borderRadius: 6, backgroundColor: B.key.bg, marginTop: 8 },
+    empty: { alignItems: 'center', gap: 10, padding: 24, backgroundColor: B.hue.plain.bg, borderRadius: 36, ...B.glass },
+    emptyTitle: { ...T.title, color: B.ink, textAlign: 'center' },
+  } as const : {}),
 });

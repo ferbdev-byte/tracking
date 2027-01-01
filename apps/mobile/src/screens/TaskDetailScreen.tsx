@@ -267,7 +267,7 @@ export default function TaskDetailScreen({ route, navigation }: any) {
               <Fact label="Giao ngày" value={formatVnDate(task.createdAt)} />
               <Fact label="Hạn" value={due ? `${due.hh}:${due.mm} · ${formatVnDate(task.dueAt)}` : 'Chưa có hạn'} tone={late ? 'bad' : undefined} />
               <Fact label="Ảnh khi xong" value={task.requirePhoto ? 'Cần ít nhất 1 ảnh' : 'Không bắt buộc'} />
-              <Fact label="Điểm cần đến" value={points.length ? `${done}/${points.length} đã đến` : 'Không có'} />
+              <Fact label="Đã đến" value={points.length ? `${done}/${points.length} điểm hẹn` : 'Không có điểm hẹn'} />
             </View>
           </>
         ) : null}
@@ -335,7 +335,7 @@ export default function TaskDetailScreen({ route, navigation }: any) {
 
 const c = theme.colors;
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: c.canvas },
+  container: { flex: 1, backgroundColor: c.screenGround },
   scrollContent: { paddingHorizontal: theme.spacing.md, paddingTop: theme.spacing.xs, gap: theme.spacing.md },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm },
   taskDesc: { ...theme.typography.body, color: c.inkMuted },
@@ -376,10 +376,16 @@ const styles = StyleSheet.create({
   countText: { ...theme.typography.bodyLg, color: c.ink, flex: 1 },
   doneOk: { alignItems: 'center', gap: theme.spacing.md, paddingVertical: theme.spacing.xxl },
   doneOkText: { ...theme.typography.pageTitle, color: c.successText },
-  hBlock: { borderRadius: 36, padding: 20, backgroundColor: B.hue.plain.bg },
+  hBlock: { borderRadius: 36, padding: 20, backgroundColor: B.hue.plain.bg, ...B.glass },
   hCount: { alignItems: 'center', gap: 8 },
   hCountShape: { width: 188, height: 188 },
   hCountNum: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
   hCentre: { textAlign: 'center' },
   hDone: { paddingVertical: 56 },
+  // H, one family (owner 02/01 02:44): the done line is a quiet block, the tick on the violet, only the words in the good colour
+  ...(H ? {
+    doneBand: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderRadius: 28, backgroundColor: B.hue.plain.bg, ...B.glass },
+    doneMark: { width: 48, height: 48, borderRadius: 24, backgroundColor: B.key.bg, alignItems: 'center', justifyContent: 'center' },
+    doneText: { ...T.strong, color: B.good },
+  } as const : {}),
 });

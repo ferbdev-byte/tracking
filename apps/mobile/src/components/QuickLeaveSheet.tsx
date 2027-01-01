@@ -130,10 +130,10 @@ const s = StyleSheet.create({
   // hướng H (B270-2o): the day a sky block round 36 with the day big, the day chips round plates (the chosen one the action
   // key), the field round 22 with a heavy line; no word under 15
   ...(BLOOM ? {
-    day: { backgroundColor: B.hue.sky.bg, borderRadius: 36, padding: 20, gap: 4 },
-    dayLabel: { ...T.small, color: B.hue.sky.mute },
-    dayValue: { ...T.title, color: B.hue.sky.on },
-    dayHint: { ...T.small, color: B.hue.sky.mute },
+    day: { backgroundColor: B.tint, borderRadius: 36, padding: 20, gap: 4 },
+    dayLabel: { ...T.small, color: B.mute },
+    dayValue: { ...T.title, color: B.ink },
+    dayHint: { ...T.small, color: B.mute },
     chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
     chip: { minHeight: 56, paddingHorizontal: 20, borderRadius: 28, backgroundColor: B.hue.plain.bg, justifyContent: 'center' },
     chipOn: { backgroundColor: B.key.bg },

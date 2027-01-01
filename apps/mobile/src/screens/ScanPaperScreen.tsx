@@ -13,6 +13,9 @@ import { sendError } from '../utils/receiptPhoto';
 import { scanPaper } from '../services/paperScanner';
 import { confirmPaper, deliverPaper, keepPaper, notRead, Paper, savedText } from '../api/papers';
 import { roleGroups } from '../navigation/roleGroups';
+import { T } from '../components/look/bloom';
+import { bloomLook as B } from '../theme/bloom';
+import { UI_HUONG } from '../theme/uiHuong';
 
 const c = theme.colors, t = theme.typography, sp = theme.spacing;
 const KIEU_D = UI_KIEU === 'd'; // kiểu D · Vòng Ngọc (B270): the step's one main action is the pearl button
@@ -99,11 +102,19 @@ export default function ScanPaperScreen({ navigation }: any) {
 }
 
 const s = StyleSheet.create({
-  container: { flex: 1, backgroundColor: c.canvas },
+  container: { flex: 1, backgroundColor: c.screenGround },
   content: { paddingHorizontal: sp.md, paddingTop: sp.xs, paddingBottom: 120, gap: sp.s3 },
   gap: { gap: sp.s3 },
   // D: what the machine is doing, and what it did, stand in a mist tile
   center: { alignItems: 'center', gap: sp.s3, paddingVertical: sp.lg, ...(KIEU_D ? { paddingVertical: sp.xl, paddingHorizontal: sp.md, borderRadius: theme.radius.card, backgroundColor: c.surface } : null) },
   big: { ...t.bodyLg, fontSize: 19, lineHeight: 27, color: c.ink, textAlign: 'center' },
   error: { ...t.bodyStrong, fontSize: 17, color: c.dangerText },
+  // hướng H (B270-2o): what the machine is doing and what it did stand on the soft tint round 44, the words in the title size
+  ...(UI_KIEU === 'd' && UI_HUONG === 'h' ? {
+    content: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 120, gap: 16 },
+    gap: { gap: 14 },
+    center: { alignItems: 'center', gap: 14, paddingVertical: 32, paddingHorizontal: 20, borderRadius: 44, backgroundColor: B.tint },
+    big: { ...T.title, color: B.ink, textAlign: 'center' },
+    error: { ...T.strong, color: B.bad },
+  } as const : {}),
 });

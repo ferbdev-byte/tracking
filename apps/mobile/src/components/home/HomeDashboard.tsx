@@ -334,7 +334,7 @@ export default function HomeDashboard(p: HomeDashboardProps) {
       {BLOOM && <Spin style={s.punchShape}><Cookie size={240} color={tone.track} /></Spin>}
       <DayRing model={ring} elapsed={p.elapsed} active={active} tone={bs ? { tick: tone.track, lunch: tone.soft, worked: tone.accent, text: tone.onMuted, ground: tone.bg } : undefined}>
         {active ? <>
-          <View style={s.ringStatus}><LivePulse live={live} color={bs ? tone.accent : fresh.glow} size={8} /><Text style={[s.ringStatusText, bs?.accent]}>{label}</Text></View>
+          <View style={s.ringStatus}><LivePulse live={live} color={BLOOM ? B.hue.lime.bg : bs ? tone.accent : fresh.glow} size={8} /><Text style={[s.ringStatusText, bs?.accent]}>{label}</Text></View>
           {p.loading ? <Skeleton width={160} height={64} borderRadius={12} /> : <HeroFigure value={p.elapsed} color={bs ? tone.on : fresh.onDock} size={figure} />}
           <Text style={[s.ringSub, bs?.muted]}>đã làm hôm nay</Text>
         </> : <>
@@ -356,9 +356,9 @@ export default function HomeDashboard(p: HomeDashboardProps) {
           {p.pointsToday == null ? <Text style={[s.chipText, bs?.muted]}>—</Text> : <CountUp value={p.pointsToday} format={String} style={[s.chipText, bs?.muted]} />}
           <Text style={[s.chipText, bs?.muted]} numberOfLines={1}>điểm vị trí</Text>
         </View>
-        <View style={[s.chip, bs?.chip, (!p.online || p.pending > 0) ? s.chipWarn : (bs ? bs.chip : s.chipOn)]} accessible accessibilityLabel={syncText}>
+        <View style={[s.chip, bs?.chip, (!p.online || p.pending > 0) && !BLOOM ? s.chipWarn : (bs ? bs.chip : s.chipOn)]} accessible accessibilityLabel={syncText}>
           {KIEU_C && <Sign tone={syncWarn ? 'warn' : 'ok'} color={SIGN_COLOR[syncWarn ? 'warn' : 'ok']} />}
-          <Text style={[s.chipText, bs?.muted, (!p.online || p.pending > 0) ? s.chipTextWarn : (bs ? bs.on : s.chipTextOn)]}>{!p.online ? 'Ngoại tuyến' : p.pending ? `${p.pending} chờ gửi` : 'Đã đồng bộ'}</Text>
+          <Text style={[s.chipText, bs?.muted, (!p.online || p.pending > 0) && !BLOOM ? s.chipTextWarn : (bs ? bs.on : s.chipTextOn)]}>{!p.online ? 'Ngoại tuyến' : p.pending ? `${p.pending} chờ gửi` : 'Đã đồng bộ'}</Text>
         </View>
       </View>
 
@@ -545,8 +545,9 @@ const CARD_STYLE = blockStyle(CARD);
 // work (the live marks lime), sun on a break, the quiet lilac before and after — with each hue's own words (7:1) and chips
 // a reader can still pick out: ink chips on the violet, the paler sun, the floating white on the lilac.
 const BLOOM_CARD = {
-  violet: { bg: B.hue.violet.bg, on: B.hue.violet.on, onMuted: B.hue.violet.mute, accent: B.hue.lime.bg, track: B.hue.violet.shape, soft: B.hue.violet.shape, chip: B.inkKey.bg },
-  sun: { bg: B.hue.sun.bg, on: B.hue.sun.on, onMuted: B.hue.sun.mute, accent: B.hue.sun.on, track: B.hue.sun.shape, soft: B.hue.sun.shape, chip: B.hue.sun.shape },
+  // Liquid Glass ít màu: white on the violet card; lime is only the live dot of "Trong ca" (LivePulse below)
+  violet: { bg: B.hue.violet.bg, on: B.hue.violet.on, onMuted: B.hue.violet.mute, accent: B.hue.violet.on, track: B.hue.violet.shape, soft: B.hue.violet.shape, chip: B.inkKey.bg },
+  sun: { bg: B.hue.plain.bg, on: B.hue.plain.on, onMuted: B.hue.plain.mute, accent: B.hue.plain.on, track: B.hue.plain.shape, soft: B.hue.plain.shape, chip: B.hue.plain.shape },
   plain: { bg: B.hue.plain.bg, on: B.hue.plain.on, onMuted: B.hue.plain.mute, accent: B.key.bg, track: B.hue.plain.shape, soft: B.hue.plain.shape, chip: B.float },
 };
 const BLOOM_STYLE = { violet: blockStyle(BLOOM_CARD.violet), sun: blockStyle(BLOOM_CARD.sun), plain: blockStyle(BLOOM_CARD.plain) };

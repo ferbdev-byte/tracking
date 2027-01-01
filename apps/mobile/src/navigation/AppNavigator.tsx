@@ -13,7 +13,7 @@ import { connectSocket } from '../services/SocketClient';
 import { restoreActiveShiftRuntime, syncShiftFromServer } from '../services/ShiftRestore';
 import { getAuthToken } from '../services/TokenStorage';
 import { getMyPayrollSlips, getMySalarySlips } from '../api/payroll';
-import { theme, TAB_BAR_HEIGHT, UI_KIEU } from '../theme';
+import { theme, TAB_BAR_HEIGHT, UI_KIEU, UI_HUONG } from '../theme';
 import { useReduceMotion } from '../theme/motion';
 import { BottomTabBar } from './TabBar';
 import AppBackground from '../components/ui/AppBackground';
@@ -233,8 +233,10 @@ function TabNavigator() {
 // Đề xuất B240b kiểu B: every screen is clear over the sky (palette.screenGround). On web React Navigation paints its theme
 // background (#F2F2F2) under each stack screen, so B hands it a clear one; and on web the bottom tabs keep every visited tab
 // drawn behind the current one (react-native-screens detaches them only on a phone), so B hides the tabs not in front.
-const KIEU_B_NAV_THEME = UI_KIEU === 'b' ? { ...DefaultTheme, colors: { ...DefaultTheme.colors, background: 'transparent' } } : null;
-const HIDE_BACK_TABS = UI_KIEU === 'b' && Platform.OS === 'web';
+// Hướng H (Liquid Glass ít màu) is clear over its own band the same way.
+const CLEAR_SCREENS = UI_KIEU === 'b' || (UI_KIEU === 'd' && UI_HUONG === 'h');
+const KIEU_B_NAV_THEME = CLEAR_SCREENS ? { ...DefaultTheme, colors: { ...DefaultTheme.colors, background: 'transparent' } } : null;
+const HIDE_BACK_TABS = CLEAR_SCREENS && Platform.OS === 'web';
 function FrontTabOnly({ children }: { children: React.ReactNode }) {
   const focused = useIsFocused();
   return <View style={[styles.frontTab, !focused && styles.backTab]}>{children}</View>;

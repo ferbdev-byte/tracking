@@ -8,8 +8,12 @@ import { getAttendanceTimeline } from '../services/AttendanceQueue';
 import { privacyDay } from '../services/ShiftPrivacy';
 import { theme, UI_KIEU } from '../theme';
 import { Card, Chip, ChipTone, ScreenHeader, Sheet, StateView } from '../components/ui';
+import { T } from '../components/look/bloom';
+import { bloomLook as B } from '../theme/bloom';
+import { UI_HUONG } from '../theme/uiHuong';
 
 const KIEU_D = UI_KIEU === 'd'; // kiểu D · Vòng Ngọc (B270)
+const BLOOM = KIEU_D && UI_HUONG === 'h';
 
 type Row = { id: string | number; eventId?: string; latitude?: number | null; longitude?: number | null; accuracy?: number | null; locationUnavailable?: number | null; deviceTime: string; imageUri?: string | null; synced?: number; type?: string };
 
@@ -91,7 +95,7 @@ export default function CheckinHistoryScreen({ navigation, route }: any) {
                 <Text style={styles.dateText} accessibilityRole="header">{group.label}</Text>
                 <Text style={styles.note}>{group.checkins.length} check-in</Text>
               </View>
-              {group.shift && <Card padding="s3"><View style={styles.row}><Text style={[styles.body, { flex: 1 }]}>{group.shift.text}</Text><Chip label={group.shift.chip} tone={group.shift.tone} /></View></Card>}
+              {group.shift && <Card padding={BLOOM ? 'md' : 's3'} style={BLOOM ? styles.hCard : undefined}><View style={styles.row}><Text style={[styles.body, { flex: 1 }]}>{group.shift.text}</Text><Chip label={group.shift.chip} tone={group.shift.tone} /></View></Card>}
               {group.checkins.length > 0 && <Rows>
                 {group.checkins.map((item: Row) => {
                   const timeStr = timeOf(item.deviceTime);
@@ -135,7 +139,7 @@ export default function CheckinHistoryScreen({ navigation, route }: any) {
 
 const c = theme.colors, t = theme.typography, sp = theme.spacing;
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: c.canvas },
+  container: { flex: 1, backgroundColor: c.screenGround },
   scrollContent: { padding: sp.s4, paddingBottom: 110, gap: sp.s4 },
   note: { ...t.caption, color: c.inkSubtle },
   body: { ...t.body, color: c.inkMuted },
@@ -158,4 +162,25 @@ const styles = StyleSheet.create({
   watermarkText: KIEU_D ? { ...t.caption, fontSize: 13, lineHeight: 16, color: theme.hero.ink } : { ...t.caption, fontSize: 10, color: c.onNavy },
   photoMark: { borderBottomLeftRadius: theme.radius.card, borderBottomRightRadius: theme.radius.card, padding: sp.s2 },
   photo: { width: '100%', height: 240, borderRadius: theme.radius.card, backgroundColor: KIEU_D ? c.surface : c.surfaceSunken },
+  hCard: {},
+  // hướng H (B270-2o): a day's check-ins one block round 36 cut by strips of the ground, the pictures round 24 and larger,
+  // the shift line a quiet block round 28; no word under 15 (the time on a picture too)
+  ...(BLOOM ? {
+    scrollContent: { padding: 16, paddingBottom: 110, gap: 16 },
+    note: { ...T.small, color: B.mute },
+    body: { ...T.body, color: B.ink },
+    dateText: { ...T.title, color: B.ink, flexShrink: 1 },
+    // Liquid Glass (owner 02/01 02:49): one pane for the day, its rows frosted over it; the gaps let the ground through
+    panel: { borderRadius: 36, overflow: 'hidden', gap: 3, ...B.glass, backgroundColor: 'transparent' },
+    item: { flexDirection: 'row', gap: 14, padding: 14, minHeight: 88, backgroundColor: B.hue.plain.bg },
+    pressed: { backgroundColor: B.tint },
+    kind: { ...T.strong, color: B.ink },
+    amount: { ...T.body, color: B.mute, fontVariant: ['tabular-nums'] },
+    thumbWrap: { width: 96, height: 96, borderRadius: 24, overflow: 'hidden', backgroundColor: B.ground },
+    goneText: { ...T.small, color: B.mute, textAlign: 'center' },
+    watermarkText: { ...T.small, color: theme.hero.ink },
+    photoMark: { borderBottomLeftRadius: 28, borderBottomRightRadius: 28, padding: 10 },
+    photo: { width: '100%', height: 240, borderRadius: 28, backgroundColor: B.hue.plain.bg },
+    hCard: { borderRadius: 28, backgroundColor: B.hue.plain.bg, ...B.glass },
+  } as const : {}),
 });
