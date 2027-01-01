@@ -175,6 +175,13 @@ export default function TrackingScreen({ navigation, route }: any) {
   const [stubHeight, setStubHeight] = useState(0);
   // hướng H: the mascot cheers on the shift's block when the shift has just started on this screen (never in other looks)
   const justStarted = useJustStarted(shiftStatus, UI_HUONG === "h");
+  // H: Ca làm also cheers for a start it ran itself (its own hold, or Hôm nay's request landing here from the full Hôm nay, which
+  // stays on Ca làm): useJustStarted skips the first 2.5 s after the screen mounts, and opening Ca làm to start is that case
+  const startAskedRef = useRef(0);
+  const [startedHere, setStartedHere] = useState(false);
+  useEffect(() => {
+    if (shiftStatus === "ACTIVE" && startAskedRef.current && Date.now() - startAskedRef.current < 120000) { startAskedRef.current = 0; setStartedHere(true); }
+  }, [shiftStatus]);
   const routeReadAt = useRef(0);
   useEffect(() => {
     if (!user?.id || Date.now() - routeReadAt.current < 30000) return;
@@ -865,6 +872,7 @@ export default function TrackingScreen({ navigation, route }: any) {
     }
     hapticFeedback.action();
     const tStart = Date.now();
+    if (UI_HUONG === "h") startAskedRef.current = tStart;
     if (__DEV__) console.log(`[PERF][${tStart}] handleStartShift initiated`);
 
     setShiftLoadingStep("Kiểm tra quyền...");
@@ -1855,7 +1863,7 @@ export default function TrackingScreen({ navigation, route }: any) {
           {/* B270 (theme/uiHuong.ts, two directions shown to the owner, none chosen yet): E reads the shift as the sign at the top */}
           {UI_HUONG === "e" && inShift && <ShiftSign status={shiftStatus} elapsed={elapsedTime} />}
           {/* hướng H (chosen 02/01 01:45): the time worked as the shift's block, violet at work, sun on a break */}
-          {UI_HUONG === "h" && inShift && <BloomShiftSign status={shiftStatus} elapsed={elapsedTime} hours={`${SHIFT_HOURS.start} – ${SHIFT_HOURS.end}`} cheer={justStarted} />}
+          {UI_HUONG === "h" && inShift && <BloomShiftSign status={shiftStatus} elapsed={elapsedTime} hours={`${SHIFT_HOURS.start} – ${SHIFT_HOURS.end}`} cheer={justStarted || startedHere} />}
           <View style={styles.pad}>
             <ShiftStatusChips status={shiftStatus} now={now} overtimeStart={overtimeMs} collecting={gpsAllowed} devPaused={devPaused}
               shiftless={!!user?.allowTrackingWithoutShift} hasLocation={!!currentLocation} online={isOnline} pending={pendingCount} />
