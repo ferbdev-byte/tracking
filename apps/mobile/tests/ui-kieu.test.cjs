@@ -11,7 +11,7 @@ const KIEU = process.env.B240B_KIEU;
 const SAC = process.env.B270_SAC === 'toi' ? 'toi' : 'sang';
 if (!KIEU) {
   for (const [k, sac] of [['hien-tai'], ['a'], ['b'], ['c'], ['d'], ['d', 'toi']]) process.stdout.write(execFileSync(process.execPath, [__filename], { env: { ...process.env, B240B_KIEU: k, B270_SAC: sac || '' }, encoding: 'utf8' }));
-  console.log('PASS ui-kieu: tokens per look, cookie shape, tab bar, Hôm nay stub (hold in A and C, slide otherwise), payslip bars in B hidden until shown, kiểu C fonts and contrast, kiểu D fonts and contrast in the light and in the dark');
+  console.log('PASS ui-kieu: tokens per look, cookie shape, tab bar, Hôm nay stub (hold in A, C and D, slide otherwise), payslip bars in B hidden until shown, kiểu C fonts and contrast, kiểu D fonts and contrast in the light and in the dark');
   return;
 }
 
@@ -102,7 +102,7 @@ if (KIEU === 'c') {
 // ground at 4.5:1 — reading text, the action colour and its words, the lime and the pearl, the dock, the status words and
 // tints, the figure tiles, the forest band, the four state blocks and their chips; edges, rings and dots 3:1.
 if (KIEU === 'd') {
-  const { FONT, fontFiles, hero, tints, stateBlocks, brand } = require('../src/theme/index.ts');
+  const { FONT, fontFiles, hero, tints, stateBlocks, brand, holdTones } = require('../src/theme/index.ts');
   const cuts = ['GoogleSansFlex-Regular', 'GoogleSansFlex-Medium', 'GoogleSansFlex-SemiBold', 'GoogleSansFlex-Bold', 'GoogleSansFlex-RoundedExtraBold'];
   assert.deepEqual(Object.values(FONT), cuts, `${tag} one family: four text weights and the rounded ExtraBold`);
   assert.deepEqual(Object.keys(fontFiles()), cuts, `${tag} only D's five files load`);
@@ -122,11 +122,15 @@ if (KIEU === 'd') {
     [f.sky, f.skyTint], [f.violet, f.violetTint], [f.amber, f.amberTint], [f.rose, f.roseTint],
     ...Object.values(tints).flatMap((tn) => [[tn.fg, tn.bg], [tn.fg, tn.tile], [c.ink, tn.tile], [c.inkMuted, tn.tile]]),
     ...[hero.ground, hero.chip].flatMap((bg) => [hero.ink, hero.inkMuted, hero.live, hero.pause, hero.overtime].map((fg) => [fg, bg])),
-    ...Object.values(stateBlocks).flatMap((b) => { const chip = blend(b.chip, b.bg); return [[b.on, b.bg], [b.onMuted, b.bg], [b.accent, b.bg], [b.on, chip], [b.onMuted, chip]]; })];
+    ...Object.values(stateBlocks).flatMap((b) => { const chip = blend(b.chip, b.bg); return [[b.on, b.bg], [b.onMuted, b.bg], [b.accent, b.bg], [b.on, chip], [b.onMuted, chip]]; }),
+    // the pale lime tonal button; the hold pill (home/HoldPlate) at rest and under its sweep, and disabled on the mist block
+    [c.ink, c.navyTint], ...Object.values(holdTones).flatMap((t) => [[t.label, t.plate], [t.label, t.sweep], [t.sub, t.plate], [t.sub, t.sweep], [t.onPearl, t.pearl]]),
+    [stateBlocks.ended.onMuted, blend(stateBlocks.ended.soft, stateBlocks.ended.bg)]];
   words.forEach(([fg, bg], i) => assert.ok(/^#[0-9A-F]{6}$/i.test(fg) && /^#[0-9A-F]{6}$/i.test(bg), `${tag} pair ${i} is two solid colours (${fg}, ${bg})`));
   for (const [fg, bg] of words) assert.ok(ratio(fg, bg) >= 4.5, `${tag} ${fg} on ${bg}: ${ratio(fg, bg).toFixed(2)}:1`);
   const shapes = [[c.borderControl, c.surface], [c.borderControl, c.canvas], [hero.idle, hero.ground], [c.glow, c.dock], [brand.badge, c.dock], [brand.badge, c.canvas], [brand.badge, c.surface],
-    [f.ring, c.canvas], [f.ring, c.surface], [brand.dotBreak, c.surface], [brand.dotIdle, c.surface], ...Object.values(stateBlocks).map((b) => [b.accent, b.bg])];
+    [f.ring, c.canvas], [f.ring, c.surface], [brand.dotBreak, c.surface], [brand.dotIdle, c.surface], ...Object.values(stateBlocks).map((b) => [b.accent, b.bg]),
+    ...Object.values(holdTones).flatMap((t) => [[t.pearl, t.plate], [t.pearl, t.sweep]]), [holdTones.ink.plate, stateBlocks.before.bg], [holdTones.lime.plate, stateBlocks.live.bg]];
   for (const [fg, bg] of shapes) assert.ok(ratio(fg, bg) >= 3, `${tag} shape ${fg} on ${bg}: ${ratio(fg, bg).toFixed(2)}:1`);
   // the lime is a fill that carries ink, never a word or a line on the light ground
   if (!TOI) assert.ok(ratio(c.glow, c.canvas) < 3, `${tag} lime on the white ground is too faint for a word or a line (${ratio(c.glow, c.canvas).toFixed(2)}:1)`);
@@ -152,16 +156,27 @@ assert.equal((bar.match(/role="tab"/g) || []).length, 5, `${tag} five tabs`);
 assert.equal((bar.match(/aria-selected="true"/g) || []).length, 1, `${tag} one current tab`);
 assert.equal(bar.includes('<blur-view>'), KIEU === 'b', `${tag} the bar is glass only in B`);
 
-// 4. Hôm nay's action stub before the shift: A holds a shape, the others slide; the same accessible "Bắt đầu ca" button.
+// 4. Hôm nay's action stub before the shift: A holds a shape, C the gold plate, D the pearl pill, the others slide; the same
+// accessible "Bắt đầu ca" button.
 const { HomeAction } = require('../src/components/home/HomeDashboard.tsx');
 const stubProps = { status: 'NO_SHIFT', elapsed: '00:00:00', loading: false, canStart: true, shiftStart: null, breakMinutes: 0, onStart() {}, onCheckin() {}, onNavigate() {} };
 const stubMarkup = renderToStaticMarkup(h(HomeAction, stubProps));
 assert.match(stubMarkup, /aria-label="Bắt đầu ca"/, `${tag} one start button for screen readers`);
-if (KIEU === 'a' || KIEU === 'c') {
+if (KIEU === 'a' || KIEU === 'c' || KIEU === 'd') {
   assert.match(stubMarkup, />Giữ để vào ca</, `${tag} hold to start`);
   assert.doesNotMatch(stubMarkup, /Trượt để vào ca/);
   if (KIEU === 'a') assert.match(stubMarkup, /<svg-path d="M[\d.]+ [\d.]+ L/, `${tag} the cookie is drawn`);
-  else assert.doesNotMatch(stubMarkup, /<svg-path/, `${tag} the gold plate is a plain block, no drawn shape`);
+  else assert.doesNotMatch(stubMarkup, /<svg-path/, `${tag} the plate is a plain block, no drawn shape`);
+  // D: the slimmed Hôm nay has no attendance card, so its stub (the one with the hours) carries the day ring and its pearl;
+  // in the shift the check-in is the pearl button, and from the end of the shift the stub holds "Giữ để kết thúc ca"
+  if (KIEU === 'd') {
+    const slim = { ...stubProps, hours: '07:30 – 17:30' };
+    assert.match(renderToStaticMarkup(h(HomeAction, slim)), /<svg-path d="M[\d.]+ [\d.]+ A/, `${tag} the day ring is drawn on the slimmed stub`);
+    assert.match(renderToStaticMarkup(h(HomeAction, { ...slim, canStart: false })), /aria-disabled="true"/, `${tag} outside the start window the hold rests`);
+    const live = { ...slim, status: 'ACTIVE', shiftStart: Date.now() - 3600000 };
+    assert.match(renderToStaticMarkup(h(HomeAction, live)), />Chụp ảnh check-in</, `${tag} in shift: the check-in pearl button`);
+    assert.match(renderToStaticMarkup(h(HomeAction, { ...live, endOpen: true, onEnd() {} })), />Giữ để kết thúc ca</, `${tag} end of shift: hold to end`);
+  }
 } else {
   assert.match(stubMarkup, /Trượt để vào ca/, `${tag} slide to start`);
   assert.doesNotMatch(stubMarkup, /Giữ để vào ca/);

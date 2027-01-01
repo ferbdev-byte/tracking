@@ -505,7 +505,7 @@ export default function HomeScreen({ navigation }: any) {
     </Animated.ScrollView>
     {/* Đề xuất B240: the one action of Hôm nay as a ticket stub in the thumb zone, standing on the dock's top edge */}
     {/* B240c kiểu C: edge to edge, slid under the tab bar so the two make one forest slab */}
-    <View pointerEvents="box-none" style={UI_KIEU === 'c' ? { position: 'absolute', left: 0, right: 0, bottom: dockTop(insets.bottom) - slab.overlap } : { position: 'absolute', left: 12, right: 12, bottom: dockTop(insets.bottom) + 8 }}>
+    <View pointerEvents="box-none" style={UI_KIEU === 'c' ? { position: 'absolute', left: 0, right: 0, bottom: dockTop(insets.bottom) - slab.overlap } : { position: 'absolute', left: UI_KIEU === 'd' ? 16 : 12, right: UI_KIEU === 'd' ? 16 : 12, bottom: dockTop(insets.bottom) + 8 }}>
       {showStub ? <HomeAction style={UI_KIEU === 'c' ? { paddingBottom: slab.overlap } : undefined} status={shiftStatus} elapsed={elapsedTime} loading={isLoading && !profile} canStart={canStartAttendance(now, profile?.role || '')}
         shiftStart={shiftStart} breakMinutes={breakMinutes} onStart={handleStartPress} onCheckin={handleCheckinPress} onEnd={gon ? handleEndPress : undefined} endOpen={endOpen} hours={gon ? gonHours : undefined}
         onNavigate={route => { hapticFeedback.touch(); navigation.navigate(route); }} onHeight={setStubHeight} /> : null}

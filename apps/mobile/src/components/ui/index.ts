@@ -12,3 +12,4 @@ export { default as CountUp } from './CountUp';
 export { default as AnimatedCheck } from './AnimatedCheck';
 export { default as FigureTile, FigureTileProps } from './FigureTile';
 export { default as HeroFigure, HeroFigureProps } from './HeroFigure';
+export { default as PearlRing } from './PearlRing';

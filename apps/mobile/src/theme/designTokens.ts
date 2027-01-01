@@ -137,6 +137,13 @@ export const stateBlocks = UI_KIEU === 'd' ? {
 export type StateBlockKey = keyof typeof stateBlocks;
 export const blockKey = (status: string): StateBlockKey =>
   status === 'ACTIVE' || status === 'OVERTIME' ? 'live' : status === 'ON_BREAK' ? 'pause' : status === 'ENDED' ? 'ended' : 'before';
+// D: "Giữ để vào ca" / "Giữ để kết thúc ca" (home/HoldPlate), the pearl button held for a second: an ink pill with a lime
+// pearl on the lime block, a lime pill with an ink pearl on the forest block. `sweep` fills the pill while it is held; the
+// words keep 4.5:1 on the pill and on the sweep (tests/ui-kieu.test.cjs). The same in the light and in the dark.
+export const holdTones = {
+  ink: { plate: pearl.ink, sweep: '#24503F', pearl: pearl.glow, onPearl: pearl.ink, label: '#FFFFFF', sub: pearl.onTealMuted },
+  lime: { plate: pearl.glow, sweep: pearlNight.tealDeep, pearl: pearl.ink, onPearl: pearl.glow, label: pearl.ink, sub: '#3F5A2A' },
+} as const;
 // B: the sky (three light stops and three soft blobs, light enough that ink and muted words read on any point of it) and the
 // glass of the floating layers, each veil dense enough that its words hold 4.5:1 over the darkest card passing under it:
 // `fill` (tab bar, ink words only) and `sheet` (sheets and the action stub, ink and muted words).

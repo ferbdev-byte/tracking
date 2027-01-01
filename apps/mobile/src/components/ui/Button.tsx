@@ -45,6 +45,7 @@ export interface ButtonProps {
   /**
    * Kiểu D (B270): the ONE main action of a screen. The filled primary, 64 px tall, with a round pearl at its left end
    * holding an arrow, or the lucide icon given here (the button colours it). Other looks draw a plain primary with that icon.
+   * On the forest block pass `variant="inverse"` too: the lime pill with an ink pearl.
    */
   pearl?: boolean | PearlIcon;
 }
@@ -56,8 +57,8 @@ const FILLED: ButtonVariant[] = ['primary', 'accent'];
 // on the JS driver; the other looks keep the native-driven sink.
 const MORPH = UI_KIEU === 'a';
 const OUTDOOR = UI_KIEU === 'c';
-// Kiểu D · Vòng Ngọc (B270): pills with flat fills — forest primary (lime in the dark), a mist tonal secondary, a danger
-// tint, lime on the forest band — and bold (not rounded-heavy) words so a long label still fits.
+// Kiểu D · Vòng Ngọc (B270): pills with flat fills — forest primary (lime in the dark), a pale lime tonal secondary, a
+// danger tint, lime on the forest band — and bold (not rounded-heavy) words so a long label still fits.
 const PEARL = UI_KIEU === 'd';
 
 export default function Button({
@@ -82,7 +83,9 @@ export default function Button({
   const isDisabled = disabled || loading;
   const Pearl = pearl ? (pearl === true ? ArrowRight : pearl) : null;
   const asPearl = PEARL && !!Pearl;
-  if (Pearl) variant = 'primary';
+  // D, on the forest block: the pearl button is the lime pill (`inverse`) with an ink pearl
+  const onBand = asPearl && variant === 'inverse';
+  if (Pearl && !onBand) variant = 'primary';
   if (Pearl && !PEARL && !icon) icon = <Pearl size={20} color={b.onCoral} strokeWidth={2.2} />;
 
   // App v2 press: sinks to .96 and springs back with a small overshoot; nothing moves under reduced motion
@@ -121,8 +124,8 @@ export default function Button({
             color={variant === 'onDark' ? theme.hero.ink : FILLED.includes(variant) ? b.onCoral : PEARL && variant === 'inverse' ? c.onGlow : c.navy} />
         ) : asPearl && Pearl ? (
           <>
-            <View style={styles.pearl}><Pearl size={24} color={c.onPearl} strokeWidth={2.4} /></View>
-            {title ? <Text style={[styles.textBase, styles.textSize_lg, styles.text_primary, styles.pearlTitle, textStyle]}>{title}</Text>
+            <View style={[styles.pearl, onBand && styles.pearlOnBand]}><Pearl size={24} color={onBand ? c.glow : c.onPearl} strokeWidth={2.4} /></View>
+            {title ? <Text style={[styles.textBase, styles.textSize_lg, onBand ? styles.text_inverse : styles.text_primary, styles.pearlTitle, textStyle]}>{title}</Text>
               : <View style={[styles.contentRow, styles.pearlTitle]}>{children}</View>}
           </>
         ) : (
@@ -152,15 +155,16 @@ const styles = StyleSheet.create({
   // width is given back on its right)
   size_pearl: { minHeight: 64, padding: 6, justifyContent: 'flex-start' },
   pearl: { width: 52, height: 52, borderRadius: 26, backgroundColor: c.pearl, alignItems: 'center', justifyContent: 'center' },
+  pearlOnBand: { backgroundColor: c.onGlow },
   pearlTitle: { flex: 1, marginRight: 52, paddingHorizontal: theme.spacing.sm },
   pearlBusy: { flex: 1 },
   // Variants: one filled navy button (the web's primary), one white secondary with a control border, text-only ghost
   primary: { backgroundColor: b.coral, borderColor: b.coral, ...(OUTDOOR || PEARL ? null : theme.shadows.elevated) },
   accent: { backgroundColor: b.coral, borderColor: b.coral, ...(OUTDOOR || PEARL ? null : theme.shadows.elevated) },
   // Đề xuất B240b: kiểu A a tonal cobalt tint, kiểu B a white lens with the soft shadow (no ink outline in either); B240c
-  // kiểu C a pale forest plate with forest words; D a mist pill, one tone under the card it may sit on
-  secondary: PEARL ? { backgroundColor: c.surfaceSunken, borderColor: c.surfaceSunken }
-    : UI_KIEU === 'a' || OUTDOOR ? { backgroundColor: c.navyTint, borderColor: c.navyTint }
+  // kiểu C a pale forest plate with forest words; D a pale lime pill with ink words (it shows on the white ground and on a
+  // mist card alike, which a mist pill would not)
+  secondary: UI_KIEU === 'a' || OUTDOOR || PEARL ? { backgroundColor: c.navyTint, borderColor: c.navyTint }
     : UI_KIEU === 'b' ? { backgroundColor: c.surface, ...theme.shadows.card, borderColor: c.line, borderWidth: 1 }
     : { backgroundColor: c.surface, borderColor: c.ink, borderWidth: 1.5 },
   outline: PEARL ? { backgroundColor: 'transparent', borderColor: c.navy, borderWidth: 1.5 } : { backgroundColor: c.surface, borderColor: c.navy, ...(OUTDOOR ? { borderWidth: 2 } : null) },
