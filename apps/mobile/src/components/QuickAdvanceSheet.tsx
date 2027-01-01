@@ -14,6 +14,12 @@ import { hapticFeedback } from '../utils/haptics';
 
 const KIEU_D = UI_KIEU === 'd'; // kiểu D · Vòng Ngọc (B270)
 
+// D: the field being typed in wears the action colour, 2 px (he-thong.md 7.5); the state ends with the field
+function Field(p: React.ComponentProps<typeof TextInput>) {
+  const [on, setOn] = useState(false);
+  return <TextInput {...p} style={[p.style, KIEU_D && on && s.inputOn]} onFocus={() => setOn(true)} onBlur={() => setOn(false)} />;
+}
+
 export default function QuickAdvanceSheet({ visible, onClose, onMore }: { visible: boolean; onClose: () => void; onMore: () => void }) {
   const [mine, setMine] = useState<MyAdvanceRequest[] | null | 'error'>(null);
   const [amount, setAmount] = useState('');
@@ -88,11 +94,11 @@ export default function QuickAdvanceSheet({ visible, onClose, onMore }: { visibl
           {Array.isArray(mine) && !waiting ? <>
             <Text style={s.label}>Số tiền muốn ứng</Text>
             <View style={s.row}>
-              <TextInput style={[s.input, s.amount]} value={groupDigits(amount)} onChangeText={v => setAmount(digitsOf(v))} keyboardType="number-pad"
+              <Field style={[s.input, s.amount]} value={groupDigits(amount)} onChangeText={v => setAmount(digitsOf(v))} keyboardType="number-pad"
                 editable={!busy} placeholder="0" placeholderTextColor={c.inkSubtle} accessibilityLabel="Số tiền muốn ứng, đồng" />
               <Text style={s.unit}>đ</Text>
             </View>
-            <TextInput style={s.input} value={note} onChangeText={setNote} maxLength={500} editable={!busy}
+            <Field style={s.input} value={note} onChangeText={setNote} maxLength={500} editable={!busy}
               placeholder="Ghi chú (không bắt buộc)" placeholderTextColor={c.inkSubtle} accessibilityLabel="Ghi chú cho kế toán, có thể bỏ trống" />
             <Button size="lg" title="Gửi đề nghị" pearl={KIEU_D} loading={busy} disabled={busy || !amount} onPress={() => void send()} />
             {last ? <Text style={s.hint}>Lần trước: {formatDong(last.amount)}. {requestStateText(last)}</Text> : null}
@@ -115,6 +121,7 @@ const s = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm },
   // D: what is typed is set in the look's type (reading text; the amount in the figure role), not in the system font
   input: { minHeight: 52, borderWidth: 1, borderColor: c.borderControl, borderRadius: theme.radius.control, paddingHorizontal: theme.spacing.s3, ...(KIEU_D ? theme.typography.body : { fontSize: 18 }), color: c.ink, backgroundColor: c.surface },
+  inputOn: { borderColor: c.navy, borderWidth: 2 },
   amount: KIEU_D ? { flex: 1, minWidth: 0, ...theme.typography.figure } : { flex: 1, minWidth: 0, fontSize: 22, fontWeight: '600', fontVariant: ['tabular-nums'] },
   unit: { ...theme.typography.sectionTitle, color: c.inkMuted },
   hint: { ...theme.typography.bodyLg, color: c.inkMuted },

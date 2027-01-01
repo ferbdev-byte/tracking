@@ -20,6 +20,12 @@ const API_URL = (process.env.EXPO_PUBLIC_API_URL && process.env.EXPO_PUBLIC_API_
 // Kiểu D · Vòng Ngọc (B270, theme/uiKieu.ts): tonal tiles without lines, pill choices, the pearl button for "Tạo đơn"
 const KIEU_D = UI_KIEU === 'd';
 
+// D: the field being typed in wears the action colour, 2 px (he-thong.md 7.5); the state ends with the field
+function Field(p: React.ComponentProps<typeof TextInput>) {
+  const [on, setOn] = useState(false);
+  return <TextInput {...p} style={[p.style, KIEU_D && on && styles.inputOn]} onFocus={() => setOn(true)} onBlur={() => setOn(false)} />;
+}
+
 export const LEAVE_TYPES: Record<string, string> = {
   'SICK': 'Nghỉ ốm',
   'ANNUAL': 'Nghỉ', // B247b: the company has no annual leave; old rows keep the enum and read "Nghỉ", the form no longer offers it
@@ -616,7 +622,7 @@ export default function LeaveScreen({ navigation, route }: any) {
           ) : null}
 
           <Text style={styles.label}>Lý do xin nghỉ</Text>
-          <TextInput
+          <Field
             style={[styles.input, styles.textArea]}
             value={reason}
             onChangeText={setReason}
@@ -678,7 +684,7 @@ export default function LeaveScreen({ navigation, route }: any) {
         {decision?.status === 'REJECTED' ? (
           <>
             <Text style={styles.label}>Lý do từ chối (bắt buộc, người gửi sẽ thấy)</Text>
-            <TextInput
+            <Field
               style={[styles.input, styles.textArea]}
               value={rejectReason}
               onChangeText={(t) => { setRejectReason(t); if (t.trim()) setReasonMissing(false); }}
@@ -736,6 +742,7 @@ const styles = StyleSheet.create({
   pickerValue: { ...theme.typography.bodyStrong, color: c.ink },
   pickerPlaceholder: { ...theme.typography.body, color: c.inkSubtle },
   textArea: { minHeight: 88, textAlignVertical: 'top' },
+  inputOn: { borderColor: c.navy, borderWidth: 2 },
   typeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm },
   // D: the choices are mist pills; the chosen one takes the action colour, like a chosen filter
   typeButton: KIEU_D ? { paddingHorizontal: theme.spacing.md, minHeight: 48, borderRadius: theme.radius.pill, backgroundColor: c.surface, borderWidth: 1, borderColor: c.surface, justifyContent: 'center' }

@@ -26,6 +26,12 @@ export function completionMode(requirePhoto: boolean | undefined, photos: number
 
 const coord = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v.toFixed(5) : '—');
 
+// D: the field being typed in wears the action colour, 2 px (he-thong.md 7.5); the state ends with the field
+function Field(p: React.ComponentProps<typeof TextInput>) {
+  const [on, setOn] = useState(false);
+  return <TextInput {...p} style={[p.style, KIEU_D && on && styles.inputOn]} onFocus={() => setOn(true)} onBlur={() => setOn(false)} />;
+}
+
 export default function TaskDetailScreen({ route, navigation }: any) {
   const [task, setTask] = useState<Task>(route.params.task);
   const [userId, setUserId] = useState<string | null>(route.params?.userId || null);
@@ -281,7 +287,7 @@ export default function TaskDetailScreen({ route, navigation }: any) {
               </TouchableOpacity>
             ) : null}
           </View>
-          {!gon && <TextInput style={styles.noteInput} value={note} onChangeText={setNote} multiline maxLength={1000} placeholder="Ghi chú cho người giao (không bắt buộc)" placeholderTextColor={theme.colors.inkSubtle} accessibilityLabel="Ghi chú khi báo xong" />}
+          {!gon && <Field style={styles.noteInput} value={note} onChangeText={setNote} multiline maxLength={1000} placeholder="Ghi chú cho người giao (không bắt buộc)" placeholderTextColor={theme.colors.inkSubtle} accessibilityLabel="Ghi chú khi báo xong" />}
           {doneError ? <Text style={styles.error} accessibilityRole="alert">{doneError}</Text> : null}
           {gon && autoAt ? <>
             <Text style={styles.taskDesc} accessibilityRole="alert">Tự gửi sau 5 giây.</Text>
@@ -325,6 +331,7 @@ const styles = StyleSheet.create({
   photoAdd: KIEU_D ? { alignItems: 'center', justifyContent: 'center', gap: 4, backgroundColor: c.surface } : { alignItems: 'center', justifyContent: 'center', gap: 4, borderWidth: 1, borderStyle: 'dashed', borderColor: c.borderControl },
   photoX: { position: 'absolute', top: 4, right: 4, width: 28, height: 28, borderRadius: KIEU_D ? 14 : 10, backgroundColor: c.navy, alignItems: 'center', justifyContent: 'center' },
   noteInput: { ...theme.typography.body, color: c.ink, minHeight: 84, textAlignVertical: 'top', borderWidth: 1, borderColor: c.borderControl, borderRadius: theme.radius.control, padding: theme.spacing.s3, backgroundColor: c.surface },
+  inputOn: { borderColor: c.navy, borderWidth: 2 },
   error: { ...theme.typography.bodyStrong, color: c.dangerText },
   doneOk: { alignItems: 'center', gap: theme.spacing.s3, paddingVertical: theme.spacing.lg },
   doneOkText: { ...theme.typography.bodyStrong, fontSize: 21, lineHeight: 28, color: c.successText },

@@ -82,6 +82,7 @@ const s = StyleSheet.create({
   unsure: { backgroundColor: c.warningTint, borderWidth: 2, borderColor: c.warningText },
   label: { ...t.caption, color: c.inkMuted },
   value: { ...t.bodyLg, color: c.ink },
-  input: { ...t.bodyLg, color: c.ink, borderBottomWidth: 2, borderColor: c.ink, paddingVertical: 4 },
+  // D: this field only shows while it is typed in, so it wears the action colour (he-thong.md 7.5)
+  input: { ...t.bodyLg, color: c.ink, borderBottomWidth: 2, borderColor: KIEU_D ? c.navy : c.ink, paddingVertical: 4 },
   match: { ...t.bodyStrong, fontSize: 17, color: c.successText },
 });

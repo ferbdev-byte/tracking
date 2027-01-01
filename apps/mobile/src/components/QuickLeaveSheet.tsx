@@ -32,6 +32,12 @@ export function leaveAnswer(day: string, status?: string | null, httpStatus?: nu
 
 const REASONS = [{ key: 'om', label: 'Ốm', type: 'SICK' }, { key: 'nha', label: 'Việc nhà', type: 'OTHER' }, { key: 'khac', label: 'Khác', type: 'OTHER' }] as const;
 
+// D: the field being typed in wears the action colour, 2 px (he-thong.md 7.5); the state ends with the field
+function Field(p: React.ComponentProps<typeof TextInput>) {
+  const [on, setOn] = useState(false);
+  return <TextInput {...p} style={[p.style, KIEU_D && on && s.inputOn]} onFocus={() => setOn(true)} onBlur={() => setOn(false)} />;
+}
+
 export default function QuickLeaveSheet({ visible, onClose, onMore }: { visible: boolean; onClose: () => void; onMore: () => void }) {
   const tomorrow = vnDateKey(Date.now() + 86400000);
   const [day, setDay] = useState<string | null>(null);
@@ -82,7 +88,7 @@ export default function QuickLeaveSheet({ visible, onClose, onMore }: { visible:
             onPress={() => r.key === 'khac' ? setOther(true) : void send(r.type, r.label)} />)}
         </View>
         {other ? <View style={s.other}>
-          <TextInput value={text} onChangeText={setText} placeholder="Ghi ngắn, có thể bỏ trống" style={s.input} maxLength={120}
+          <Field value={text} onChangeText={setText} placeholder="Ghi ngắn, có thể bỏ trống" style={s.input} maxLength={120}
             returnKeyType="send" onSubmitEditing={() => void send('OTHER', text.trim() || 'Khác')} accessibilityLabel="Lý do khác, có thể bỏ trống" />
           <Button size="lg" title="Gửi" pearl={KIEU_D} loading={busy} onPress={() => void send('OTHER', text.trim() || 'Khác')} />
         </View> : null}
@@ -113,6 +119,7 @@ const s = StyleSheet.create({
   other: { gap: theme.spacing.sm },
   // D: what is typed is set in the look's reading type, not in the system font
   input: { minHeight: 52, borderWidth: 1, borderColor: c.borderControl, borderRadius: theme.radius.control, paddingHorizontal: theme.spacing.s3, ...(KIEU_D ? theme.typography.body : { fontSize: 18 }), color: c.ink, backgroundColor: c.surface },
+  inputOn: { borderColor: c.navy, borderWidth: 2 },
   hint: { ...theme.typography.bodyLg, color: c.inkMuted },
   error: { ...theme.typography.bodyLg, color: c.dangerText },
   done: { ...theme.typography.sectionTitle, color: c.successText, paddingVertical: theme.spacing.md },
