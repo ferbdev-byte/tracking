@@ -312,6 +312,6 @@ export const s = StyleSheet.create({
   showKey: { minWidth: 92 },
   check: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56 },
   box: { width: 40, height: 40, borderRadius: 14, borderWidth: 3, borderColor: B.fieldLine, backgroundColor: B.field, alignItems: 'center', justifyContent: 'center' },
-  boxOn: { backgroundColor: B.hue.lime.bg, borderColor: B.hue.lime.bg },
+  boxOn: { backgroundColor: B.key.bg, borderColor: B.key.bg },
   note: { borderRadius: 24, padding: 16, gap: 2 },
 });

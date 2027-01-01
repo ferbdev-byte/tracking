@@ -160,9 +160,9 @@ export function HomeExpressive(p: HomeGonProps & { shift?: DayShift }) {
             </Rise>
           ) : null}
           <Rise i={2} style={s.row}>
-            <Squish round={36} wrap={s.cell} style={[s.tile, { backgroundColor: B.hue.lime.bg }]} onPress={() => p.onNavigate('TasksTab')} a11y={`${p.tasks ? p.tasks.length : 0} việc cần làm. Mở tab Việc`}>
-              <Text style={[T.giant, { color: B.hue.lime.on }]}>{p.tasks ? p.tasks.length : '–'}</Text>
-              <Text style={[T.strong, { color: B.hue.lime.mute }]}>việc cần làm</Text>
+            <Squish round={36} wrap={s.cell} style={[s.tile, { backgroundColor: B.hue.plain.bg }]} onPress={() => p.onNavigate('TasksTab')} a11y={`${p.tasks ? p.tasks.length : 0} việc cần làm. Mở tab Việc`}>
+              <Text style={[T.giant, { color: B.hue.plain.on }]}>{p.tasks ? p.tasks.length : '–'}</Text>
+              <Text style={[T.strong, { color: B.hue.plain.mute }]}>việc cần làm</Text>
             </Squish>
             {groups.includes('office') ? (
               <Squish round={36} wrap={s.cell} style={[s.tile, { backgroundColor: B.hue.sun.bg }]} onPress={() => p.onNavigate('ScanPaper')} a11y="Chụp giấy tờ" hint="Máy đọc giấy và tự xếp đúng loại">
@@ -232,7 +232,7 @@ export function LoginExpressive(v: LoginVm) {
   return (
     <View style={s.flex}>
       <View style={s.loginTop}>
-        <Spin style={s.loginCookie}><Cookie size={250} color={B.hue.lime.bg} /></Spin>
+        <Spin style={s.loginCookie}><Cookie size={250} color={B.hue.violet.shape} /></Spin>
         <Spin style={s.loginCookie2} secs={40}><Cookie size={120} color={B.hue.coral.bg} /></Spin>
         <View pointerEvents="none" style={s.loginDot} />
         <Rise><Text style={[T.strong, { color: B.hue.violet.mute }]}>Bảo Long Scrap</Text></Rise>
@@ -259,7 +259,7 @@ export function LoginExpressive(v: LoginVm) {
         ) : null}
         <Pressable style={s.check} disabled={!editable} onPress={() => v.setRememberMe(!v.rememberMe)} accessibilityRole="checkbox" accessibilityState={{ checked: v.rememberMe, disabled: !editable }}
           accessibilityLabel="Duy trì đăng nhập">
-          <View style={[s.box, v.rememberMe && s.boxOn]}>{v.rememberMe ? <BloomPop from={0.3}><Check size={24} color={B.hue.lime.on} strokeWidth={3.4} /></BloomPop> : null}</View>
+          <View style={[s.box, v.rememberMe && s.boxOn]}>{v.rememberMe ? <BloomPop from={0.3}><Check size={24} color={B.key.on} strokeWidth={3.4} /></BloomPop> : null}</View>
           <Text style={[T.strong, { color: B.ink }]}>Duy trì đăng nhập</Text>
         </Pressable>
         <Text style={[T.small, s.hint]}>{v.rememberMe
