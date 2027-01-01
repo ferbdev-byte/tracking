@@ -65,8 +65,28 @@ const outdoorType = {
   caption: f(FONT.regular, 15, 21),
 };
 
+// Kiểu D · Vòng Ngọc (B270): one family, Google Sans Flex. Its rounded ExtraBold (FONT.heavy) sets titles and figures; it is
+// wide, so a page title is 34 and the screen's figure 60 (72 on the block of Hôm nay and Ca làm), still one line that shrinks
+// to fit; reading text 17, notes a medium 15.
+const pearlType = {
+  display: f(FONT.heavy, 46, 56, { fontVariant: tabular, letterSpacing: -1 }),
+  pageTitle: f(FONT.heavy, 34, 42, { letterSpacing: -0.6 }),
+  routeTitle: f(FONT.heavy, 22, 28, { letterSpacing: -0.2 }),
+  sectionTitle: f(FONT.heavy, 22, 28, { letterSpacing: -0.2 }),
+  overline: f(FONT.semibold, 14, 20),
+  figureLg: f(FONT.heavy, 30, 36, { fontVariant: tabular, letterSpacing: -0.5 }),
+  figure: f(FONT.heavy, 24, 30, { fontVariant: tabular, letterSpacing: -0.3 }),
+  heroFigure: f(FONT.heavy, 60, 72, { fontVariant: tabular, letterSpacing: -1.6 }),
+  heroFigureSm: f(FONT.heavy, 48, 58, { fontVariant: tabular, letterSpacing: -1.2 }),
+  heroFigureXl: f(FONT.heavy, 72, 87, { fontVariant: tabular, letterSpacing: -2 }),
+  pageTitleXl: f(FONT.heavy, 40, 48, { letterSpacing: -0.8 }),
+  h1: f(FONT.heavy, 26, 32, { letterSpacing: -0.3 }),
+  h2: f(FONT.heavy, 22, 28, { letterSpacing: -0.2 }),
+  caption: f(FONT.medium, 15, 21),
+};
+
 // Đề xuất B240f (navigation/uiGon.ts): the slimmed app reads at 17 at least.
 const gonType = UI_GON ? { body: f(FONT.regular, 17, 25), dense: f(FONT.regular, 17, 23), bodyStrong: f(FONT.bold, 17, 25) } : null;
-export const typography: typeof baseType = UI_KIEU === 'c' ? { ...baseType, ...outdoorType, ...gonType } : baseType;
+export const typography: typeof baseType = UI_KIEU === 'c' ? { ...baseType, ...outdoorType, ...gonType } : UI_KIEU === 'd' ? { ...baseType, ...pearlType, ...gonType } : baseType;
 
 export type Typography = typeof typography;

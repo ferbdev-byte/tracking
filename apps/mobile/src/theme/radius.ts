@@ -27,6 +27,10 @@ const glassy = { xs: 8, sm: 12, md: 14, lg: 22, xl: 26, xxl: 30, full: 9999, con
 // and sign plates 16 (rounded rectangles, not pills), chips truly round.
 const outdoor = { xs: 8, sm: 12, md: 14, lg: 22, xl: 28, xxl: 28, full: 9999, control: 16, card: 22, tile: 18, pill: 16, sheet: 28 } as const;
 
-export const radius: { readonly [K in keyof typeof paper]: number } = UI_KIEU === 'a' ? expressive : UI_KIEU === 'b' ? glassy : UI_KIEU === 'c' ? outdoor : paper;
+// Kiểu D · Vòng Ngọc (B270): rounds inside rounds — the block of Hôm nay and Ca làm 36, sheets 32, cards 28, figure tiles 24,
+// inputs 20, and true pills for buttons and chips.
+const pearl = { xs: 8, sm: 14, md: 20, lg: 28, xl: 36, xxl: 36, full: 9999, control: 20, card: 28, tile: 24, pill: 9999, sheet: 32 } as const;
+
+export const radius: { readonly [K in keyof typeof paper]: number } = UI_KIEU === 'a' ? expressive : UI_KIEU === 'b' ? glassy : UI_KIEU === 'c' ? outdoor : UI_KIEU === 'd' ? pearl : paper;
 
 export type Radius = typeof radius;
