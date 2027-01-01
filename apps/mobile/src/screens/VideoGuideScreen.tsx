@@ -9,6 +9,9 @@ import { theme, UI_KIEU } from '../theme';
 import { ScreenHeader, StateView } from '../components/ui';
 import { hapticFeedback } from '../utils/haptics';
 import { activeStep, clockLabel, lessonsFor, parsePlayerMessage, playerHtml, seekScript, WEB_URL } from '../accounting/videoGuide';
+import { bloomLook as B } from '../theme/bloom';
+import { T } from '../components/look/bloom';
+import { DESK_H as H, plainBlock } from '../components/look/bloomDesk';
 
 const c = theme.colors;
 // Kiểu D · Vòng Ngọc (B270-3): steps and the other videos are mist rows with no outline (the step playing is the pale lime
@@ -74,8 +77,8 @@ export default function VideoGuideScreen({ navigation, route }: any) {
                 <Pressable key={`${lesson.id}-${i}`} onPress={() => jump(st.at)} style={({ pressed }) => [s.step, on && s.stepOn, pressed && s.pressed]}
                   accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`Bước ${i + 1}: ${st.text}. Tua tới ${clockLabel(st.at)}`}>
                   <View style={[s.no, on && s.noOn]}><Text style={[s.noText, on && s.noTextOn]}>{i + 1}</Text></View>
-                  <Text style={s.stepText}>{st.text}</Text>
-                  <Text style={s.time}>{clockLabel(st.at)}</Text>
+                  <Text style={[s.stepText, H && on && hs.on]}>{st.text}</Text>
+                  <Text style={[s.time, H && on && hs.onMute]}>{clockLabel(st.at)}</Text>
                 </Pressable>
               );
             })}
@@ -86,7 +89,7 @@ export default function VideoGuideScreen({ navigation, route }: any) {
           {lessons.filter(l => l.id !== lesson.id).map(l => (
             <Pressable key={l.id} onPress={() => choose(l.id)} style={({ pressed }) => [s.other, pressed && s.pressed]}
               accessibilityRole="button" accessibilityLabel={`Xem video ${l.title}, ${clockLabel(l.duration)}`}>
-              <PlayCircle size={22} color={c.navy} />
+              {H ? <View style={hs.play}><PlayCircle size={26} color={B.hue.violet.on} /></View> : <PlayCircle size={22} color={c.navy} />}
               <View style={s.otherText}>
                 <Text style={s.strong}>{l.title}</Text>
                 <Text style={s.hint}>{clockLabel(l.duration)} · {l.steps.length} bước · {l.who === 'owner' ? 'Chủ' : 'Kế toán'}</Text>
@@ -99,31 +102,41 @@ export default function VideoGuideScreen({ navigation, route }: any) {
   );
 }
 
+// Hướng H (B270-3o): the player is round 36; every step and every other video is a pane of glass 64 to 72 tall, the step
+// playing turns the main violet with its number on a white disc; the result is a glass pane whose words only are green
 const s = StyleSheet.create({
   container: { flex: 1, backgroundColor: c.screenGround },
   content: { paddingHorizontal: theme.spacing.md, paddingTop: theme.spacing.xs, paddingBottom: 120, gap: theme.spacing.s3 },
-  lead: { ...theme.typography.dense, color: c.inkMuted },
-  player: { width: '100%', aspectRatio: 16 / 10, borderRadius: theme.radius.card, overflow: 'hidden', backgroundColor: behindVideo },
+  lead: H ? { ...T.body, color: B.mute } : { ...theme.typography.dense, color: c.inkMuted },
+  player: { width: '100%', aspectRatio: 16 / 10, borderRadius: H ? 36 : theme.radius.card, overflow: 'hidden', backgroundColor: behindVideo },
   web: { flex: 1, backgroundColor: behindVideo },
-  error: { ...theme.typography.bodyStrong, color: c.dangerText },
-  title: { ...theme.typography.sectionTitle, color: c.ink },
-  hint: { ...theme.typography.caption, color: c.inkMuted },
-  strong: { ...theme.typography.bodyStrong, color: c.ink },
-  steps: { gap: theme.spacing.xs },
-  step: { flexDirection: 'row', alignItems: 'flex-start', gap: theme.spacing.s3, minHeight: 48, padding: theme.spacing.s3, borderRadius: theme.radius.control, borderWidth: KIEU_D ? 0 : 1, borderColor: c.line, backgroundColor: c.surface },
-  stepOn: { borderColor: c.navy, backgroundColor: c.navyTint },
+  error: H ? { ...T.strong, color: B.bad } : { ...theme.typography.bodyStrong, color: c.dangerText },
+  title: H ? { ...T.title, color: B.ink } : { ...theme.typography.sectionTitle, color: c.ink },
+  hint: H ? { ...T.small, color: B.mute } : { ...theme.typography.caption, color: c.inkMuted },
+  strong: H ? { ...T.strong, color: B.ink } : { ...theme.typography.bodyStrong, color: c.ink },
+  steps: { gap: H ? 8 : theme.spacing.xs },
+  step: H ? { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 64, paddingHorizontal: 14, paddingVertical: 12, borderRadius: 28, ...plainBlock }
+    : { flexDirection: 'row', alignItems: 'flex-start', gap: theme.spacing.s3, minHeight: 48, padding: theme.spacing.s3, borderRadius: theme.radius.control, borderWidth: KIEU_D ? 0 : 1, borderColor: c.line, backgroundColor: c.surface },
+  stepOn: H ? { backgroundColor: B.hue.violet.bg } : { borderColor: c.navy, backgroundColor: c.navyTint },
   pressed: { opacity: 0.85 },
   // D: a round cell; on a mist row it takes the ground colour so it still shows
-  no: { width: 28, height: 28, borderRadius: KIEU_D ? 14 : 10, alignItems: 'center', justifyContent: 'center', backgroundColor: KIEU_D ? c.canvas : c.navyTint },
-  noOn: { backgroundColor: c.navy },
-  noText: { ...theme.typography.captionBold, color: c.navy },
-  noTextOn: { color: c.onNavy },
-  stepText: { ...theme.typography.dense, color: c.ink, flex: 1 },
-  time: { ...theme.typography.caption, color: c.inkSubtle, fontVariant: ['tabular-nums'], paddingTop: 2 },
-  result: { padding: theme.spacing.s3, borderRadius: theme.radius.control, backgroundColor: c.successTint },
-  resultText: { ...theme.typography.dense, color: c.successText },
-  resultStrong: { ...theme.typography.captionBold, color: c.successText },
-  section: { ...theme.typography.sectionTitle, color: c.ink, marginTop: theme.spacing.sm },
-  other: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.s3, minHeight: 56, padding: theme.spacing.s3, borderRadius: theme.radius.control, borderWidth: KIEU_D ? 0 : 1, borderColor: c.line, backgroundColor: c.surface },
+  no: H ? { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: B.tint }
+    : { width: 28, height: 28, borderRadius: KIEU_D ? 14 : 10, alignItems: 'center', justifyContent: 'center', backgroundColor: KIEU_D ? c.canvas : c.navyTint },
+  noOn: { backgroundColor: H ? B.hue.violet.on : c.navy },
+  noText: H ? { ...T.strong, color: B.ink } : { ...theme.typography.captionBold, color: c.navy },
+  noTextOn: { color: H ? B.hue.violet.bg : c.onNavy },
+  stepText: H ? { ...T.body, color: B.ink, flex: 1 } : { ...theme.typography.dense, color: c.ink, flex: 1 },
+  time: H ? { ...T.small, color: B.mute, fontVariant: ['tabular-nums'] } : { ...theme.typography.caption, color: c.inkSubtle, fontVariant: ['tabular-nums'], paddingTop: 2 },
+  result: H ? { padding: 18, borderRadius: 28, ...plainBlock } : { padding: theme.spacing.s3, borderRadius: theme.radius.control, backgroundColor: c.successTint },
+  resultText: H ? { ...T.body, color: B.good } : { ...theme.typography.dense, color: c.successText },
+  resultStrong: H ? { ...T.strong, color: B.good } : { ...theme.typography.captionBold, color: c.successText },
+  section: H ? { ...T.title, color: B.ink, marginTop: theme.spacing.sm } : { ...theme.typography.sectionTitle, color: c.ink, marginTop: theme.spacing.sm },
+  other: H ? { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 72, paddingHorizontal: 14, paddingVertical: 12, borderRadius: 28, ...plainBlock }
+    : { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.s3, minHeight: 56, padding: theme.spacing.s3, borderRadius: theme.radius.control, borderWidth: KIEU_D ? 0 : 1, borderColor: c.line, backgroundColor: c.surface },
   otherText: { flex: 1, gap: 2 },
+});
+const hs = StyleSheet.create({
+  on: { color: B.hue.violet.on },
+  onMute: { color: B.hue.violet.mute },
+  play: { width: 48, height: 48, borderRadius: 24, backgroundColor: B.hue.violet.bg, alignItems: 'center', justifyContent: 'center' },
 });
