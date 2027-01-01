@@ -185,7 +185,8 @@ export default function CashMoveScreen({ navigation, route }: any) {
         <Text style={s.hint}>Hệ thống không chuyển tiền ngân hàng: chỉ ghi lại việc bạn đã làm.</Text>
       </ScrollView>
       {/* H: the one solid key floats at the foot, in reach of the thumb; the form keeps room under it (hs.content) */}
-      {H ? <BloomDock><View testID="cash-submit"><BloomKey big label={busy ? 'Đang ghi…' : `${w.button}${/^[1-9]/.test(form.amount) ? ` ${money(form.amount)}` : ''}`} onPress={submit} loading={busy}
+      {/* H: the list of what is missing sits at the foot of the page, under the dock: its first line (or the error) shows on the dock */}
+      {H ? <BloomDock>{error || (tried && problems.length) ? <Text style={[s.error, hs.dockText]} accessibilityRole="alert">{error || problems[0]}</Text> : null}<View testID="cash-submit"><BloomKey big label={busy ? 'Đang ghi…' : `${w.button}${/^[1-9]/.test(form.amount) ? ` ${money(form.amount)}` : ''}`} onPress={submit} loading={busy}
         disabled={busy || (dupAsk && !dupReason.trim())} hint={`Ghi một lần ${w.verb} tiền mặt, chuyển nội bộ`} /></View></BloomDock> : null}
     </SafeAreaView></ScreenReveal>
   );
@@ -219,6 +220,8 @@ const s = StyleSheet.create({
 // H only (B270-3o): plain blocks for the date and the account, and the room the floating plate needs under the form
 const hs = StyleSheet.create({
   content: { paddingBottom: 168 },
+  // the plate is see-through glass: words on it stand on a solid pill (as on Chụp chứng từ)
+  dockText: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, backgroundColor: B.field, overflow: 'hidden' },
   figures: { fontVariant: ['tabular-nums'] },
   block: { backgroundColor: B.hue.plain.bg, borderRadius: 28, paddingHorizontal: 20, paddingVertical: 14, minHeight: 64, gap: 4 },
   shrink: { flex: 1, minWidth: 0, marginTop: 0 },
