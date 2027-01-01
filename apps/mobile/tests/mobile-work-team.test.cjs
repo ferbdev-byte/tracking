@@ -176,6 +176,10 @@ const nav = { navigate() {}, goBack() {} };
   assert.equal(Tasks.taskStatus('IN_PROGRESS').label, 'Đang thực hiện', 'one label in list and detail');
   assert.equal(Tasks.updateActionLabel({ type: 'TASK', status: 'COMPLETED' }), 'Hoàn thành việc');
   assert.equal(Tasks.updateActionLabel({ type: 'POINT', status: 'COMPLETED' }), 'Đánh dấu đã đến');
+  // B270-2: the list's first plate is the open task with the earliest deadline, else the first open one; a done task never leads
+  assert.equal(Tasks.leadTask([{ ...task, id: 'a' }, { ...task, id: 'b', dueAt: '2026-11-04T15:00:00+07:00' }, { ...task, id: 'c', dueAt: '2026-11-04T08:00:00+07:00' }, { ...task, id: 'd', status: 'COMPLETED', dueAt: '2026-11-01T08:00:00+07:00' }]).id, 'c');
+  assert.equal(Tasks.leadTask([{ ...task, id: 'c', status: 'COMPLETED' }, { ...task, id: 'a' }]).id, 'a');
+  assert.equal(Tasks.leadTask([{ ...task, id: 'c', status: 'COMPLETED' }]), null);
   const card = render(h(Tasks.TaskCard, { task: overlaid[0], pending: true, rejected: true, onPress() {} }));
   assert.match(card, /Đang thực hiện/);
   assert.match(card, /2\/2 điểm hẹn/);

@@ -3,9 +3,9 @@ import React, { useState, useCallback, useMemo, useEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView, RefreshControl, TouchableOpacity, Image, DeviceEventEmitter } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { MapPin, Clock, RefreshCw, AlertTriangle, Plus, UserRound } from 'lucide-react-native';
+import { Clock, RefreshCw, AlertTriangle, Plus, UserRound, WifiOff, ChevronRight } from 'lucide-react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { theme, TAB_BAR_HEIGHT, dockTop, UI_KIEU } from '../theme';
+import { theme, TAB_BAR_HEIGHT, dockTop } from '../theme';
 import { gonOn, UI_GON } from '../navigation/uiGon';
 import AnimatedButton from '../components/AnimatedButton';
 import { Card, Chip, ChipTone, ScreenHeader, StateView, Sheet, Button, errorStateKind } from '../components/ui';
@@ -17,9 +17,6 @@ import {
 import { syncAll } from '../services/SyncService';
 import { TASK_QUEUE_DRAINED } from '../services/TaskQueueDrain';
 import { AssignedFilter, AssignedTask, dueLabel, filterAssigned, getAssignedTasks, getTaskPhotos, isOverdue } from '../api/tasks';
-
-// Kiểu D · Vòng Ngọc (B270, theme/uiKieu.ts): tonal tiles without lines, round controls, the pearl button for "Giao việc".
-const KIEU_D = UI_KIEU === 'd';
 
 /** Roles that may assign work (same as the Đội tab); the server still checks each person's scope. */
 export const ASSIGN_ROLES = ['MANAGER', 'ADMIN', 'SUPER_ADMIN', 'IT'];
@@ -71,49 +68,49 @@ export const filterTasks = (tasks: Task[], filter: TaskFilter) =>
   filter === 'ALL' ? tasks : filter === 'OPEN' ? tasks.filter(t => t.status !== 'COMPLETED')
     : tasks.filter(t => (TASK_STATUS[t.status] ? t.status : 'PENDING') === filter);
 
-export function TaskCard({ task, pending, rejected, onPress }: { task: Task; pending: boolean; rejected: boolean; onPress: () => void }) {
+/** The open task to do first: the earliest deadline (an overdue one is the earliest), else the first open one in the list. */
+export const leadTask = (tasks: Task[]): Task | null => {
+  const open = tasks.filter(t => t.status !== 'COMPLETED');
+  return open.filter(t => t.dueAt).sort((a, b) => Date.parse(a.dueAt!) - Date.parse(b.dueAt!))[0] || open[0] || null;
+};
+
+/**
+ * One task. By when comes first: the deadline is the card's biggest line, then the job's name. `lead` is the task to do
+ * first: a plate in the action colour that fills the top of the list; the others are quiet rows under it.
+ */
+export function TaskCard({ task, pending, rejected, onPress, lead }: { task: Task; pending: boolean; rejected: boolean; onPress: () => void; lead?: boolean }) {
   const st = taskStatus(task.status);
   const total = task.points?.length || 0;
   const done = task.points?.filter(p => p.status === 'COMPLETED').length || 0;
   const created = formatVnDate(task.createdAt);
+  const late = !!task.dueAt && isOverdue({ status: task.status, dueAt: task.dueAt });
+  const facts = [task.createdByName ? `${task.createdByName} giao` : null, UI_GON && !total ? null : `${done}/${total} điểm hẹn`, `Tạo ${created}`].filter(Boolean).join(' · ');
   return (
     <Card
       onPress={onPress}
-      style={styles.card}
+      padding={lead ? 'xl' : 'md'}
+      style={[styles.card, lead && styles.lead]}
       accessibilityLabel={`Nhiệm vụ: ${task.name}, ${st.label}, ${done}/${total} điểm hẹn${pending ? ', chờ đồng bộ' : ''}${rejected ? ', bị từ chối' : ''}`}
       accessibilityHint="Mở chi tiết công việc"
     >
-      <View style={styles.cardHead}>
-        <Text style={styles.cardTitle}>{task.name}</Text>
-        <Chip label={st.label} tone={st.tone} />
-      </View>
-      {task.description ? <Text style={styles.cardDesc} numberOfLines={2}>{task.description}</Text> : null}
-      {task.createdByName || task.dueAt || task.requirePhoto ? (
-        <View style={styles.assignRow}>
-          {task.createdByName ? <Text style={styles.footText}>{task.createdByName} giao</Text> : null}
-          {task.dueAt ? <Chip label={dueLabel({ status: task.status, dueAt: task.dueAt })} tone={isOverdue({ status: task.status, dueAt: task.dueAt }) ? 'danger' : 'warn'} /> : null}
-          {task.requirePhoto && task.status !== 'COMPLETED' ? <Chip label="Cần ảnh khi xong" tone="info" /> : null}
-        </View>
-      ) : null}
+      {task.dueAt ? <Text style={lead ? styles.leadDue : [styles.due, late && styles.dueLate]}>{dueLabel({ status: task.status, dueAt: task.dueAt })}</Text> : null}
+      <Text style={lead ? styles.leadTitle : styles.cardTitle}>{task.name}</Text>
+      {task.description ? <Text style={[styles.cardDesc, lead && styles.leadMuted]} numberOfLines={2}>{task.description}</Text> : null}
       {total > 0 ? (
-        <View style={styles.progressTrack} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <View style={[styles.progressFill, { width: `${(done / total) * 100}%`, backgroundColor: task.status === 'COMPLETED' ? theme.colors.successText : theme.colors.navy }]} />
+        <View style={[styles.progressTrack, lead && styles.leadTrack]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <View style={[styles.progressFill, { width: `${(done / total) * 100}%`, backgroundColor: lead ? theme.hero.ink : task.status === 'COMPLETED' ? theme.colors.successText : theme.colors.navy }]} />
         </View>
       ) : null}
-      <View style={styles.cardFoot}>
-        {UI_GON && !total ? null : <View style={styles.footItem}>
-          <MapPin size={14} color={theme.colors.inkMuted} />
-          <Text style={styles.footText}>{done}/{total} điểm hẹn</Text>
-        </View>}
-        <View style={styles.footItem}>
-          <Clock size={14} color={theme.colors.inkMuted} />
-          <Text style={styles.footText}>Tạo {created}</Text>
-        </View>
+      <Text style={[styles.footText, lead && styles.leadMuted]}>{facts}</Text>
+      <View style={styles.chipRow}>
+        <Chip label={st.label} tone={st.tone} />
+        {task.requirePhoto && task.status !== 'COMPLETED' ? <Chip label="Cần ảnh khi xong" tone="info" /> : null}
+        {pending ? <Chip label="Chờ đồng bộ" tone="warn" /> : null}
+        {rejected ? <Chip label="Bị từ chối" tone="danger" /> : null}
       </View>
-      {pending || rejected ? (
-        <View style={styles.chipRow}>
-          {pending ? <Chip label="Chờ đồng bộ" tone="warn" /> : null}
-          {rejected ? <Chip label="Bị từ chối" tone="danger" /> : null}
+      {lead ? (
+        <View style={styles.leadGo} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <Text style={styles.leadGoText}>Mở việc</Text><ChevronRight size={22} color={theme.hero.ink} strokeWidth={2.4} />
         </View>
       ) : null}
     </Card>
@@ -130,10 +127,34 @@ export function RejectedUpdateCard({ item, taskName, onRetry, onDismiss, busy }:
       <Text style={styles.rejectedMeta}>Bấm lúc {formatVnTime(item.timestamp)} · gửi lúc {formatVnTime(item.rejectedAt)} (giờ VN)</Text>
       <Text style={styles.rejectedMeta}>Cập nhật đã gỡ khỏi hàng đợi; nhiệm vụ hiện theo máy chủ.</Text>
       <View style={styles.rejectedActions}>
-        <Button title="Thử lại" size="sm" variant="secondary" onPress={onRetry} loading={busy} accessibilityLabel={`Thử gửi lại "${action}"`} />
-        <Button title="Bỏ" size="sm" variant="ghost" onPress={onDismiss} disabled={busy} accessibilityLabel={`Bỏ cập nhật bị từ chối "${action}"`} />
+        <Button title="Thử lại" variant="secondary" onPress={onRetry} loading={busy} accessibilityLabel={`Thử gửi lại "${action}"`} style={styles.half} />
+        <Button title="Bỏ" variant="ghost" onPress={onDismiss} disabled={busy} accessibilityLabel={`Bỏ cập nhật bị từ chối "${action}"`} style={styles.half} />
       </View>
     </View>
+  );
+}
+
+/** One line of state above the list (no network, waiting to send, refused by the server): what it is and what to do. */
+function Strip({ danger, icon, title, message, children }: { danger?: boolean; icon: React.ReactNode; title: string; message: string; children?: React.ReactNode }) {
+  return (
+    <View style={[styles.strip, danger && styles.stripDanger]} accessibilityRole={danger ? 'alert' : undefined}>
+      {icon}
+      <View style={styles.stripWords}>
+        <Text style={[styles.stripTitle, danger && styles.rejectedTitle]}>{title}</Text>
+        <Text style={styles.stripText}>{message}</Text>
+        {children}
+      </View>
+    </View>
+  );
+}
+
+/** A filter drawn as a count to read from a step away: the number, then what it counts. */
+function CountTile({ n, label, on, alarm, three, onPress, accessibilityLabel }: { n: number; label: string; on: boolean; alarm?: boolean; three?: boolean; onPress: () => void; accessibilityLabel: string }) {
+  return (
+    <TouchableOpacity onPress={onPress} style={[styles.tile, three && styles.tile3, on && styles.tileOn]} accessibilityRole="button" accessibilityState={{ selected: on }} aria-selected={on} accessibilityLabel={accessibilityLabel}>
+      <Text style={[styles.tileNum, alarm && !on && styles.dueLate, on && styles.tileTextOn]}>{n}</Text>
+      <Text style={[styles.tileLabel, on && styles.tileTextOn]}>{label}</Text>
+    </TouchableOpacity>
   );
 }
 
@@ -152,31 +173,27 @@ export function AssignedList({ list, now, filter, onFilter, onOpen }: { list: As
     return (
       <TouchableOpacity key={t.id} onPress={() => onOpen(t)} style={[styles.aRow, i > 0 && styles.aRowLine]} accessibilityRole="button" accessibilityLabel={`${t.name}, ${sub}, ${st.label}`} accessibilityHint="Mở chi tiết việc đã giao">
         <View style={styles.aAv}><Text style={styles.aAvText}>{t.assigneeName.charAt(0).toUpperCase()}</Text></View>
-        <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+        <View style={styles.aWords}>
           <Text style={styles.aName}>{t.name}</Text>
           <Text style={styles.footText}>{sub}</Text>
           {t.completionNote ? <Text style={styles.aNote} numberOfLines={2}>"{t.completionNote}"</Text> : null}
           {t.status !== 'COMPLETED' ? <View style={{ alignSelf: 'flex-start' }}><Chip label={st.label} tone={st.tone} /></View> : null}
         </View>
+        <ChevronRight size={20} color={theme.colors.inkSubtle} />
       </TouchableOpacity>
     );
   });
   return (
     <>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters} accessibilityLabel="Lọc việc đã giao">
+      <View style={styles.tiles} accessibilityLabel="Lọc việc đã giao">
         {chips.map(([k, l]) => {
           const n = filterAssigned(list, k, now).length;
-          const on = filter === k;
-          return (
-            <TouchableOpacity key={k} onPress={() => onFilter(k)} style={[styles.filter, on && styles.filterOn]} accessibilityRole="button" accessibilityState={{ selected: on }} aria-selected={on} accessibilityLabel={`${l}, ${n} việc`}>
-              <Text style={[styles.filterText, on && styles.filterTextOn]}>{l} {n}</Text>
-            </TouchableOpacity>
-          );
+          return <CountTile key={k} three n={n} label={l} on={filter === k} alarm={k === 'late' && n > 0} onPress={() => onFilter(k)} accessibilityLabel={`${l}, ${n} việc`} />;
         })}
-      </ScrollView>
+      </View>
       {shown.length === 0 ? (
         <StateView kind="empty" title={filter === 'late' ? 'Không có việc quá hạn' : filter === 'done' ? 'Hôm nay chưa ai báo xong' : 'Chưa có việc đang làm'} message='Bấm "Giao việc" để giao việc mới.' />
-      ) : KIEU_D ? <View style={styles.panel}>{rows}</View> : <Card padding="xs">{rows}</Card>}
+      ) : <View style={styles.panel}>{rows}</View>}
     </>
   );
 }
@@ -193,8 +210,8 @@ export function AssignedDetail({ task, now }: { task: AssignedTask; now: number 
   return (
     <ScrollView style={{ maxHeight: 560 }} contentContainerStyle={{ gap: theme.spacing.s3, paddingBottom: theme.spacing.md }}>
       <View style={styles.assignRow}><Chip label={st.label} tone={st.tone} />{task.requirePhoto ? <Chip label="Cần ảnh khi xong" tone="info" /> : null}</View>
-      <View style={styles.footItem}><UserRound size={16} color={theme.colors.inkMuted} /><Text style={styles.rejectedText}>{task.assigneeName}</Text></View>
-      <View style={styles.footItem}><Clock size={16} color={theme.colors.inkMuted} /><Text style={styles.rejectedText}>{dueLabel(task, now)} · giao {formatVnDate(task.createdAt)}</Text></View>
+      <View style={styles.footItem}><UserRound size={20} color={theme.colors.inkMuted} /><Text style={styles.aName}>{task.assigneeName}</Text></View>
+      <View style={styles.footItem}><Clock size={20} color={theme.colors.inkMuted} /><Text style={styles.rejectedText}>{dueLabel(task, now)} · giao {formatVnDate(task.createdAt)}</Text></View>
       {task.description ? <Text style={styles.rejectedText}>{task.description}</Text> : null}
       {task.status === 'COMPLETED' ? (
         <View style={{ gap: theme.spacing.sm }}>
@@ -311,6 +328,9 @@ export default function TasksScreen({ navigation, route }: any) {
   const loading = meta === null;
   const failedKind = meta?.error && !meta.fromCache ? errorStateKind(meta.error) : null;
   const nameFor = (u: RejectedTaskUpdate) => shown.find(t => updateBelongsTo(t, u))?.name;
+  // the task to do first rides the top of the list as a plate; the rest keep the order the server gave
+  const lead = leadTask(visible);
+  const ordered = lead ? [lead, ...visible.filter(t => t.id !== lead.id)] : visible;
 
   const segment = canAssign ? (
     <View style={styles.seg} accessibilityRole="tablist">
@@ -324,7 +344,7 @@ export default function TasksScreen({ navigation, route }: any) {
 
   const refreshButton = (
     <TouchableOpacity onPress={handleRefresh} style={styles.iconBtn} accessibilityRole="button" accessibilityLabel="Làm mới danh sách nhiệm vụ">
-      <RefreshCw size={20} color={theme.colors.ink} />
+      <RefreshCw size={22} color={theme.colors.ink} />
     </TouchableOpacity>
   );
 
@@ -358,25 +378,13 @@ export default function TasksScreen({ navigation, route }: any) {
   } else {
     body = (
       <>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters} accessibilityLabel="Lọc nhiệm vụ theo trạng thái">
+        {/* the filters are the screen's headline: how many are left, how many are done */}
+        <View style={styles.tiles} accessibilityLabel="Lọc nhiệm vụ theo trạng thái">
           {(gonOn() ? GON_FILTERS : TASK_FILTERS).map(f => {
-            const selected = filter === f.key;
             const n = filterTasks(shown, f.key).length;
-            return (
-              <TouchableOpacity
-                key={f.key}
-                onPress={() => setFilter(f.key)}
-                style={[styles.filter, selected && styles.filterOn]}
-                accessibilityRole="button"
-                accessibilityState={{ selected }}
-                aria-selected={selected}
-                accessibilityLabel={`${f.label}, ${n} nhiệm vụ`}
-              >
-                <Text style={[styles.filterText, selected && styles.filterTextOn]}>{f.label} {n}</Text>
-              </TouchableOpacity>
-            );
+            return <CountTile key={f.key} n={n} label={f.label} on={filter === f.key} onPress={() => setFilter(f.key)} accessibilityLabel={`${f.label}, ${n} nhiệm vụ`} />;
           })}
-        </ScrollView>
+        </View>
         {visible.length === 0 ? (
           <StateView
             kind="empty"
@@ -385,10 +393,11 @@ export default function TasksScreen({ navigation, route }: any) {
             action={{ label: 'Xem tất cả', onPress: () => setFilter('ALL') }}
           />
         ) : (
-          visible.map(task => (
+          ordered.map(task => (
             <TaskCard
               key={task.id}
               task={task}
+              lead={task.id === lead?.id}
               pending={pending.some(u => updateBelongsTo(task, u))}
               rejected={rejected.some(u => updateBelongsTo(task, u))}
               onPress={() => navigation.navigate('TaskDetail', { task, userId })}
@@ -403,45 +412,37 @@ export default function TasksScreen({ navigation, route }: any) {
     <ScreenReveal><SafeAreaView style={styles.container} edges={['left', 'right']}>
       <ScreenHeader guide="Tasks" title={gonOn() ? 'Việc' : 'Công việc'} subtitle={gonOn() ? undefined : canAssign ? 'Việc của bạn và việc bạn giao' : 'Nhiệm vụ được giao cho bạn'} right={refreshButton} />
       <ScrollView
-        contentContainerStyle={[styles.scrollContent, canAssign && KIEU_D && styles.fabRoom]}
+        contentContainerStyle={[styles.scrollContent, canAssign && styles.fabRoom]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={theme.colors.navy} />}
         showsVerticalScrollIndicator={false}
       >
         {segment}
         {UI_GON ? null : <Text style={styles.hint}>Tải lại mỗi khi mở tab · kéo xuống để làm mới</Text>}
         {meta?.fromCache ? (
-          <StateView
-            kind="offline"
+          <Strip
+            icon={<WifiOff size={22} color={theme.colors.warningText} />}
             title={meta.offline ? 'Không có mạng · đang xem danh sách lưu trên máy' : 'Chưa tải được từ máy chủ · đang xem danh sách lưu trên máy'}
             message="Danh sách có thể đã cũ. Kéo xuống để tải lại khi có mạng."
           />
         ) : null}
         {pending.length > 0 ? (
-          <StateView
-            kind="offline"
+          <Strip
+            icon={<Clock size={22} color={theme.colors.warningText} />}
             title={`${pending.length} cập nhật công việc chờ đồng bộ`}
             message="Ứng dụng tự gửi theo thứ tự khi có mạng; không cần mở lại màn này."
           />
         ) : null}
         {rejected.length > 0 ? (
-          <View style={styles.rejectedBanner} accessibilityRole="alert">
-            <AlertTriangle size={18} color={theme.colors.dangerText} />
-            <View style={{ flex: 1, gap: theme.spacing.xs }}>
-              <Text style={styles.rejectedTitle}>{rejected.length} cập nhật bị máy chủ từ chối</Text>
-              <Text style={styles.rejectedText}>Thao tác không được ghi nhận. Xem lý do để thử lại hoặc bỏ.</Text>
-              <Button title="Xem lý do" size="sm" variant="secondary" onPress={() => setShowRejected(true)} style={{ alignSelf: 'flex-start' }} />
-            </View>
-          </View>
+          <Strip danger icon={<AlertTriangle size={22} color={theme.colors.dangerText} />} title={`${rejected.length} cập nhật bị máy chủ từ chối`} message="Thao tác không được ghi nhận. Xem lý do để thử lại hoặc bỏ.">
+            <Button title="Xem lý do" size="sm" variant="secondary" onPress={() => setShowRejected(true)} style={{ alignSelf: 'flex-start' }} />
+          </Strip>
         ) : null}
         {body}
       </ScrollView>
 
-      {canAssign && KIEU_D ? (
-        <Button pearl={Plus} hug title="Giao việc" onPress={() => navigation.navigate('AssignTask')} accessibilityLabel="Giao việc mới"
-          style={[styles.fabPearl, { bottom: dockTop(insets.bottom) + theme.spacing.sm }]} />
-      ) : canAssign ? (
-        <AnimatedButton onPress={() => navigation.navigate('AssignTask')} style={[styles.fab, { bottom: dockTop(insets.bottom) + theme.spacing.md }]} accessibilityRole="button" accessibilityLabel="Giao việc mới">
-          <Plus size={20} color={theme.colors.onNavy} strokeWidth={2.6} /><Text style={styles.fabText}>Giao việc</Text>
+      {canAssign ? (
+        <AnimatedButton onPress={() => navigation.navigate('AssignTask')} style={[styles.fab, { bottom: dockTop(insets.bottom) + theme.spacing.sm }]} accessibilityRole="button" accessibilityLabel="Giao việc mới">
+          <Plus size={24} color={theme.colors.onNavy} strokeWidth={2.6} /><Text style={styles.fabText}>Giao việc</Text>
         </AnimatedButton>
       ) : null}
 
@@ -471,56 +472,65 @@ export default function TasksScreen({ navigation, route }: any) {
 const c = theme.colors;
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: c.screenGround },
-  iconBtn: KIEU_D ? { width: 44, height: 44, borderRadius: theme.radius.full, backgroundColor: c.surface, justifyContent: 'center', alignItems: 'center' }
-    : { width: 44, height: 44, borderRadius: 16, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface, justifyContent: 'center', alignItems: 'center' },
+  iconBtn: { width: 48, height: 48, borderRadius: theme.radius.full, backgroundColor: c.surface, justifyContent: 'center', alignItems: 'center' },
   scrollContent: { paddingHorizontal: theme.spacing.md, paddingTop: theme.spacing.xs, paddingBottom: TAB_BAR_HEIGHT + theme.spacing.xl, gap: theme.spacing.s3 },
+  // the floating "Giao việc" stands over the list, so the last row gets room to scroll clear of it
+  fabRoom: { paddingBottom: TAB_BAR_HEIGHT + theme.spacing.xl + 72 },
   hint: { ...theme.typography.caption, color: c.inkMuted },
-  filters: { gap: theme.spacing.sm, paddingVertical: theme.spacing.xxs },
-  // App v2: filters are pills; the chosen one is filled navy with white text.
-  // D: a mist pill without an outline; the chosen one takes the action colour
-  filter: { minHeight: 44, paddingHorizontal: theme.spacing.md, borderRadius: theme.radius.pill, borderWidth: 1, borderColor: KIEU_D ? c.surface : c.line, backgroundColor: c.surface, justifyContent: 'center' },
-  filterOn: { borderColor: c.navy, backgroundColor: c.navy },
-  filterText: { ...theme.typography.bodyStrong, fontSize: 15, color: c.inkMuted },
-  filterTextOn: { color: c.onNavy },
-  card: { width: '100%' },
-  cardHead: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: theme.spacing.sm, marginBottom: theme.spacing.sm },
-  // D: the rounded heavy face is for page and section titles; a task's name is bold reading type, so a long one still fits
-  cardTitle: { ...(KIEU_D ? theme.typography.bodyStrong : theme.typography.sectionTitle), color: c.ink, flex: 1 },
-  cardDesc: { ...theme.typography.body, color: c.inkMuted, marginBottom: theme.spacing.s3 },
-  // D: the track is the white ground showing through the mist tile
-  progressTrack: { height: 8, borderRadius: 4, backgroundColor: KIEU_D ? c.canvas : c.surfaceSunken, overflow: 'hidden', marginBottom: theme.spacing.s3 },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm },
+  tile: { flexGrow: 1, flexBasis: '40%', minHeight: 84, paddingHorizontal: theme.spacing.md, paddingVertical: theme.spacing.s3, borderRadius: theme.radius.tile, backgroundColor: c.surface, justifyContent: 'center' },
+  tile3: { flexBasis: '28%', paddingHorizontal: theme.spacing.s3 },
+  tileOn: { backgroundColor: c.navy },
+  tileNum: { ...theme.typography.figureLg, color: c.ink },
+  tileLabel: { ...theme.typography.caption, color: c.inkMuted },
+  tileTextOn: { color: c.onNavy },
+  card: { width: '100%', gap: theme.spacing.sm },
+  due: { ...theme.typography.figure, color: c.ink },
+  dueLate: { color: c.dangerText },
+  cardTitle: { ...theme.typography.bodyLg, color: c.ink },
+  cardDesc: { ...theme.typography.body, color: c.inkMuted },
+  progressTrack: { height: 8, borderRadius: 4, backgroundColor: c.surfaceSunken, overflow: 'hidden' },
   progressFill: { height: '100%', borderRadius: 4 },
-  cardFoot: KIEU_D ? { flexDirection: 'row', justifyContent: 'space-between' } : { flexDirection: 'row', justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: c.line, paddingTop: theme.spacing.s3 },
-  footItem: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.xs },
+  footItem: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm },
   footText: { ...theme.typography.caption, color: c.inkMuted },
-  chipRow: { flexDirection: 'row', gap: theme.spacing.sm, marginTop: theme.spacing.s3 },
-  rejectedBanner: { flexDirection: 'row', gap: theme.spacing.s3, padding: theme.spacing.md, borderRadius: theme.radius.card, borderWidth: 1, borderColor: c.dangerText, backgroundColor: c.surface },
-  rejected: { gap: theme.spacing.xs, padding: theme.spacing.md, borderRadius: theme.radius.card, borderWidth: 1, borderColor: c.dangerText, backgroundColor: c.dangerTint },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm },
+  // the task to do first: a plate in the action colour, its deadline set as large as a page title
+  lead: { backgroundColor: theme.hero.ground },
+  leadDue: { ...theme.typography.pageTitle, color: theme.hero.ink },
+  leadTitle: { ...theme.typography.h1, color: theme.hero.ink },
+  leadMuted: { color: theme.hero.inkMuted },
+  leadTrack: { height: 10, borderRadius: 5, backgroundColor: theme.hero.track },
+  leadGo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: theme.spacing.xs, marginTop: theme.spacing.xs },
+  leadGoText: { ...theme.typography.bodyStrong, color: theme.hero.ink },
+  strip: { flexDirection: 'row', gap: theme.spacing.s3, padding: theme.spacing.md, borderRadius: theme.radius.tile, backgroundColor: c.warningTint },
+  stripDanger: { backgroundColor: c.dangerTint },
+  stripWords: { flex: 1, gap: theme.spacing.xs },
+  stripTitle: { ...theme.typography.bodyStrong, color: c.warningText },
+  stripText: { ...theme.typography.caption, color: c.ink },
+  rejected: { gap: theme.spacing.xs, padding: theme.spacing.md, borderRadius: theme.radius.card, backgroundColor: c.dangerTint },
   rejectedTitle: { ...theme.typography.bodyStrong, color: c.dangerText },
   rejectedText: { ...theme.typography.body, color: c.ink },
   rejectedMeta: { ...theme.typography.caption, color: c.inkMuted },
-  rejectedActions: { flexDirection: 'row', gap: theme.spacing.sm, marginTop: theme.spacing.xs },
+  rejectedActions: { flexDirection: 'row', gap: theme.spacing.sm, marginTop: theme.spacing.sm },
+  half: { flex: 1 },
   doneTitle: { ...theme.typography.bodyStrong, color: c.ink },
-  assignRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: theme.spacing.sm, marginBottom: theme.spacing.s3 },
+  assignRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: theme.spacing.sm },
   seg: { flexDirection: 'row', backgroundColor: c.surfaceSunken, borderRadius: theme.radius.pill, padding: 4 },
-  segItem: { flex: 1, minHeight: 44, borderRadius: theme.radius.pill, alignItems: 'center', justifyContent: 'center' },
+  segItem: { flex: 1, minHeight: 52, borderRadius: theme.radius.pill, alignItems: 'center', justifyContent: 'center' },
   segItemOn: { backgroundColor: c.navy },
   segText: { ...theme.typography.bodyStrong, color: c.inkMuted },
   segTextOn: { color: c.onNavy },
-  // D: the rows of one group are one mist panel cut by 3 px strips of the ground (the look of ui/ListRow)
+  // the rows of one group are one panel, cut by strips of the ground
   panel: { backgroundColor: c.surface, borderRadius: theme.radius.card, overflow: 'hidden' },
-  aRow: { flexDirection: 'row', alignItems: 'flex-start', gap: theme.spacing.s3, paddingHorizontal: KIEU_D ? theme.spacing.md : theme.spacing.s3, paddingVertical: KIEU_D ? theme.spacing.md : theme.spacing.s3, minHeight: 64 },
-  aRowLine: KIEU_D ? { borderTopWidth: 3, borderTopColor: c.canvas } : { borderTopWidth: 1, borderTopColor: c.line },
-  aAv: { width: 40, height: 40, borderRadius: KIEU_D ? theme.radius.full : 16, backgroundColor: c.navyTint, alignItems: 'center', justifyContent: 'center' },
-  aAvText: { ...theme.typography.bodyStrong, color: c.navy },
+  aRow: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.s3, padding: theme.spacing.md, minHeight: 76 },
+  aRowLine: { borderTopWidth: 3, borderTopColor: c.canvas },
+  aAv: { width: 48, height: 48, borderRadius: theme.radius.full, backgroundColor: c.navyTint, alignItems: 'center', justifyContent: 'center' },
+  aAvText: { ...theme.typography.h3, color: c.navy },
+  aWords: { flex: 1, minWidth: 0, gap: theme.spacing.xs },
   aName: { ...theme.typography.bodyStrong, color: c.ink },
   aNote: { ...theme.typography.caption, color: c.ink },
   photos: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm },
   photo: { width: 96, height: 96, borderRadius: theme.radius.control, backgroundColor: c.surfaceSunken },
-  fab: { position: 'absolute', right: theme.spacing.md, minHeight: 56, paddingHorizontal: 20, borderRadius: 18, backgroundColor: theme.colors.navy, flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm, ...theme.shadows.float },
-  fabText: { ...theme.typography.bodyStrong, fontSize: 16, color: theme.colors.onNavy },
-  // D: the screen's one pearl button, floating over the list (ui/Button `hug`: as wide as its words, ringed, no shadow)
-  fabPearl: { position: 'absolute', right: theme.spacing.md },
-  // D: the floating pearl button is taller than the old pill, so the last card gets room to scroll clear of it
-  fabRoom: { paddingBottom: TAB_BAR_HEIGHT + theme.spacing.xl + theme.spacing.xxxl },
+  fab: { position: 'absolute', right: theme.spacing.md, minHeight: 64, paddingHorizontal: theme.spacing.xl, borderRadius: theme.radius.full, backgroundColor: c.navy, flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm, ...theme.shadows.float },
+  fabText: { ...theme.typography.bodyStrong, color: c.onNavy },
 });
