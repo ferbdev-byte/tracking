@@ -267,7 +267,7 @@ export default function TaskDetailScreen({ route, navigation }: any) {
               <Fact label="Giao ngày" value={formatVnDate(task.createdAt)} />
               <Fact label="Hạn" value={due ? `${due.hh}:${due.mm} · ${formatVnDate(task.dueAt)}` : 'Chưa có hạn'} tone={late ? 'bad' : undefined} />
               <Fact label="Ảnh khi xong" value={task.requirePhoto ? 'Cần ít nhất 1 ảnh' : 'Không bắt buộc'} />
-              <Fact label="Điểm cần đến" value={points.length ? `${done}/${points.length} đã đến` : 'Không có'} />
+              <Fact label="Đã đến" value={points.length ? `${done}/${points.length} điểm hẹn` : 'Không có điểm hẹn'} />
             </View>
           </>
         ) : null}
