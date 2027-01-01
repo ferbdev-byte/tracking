@@ -97,7 +97,7 @@ const LoginCard = forwardRef<LoginCardRef, LoginCardProps>(function LoginCard(
         <Text style={form.label}>Mật khẩu</Text>
         <View style={form.inline}>
           <TextInput
-            style={[form.input, form.grow, focused === 'pass' && form.inputFocused]}
+            style={[form.input, form.grow, form.passInput, focused === 'pass' && form.inputFocused]}
             placeholder="Nhập mật khẩu..."
             placeholderTextColor={theme.colors.inkSubtle}
             value={password}
@@ -112,7 +112,7 @@ const LoginCard = forwardRef<LoginCardRef, LoginCardProps>(function LoginCard(
           />
           <TouchableOpacity
             onPress={() => setShowPassword(!showPassword)}
-            style={form.iconButton}
+            style={[form.iconButton, form.eye]}
             accessibilityRole="button"
             accessibilityLabel={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
             accessibilityState={{ selected: showPassword }}
@@ -190,6 +190,9 @@ export const form = StyleSheet.create({
   inline: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.xs },
   grow: { flex: 1 },
   iconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 16 },
+  // D: the eye sits inside the password field, so both fields end on the same edge
+  passInput: UI_KIEU === 'd' ? { paddingRight: 52 } : {},
+  eye: UI_KIEU === 'd' ? { position: 'absolute', right: 4, top: 4 } : {},
   note: { ...theme.typography.caption, color: c.inkMuted },
   checkRow: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.s3, minHeight: 44 },
   checkbox: { width: 24, height: 24, borderRadius: 8, borderWidth: 1.5, borderColor: c.borderControl, alignItems: 'center', justifyContent: 'center', backgroundColor: c.surface },

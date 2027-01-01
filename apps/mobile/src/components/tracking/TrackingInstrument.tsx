@@ -49,12 +49,14 @@ function DayBar({ status }: { status: string }) {
   const at = (offset: number) => Math.max(0, Math.min(100, ((offset - T.start) / span) * 100));
   const pct = at(now - privacyDay(now));
   const endLabel = overtime ? SHIFT_HOURS.overtimeEnd : SHIFT_HOURS.end;
-  return <View style={s.day} accessible accessibilityLabel={`Ngày làm việc ${SHIFT_HOURS.start} tới ${endLabel}, nghỉ trưa ${SHIFT_HOURS.lunch}, đã qua ${Math.round(pct)}%`}>
+  // an assigned shift with no lunch break has lunch = afternoon: say nothing of lunch then (as home/DayRing)
+  const lunch = T.lunch < T.afternoon ? `nghỉ trưa ${SHIFT_HOURS.lunch}` : '';
+  return <View style={s.day} accessible accessibilityLabel={`Ngày làm việc ${SHIFT_HOURS.start} tới ${endLabel}${lunch && `, ${lunch}`}, đã qua ${Math.round(pct)}%`}>
     <View style={s.track}>
       <View style={[s.lunch, { left: `${at(T.lunch)}%`, width: `${at(T.afternoon) - at(T.lunch)}%` }]} />
       <Animated.View style={[s.fill, { width: `${pct}%`, transformOrigin: 'left', transform: [{ scaleX: grow }] }]} />
     </View>
-    <View style={s.dayLabels}><Text style={s.k}>{SHIFT_HOURS.start}</Text><Text style={s.k}>nghỉ trưa {SHIFT_HOURS.lunch}</Text><Text style={s.k}>{endLabel}</Text></View>
+    <View style={s.dayLabels}><Text style={s.k}>{SHIFT_HOURS.start}</Text><Text style={s.k}>{lunch}</Text><Text style={s.k}>{endLabel}</Text></View>
   </View>;
 }
 

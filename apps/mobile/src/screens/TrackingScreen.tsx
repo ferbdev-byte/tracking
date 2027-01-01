@@ -1726,7 +1726,7 @@ export default function TrackingScreen({ navigation, route }: any) {
                 <Text style={styles.sub}>Hướng camera vào khu vực cần ghi nhận rồi bấm chụp</Text>
                 <View style={styles.row}><ShieldCheck color={c.successText} size={20} /><Text style={[styles.body, { flex: 1 }]}>Ảnh được gửi qua kết nối bảo mật tới quản lý của bạn</Text></View>
                 <View style={styles.row}><MapPin color={c.inkMuted} size={20} /><Text style={[styles.body, { flex: 1 }]}>Ảnh và vị trí GPS được gửi về quản lý để xác nhận bạn có mặt</Text></View>
-                <Button title="Chụp ảnh" size="lg" onPress={takePicture} disabled={isUploading || !cameraReady} loading={isUploading} accessibilityLabel="Chụp ảnh hiện trường" />
+                <Button title="Chụp ảnh" size="lg" pearl={KIEU_D ? Camera : undefined} onPress={takePicture} disabled={isUploading || !cameraReady} loading={isUploading} accessibilityLabel="Chụp ảnh hiện trường" />
               </View>
             </SafeAreaView>
           </CameraView>
@@ -1766,7 +1766,7 @@ export default function TrackingScreen({ navigation, route }: any) {
               </AnimatedButton>
               <View style={styles.previewBadge}>
                 <Text style={styles.previewBadgeText}>
-                  {checkinType === "OVERTIME" ? "XÁC NHẬN TĂNG CA" : "XÁC NHẬN CHECK-IN"}
+                  {sentence(checkinType === "OVERTIME" ? "XÁC NHẬN TĂNG CA" : "XÁC NHẬN CHECK-IN")}
                 </Text>
               </View>
               <View style={{ width: 44 }} />
@@ -1777,6 +1777,7 @@ export default function TrackingScreen({ navigation, route }: any) {
               {gonOn() && checkinType === "REGULAR" && !uploadError && !isUploading ? <Text style={styles.autoSend} accessibilityRole="alert">Tự gửi sau 5 giây.</Text> : <Button
                 title={isUploading ? uploadingStep || "Đang tải lên..." : "Tải lên"}
                 size="lg"
+                pearl={KIEU_D ? UploadCloud : undefined}
                 onPress={() => confirmAndUploadCheckin(false)}
                 disabled={isUploading}
                 icon={isUploading ? <ActivityIndicator color={c.onNavy} size="small" /> : <UploadCloud color={c.onNavy} size={20} />}
@@ -1885,7 +1886,7 @@ export default function TrackingScreen({ navigation, route }: any) {
               <Text style={styles.note} accessibilityRole="text">{policyLine}</Text>
 
               <Card><View style={styles.stack} accessibilityLabel="Thao tác ca làm">
-                {banner && <Text style={[styles.banner, shiftStatus === "OVERTIME" ? styles.bannerInfo : policy === "LUNCH_BREAK" ? styles.bannerMute : styles.bannerWarn]} accessibilityRole="text">{banner}</Text>}
+                {banner && <Text style={[styles.banner, shiftStatus === "OVERTIME" ? styles.bannerInfo : policy === "LUNCH_BREAK" ? styles.bannerMute : styles.bannerWarn]} accessibilityRole="text">{sentence(banner)}</Text>}
 
                 {(shiftStatus === "ACTIVE" || shiftStatus === "OVERTIME") && <>
                   <PlaceHint location={gpsAllowed ? currentLocation : null} />
@@ -1933,9 +1934,9 @@ export default function TrackingScreen({ navigation, route }: any) {
                         : `${Number(item.latitude).toFixed(5)}, ${Number(item.longitude).toFixed(5)}`;
                       return (
                         <View key={item.id} style={styles.logRow} accessible accessibilityLabel={`${item.type === "OVERTIME" ? "Check-in tăng ca" : "Check-in"} ${timeStr}, ${position}, ${label}`}>
-                          {item.imageUri ? <Image source={{ uri: item.imageUri }} style={styles.logThumb} /> : <View style={[styles.logThumb, styles.logThumbEmpty]}><Text style={styles.note}>ẢNH</Text></View>}
+                          {item.imageUri ? <Image source={{ uri: item.imageUri }} style={styles.logThumb} /> : <View style={[styles.logThumb, styles.logThumbEmpty]}><Text style={styles.note}>{sentence("ẢNH")}</Text></View>}
                           <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                            <View style={styles.row}><Text style={[styles.bodyStrong, { flex: 1 }]}>{item.type === "OVERTIME" ? "CHECK-IN TĂNG CA" : "CHECK-IN"}</Text><Text style={styles.amount}>{timeStr}</Text></View>
+                            <View style={styles.row}><Text style={[styles.bodyStrong, { flex: 1 }]}>{sentence(item.type === "OVERTIME" ? "CHECK-IN TĂNG CA" : "CHECK-IN")}</Text><Text style={styles.amount}>{timeStr}</Text></View>
                             <Text style={styles.amount}>{position}</Text>
                             <Chip label={label} tone={tone} />
                           </View>
@@ -1968,6 +1969,8 @@ const KIEU_A = UI_KIEU === "a", KIEU_B = UI_KIEU === "b", KIEU_D = UI_KIEU === "
 // The camera and the photo preview are a dark room with light words. Kiểu D takes the dock's pair, which stays dark in its
 // dark look too (there `ink` is light and `onNavy` is ink).
 const CAM = KIEU_D ? { ground: c.dock, on: c.onDock } : { ground: c.ink, on: c.onNavy };
+// D sets no line in capitals: the same words in sentence case (GPS keeps its capitals)
+const sentence = (s: string) => KIEU_D ? (s[0] + s.slice(1).toLowerCase()).replace(/gps/g, "GPS") : s;
 const BLOCK_WORD: Record<string, string> = { ACTIVE: "Đang trong ca", ON_BREAK: "Đang tạm nghỉ", OVERTIME: "Đang tăng ca", ENDED: "Đã kết thúc ca" };
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: c.screenGround },
@@ -2007,7 +2010,8 @@ const styles = StyleSheet.create({
   cameraFull: { flex: 1 },
   cameraOverlay: { flex: 1, justifyContent: "space-between" },
   cameraHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: sp.s4, paddingVertical: sp.s3, backgroundColor: c.overlay },
-  cameraTitle: { ...t.sectionTitle, color: CAM.on, flex: 1, textAlign: "center" },
+  // D: the smaller strong face, so the title stays on one line between the close button and its mirror space
+  cameraTitle: { ...(KIEU_D ? t.bodyStrong : t.sectionTitle), color: CAM.on, flex: 1, textAlign: "center" },
   iconBtnOnDark: { width: 44, height: 44, borderRadius: KIEU_D ? 22 : 16, alignItems: "center", justifyContent: "center", backgroundColor: c.overlay },
   finder: { alignSelf: "center", width: 280, height: 200, borderRadius: theme.radius.card, borderWidth: 2, borderColor: CAM.on },
   cameraPanel: { marginHorizontal: sp.s4, padding: sp.s4, gap: sp.s3, borderRadius: theme.radius.sheet, backgroundColor: c.surface },

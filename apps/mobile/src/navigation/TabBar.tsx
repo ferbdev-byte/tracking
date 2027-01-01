@@ -51,6 +51,7 @@ export function BottomTabBar({ state, descriptors, navigation, hidden = {} }: an
     <View pointerEvents="box-none" style={[styles.tabDock, { paddingBottom: Math.max(insets.bottom, 10) }]}>
       <View style={styles.tabBar} accessibilityRole="tablist">
         {KIEU_B ? <BlurView pointerEvents="none" intensity={60} tint="default" style={StyleSheet.absoluteFill} /> : null}
+        {KIEU_D ? <View pointerEvents="none" style={styles.halo} /> : null}
         {state.routes.map((route: any, index: number) => {
           if (route.name in hidden) return null;
           const { options } = descriptors[route.key];
@@ -104,8 +105,10 @@ const styles = StyleSheet.create({
     ...(KIEU_C ? { backgroundColor: slab.bg, borderTopLeftRadius: slab.radius, borderTopRightRadius: slab.radius } : null) },
   tabBar: KIEU_C ? { flexDirection: 'row', height: DOCK_HEIGHT } : {
     flexDirection: 'row', height: DOCK_HEIGHT, borderRadius: KIEU_A || KIEU_D ? DOCK_HEIGHT / 2 : KIEU_B ? 30 : 22, backgroundColor: KIEU_B ? glass.fill : c.dock,
-    paddingHorizontal: KIEU_A ? 8 : 4, ...theme.shadows.elevated, ...(KIEU_B ? { borderWidth: 1, borderColor: glass.edge, overflow: 'hidden' as const } : null),
+    paddingHorizontal: KIEU_A ? 8 : 4, ...(KIEU_D ? null : theme.shadows.elevated), ...(KIEU_B ? { borderWidth: 1, borderColor: glass.edge, overflow: 'hidden' as const } : null),
   },
+  // D: no shadow; a 4 px ring of the ground cuts the dock out of the cards that scroll under it (as home/ActionStub)
+  halo: { position: 'absolute', top: -4, left: -4, right: -4, bottom: -4, borderRadius: DOCK_HEIGHT / 2 + 4, borderWidth: 4, borderColor: c.screenGround },
   tabItem: { flex: 1, minHeight: 56, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2 },
   tabFace: { alignItems: 'center', justifyContent: 'center', gap: 3, alignSelf: 'stretch', flex: 1 },
   dot: KIEU_C ? { position: 'absolute', top: 7, width: 58, height: 34, borderRadius: 14, backgroundColor: slab.plate }
