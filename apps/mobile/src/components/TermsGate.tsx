@@ -10,7 +10,7 @@ import { stopBackgroundTracking } from '../services/BackgroundTasks';
 import { stopHeartbeatService } from '../services/HeartbeatService';
 import { disconnectSocket } from '../services/SocketClient';
 import { acceptTerms, hasTermsReceipt, loadTerms, TermsDocument } from '../services/TermsService';
-import { theme, TOI, UI_KIEU } from '../theme';
+import { theme, TOI, UI_KIEU, UI_HUONG, bloomLook } from '../theme';
 
 const LOAD_ERROR = 'Chưa tải được điều khoản. Hãy kết nối mạng và thử lại.';
 const SESSION_ERROR = 'Phiên đăng nhập không còn hiệu lực. Vui lòng đăng nhập lại.';
@@ -78,7 +78,8 @@ export default function TermsGate({ children }: { children: React.ReactNode }) {
     <ScrollView contentContainerStyle={s.content}>
       <View style={s.card}>
         <View style={s.head}>
-          <View style={s.brand}><ShieldCheck color={theme.colors.navy} size={20} /><Text style={s.eyebrow}>BLS HUB · Quyền riêng tư</Text></View>
+          {BLOOM && <View pointerEvents="none" style={s.blob} />}
+          <View style={s.brand}><ShieldCheck color={BLOOM ? bloomLook.hue.violet.on : theme.colors.navy} size={20} /><Text style={s.eyebrow}>BLS HUB · Quyền riêng tư</Text></View>
           <Text accessibilityRole="header" style={s.title}>Minh bạch trước.{'\n'}Đồng hành sau.</Text>
           <Text style={s.intro}>Điều khoản sử dụng & thông báo xử lý dữ liệu cá nhân. Vui lòng đọc trước khi tiếp tục.</Text>
         </View>
@@ -140,6 +141,16 @@ const vongNgoc = D ? (() => {
     pearl: { position: 'absolute' as const, left: 6, top: 6, width: 52, height: 52, borderRadius: 26, backgroundColor: c.pearl, alignItems: 'center' as const, justifyContent: 'center' as const },
   };
 })() : null;
+// Hướng H (chosen 02/01/2027 01:45): the head is the violet field, white words over a pale round shape; the rest is kiểu D's
+const BLOOM = D && UI_HUONG === 'h';
+const bloomHead = BLOOM ? (() => {
+  const t = theme.typography, v = bloomLook.hue.violet;
+  return {
+    head: { padding: 24, paddingTop: 28, gap: 10, backgroundColor: v.bg, overflow: 'hidden' as const },
+    eyebrow: { ...t.captionBold, color: v.mute }, title: { ...t.pageTitle, color: v.on }, intro: { ...t.body, color: v.mute },
+    blob: { position: 'absolute' as const, right: -60, top: -70, width: 200, height: 200, borderRadius: 100, backgroundColor: v.shape },
+  };
+})() : null;
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: c.canvas }, content: { padding: 16, paddingBottom: 32, maxWidth: 680, width: '100%', alignSelf: 'center' },
   card: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.line, borderRadius: 12, overflow: 'hidden' },
@@ -154,7 +165,8 @@ const s = StyleSheet.create({
   button: { minHeight: 52, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, borderWidth: 1 },
   primary: { backgroundColor: c.navy, borderColor: c.navy }, primaryText: { color: c.onNavy, fontWeight: '600', fontSize: 14 }, disabled: { opacity: .5 },
   danger: { backgroundColor: c.surface, borderColor: c.dangerText }, dangerText: { color: c.dangerText, fontWeight: '600', fontSize: 14 },
-  pearl: {},
+  pearl: {}, blob: {},
   ...outdoor,
   ...vongNgoc,
+  ...bloomHead,
 });
