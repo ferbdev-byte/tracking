@@ -10,6 +10,9 @@ import { gonOn, UI_GON } from '../navigation/uiGon';
 import AnimatedButton from '../components/AnimatedButton';
 import { Card, Chip, ChipTone, ScreenHeader, StateView, Sheet, Button, errorStateKind } from '../components/ui';
 import { Strip, Tile, Tiles } from '../components/look/parts';
+import { Cookie, Spin, Squish, T } from '../components/look/bloom';
+import { bloomLook as B } from '../theme/bloom';
+import { UI_HUONG } from '../theme/uiHuong';
 import { formatVnDate, formatVnTime } from '../components/DatePickerModal';
 import {
   loadTasks, Task, PendingTaskUpdate, RejectedTaskUpdate,
@@ -21,6 +24,8 @@ import { AssignedFilter, AssignedTask, dueLabel, filterAssigned, getAssignedTask
 
 /** Roles that may assign work (same as the Đội tab); the server still checks each person's scope. */
 export const ASSIGN_ROLES = ['MANAGER', 'ADMIN', 'SUPER_ADMIN', 'IT'];
+
+const H = UI_HUONG === 'h';
 
 // ---- Shared task presentation (also used by TaskDetailScreen) ----
 export const TASK_STATUS: Record<string, { label: string; tone: ChipTone }> = {
@@ -86,12 +91,45 @@ export function TaskCard({ task, pending, rejected, onPress, lead }: { task: Tas
   const created = formatVnDate(task.createdAt);
   const late = !!task.dueAt && isOverdue({ status: task.status, dueAt: task.dueAt });
   const facts = [task.createdByName ? `${task.createdByName} giao` : null, UI_GON && !total ? null : `${done}/${total} điểm hẹn`, `Tạo ${created}`].filter(Boolean).join(' · ');
+  const a11y = `Nhiệm vụ: ${task.name}, ${st.label}, ${done}/${total} điểm hẹn${pending ? ', chờ đồng bộ' : ''}${rejected ? ', bị từ chối' : ''}`;
+  const chips = (
+    <View style={styles.chipRow}>
+      <Chip label={st.label} tone={st.tone} />
+      {task.requirePhoto && task.status !== 'COMPLETED' ? <Chip label="Cần ảnh khi xong" tone="info" /> : null}
+      {pending ? <Chip label="Chờ đồng bộ" tone="warn" /> : null}
+      {rejected ? <Chip label="Bị từ chối" tone="danger" /> : null}
+    </View>
+  );
+  if (H) {
+    // hướng H (B270-2o): the task to do first is the violet field of the running shift, its deadline set large; the rest are quiet blocks
+    const h = lead ? B.hue.violet : B.hue.plain;
+    return (
+      <Squish round={lead ? 44 : 32} onPress={onPress} a11y={a11y} hint="Mở chi tiết công việc" style={[styles.hCard, lead && styles.hLead, { backgroundColor: h.bg }]}>
+        {lead ? <Spin style={styles.hShape}><Cookie size={200} color={h.shape} /></Spin> : null}
+        {task.dueAt ? <Text style={[lead ? T.big : T.strong, { color: late && !lead ? B.bad : lead ? h.on : h.mute }]}>{dueLabel({ status: task.status, dueAt: task.dueAt })}</Text> : null}
+        <Text style={[T.title, { color: h.on }]}>{task.name}</Text>
+        {task.description ? <Text style={[T.body, { color: h.mute }]} numberOfLines={2}>{task.description}</Text> : null}
+        {total > 0 ? (
+          <View style={[styles.hTrack, { backgroundColor: lead ? h.shape : B.tint }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <View style={[styles.progressFill, { width: `${(done / total) * 100}%`, backgroundColor: lead ? B.hue.lime.bg : task.status === 'COMPLETED' ? B.good : B.key.bg }]} />
+          </View>
+        ) : null}
+        <Text style={[T.small, { color: h.mute }]}>{facts}</Text>
+        {chips}
+        {lead ? (
+          <View style={styles.leadGo} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <Text style={[T.strong, { color: h.on }]}>Mở việc</Text><ChevronRight size={22} color={h.on} strokeWidth={2.6} />
+          </View>
+        ) : null}
+      </Squish>
+    );
+  }
   return (
     <Card
       onPress={onPress}
       padding={lead ? 'xl' : 'md'}
       style={[styles.card, lead && styles.lead]}
-      accessibilityLabel={`Nhiệm vụ: ${task.name}, ${st.label}, ${done}/${total} điểm hẹn${pending ? ', chờ đồng bộ' : ''}${rejected ? ', bị từ chối' : ''}`}
+      accessibilityLabel={a11y}
       accessibilityHint="Mở chi tiết công việc"
     >
       {task.dueAt ? <Text style={lead ? styles.leadDue : [styles.due, late && styles.dueLate]}>{dueLabel({ status: task.status, dueAt: task.dueAt })}</Text> : null}
@@ -103,12 +141,7 @@ export function TaskCard({ task, pending, rejected, onPress, lead }: { task: Tas
         </View>
       ) : null}
       <Text style={[styles.footText, lead && styles.leadMuted]}>{facts}</Text>
-      <View style={styles.chipRow}>
-        <Chip label={st.label} tone={st.tone} />
-        {task.requirePhoto && task.status !== 'COMPLETED' ? <Chip label="Cần ảnh khi xong" tone="info" /> : null}
-        {pending ? <Chip label="Chờ đồng bộ" tone="warn" /> : null}
-        {rejected ? <Chip label="Bị từ chối" tone="danger" /> : null}
-      </View>
+      {chips}
       {lead ? (
         <View style={styles.leadGo} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           <Text style={styles.leadGoText}>Mở việc</Text><ChevronRight size={22} color={theme.hero.ink} strokeWidth={2.4} />
@@ -419,7 +452,7 @@ export default function TasksScreen({ navigation, route }: any) {
 
       {canAssign ? (
         <AnimatedButton onPress={() => navigation.navigate('AssignTask')} style={[styles.fab, { bottom: dockTop(insets.bottom) + theme.spacing.sm }]} accessibilityRole="button" accessibilityLabel="Giao việc mới">
-          <Plus size={24} color={theme.colors.onNavy} strokeWidth={2.6} /><Text style={styles.fabText}>Giao việc</Text>
+          <Plus size={24} color={H ? B.key.on : theme.colors.onNavy} strokeWidth={2.6} /><Text style={styles.fabText}>Giao việc</Text>
         </AnimatedButton>
       ) : null}
 
@@ -480,22 +513,28 @@ const styles = StyleSheet.create({
   half: { flex: 1 },
   doneTitle: { ...theme.typography.bodyStrong, color: c.ink },
   assignRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: theme.spacing.sm },
-  seg: { flexDirection: 'row', backgroundColor: c.surfaceSunken, borderRadius: theme.radius.pill, padding: 4 },
-  segItem: { flex: 1, minHeight: 52, borderRadius: theme.radius.pill, alignItems: 'center', justifyContent: 'center' },
-  segItemOn: { backgroundColor: c.navy },
-  segText: { ...theme.typography.bodyStrong, color: c.inkMuted },
-  segTextOn: { color: c.onNavy },
-  // the rows of one group are one panel, cut by strips of the ground
-  panel: { backgroundColor: c.surface, borderRadius: theme.radius.card, overflow: 'hidden' },
-  aRow: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.s3, padding: theme.spacing.md, minHeight: 76 },
-  aRowLine: { borderTopWidth: 3, borderTopColor: c.canvas },
-  aAv: { width: 48, height: 48, borderRadius: theme.radius.full, backgroundColor: c.navyTint, alignItems: 'center', justifyContent: 'center' },
-  aAvText: { ...theme.typography.h3, color: c.navy },
+  seg: H ? { flexDirection: 'row', backgroundColor: B.hue.plain.bg, borderRadius: 36, padding: 6, gap: 6 } : { flexDirection: 'row', backgroundColor: c.surfaceSunken, borderRadius: theme.radius.pill, padding: 4 },
+  segItem: { flex: 1, minHeight: H ? 60 : 52, borderRadius: theme.radius.pill, alignItems: 'center', justifyContent: 'center' },
+  segItemOn: { backgroundColor: H ? B.key.bg : c.navy },
+  segText: H ? { ...T.key, color: B.mute } : { ...theme.typography.bodyStrong, color: c.inkMuted },
+  segTextOn: { color: H ? B.key.on : c.onNavy },
+  // the rows of one group are one panel, cut by strips of the ground (H: one quiet round block per row)
+  panel: H ? { gap: 8 } : { backgroundColor: c.surface, borderRadius: theme.radius.card, overflow: 'hidden' },
+  aRow: H ? { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, minHeight: 76, borderRadius: 28, backgroundColor: B.hue.plain.bg }
+    : { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.s3, padding: theme.spacing.md, minHeight: 76 },
+  aRowLine: H ? {} : { borderTopWidth: 3, borderTopColor: c.canvas },
+  aAv: { width: H ? 52 : 48, height: H ? 52 : 48, borderRadius: theme.radius.full, backgroundColor: H ? B.hue.sky.bg : c.navyTint, alignItems: 'center', justifyContent: 'center' },
+  aAvText: H ? { ...T.title, color: B.hue.sky.on } : { ...theme.typography.h3, color: c.navy },
   aWords: { flex: 1, minWidth: 0, gap: theme.spacing.xs },
-  aName: { ...theme.typography.bodyStrong, color: c.ink },
+  aName: H ? { ...T.strong, color: B.ink } : { ...theme.typography.bodyStrong, color: c.ink },
   aNote: { ...theme.typography.caption, color: c.ink },
   photos: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm },
   photo: { width: 96, height: 96, borderRadius: theme.radius.control, backgroundColor: c.surfaceSunken },
-  fab: { position: 'absolute', right: theme.spacing.md, minHeight: 64, paddingHorizontal: theme.spacing.xl, borderRadius: theme.radius.full, backgroundColor: c.navy, flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm, ...theme.shadows.float },
-  fabText: { ...theme.typography.bodyStrong, color: c.onNavy },
+  fab: { position: 'absolute', right: theme.spacing.md, minHeight: 64, paddingHorizontal: theme.spacing.xl, borderRadius: theme.radius.full, backgroundColor: H ? B.key.bg : c.navy, flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm, ...theme.shadows.float },
+  fabText: H ? { ...T.key, color: B.key.on } : { ...theme.typography.bodyStrong, color: c.onNavy },
+  // hướng H task blocks (TaskCard)
+  hCard: { gap: 8, padding: 20, overflow: 'hidden' },
+  hLead: { padding: 24, gap: 10 },
+  hShape: { position: 'absolute', right: -70, top: -70 },
+  hTrack: { height: 12, borderRadius: 6, overflow: 'hidden' },
 });
