@@ -50,6 +50,7 @@ export default function TaskDetailScreen({ route, navigation }: any) {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [doneOpen, setDoneOpen] = useState(false);
   const [note, setNote] = useState('');
+  const [noteOpen, setNoteOpen] = useState(false); // H: the one-tap sheet opens its note field on "Ghi chú"
   const [photos, setPhotos] = useState<{ uri: string }[]>([]);
   const [sending, setSending] = useState(false);
   const [doneError, setDoneError] = useState<string | null>(null);
@@ -74,7 +75,7 @@ export default function TaskDetailScreen({ route, navigation }: any) {
   const [autoAt, setAutoAt] = useState<number | null>(null);
   const [doneOk, setDoneOk] = useState(false);
   const shoot = async () => { setAutoAt(null); setPhotos([]); if (await takePhoto()) setAutoAt(Date.now()); };
-  const finishNow = () => { setDoneError(null); setDoneOpen(true); if (task.requirePhoto) void shoot(); else setAutoAt(Date.now()); };
+  const finishNow = () => { setDoneError(null); setNoteOpen(false); setDoneOpen(true); if (task.requirePhoto) void shoot(); else setAutoAt(Date.now()); };
   const closeDone = () => { setAutoAt(null); setDoneOpen(false); };
   // H: back once the mascot's cheer by "Đã xong" has run (look/bloomVui VUI_MS, he-thong 9); 1.2 s cut it short
   const shownDone = () => { setDoneOk(true); setTimeout(() => navigation.goBack(), H ? VUI_MS : 1200); };
@@ -306,7 +307,7 @@ export default function TaskDetailScreen({ route, navigation }: any) {
               </TouchableOpacity>
             ) : null}
           </View>}
-          {!gon && <Field style={styles.noteInput} value={note} onChangeText={setNote} multiline maxLength={1000} placeholder="Ghi chú cho người giao (không bắt buộc)" placeholderTextColor={theme.colors.inkSubtle} accessibilityLabel="Ghi chú khi báo xong" />}
+          {(!gon || noteOpen) && <Field style={styles.noteInput} value={note} onChangeText={setNote} multiline maxLength={1000} placeholder="Ghi chú cho người giao (không bắt buộc)" placeholderTextColor={theme.colors.inkSubtle} accessibilityLabel="Ghi chú khi báo xong" />}
           {doneError ? <Text style={styles.error} accessibilityRole="alert">{doneError}</Text> : null}
           {gon && autoAt ? <>
             {H ? (
@@ -323,7 +324,15 @@ export default function TaskDetailScreen({ route, navigation }: any) {
                 <Text style={styles.countText} accessibilityRole="alert">Tự gửi sau 5 giây.</Text>
               </View>
             )}
-            <BigKey tone="plain" label={task.requirePhoto ? 'Chụp lại' : 'Hủy'} onPress={task.requirePhoto ? () => void shoot() : closeDone} />
+            {/* H: the 5 s stop for a photo or a note, then "Báo xong" sends them (B270o 02/01 03:10, Claude chat 01:50 mục 3) */}
+            {H ? (
+              <View style={styles.hKeys}>
+                <BigKey tone="plain" label={task.requirePhoto ? 'Chụp lại' : 'Thêm ảnh'} onPress={task.requirePhoto ? () => void shoot() : () => { setAutoAt(null); void takePhoto(); }}
+                  a11y={task.requirePhoto ? 'Chụp lại' : 'Thêm ảnh báo xong'} style={styles.hHalf} />
+                <BigKey tone="plain" label="Ghi chú" onPress={() => { setAutoAt(null); setNoteOpen(true); }} a11y="Thêm ghi chú cho người giao" style={styles.hHalf} />
+              </View>
+            ) : null}
+            {!H || !task.requirePhoto ? <BigKey tone="plain" label={task.requirePhoto ? 'Chụp lại' : 'Hủy'} onPress={task.requirePhoto ? () => void shoot() : closeDone} /> : null}
           </> : <BigKey label="Báo xong" icon={Check} onPress={submitDone} loading={sending} a11y="Gửi báo xong" />}
           {!UI_GON && <Text style={styles.note}>Không ảnh, không ghi chú: lưu trên máy và gửi khi có mạng. Có ảnh hoặc ghi chú: cần mạng để gửi.</Text>}
           </>}
@@ -387,5 +396,12 @@ const styles = StyleSheet.create({
     doneBand: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderRadius: 28, backgroundColor: B.hue.plain.bg, ...B.glass },
     doneMark: { width: 48, height: 48, borderRadius: 24, backgroundColor: B.key.bg, alignItems: 'center', justifyContent: 'center' },
     doneText: { ...T.strong, color: B.good },
+    hKeys: { flexDirection: 'row', gap: 8 },
+    hHalf: { flex: 1 },
+    photoSlot: { flex: 1, borderRadius: 28, overflow: 'hidden', backgroundColor: B.hue.plain.bg, ...B.glass },
+    photoAdd: { alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: B.hue.plain.bg, borderWidth: 3, borderStyle: 'dashed', borderColor: B.fieldLine },
+    photoAddText: { ...T.strong, color: B.ink },
+    noteInput: { ...T.body, color: B.ink, minHeight: 96, textAlignVertical: 'top', borderWidth: 3, borderColor: B.field, borderRadius: 24, padding: 16, backgroundColor: B.field },
+    inputOn: { borderColor: B.key.bg, borderWidth: 3 },
   } as const : {}),
 });
