@@ -57,7 +57,8 @@ export const bloomLook = {
   limeDeep: '#B4D62A',
   field: NIGHT ? '#211A33' : '#F1EBFF', fieldLine: NIGHT ? '#4A3E73' : '#CFC4F2',
   /** what floats over the page: the pinned keys and the dock of a stack screen */
-  float: NIGHT ? 'rgba(30, 25, 46, 0.86)' : 'rgba(255, 255, 255, 0.80)',
+  // thick enough that the words scrolling under a deck do not show through where the blur is missing (Android)
+  float: NIGHT ? 'rgba(30, 25, 46, 0.94)' : 'rgba(255, 255, 255, 0.92)',
   /** the lit edge, soft drop and (web) blur of every pane: spread into a block, tile, row or float */
   glass: {
     borderWidth: 1, borderColor: NIGHT ? 'rgba(255, 255, 255, 0.14)' : 'rgba(255, 255, 255, 0.95)',

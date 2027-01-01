@@ -95,6 +95,6 @@ const x = StyleSheet.create({
   pill: { alignSelf: 'flex-start' },
   pin: { position: 'absolute', left: 0, right: 0 },
   // the round white plate the keys float on (a lift shadow, no ring), as Hôm nay's deck was
-  deck: { gap: 8, marginHorizontal: 12, marginBottom: 8, padding: 10, borderRadius: 46, backgroundColor: B.float,
+  deck: { gap: 8, marginHorizontal: 12, marginBottom: 8, padding: 10, borderRadius: 46, backgroundColor: B.float, ...B.glass,
     shadowColor: B.shadow, shadowOpacity: 0.16, shadowRadius: 24, shadowOffset: { width: 0, height: 10 }, elevation: 8 },
 });

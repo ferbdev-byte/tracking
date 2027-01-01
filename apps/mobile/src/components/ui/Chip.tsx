@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, StyleProp, ViewStyle } from 'react-native';
 import { Check, Clock, Info, Minus, X } from 'lucide-react-native';
-import { theme, UI_KIEU } from '../../theme';
+import { theme, UI_KIEU, UI_HUONG, bloomLook } from '../../theme';
 
 // Status chip (direction C): a small tag with 8 px corners, pale tint with the dark ink of the same hue (13 px bold). Never the only signal: the
 // label always says the state in words.
@@ -17,7 +17,15 @@ export interface ChipProps {
 }
 
 const c = theme.colors;
-export const chipColors: Record<ChipTone, { bg: string; fg: string }> = {
+// Hướng H (Liquid Glass ít màu): every chip is glass; the state colours its words only (good, bad, violet), a wait is ink
+const GLASS_H = UI_KIEU === 'd' && UI_HUONG === 'h';
+export const chipColors: Record<ChipTone, { bg: string; fg: string }> = GLASS_H ? {
+  ok: { bg: bloomLook.hue.plain.bg, fg: bloomLook.good },
+  warn: { bg: bloomLook.hue.plain.bg, fg: bloomLook.ink },
+  danger: { bg: bloomLook.hue.plain.bg, fg: bloomLook.bad },
+  info: { bg: bloomLook.hue.plain.bg, fg: bloomLook.key.bg },
+  mute: { bg: bloomLook.hue.plain.bg, fg: bloomLook.mute },
+} : {
   ok: { bg: c.successTint, fg: c.successText },
   warn: { bg: c.warningTint, fg: c.warningText },
   danger: { bg: c.dangerTint, fg: c.dangerText },
@@ -48,7 +56,7 @@ export default function Chip({ label, tone = 'mute', icon, style, accessibilityL
   const { bg, fg } = chipColors[tone] || chipColors.mute;
   const Glyph = TONE_ICON[tone] || Minus;
   return (
-    <View style={[styles.chip, { backgroundColor: bg }, style]} accessibilityLabel={accessibilityLabel} accessible={!!accessibilityLabel} testID={testID}>
+    <View style={[styles.chip, { backgroundColor: bg }, GLASS_H && styles.glass, style]} accessibilityLabel={accessibilityLabel} accessible={!!accessibilityLabel} testID={testID}>
       <View style={styles.icon}>{icon ?? (OUTDOOR ? <Sign tone={tone} color={fg} /> : <Glyph size={14} color={fg} strokeWidth={2.6} />)}</View>
       <Text style={[styles.label, { color: fg }]}>{label}</Text>
     </View>
@@ -60,4 +68,5 @@ const styles = StyleSheet.create({
   chip: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', paddingHorizontal: ROOMY ? 12 : 10, paddingVertical: ROOMY ? 6 : 4, borderRadius: UI_KIEU === 'hien-tai' ? 8 : theme.radius.full },
   icon: { marginRight: OUTDOOR ? 7 : theme.spacing.xs },
   label: { ...theme.typography.captionBold },
+  glass: GLASS_H ? { borderWidth: 1, borderColor: bloomLook.glass.borderColor } : {},
 });
