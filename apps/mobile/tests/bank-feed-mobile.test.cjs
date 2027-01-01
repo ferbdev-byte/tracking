@@ -242,10 +242,15 @@ const account = over => ({ id: 'acc-1', name: 'ACB Kế toán', bankName: 'ACB',
   // ---------- the hub: four colour-coded parts ----------
   const lum = hex => { const v = hex.slice(1).match(/../g).map(x => parseInt(x, 16) / 255).map(x => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)); return v[0] * 0.2126 + v[1] * 0.7152 + v[2] * 0.0722; };
   const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
-  const { calm } = require(src('theme/designTokens.ts'));
+  const { calm, tints } = require(src('theme/designTokens.ts'));
+  // kiểu D (he-thong.md mục 4): each part takes the theme tint of its meaning, no orange or peach; the other looks keep the web's pairs
+  const kieuD = require(src('theme/uiKieu.ts')).UI_KIEU === 'd';
+  const pair = (name, fg, bg) => (kieuD ? [tints[name].fg, tints[name].bg] : [fg, bg]);
   assert.deepEqual(Object.fromEntries(Object.entries(Hub.HUB_PARTS).map(([k, p]) => [k, [p.title, p.fg, p.bg]])), {
-    bank: ['Biến động ACB', '#0F6E56', '#E1F5EE'], cash: ['Thu chi', '#854F0B', '#FAEEDA'], advance: ['Ứng và công nợ', '#993C1D', '#FAECE7'], papers: ['Giấy tờ', '#534AB7', '#EEEDFE'],
-  }, 'the web colours for the four parts');
+    bank: ['Biến động ACB', ...pair('green', '#0F6E56', '#E1F5EE')], cash: ['Thu chi', ...pair('amber', '#854F0B', '#FAEEDA')],
+    advance: ['Ứng và công nợ', ...pair('blue', '#993C1D', '#FAECE7')], papers: ['Giấy tờ', ...pair('violet', '#534AB7', '#EEEDFE')],
+  }, 'the web colours for the four parts (kiểu D: leaf, gold ink, river blue, plum)');
+  assert.equal(new Set(Object.values(Hub.HUB_PARTS).map(p => p.fg)).size, 4, 'four parts, four colours');
   assert.equal(Hub.HUB_PARTS.bank.purpose, 'Tiền ra vào tài khoản, tự về');
   for (const [k, p] of [...Object.entries(Hub.HUB_PARTS), ...Object.entries(Hub.PURPOSE_TINT)]) {
     for (const [fg, bg, what] of [[p.fg, p.bg, 'icon on its square'], [p.fg, p.tile, 'title on the card'], [calm.inkMuted, p.tile, 'purpose line'], [calm.ink, p.tile, 'text'], [calm.onNavy, p.fg, 'white on the part colour']]) {

@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, StyleSheet, TextInput, Pressable } from 'react-native';
 import uuid from 'react-native-uuid';
 import { Button, Card } from './ui';
-import { theme } from '../theme';
+import { theme, UI_KIEU } from '../theme';
 import { hapticFeedback } from '../utils/haptics';
 import { sendError } from '../utils/receiptPhoto';
 import { today } from '../accounting/today';
@@ -14,6 +14,9 @@ import {
 } from '../api/accountingEntry';
 
 const c = theme.colors, t = theme.typography, sp = theme.spacing;
+// Kiểu D · Vòng Ngọc (B270-3): the card is a cell on the ground colour inside the hub's Thu chi block; what it understood is
+// a tonal box inside that cell, with no outline.
+const KIEU_D = UI_KIEU === 'd';
 const EXAMPLES = ['chi 350k mua dầu tiền mặt', 'thu 5tr Hòa Bình chuyển khoản', 'nợ Minh Phát 5tr4 vật tư hạn 30/11', 'ứng 2tr cho An đi công trình'];
 const dmy = (iso: string) => iso.split('-').reverse().join('/');
 type Attempt = { record: QuickRecord; ids: { entryId: string; payId: string }; text: string };
@@ -98,7 +101,7 @@ export default function QuickLineCard({ navigation }: { navigation: { navigate: 
   const line = plan.state === 'empty' ? null : plan.line;
 
   return (
-    <Card style={s.gap}>
+    <Card style={[s.gap, KIEU_D && s.cell]}>
       <Text style={s.title} accessibilityRole="header">Ghi nhanh</Text>
       <Text style={s.hint}>Gõ như khi nói. Hệ thống điền phần còn lại; bạn xem lại rồi bấm Ghi.</Text>
       <TextInput value={text} onFocus={loadContext} onChangeText={change} onSubmitEditing={record} returnKeyType="send" blurOnSubmit={false}
@@ -177,15 +180,16 @@ export default function QuickLineCard({ navigation }: { navigation: { navigate: 
 
 const s = StyleSheet.create({
   gap: { gap: sp.sm },
+  cell: { backgroundColor: c.canvas, borderColor: c.canvas },
   title: { ...t.sectionTitle, color: c.ink },
   hint: { ...t.caption, color: c.inkMuted },
   strong: { ...t.bodyStrong, color: c.ink },
   input: { ...t.body, color: c.ink, minHeight: 52, borderWidth: 1, borderColor: c.borderControl, borderRadius: theme.radius.control, paddingHorizontal: sp.s3, backgroundColor: c.surface },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: sp.sm },
-  chip: { minHeight: 40, justifyContent: 'center', paddingHorizontal: sp.s3, borderRadius: theme.radius.control, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface },
+  chip: { minHeight: 40, justifyContent: 'center', paddingHorizontal: sp.s3, borderRadius: theme.radius.control, borderWidth: KIEU_D ? 0 : 1, borderColor: c.line, backgroundColor: c.surface },
   chipText: { ...t.caption, color: c.ink },
   pressed: { backgroundColor: c.surfaceSunken },
-  box: { gap: sp.sm, padding: sp.s3, borderRadius: theme.radius.control, borderWidth: 1, borderColor: c.line, backgroundColor: c.canvas },
+  box: { gap: sp.sm, padding: sp.s3, borderRadius: theme.radius.control, borderWidth: KIEU_D ? 0 : 1, borderColor: c.line, backgroundColor: KIEU_D ? c.surface : c.canvas },
   top: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: sp.sm },
   kind: { ...t.bodyStrong, color: c.navy },
   amount: { ...t.sectionTitle, color: c.ink, fontVariant: ['tabular-nums'] },
@@ -193,7 +197,7 @@ const s = StyleSheet.create({
   factKey: { ...t.caption, color: c.inkMuted, width: 112 },
   factValue: { ...t.body, color: c.ink, flex: 1 },
   question: { ...t.bodyStrong, color: c.warningText },
-  answer: { minHeight: 44, justifyContent: 'center', paddingHorizontal: sp.s3, borderRadius: theme.radius.control, borderWidth: 1, borderColor: c.borderControl, backgroundColor: c.surface },
+  answer: { minHeight: 44, justifyContent: 'center', paddingHorizontal: sp.s3, borderRadius: theme.radius.control, borderWidth: 1, borderColor: c.borderControl, backgroundColor: KIEU_D ? c.canvas : c.surface },
   answerText: { ...t.bodyStrong, color: c.ink },
   warn: { ...t.body, color: c.warningText, backgroundColor: c.warningTint, padding: sp.s3, borderRadius: theme.radius.control },
   error: { ...t.bodyStrong, color: c.dangerText },

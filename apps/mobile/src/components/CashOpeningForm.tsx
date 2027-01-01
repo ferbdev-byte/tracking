@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { View, Text, StyleSheet, TextInput } from 'react-native';
 import { Button } from './ui';
 import DatePickerModal, { formatDay } from './DatePickerModal';
-import { theme } from '../theme';
+import { theme, UI_KIEU } from '../theme';
 import { hapticFeedback } from '../utils/haptics';
 import { sendError } from '../utils/receiptPhoto';
 import { digitsOf, groupDigits, vnToday } from '../api/accountingEntry';
@@ -64,7 +64,8 @@ export default function CashOpeningForm({ current, onDone, onCancel }: {
 }
 
 const s = StyleSheet.create({
-  box: { gap: sp.sm, padding: sp.s3, borderRadius: theme.radius.control, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface },
+  // Kiểu D (B270-3): a cell on the ground colour inside the hub's Thu chi block, no outline; the field in it stays tonal with its edge
+  box: { gap: sp.sm, padding: sp.s3, borderRadius: theme.radius.control, borderWidth: UI_KIEU === 'd' ? 0 : 1, borderColor: c.line, backgroundColor: UI_KIEU === 'd' ? c.canvas : c.surface },
   row: { flexDirection: 'row', alignItems: 'center', gap: sp.sm },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: sp.sm },
   strong: { ...t.bodyStrong, color: c.ink },

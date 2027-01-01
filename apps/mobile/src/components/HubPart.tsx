@@ -1,11 +1,14 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import ScreenReveal from './ui/ScreenReveal';
-import { theme, motionSpec } from '../theme';
+import { theme, motionSpec, UI_KIEU } from '../theme';
 import { useReduceMotion } from '../theme/motion';
 import type { HubTint } from '../accounting/hub';
 
 type Icon = React.ComponentType<{ size?: number; color?: string; strokeWidth?: number }>;
+// Kiểu D · Vòng Ngọc (B270-3): a part is one flat block in its own tint (`bg`), no outline; the icon sits on a round disc of
+// the part colour; the cells inside the block are drawn on the ground colour by the screen.
+const KIEU_D = UI_KIEU === 'd';
 
 /** A count or state on a part's corner: pops in once when it changes (rests under reduced motion). */
 export function PartBadge({ text, tint, soft = false }: { text: string; tint: HubTint; soft?: boolean }) {
@@ -18,7 +21,7 @@ export function PartBadge({ text, tint, soft = false }: { text: string; tint: Hu
     pop.start(); return () => pop.stop();
   }, [text, reduceMotion, scale]);
   return (
-    <Animated.View style={[s.badge, { backgroundColor: soft ? tint.bg : tint.fg, transform: [{ scale }] }]} accessible accessibilityLabel={text}>
+    <Animated.View style={[s.badge, { backgroundColor: soft ? (KIEU_D ? theme.colors.canvas : tint.bg) : tint.fg, transform: [{ scale }] }]} accessible accessibilityLabel={text}>
       <Text style={[s.badgeText, { color: soft ? tint.fg : theme.colors.onNavy }]} numberOfLines={1}>{text}</Text>
     </Animated.View>
   );
@@ -34,9 +37,9 @@ export default function HubPart({ tint, icon: Glyph, title, purpose, badge, badg
 }) {
   return (
     <ScreenReveal fill={false} delay={order * motionSpec.revealStagger}>
-      <View style={[s.part, { backgroundColor: tint.tile, borderColor: tint.border }, style]} testID={testID}>
+      <View style={[s.part, KIEU_D ? { backgroundColor: tint.bg } : { backgroundColor: tint.tile, borderColor: tint.border }, style]} testID={testID}>
         <View style={s.head}>
-          <View style={[s.icon, { backgroundColor: tint.bg }]}><Glyph size={24} color={tint.fg} strokeWidth={2} /></View>
+          <View style={[s.icon, { backgroundColor: KIEU_D ? tint.fg : tint.bg }]}><Glyph size={24} color={KIEU_D ? c.onNavy : tint.fg} strokeWidth={2} /></View>
           <View style={s.text}>
             <Text style={[s.title, { color: tint.fg }]} accessibilityRole="header">{title}</Text>
             <Text style={s.purpose}>{purpose}</Text>
@@ -51,9 +54,9 @@ export default function HubPart({ tint, icon: Glyph, title, purpose, badge, badg
 
 const c = theme.colors;
 const s = StyleSheet.create({
-  part: { gap: theme.spacing.s3, padding: theme.spacing.md, borderRadius: theme.radius.card, borderWidth: 1 },
+  part: { gap: theme.spacing.s3, padding: theme.spacing.md, borderRadius: theme.radius.card, borderWidth: KIEU_D ? 0 : 1 },
   head: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.s3 },
-  icon: { width: 48, height: 48, borderRadius: theme.radius.md, alignItems: 'center', justifyContent: 'center' },
+  icon: { width: 48, height: 48, borderRadius: KIEU_D ? 24 : theme.radius.md, alignItems: 'center', justifyContent: 'center' },
   text: { flex: 1, minWidth: 0, gap: 2 },
   title: { ...theme.typography.sectionTitle },
   purpose: { ...theme.typography.dense, color: c.inkMuted },

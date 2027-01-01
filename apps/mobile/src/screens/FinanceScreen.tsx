@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect } from '@react-navigation/native';
 import { ArrowUpRight, ArrowDownLeft, Users, HandCoins, Camera, Plus, Landmark, Receipt, Wallet, FileText, PlayCircle, Banknote } from 'lucide-react-native';
-import { theme, TAB_BAR_HEIGHT } from '../theme';
+import { theme, TAB_BAR_HEIGHT, UI_KIEU } from '../theme';
 import { Button, Card, Chip, FigureTile, ListRow, LivePulse, ScreenHeader, Sheet, StateView, Skeleton, errorStatus } from '../components/ui';
 import { getCash, type CashOnHand } from '../api/cash';
 import { cashMoveWords, type CashMoveKind } from '../accounting/cashMove';
@@ -29,6 +29,11 @@ import QuickLineCard from '../components/QuickLineCard';
 import { DESK_ONLY, taskAction } from '../accounting/taskActions';
 
 const c = theme.colors;
+// Kiểu D · Vòng Ngọc (B270-3): each of the four parts is a flat block in its tint (components/HubPart). What lies inside a
+// block is a cell on the ground colour (`cell`), and the rows of a cell are cut by a 3 px strip of the block's colour (`cut`).
+const KIEU_D = UI_KIEU === 'd';
+const cell = KIEU_D ? { backgroundColor: c.canvas, borderColor: c.canvas } : undefined;
+const cut = (bg: string) => (KIEU_D ? { borderTopColor: bg } : undefined);
 type Me = { id: string | null; role: string | null };
 type Load<T> = { ok: true; value: T } | { ok: false; error: unknown } | null;
 const settle = <T,>(p: Promise<T>): Promise<Load<T>> => p.then(value => ({ ok: true as const, value }), error => ({ ok: false as const, error }));
@@ -163,11 +168,11 @@ export function QuickActions({ onGo }: { onGo: (route: string, params?: object) 
 
 /** Records still waiting for their receipt: tap one to open it, or "Chụp và gắn chứng từ" to photograph first. */
 export function MissingDocs({ list, onOpen }: { list: MissingDoc[]; onOpen: (id: string) => void }) {
-  if (!list.length) return <Card><Text style={[s.strong, { color: c.successText }]}>Không có khoản chi nào đang thiếu chứng từ.</Text></Card>;
+  if (!list.length) return <Card style={cell}><Text style={[s.strong, { color: c.successText }]}>Không có khoản chi nào đang thiếu chứng từ.</Text></Card>;
   return (
-    <Card padding="xs">
+    <Card padding="xs" style={cell}>
       {list.slice(0, 5).map((d, i) => (
-        <ListRow key={d.id} first={i === 0} title={d.title} subtitle={`${d.party} · ${dayLabel(d.date)}`} right={<Text style={s.money}>{vnd(d.amount, false)}</Text>}
+        <ListRow key={d.id} first={i === 0} style={cut(HUB_PARTS.papers.bg)} title={d.title} subtitle={`${d.party} · ${dayLabel(d.date)}`} right={<Text style={s.money}>{vnd(d.amount, false)}</Text>}
           onPress={() => onOpen(d.id)} accessibilityLabel={`${d.title}, ${vnd(d.amount)}, ngày ${dayLabel(d.date)}, thiếu chứng từ, mở hồ sơ`} />
       ))}
       {list.length > 5 ? <Text style={[s.hint, { padding: theme.spacing.s3 }]}>Còn {list.length - 5} hồ sơ khác: xem ở “Chụp chứng từ”.</Text> : null}
@@ -194,7 +199,7 @@ export function CashCard({ cash, onMove, owner = false, openingForm = null, onOp
   return (
     <View style={s.gap} testID="cash-card">
       <FigureTile size="lg" tint="amber" icon={Banknote} label="Tiền mặt theo sổ" value={Math.round(Number(v.balance) || 0)} format={n => vnd(n)} valueTone={negative ? 'warn' : undefined}
-        accessibilityLabel={`Tiền mặt theo sổ ${vnd(v.balance)}`} />
+        accessibilityLabel={`Tiền mặt theo sổ ${vnd(v.balance)}`} style={cell} />
       <Text style={s.hint}>{cashSourceText(v)} Đếm tiền thực tế để đối chiếu.{today}{last}</Text>
       {v.openingProblem ? <Text style={s.warnBox}>{v.openingProblem}</Text> : null}
       {negative ? <Text style={s.warnBox}>Số âm nghĩa là có khoản chi tiền mặt mà tiền mặt vào chưa được ghi: tiền rút từ tài khoản (bấm “Rút tiền mặt từ tài khoản”), khoản thu tiền mặt{v.opening ? '' : ', hoặc tiền mặt có sẵn từ trước khi dùng sổ (khai ở “Khai tiền mặt đầu kỳ”)'}. Ghi các khoản đó để số khớp với tiền đếm được.</Text> : null}
@@ -203,12 +208,12 @@ export function CashCard({ cash, onMove, owner = false, openingForm = null, onOp
         onPress={() => onOpening?.()} accessibilityLabel={v.opening ? 'Sửa tiền mặt đếm được đầu kỳ' : 'Khai tiền mặt đếm được đầu kỳ'} testID="cash-opening" />) : null}
       <Button title={cashMoveWords('DEPOSIT').title} size="lg" style={tinted(HUB_PARTS.cash.fg)} icon={<ArrowDownLeft size={20} color={c.onNavy} />} onPress={() => onMove('DEPOSIT')}
         accessibilityLabel="Nộp tiền mặt vào tài khoản công ty" testID="cash-deposit" />
-      <Button title={cashMoveWords('WITHDRAWAL').title} variant="secondary" icon={<ArrowUpRight size={18} color={c.ink} />} onPress={() => onMove('WITHDRAWAL')}
+      <Button title={cashMoveWords('WITHDRAWAL').title} variant="secondary" style={cell} icon={<ArrowUpRight size={18} color={c.ink} />} onPress={() => onMove('WITHDRAWAL')}
         accessibilityLabel="Rút tiền mặt từ tài khoản công ty" testID="cash-withdraw" />
       {v.deposits.length ? (
-        <Card padding="xs">
+        <Card padding="xs" style={cell}>
           {v.deposits.slice(0, 3).map((d, i) => (
-            <View key={d.id} style={[s.task, i > 0 && s.taskLine]} accessible
+            <View key={d.id} style={[s.task, i > 0 && s.taskLine, i > 0 && cut(HUB_PARTS.cash.bg)]} accessible
               accessibilityLabel={`${dayLabel(d.date)}, ${cashMoveWords(d.kind).short} ${vnd(d.amount)}${d.accountName ? `, ${d.accountName}` : ''}, ${d.seenOnBank ? 'ACB đã báo, đã khớp' : 'chờ ACB báo'}`}>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={s.strong}>{cashMoveWords(d.kind).short} {vnd(d.amount, false)} đ</Text>
@@ -334,10 +339,10 @@ export default function FinanceScreen({ navigation, route }: any) {
             <BankPartBody feed={feed} role={me.role} />
             {/* The books balance is blue, like the web's Sổ quỹ "Số dư hệ thống cuối kỳ". SUPER_ADMIN only (06/11/2026). */}
             {!owner ? null : balance === null ? <Skeleton height={124} borderRadius={theme.radius.card} />
-              : !balance.ok ? <Card><Text style={s.error}>Chưa tải được số dư.</Text></Card>
-              : balance.value === null ? <Card><Text style={s.body}>Chưa thiết lập số dư đầu kỳ (làm trên web Kế toán › Thiết lập › Sổ quỹ ACB (cũ)).</Text></Card>
+              : !balance.ok ? <Card style={cell}><Text style={s.error}>Chưa tải được số dư.</Text></Card>
+              : balance.value === null ? <Card style={cell}><Text style={s.body}>Chưa thiết lập số dư đầu kỳ (làm trên web Kế toán › Thiết lập › Sổ quỹ ACB (cũ)).</Text></Card>
               : <FigureTile size="lg" tint="blue" icon={Landmark} label="Số dư Sổ quỹ ACB (tính từ số dư đầu kỳ)" value={Math.round(Number(balance.value) || 0)} format={n => vnd(n)}
-                  note={updated ? `Cập nhật ${formatVnTime(updated)}` : undefined} accessibilityLabel={`Số dư ${vnd(balance.value)}`} />}
+                  note={updated ? `Cập nhật ${formatVnTime(updated)}` : undefined} accessibilityLabel={`Số dư ${vnd(balance.value)}`} style={cell} />}
             <Button title={bank?.toConfirm ? `Xác nhận ${bank.toConfirm} khoản` : 'Mở Biến động ACB'} size="lg" style={tinted(HUB_PARTS.bank.fg)} onPress={() => go('BankFeed')}
               accessibilityLabel={bank?.toConfirm ? `Mở Biến động ACB: ${bank.toConfirm} khoản chờ xác nhận` : 'Mở Biến động ACB'} testID="hub-bank-open" />
           </HubPart>
@@ -346,14 +351,15 @@ export default function FinanceScreen({ navigation, route }: any) {
           <HubPart tint={HUB_PARTS.cash} icon={Wallet} title={HUB_PARTS.cash.title} purpose={HUB_PARTS.cash.purpose} order={1} testID="hub-cash">
             <QuickLineCard navigation={navigation} />
             <Text style={s.hint}>Cần ghi đủ thông tin (người nhận, chụp chứng từ ngay): bấm Ghi khoản rồi chọn việc.</Text>
-            <Button title="Ghi khoản" size="lg" style={tinted(HUB_PARTS.cash.fg)} icon={<Plus size={20} color={c.onNavy} />} onPress={() => { hapticFeedback.touch(); setPicking(true); }}
+            {/* Kiểu D: the hub's one pearl button, the everyday "Ghi khoản"; the other looks keep it in the part's colour */}
+            <Button title="Ghi khoản" size="lg" pearl={KIEU_D ? Plus : undefined} style={KIEU_D ? undefined : tinted(HUB_PARTS.cash.fg)} icon={KIEU_D ? undefined : <Plus size={20} color={c.onNavy} />} onPress={() => { hapticFeedback.touch(); setPicking(true); }}
               accessibilityLabel="Ghi khoản: chọn chi, thu, ứng lương, ứng tiền công việc hoặc chụp chứng từ" testID="finance-record" />
             {unsent.length ? <>
               <Text style={s.sub} accessibilityRole="header">Chưa gửi xong ({unsent.length})</Text>
-              <Card padding="xs">
+              <Card padding="xs" style={cell}>
                 {unsent.map((u, i) => (
                   <Pressable key={u.ids.entryId} onPress={() => go('QuickEntry', { kind: u.form.kind, resume: u.ids.entryId })} accessibilityRole="button"
-                    accessibilityLabel={`${QUICK_TEXT[u.form.kind].title}: ${u.form.title}, ${groupDigits(u.form.amount)} đồng, gửi tiếp`} style={({ pressed }) => [s.task, i > 0 && s.taskLine, pressed && { backgroundColor: c.surfaceSunken }]}>
+                    accessibilityLabel={`${QUICK_TEXT[u.form.kind].title}: ${u.form.title}, ${groupDigits(u.form.amount)} đồng, gửi tiếp`} style={({ pressed }) => [s.task, i > 0 && s.taskLine, i > 0 && cut(HUB_PARTS.cash.bg), pressed && { backgroundColor: c.surfaceSunken }]}>
                     <View style={{ flex: 1, minWidth: 0 }}>
                       <Text style={s.strong} numberOfLines={1}>{u.form.title}</Text>
                       <Text style={s.hint}>{QUICK_TEXT[u.form.kind].title} · {formatVnTime(u.savedAt)} · mất kết nối khi gửi</Text>
@@ -374,9 +380,9 @@ export default function FinanceScreen({ navigation, route }: any) {
           {/* 3. Ứng và công nợ: salary and work advances, and what is still owed (figures of this month's summary). */}
           <HubPart tint={HUB_PARTS.advance} icon={HandCoins} title={HUB_PARTS.advance.title} purpose={HUB_PARTS.advance.purpose} order={2} testID="hub-advance"
             badge={open?.overdue ? `${open.overdue} quá hạn` : null}>
-            <Card padding="xs">
+            <Card padding="xs" style={cell}>
               <ListRow first icon={Users} tint="slate" title="Ứng lương" subtitle="Nhập tiền cạnh tên người cần ứng, tự trừ vào lương" onPress={() => go('AdvancePay')} accessibilityLabel="Ứng lương" />
-              <ListRow icon={HandCoins} tint="slate" title="Ứng tiền công việc" subtitle="Đưa tiền đi mua hàng, đi làm việc" onPress={() => go('QuickEntry', { kind: 'ADVANCE' })} accessibilityLabel="Ứng tiền công việc" />
+              <ListRow icon={HandCoins} tint="slate" style={cut(HUB_PARTS.advance.bg)} title="Ứng tiền công việc" subtitle="Đưa tiền đi mua hàng, đi làm việc" onPress={() => go('QuickEntry', { kind: 'ADVANCE' })} accessibilityLabel="Ứng tiền công việc" />
             </Card>
             {summary === null ? <Skeleton height={48} borderRadius={theme.radius.control} />
               : !summary.ok ? <Text style={s.error}>Chưa tải được công nợ.</Text>
@@ -426,11 +432,11 @@ const s = StyleSheet.create({
   container: { flex: 1, backgroundColor: c.canvas },
   lead: { ...theme.typography.dense, color: c.inkMuted },
   sub: { ...theme.typography.bodyStrong, color: c.ink },
-  inner: { gap: theme.spacing.xs, padding: theme.spacing.s3, borderRadius: theme.radius.control, backgroundColor: c.surface, borderWidth: 1, borderColor: c.line },
+  inner: { gap: theme.spacing.xs, padding: theme.spacing.s3, borderRadius: theme.radius.control, backgroundColor: KIEU_D ? c.canvas : c.surface, borderWidth: KIEU_D ? 0 : 1, borderColor: c.line },
   statusRow: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.xs },
   statusText: { ...theme.typography.captionBold },
   debts: { flexDirection: 'row', gap: theme.spacing.sm },
-  debt: { flex: 1, minWidth: 0, gap: 2, padding: theme.spacing.s3, borderRadius: theme.radius.control, backgroundColor: c.surface, borderWidth: 1, borderColor: c.line },
+  debt: { flex: 1, minWidth: 0, gap: 2, padding: theme.spacing.s3, borderRadius: theme.radius.control, backgroundColor: KIEU_D ? c.canvas : c.surface, borderWidth: KIEU_D ? 0 : 1, borderColor: c.line },
   content: { paddingHorizontal: theme.spacing.md, paddingTop: theme.spacing.xs, paddingBottom: 120, gap: theme.spacing.s3 },
   gap: { gap: theme.spacing.sm },
   hint: { ...theme.typography.caption, color: c.inkMuted },
@@ -442,19 +448,22 @@ const s = StyleSheet.create({
   money: { ...theme.typography.bodyStrong, fontVariant: ['tabular-nums'] },
   rowBetween: { flexDirection: 'row', alignItems: 'baseline', gap: theme.spacing.sm },
   actions: { flexDirection: 'row', gap: theme.spacing.sm },
-  input: { ...theme.typography.body, color: c.ink, minHeight: 72, textAlignVertical: 'top', borderWidth: 1, borderColor: c.borderControl, borderRadius: theme.radius.control, padding: theme.spacing.s3, backgroundColor: c.surface },
+  // D: the field lies on a tonal card, so it takes the ground colour and keeps its edge
+  input: { ...theme.typography.body, color: c.ink, minHeight: 72, textAlignVertical: 'top', borderWidth: 1, borderColor: c.borderControl, borderRadius: theme.radius.control, padding: theme.spacing.s3, backgroundColor: KIEU_D ? c.canvas : c.surface },
   tiles: { gap: theme.spacing.sm },
   tileRow: { flexDirection: 'row', gap: theme.spacing.sm },
   tileCell: { flex: 1 },
   task: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.s3, padding: theme.spacing.s3, minHeight: 56 },
-  taskLine: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line },
+  // D: rows are stubs cut from one card, a 3 px strip of the ground between them (as ui/ListRow)
+  taskLine: KIEU_D ? { borderTopWidth: 3, borderTopColor: c.canvas } : { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line },
   // Việc cần làm (B116 GĐ1): 16 px and up, one button per job
   job: { gap: theme.spacing.xs, padding: theme.spacing.s3 },
   jobTitle: { ...theme.typography.h3, color: c.ink },
   jobText: { ...theme.typography.bodyLg, color: c.inkMuted },
   jobMore: { paddingHorizontal: theme.spacing.s3, paddingBottom: theme.spacing.s3 },
-  count: { minWidth: 32, height: 32, borderRadius: theme.radius.pill, paddingHorizontal: 8, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center' },
+  count: { minWidth: 32, height: 32, borderRadius: theme.radius.pill, paddingHorizontal: 8, borderWidth: KIEU_D ? 0 : 1, borderColor: c.line, backgroundColor: KIEU_D ? c.surfaceSunken : c.surface, alignItems: 'center', justifyContent: 'center' },
   countText: { ...theme.typography.bodyStrong, color: c.ink, fontVariant: ['tabular-nums'] },
   sheetHint: { marginBottom: theme.spacing.sm },
-  sheetList: { marginHorizontal: -theme.spacing.xl },
+  // D: the sheet is the ground itself, so its rows are one segmented card
+  sheetList: KIEU_D ? { borderRadius: theme.radius.card, backgroundColor: c.surface, overflow: 'hidden' } : { marginHorizontal: -theme.spacing.xl },
 });
