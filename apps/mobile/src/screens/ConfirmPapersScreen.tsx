@@ -5,7 +5,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import ScreenReveal from '../components/ui/ScreenReveal';
 import { Button, ScreenHeader, StateView } from '../components/ui';
 import PaperCheck from '../components/PaperCheck';
-import { theme, UI_KIEU } from '../theme';
+import { theme, UI_HUONG, UI_KIEU } from '../theme';
 import { hapticFeedback } from '../utils/haptics';
 import { sendError } from '../utils/receiptPhoto';
 import { confirmPaper, confirmPapers, listPapers, Paper, savedText, sure } from '../api/papers';
@@ -40,7 +40,7 @@ export default function ConfirmPapersScreen({ navigation }: any) {
         {notice ? <Text style={s.notice} accessibilityRole="alert">{notice}</Text> : null}
         {error ? <Text style={s.error} accessibilityRole="alert">{error}</Text> : null}
         {papers === null ? <StateView kind="loading" title="Đang tải giấy tờ…" />
-          : !first ? <View style={s.gap}><Text style={s.big}>Hết giấy tờ chờ xác nhận.</Text><Button title="Xong" size="lg" pearl={KIEU_D} onPress={() => navigation.goBack()} /></View>
+          : !first ? <View style={s.gap}><Text style={s.big}>Hết giấy tờ chờ xác nhận.</Text><Button title="Xong" size="lg" pearl={KIEU_D && UI_HUONG !== 'h'} onPress={() => navigation.goBack()} /></View>
           : <>
             <PaperCheck key={first.id} paper={first} accountant busy={busy} onSave={p => run(async () => savedText(await confirmPaper(p), true))} />
             {sureOnes.length > 1 ? <Button title={`Đúng hết (${sureOnes.length} tờ)`} variant="secondary" size="lg" disabled={busy}

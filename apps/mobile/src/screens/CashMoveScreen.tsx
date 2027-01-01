@@ -115,7 +115,7 @@ export default function CashMoveScreen({ navigation, route }: any) {
             <Text style={s.body}>{done.text}</Text>
           </Card>
           <Button title="Về Kế toán" variant="secondary" onPress={() => navigation.goBack()} />
-          <Button title={`Ghi lần ${w.verb} khác`} pearl={KIEU_D} onPress={again} />
+          <Button title={`Ghi lần ${w.verb} khác`} pearl={KIEU_D && !H} onPress={again} />
         </View>
       </SafeAreaView>
     );

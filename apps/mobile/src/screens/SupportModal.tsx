@@ -4,7 +4,7 @@ import axios from 'axios';
 import * as Updates from 'expo-updates';
 import Constants from 'expo-constants';
 import { getAuthToken } from '../services/TokenStorage';
-import { theme, UI_KIEU } from '../theme';
+import { theme, UI_HUONG, UI_KIEU } from '../theme';
 import { Button, Sheet, errorStatus } from '../components/ui';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL || 'https://tracking-ih70.onrender.com';
@@ -124,7 +124,7 @@ export default function SupportModal({ visible, onClose, profile }: SupportModal
           <Text style={[styles.resultTitle, { color: tone.fg }]}>{result.title}</Text>
           <Text style={[styles.resultText, { color: tone.fg }]}>{result.message}</Text>
         </View> : null}
-        <Button title="Gửi báo cáo" accessibilityLabel="Gửi báo cáo hỗ trợ" pearl={KIEU_D} loading={loading} onPress={handleSubmit} />
+        <Button title="Gửi báo cáo" accessibilityLabel="Gửi báo cáo hỗ trợ" pearl={KIEU_D && UI_HUONG !== 'h'} loading={loading} onPress={handleSubmit} />
         <Text style={styles.caption}>Báo cáo gửi tới quản trị cấp cao và IT của tổ chức. Không kèm vị trí hay nhật ký trên máy.</Text>
       </ScrollView>
     </Sheet>

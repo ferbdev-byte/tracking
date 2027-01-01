@@ -17,7 +17,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ArrowLeft, RefreshCw } from 'lucide-react-native';
 import { Button, Chip, StateView } from './ui';
-import { theme, UI_KIEU } from '../theme';
+import { theme, UI_HUONG, UI_KIEU } from '../theme';
 import {
   getGpsDiagnostic,
   getDiagnosticLogs,
@@ -253,7 +253,7 @@ export default function DiagnosticModal({ visible, onClose }: DiagnosticModalPro
             </>}
 
             <View style={styles.footer}>
-              <Button title="Sao chép / Chia sẻ" pearl={KIEU_D} onPress={handleCopy} style={KIEU_D ? undefined : { flex: 1 }} />
+              <Button title="Sao chép / Chia sẻ" pearl={KIEU_D && UI_HUONG !== 'h'} onPress={handleCopy} style={KIEU_D ? undefined : { flex: 1 }} />
               <Button variant="danger" title="Xóa nhật ký" onPress={handleClear} style={KIEU_D ? undefined : { flex: 1 }} />
             </View>
             <Text style={styles.textMuted}>Báo cáo không chứa tọa độ và không chứa nhật ký thô. Mất quyền giữa chừng thì chặn chia sẻ. Nhật ký tự xoá khi đăng nhập / đăng xuất.</Text>

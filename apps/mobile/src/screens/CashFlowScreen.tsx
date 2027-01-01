@@ -5,7 +5,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import uuid from 'react-native-uuid';
 import { Check } from 'lucide-react-native';
 import { Button, ScreenHeader, Sheet, StateView } from '../components/ui';
-import { theme, UI_KIEU } from '../theme';
+import { theme, UI_HUONG, UI_KIEU } from '../theme';
 import { hapticFeedback } from '../utils/haptics';
 import { sendError } from '../utils/receiptPhoto';
 import { vnd } from '../api/finance';
@@ -147,13 +147,13 @@ export default function CashFlowScreen({ navigation, route }: any) {
           {FILTERS.map(f => <Button key={f.key} title={f.title} variant={filter === f.key ? 'primary' : 'secondary'} style={[s.filter, KIEU_D && filter !== f.key && s.filterOff]}
             onPress={() => setFilter(filter === f.key ? 'all' : f.key)} accessibilityLabel={`Lọc ${f.title}${filter === f.key ? ', đang chọn' : ''}`} />)}
         </View>
-        {sure.length > 1 ? <Button title={`Đúng hết (${sure.length} dòng)`} size="lg" pearl={KIEU_D ? Check : undefined} loading={busy} onPress={() => void accept(sure)}
+        {sure.length > 1 ? <Button title={`Đúng hết (${sure.length} dòng)`} size="lg" pearl={KIEU_D && UI_HUONG !== 'h' ? Check : undefined} loading={busy} onPress={() => void accept(sure)}
           accessibilityLabel={`Đúng hết, phân loại ${sure.length} dòng theo gợi ý`} /> : null}
         {error && !flow ? <StateView kind="error" error={error} onRetry={() => load(day)} />
           : !flow ? <StateView kind="loading" title="Đang tải dòng tiền…" />
           : !lines.length ? <View style={s.emptyBox}>
             <Text style={s.empty}>{filter !== 'untagged' ? 'Chưa có dòng tiền nào.' : next ? `Ngày này đã phân loại hết. Còn dòng chưa phân loại ngày ${dayWords(next, today)}.` : 'Ngày này đã phân loại hết.'}</Text>
-            {next ? <Button title={`Mở ngày ${dayWords(next, today)}`} size="lg" pearl={KIEU_D && sure.length < 2} onPress={() => { setFlow(null); setDay(next); }} /> : null}
+            {next ? <Button title={`Mở ngày ${dayWords(next, today)}`} size="lg" pearl={KIEU_D && UI_HUONG !== 'h' && sure.length < 2} onPress={() => { setFlow(null); setDay(next); }} /> : null}
           </View>
           : lines.map(l => (
             <Pressable key={`${l.source}-${l.id}`} onPress={l.canTag ? () => { tapId.current = String(uuid.v4()); setOpen(l); } : undefined}

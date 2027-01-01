@@ -445,7 +445,7 @@ export default function ProfileScreen({ navigation, route }: any) {
                 secureTextEntry autoComplete={auto} value={value} onChangeText={set} />
             </View>
           ))}
-          <Button title="Cập nhật mật khẩu" pearl={KIEU_D} onPress={handleChangePassword} loading={passwordLoading} />
+          <Button title="Cập nhật mật khẩu" pearl={KIEU_D && !DESK_H} onPress={handleChangePassword} loading={passwordLoading} />
           <Text style={st.cap}>Tối thiểu 8 ký tự, khác mật khẩu cũ; tối đa 5 lần thử / 10 phút. Thiết bị khác vẫn giữ đăng nhập; đăng xuất từng phiên ở "Thiết bị & phiên đăng nhập".</Text>
         </ScrollView>
       </Sheet>
