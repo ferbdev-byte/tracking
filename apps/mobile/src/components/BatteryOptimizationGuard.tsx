@@ -7,7 +7,7 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, Platform, Linking } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { theme } from '../theme';
+import { theme, UI_KIEU } from '../theme';
 import { Button, Sheet } from './ui';
 
 const STORAGE_KEY = 'battery_opt_prompt_dismissed';
@@ -60,7 +60,7 @@ export default function BatteryOptimizationGuard({ shiftActive }: Props) {
           ))}
         </View>
         <Text style={styles.warning}>Nếu bỏ qua, trạng thái có thể hiển thị OFFLINE khi bạn vẫn đang làm việc.</Text>
-        <Button size="lg" title="Mở cài đặt Pin" onPress={openBatterySettings} />
+        <Button size="lg" title="Mở cài đặt Pin" onPress={openBatterySettings} pearl={UI_KIEU === 'd'} />
         <Button variant="secondary" title="Bỏ qua, không nhắc lại" onPress={() => dismiss(true)} />
       </View>
     </Sheet>

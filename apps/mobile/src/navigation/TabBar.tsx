@@ -47,6 +47,7 @@ export function TabIcon({ focused, children }: { focused: boolean; children: Rea
 export function BottomTabBar({ state, descriptors, navigation, hidden = {} }: any) {
   const insets = useSafeAreaInsets();
   const openName = state.routes[state.index]?.name;
+  const tight = KIEU_D && state.routes.filter((r: any) => !(r.name in hidden)).length > 4;
   return (
     <View pointerEvents="box-none" style={[styles.tabDock, { paddingBottom: Math.max(insets.bottom, 10) }]}>
       <View style={styles.tabBar} accessibilityRole="tablist">
@@ -87,7 +88,7 @@ export function BottomTabBar({ state, descriptors, navigation, hidden = {} }: an
                   <Icon color={iconColor} size={KIEU_A || KIEU_C || KIEU_D ? 24 : 21} strokeWidth={KIEU_C ? (isFocused ? 2.6 : 2.2) : isFocused ? 2.4 : KIEU_D ? 2 : 1.8} />
                   {badge ? <View style={styles.tabDot} /> : null}
                 </View>
-                <Text style={[styles.tabText, { color }, isFocused && styles.tabTextActive]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
+                <Text style={[styles.tabText, tight && styles.tabTextTight, { color }, isFocused && styles.tabTextActive]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
                   {options.title}
                 </Text>
               </TabIcon>
@@ -121,6 +122,8 @@ const styles = StyleSheet.create({
   // D: the brighter badge red — the status red is a word colour for light grounds, too dark a dot on the ink dock
   tabDot: { position: 'absolute', top: -1, right: 4, width: 10, height: 10, borderRadius: 5, backgroundColor: KIEU_D ? theme.brand.badge : c.dangerText, borderWidth: 2, borderColor: KIEU_B ? c.surface : c.dock },
   tabText: { fontSize: KIEU_C || KIEU_D ? 13 : 12, lineHeight: 16, fontWeight: '500', textAlign: 'center' },
+  // D, five tabs: at 13 the longest word ("Công việc", bold, 63 px) fills a 66 px tab on a 390 px screen and the web cuts it
+  tabTextTight: { fontSize: 12 },
   // C: '800' would be the signage face; tab words stay Work Sans. D: '800' is the rounded title face; tab words stay bold
   tabTextActive: { fontWeight: KIEU_C || KIEU_D ? '700' : '800' },
 });

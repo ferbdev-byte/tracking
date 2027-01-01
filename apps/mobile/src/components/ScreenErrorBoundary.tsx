@@ -2,7 +2,7 @@ import React, { Component } from 'react';
 import { Clipboard, ScrollView, Share, StyleSheet, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Button from './ui/Button';
-import { theme } from '../theme';
+import { theme, UI_KIEU } from '../theme';
 import { sendSupportReport } from '../screens/SupportModal';
 import { runningUpdate } from '../services/UpdateService';
 
@@ -73,7 +73,7 @@ export default class ScreenErrorBoundary extends Component<Props, State> {
           <Text style={s.body}>Bấm Thử lại để mở lại màn này. Dữ liệu đã lưu trên máy vẫn còn.</Text>
           <Text selectable style={s.detail}>{errorDetails(this.props.name, error, componentStack)}</Text>
           <Text accessibilityLiveRegion="polite" style={s.body}>{REPORT_TEXT[report]}</Text>
-          <Button title="Thử lại" onPress={this.retry} />
+          <Button title="Thử lại" onPress={this.retry} pearl={UI_KIEU === 'd'} />
           <Button title="Chép lỗi" variant="secondary" onPress={this.copy} />
           {copied ? <Text accessibilityLiveRegion="polite" style={s.body}>Đã chép lỗi. Dán vào tin nhắn gửi IT.</Text> : null}
         </ScrollView>

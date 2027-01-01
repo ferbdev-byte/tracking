@@ -37,7 +37,7 @@ export default function ShiftStartPanel({ loading, loadingStep, allowTrackingWit
   return <View style={[s.page, { paddingBottom: bottomInset + 24 }]}>
     {ended && <Card><View style={s.stack}>
       <View style={s.row}><Text style={[s.h2, { flex: 1 }]} accessibilityRole="header">Ca gần nhất đã kết thúc</Text><Chip label="Đã kết thúc" tone="mute" /></View>
-      {onHistory && <Button title="Xem lịch sử check-in & ca" variant="ghost" size="sm" style={s.left} onPress={onHistory} />}
+      {onHistory && <Button title="Xem lịch sử check-in & ca" variant={KIEU_D ? 'secondary' : 'ghost'} size={KIEU_D ? 'md' : 'sm'} style={KIEU_D ? undefined : s.left} onPress={onHistory} />}
     </View></Card>}
     <View style={[s.start, tone && { backgroundColor: tone.bg }]}>
       <View style={day ? s.beside : undefined}>
