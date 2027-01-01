@@ -92,12 +92,14 @@ export function TaskCard({ task, pending, rejected, onPress, lead }: { task: Tas
   const late = !!task.dueAt && isOverdue({ status: task.status, dueAt: task.dueAt });
   const facts = [task.createdByName ? `${task.createdByName} giao` : null, UI_GON && !total ? null : `${done}/${total} điểm hẹn`, `Tạo ${created}`].filter(Boolean).join(' · ');
   const a11y = `Nhiệm vụ: ${task.name}, ${st.label}, ${done}/${total} điểm hẹn${pending ? ', chờ đồng bộ' : ''}${rejected ? ', bị từ chối' : ''}`;
+  // H: on the violet lead block a glass chip is see-through at night (light violet words on violet), so it stands on the tint
+  const onLead = H && lead ? styles.hLeadChip : undefined;
   const chips = (
     <View style={styles.chipRow}>
-      <Chip label={st.label} tone={st.tone} />
-      {task.requirePhoto && task.status !== 'COMPLETED' ? <Chip label="Cần ảnh khi xong" tone="info" /> : null}
-      {pending ? <Chip label="Chờ đồng bộ" tone="warn" /> : null}
-      {rejected ? <Chip label="Bị từ chối" tone="danger" /> : null}
+      <Chip label={st.label} tone={st.tone} style={onLead} />
+      {task.requirePhoto && task.status !== 'COMPLETED' ? <Chip label="Cần ảnh khi xong" tone="info" style={onLead} /> : null}
+      {pending ? <Chip label="Chờ đồng bộ" tone="warn" style={onLead} /> : null}
+      {rejected ? <Chip label="Bị từ chối" tone="danger" style={onLead} /> : null}
     </View>
   );
   if (H) {
@@ -539,5 +541,6 @@ const styles = StyleSheet.create({
   hCard: { gap: 8, padding: 20, overflow: 'hidden', ...B.glass },
   hLead: { padding: 24, gap: 10 },
   hShape: { position: 'absolute', right: -70, top: -70 },
+  hLeadChip: { backgroundColor: B.tint },
   hTrack: { height: 12, borderRadius: 6, overflow: 'hidden' },
 });
