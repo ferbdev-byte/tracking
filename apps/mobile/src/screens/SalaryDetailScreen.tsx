@@ -22,9 +22,13 @@ import { theme, UI_KIEU } from '../theme';
 import { isReduceMotionEnabled } from '../theme/motion';
 import { hapticFeedback } from '../utils/haptics';
 import { Kv, PayBlock, PayIconButton, StatusChip, fmtDate, isOffline, payErrorState } from './PayrollListScreen';
+import { T } from '../components/look/bloom';
+import { bloomLook as B } from '../theme/bloom';
+import { UI_HUONG } from '../theme/uiHuong';
 
 const c = theme.colors;
 const KIEU_D = UI_KIEU === 'd'; // kiểu D · Vòng Ngọc (B270)
+const BLOOM = KIEU_D && UI_HUONG === 'h';
 /** Words and icons on the full-screen viewer's dark ground (D: the forest band's white, the same in the light and in the dark). */
 const VIEWER_ON = KIEU_D ? theme.hero.ink : c.onNavy;
 /** The viewer's toolbar buttons (D: ui/Button's side button for the forest band). */
@@ -115,17 +119,17 @@ export function SalaryDetailBody({ slip, linkBroken, renewing, showImage, imageL
   return (
     <View style={styles.stack}>
       {/* MP-054…057, MP-079 (Chức vụ, ảnh/chữ cái đầu) */}
-      <Card>
+      <Card style={BLOOM ? styles.hLead : undefined} padding={BLOOM ? 'xl' : undefined}>
         <View style={styles.cardBody}>
           <View style={styles.head}>
             <View style={styles.headText}>
-              <Text style={styles.strong} numberOfLines={KIEU_D ? 2 : 1}>Phiếu lương tháng {slip.month}/{slip.year}</Text>
-              <Text style={styles.caption} numberOfLines={1}>{periodLine(slip.periodName)}</Text>
+              <Text style={[styles.strong, BLOOM && styles.hTitle]} numberOfLines={KIEU_D ? 2 : 1}>Phiếu lương tháng {slip.month}/{slip.year}</Text>
+              <Text style={[styles.caption, BLOOM && styles.hMute]} numberOfLines={1}>{periodLine(slip.periodName)}</Text>
             </View>
             <StatusChip isNew={false} />
           </View>
           <View>
-            <Text style={styles.caption}>Thực lĩnh</Text>
+            <Text style={[styles.caption, BLOOM && styles.hMute]}>Thực lĩnh</Text>
             <Text style={styles.net} numberOfLines={1} adjustsFontSizeToFit>{formatVND(b.net)}</Text>
           </View>
           <View style={styles.userRow}>
@@ -135,17 +139,17 @@ export function SalaryDetailBody({ slip, linkBroken, renewing, showImage, imageL
               <View style={styles.avatar} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden><Text style={styles.avatarText}>{initials(slip.user?.fullName)}</Text></View>
             )}
             <View style={styles.headText}>
-              <Text style={styles.strong}>{slip.user?.fullName || 'Nhân viên'}</Text>
+              <Text style={[styles.strong, BLOOM && styles.hOn]}>{slip.user?.fullName || 'Nhân viên'}</Text>
               {slip.user?.employeeCode || slip.user?.department ? (
-                <Text style={styles.caption}>
+                <Text style={[styles.caption, BLOOM && styles.hMute]}>
                   {slip.user?.employeeCode ? `Mã NV: ${slip.user.employeeCode}` : ''}
                   {slip.user?.department ? `${slip.user?.employeeCode ? ' • ' : ''}${slip.user.department}` : ''}
                 </Text>
               ) : null}
-              {slip.user?.position ? <Text style={styles.caption}>Chức vụ: {slip.user.position}</Text> : null}
+              {slip.user?.position ? <Text style={[styles.caption, BLOOM && styles.hMute]}>Chức vụ: {slip.user.position}</Text> : null}
             </View>
           </View>
-          {slip.salaryPublishedAt ? <Text style={styles.caption}>Phát hành: {fmtDate(slip.salaryPublishedAt)}</Text> : null}
+          {slip.salaryPublishedAt ? <Text style={[styles.caption, BLOOM && styles.hMute]}>Phát hành: {fmtDate(slip.salaryPublishedAt)}</Text> : null}
         </View>
       </Card>
 
@@ -189,7 +193,7 @@ export function SalaryDetailBody({ slip, linkBroken, renewing, showImage, imageL
 
       {/* MP-065…069, MP-076 */}
       {kind !== 'none' ? (
-        <Card>
+        <Card style={BLOOM ? styles.hCard : undefined} padding={BLOOM ? 'xl' : undefined}>
           <View style={styles.cardBody}>
             <View style={styles.head}>
               {kind === 'pdf' ? <FileText size={20} color={c.navy} /> : <FileImage size={20} color={c.navy} />}
@@ -250,7 +254,7 @@ export function SalaryDetailBody({ slip, linkBroken, renewing, showImage, imageL
       )}
 
       {/* MP-070 */}
-      <Card variant="subtle">
+      <Card variant="subtle" style={BLOOM ? styles.hCard : undefined} padding={BLOOM ? 'xl' : undefined}>
         <View style={styles.cardBody}>
           <View style={styles.row}>
             <ShieldCheck size={16} color={c.successText} />
@@ -505,4 +509,40 @@ const styles = StyleSheet.create({
   toolbar: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: theme.spacing.sm, paddingHorizontal: theme.spacing.md, paddingTop: theme.spacing.sm },
   viewerText: { ...theme.typography.bodyStrong, color: VIEWER_ON, minWidth: 48, textAlign: 'center' },
   viewerHint: { ...theme.typography.caption, color: VIEWER_ON, textAlign: 'center', padding: theme.spacing.md },
+  hLead: {},
+  hCard: {},
+  hTitle: {},
+  hOn: {},
+  hMute: {},
+  // hướng H (B270-2o): the slip's net pay on a violet field round 44 (the person on a cell of its own shape colour), the
+  // blocks under it quiet round 36, sums on a cell of the ground, the expired-link warning a sun block, the image switch a
+  // lime pill; no word under 15
+  ...(BLOOM ? {
+    stack: { gap: 16 },
+    cardBody: { gap: 14 },
+    strong: { ...T.strong, color: B.ink },
+    text: { ...T.body, color: B.ink },
+    caption: { ...T.small, color: B.mute },
+    overline: { ...T.body, color: B.mute },
+    net: { ...T.money, color: B.hue.violet.on },
+    money: { ...T.strong, fontVariant: ['tabular-nums'], color: B.ink },
+    moneyStrong: { ...T.title, fontVariant: ['tabular-nums'], color: B.ink },
+    userRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 28, backgroundColor: B.hue.violet.shape },
+    avatar: { width: 48, height: 48, borderRadius: 24, backgroundColor: B.hue.violet.mute, alignItems: 'center', justifyContent: 'center' },
+    avatarText: { ...T.strong, color: B.hue.violet.bg },
+    grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+    emptyItems: { ...T.body, color: B.mute, textAlign: 'center', padding: 16, backgroundColor: B.ground, borderRadius: 24, overflow: 'hidden' },
+    group: { gap: 10 },
+    summary: { gap: 10, padding: 16, borderRadius: 24, backgroundColor: B.ground },
+    linkWarn: { gap: 10, padding: 16, borderRadius: 24, backgroundColor: B.hue.sun.bg },
+    warnText: { ...T.body, color: B.hue.sun.on },
+    toggle: { minHeight: 56, paddingHorizontal: 24, justifyContent: 'center', borderRadius: 28, backgroundColor: B.hue.lime.bg },
+    toggleText: { ...T.key, color: B.hue.lime.on },
+    previewImage: { width: '100%', height: 320, borderRadius: 24, backgroundColor: B.ground },
+    hLead: { borderRadius: 44, backgroundColor: B.hue.violet.bg },
+    hCard: { borderRadius: 36, backgroundColor: B.hue.plain.bg },
+    hTitle: { ...T.title, color: B.hue.violet.on },
+    hOn: { color: B.hue.violet.on },
+    hMute: { color: B.hue.violet.mute },
+  } as const : {}),
 });
