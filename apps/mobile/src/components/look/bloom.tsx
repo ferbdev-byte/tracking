@@ -160,7 +160,8 @@ const lift: ViewStyle = { shadowColor: B.shadow, shadowOpacity: 0.16, shadowRadi
 // one sheet for this file and look/bloomHome
 export const s = StyleSheet.create({
   flex: { flex: 1 },
-  grow: { flex: 1 },
+  // minWidth 0: a text field keeps its own width on the web and pushed the Hiện key past the edge of Đăng nhập
+  grow: { flex: 1, minWidth: 0 },
   shrink: { flexShrink: 1 },
   centre: { textAlign: 'center' },
   page: { paddingHorizontal: 16, paddingTop: 12, gap: 12 },
