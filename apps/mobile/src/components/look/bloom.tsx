@@ -7,6 +7,7 @@
 import React, { useEffect, useRef } from 'react';
 import { ActivityIndicator, Animated, Easing, Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Check } from 'lucide-react-native';
 import { bloomLook as B, type BloomHue } from '../../theme/bloom';
 import { FONT } from '../../theme/fonts';
 import { useReduceMotion } from '../../theme/motion';
@@ -31,15 +32,16 @@ export const T = {
 };
 
 /** What can be pressed: it sinks and its corners tighten under the thumb, then springs back past its rest. Still under Reduce Motion. */
-export function Squish({ onPress, a11y, hint, disabled, busy, round = 32, style, wrap, children }: {
-  onPress: () => void; a11y?: string; hint?: string; disabled?: boolean; busy?: boolean; round?: number; style?: StyleProp<ViewStyle>; wrap?: StyleProp<ViewStyle>; children: React.ReactNode;
+export function Squish({ onPress, a11y, hint, disabled, busy, round = 32, style, wrap, role = 'button', selected, children }: {
+  onPress: () => void; a11y?: string; hint?: string; disabled?: boolean; busy?: boolean; round?: number; style?: StyleProp<ViewStyle>; wrap?: StyleProp<ViewStyle>;
+  role?: 'button' | 'tab'; selected?: boolean; children: React.ReactNode;
 }) {
   const reduce = useReduceMotion();
   const v = useRef(new Animated.Value(0)).current;
   const to = (x: number) => { if (!reduce && !disabled) Animated.spring(v, { toValue: x, speed: x ? 50 : 12, bounciness: x ? 0 : 16, useNativeDriver: false }).start(); };
   return (
-    <Pressable onPress={onPress} onPressIn={() => to(1)} onPressOut={() => to(0)} disabled={disabled || busy} accessibilityRole="button" accessibilityLabel={a11y} accessibilityHint={hint}
-      accessibilityState={{ disabled: !!disabled, busy: !!busy }} aria-disabled={!!disabled} style={wrap}>
+    <Pressable onPress={onPress} onPressIn={() => to(1)} onPressOut={() => to(0)} disabled={disabled || busy} accessibilityRole={role} accessibilityLabel={a11y} accessibilityHint={hint}
+      accessibilityState={{ disabled: !!disabled, busy: !!busy, ...(selected == null ? {} : { selected }) }} aria-selected={selected} aria-disabled={!!disabled} style={wrap}>
       <Animated.View style={[style, { borderRadius: v.interpolate({ inputRange: [0, 1], outputRange: [round, round * 0.5] }), transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [1, 0.96] }) }] }]}>{children}</Animated.View>
     </Pressable>
   );
@@ -156,6 +158,86 @@ export function BloomDock({ children, a11y }: { children: React.ReactNode; a11y?
   return <View pointerEvents="box-none" style={[s.dockWrap, { paddingBottom: Math.max(insets.bottom, 12) }]}><View style={s.dock} accessibilityLabel={a11y}>{children}</View></View>;
 }
 
+/** A count that filters the list below (look/parts Tile): the number large, what it counts under it; the chosen one wears the action colour. */
+export function BloomTile({ n, label, on, alarm, three, tab, onPress, a11y }: { n: number | string; label: string; on: boolean; alarm?: boolean; three?: boolean; tab?: boolean; onPress: () => void; a11y: string }) {
+  const h = on ? { ...B.key, mute: B.key.on } : alarm ? B.hue.coral : B.hue.plain;
+  return (
+    <Squish round={28} role={tab ? 'tab' : 'button'} selected={on} onPress={onPress} a11y={a11y} wrap={[s.tileWrap, three && s.tileWrap3]} style={[s.count, { backgroundColor: h.bg }]}>
+      <Text style={[T.big, { color: h.on, fontVariant: TAB }]} numberOfLines={1}>{n}</Text>
+      <Text style={[T.small, { color: h.mute }]} numberOfLines={2}>{label}</Text>
+    </Squish>
+  );
+}
+export function BloomTiles({ children, a11y, tabs }: { children: React.ReactNode; a11y?: string; tabs?: boolean }) {
+  return <View style={s.tiles} accessibilityRole={tabs ? 'tablist' : undefined} accessibilityLabel={a11y}>{children}</View>;
+}
+
+/** One entry of a list in time order (look/parts Entry): the when on a sky disc at the left, what it is at the right, on a quiet block. */
+export function BloomEntry({ when, whenSub, first, onPress, a11y, children }: { when: string; whenSub?: string | null; first?: boolean; onPress?: () => void; a11y?: string; children: React.ReactNode }) {
+  const body = (
+    <>
+      <View style={s.entryWhen}>
+        <Text style={[T.strong, s.centre, { color: B.hue.sky.on, fontVariant: TAB }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{when}</Text>
+        {whenSub ? <Text style={[T.small, s.centre, { color: B.hue.sky.mute }]}>{whenSub}</Text> : null}
+      </View>
+      <View style={s.entryBody}>{children}</View>
+    </>
+  );
+  return onPress
+    ? <Squish round={28} onPress={onPress} a11y={a11y} wrap={!first && s.entryGap} style={s.entry}>{body}</Squish>
+    : <View style={[s.entry, !first && s.entryGap]}>{body}</View>;
+}
+
+/** One line of state above a list (look/parts Strip): coral when something waits, the refusal colour when the server said no. */
+export function BloomStrip({ danger, icon: I, title, message, children }: { danger?: boolean; icon?: Icon; title: string; message?: string | null; children?: React.ReactNode }) {
+  const h = danger ? { bg: B.bad, on: B.onBad } : B.hue.coral;
+  return (
+    <View style={[s.strip, { backgroundColor: h.bg }]} accessibilityRole={danger ? 'alert' : undefined}>
+      {I ? <I size={24} color={h.on} strokeWidth={2.6} /> : null}
+      <View style={s.stripWords}>
+        <Text style={[T.strong, { color: h.on }]}>{title}</Text>
+        {message ? <Text style={[T.small, { color: h.on }]}>{message}</Text> : null}
+        {children}
+      </View>
+    </View>
+  );
+}
+
+/** A label and its value on one line of a ledger (look/parts Fact); stand several in one quiet block (`s.block` on `hue.plain`). */
+export function BloomFact({ label, value, note, tone, big, first }: { label: string; value: string; note?: string | null; tone?: 'good' | 'bad'; big?: boolean; first?: boolean }) {
+  return (
+    <View style={[s.fact, !first && s.factLine]}>
+      <View style={s.factRow}>
+        <Text style={[T.body, s.shrink, { color: B.mute }]}>{label}</Text>
+        <Text style={[big ? T.title : T.strong, s.factValue, { color: tone === 'good' ? B.good : tone === 'bad' ? B.bad : B.ink }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{value}</Text>
+      </View>
+      {note ? <Text style={[T.small, { color: B.mute }]}>{note}</Text> : null}
+    </View>
+  );
+}
+
+/** Where a thing stands on its way (Được giao, Đang làm, Xong việc): passed stages are mint with a tick, the one now is violet. */
+export function BloomSteps({ steps, at }: { steps: string[]; at: number }) {
+  return (
+    <View style={s.steps} accessible accessibilityLabel={`${steps[at]}: bước ${at + 1} trên ${steps.length}`}>
+      {steps.map((word, i) => {
+        const h = i < at ? B.hue.mint : i === at ? B.hue.violet : B.hue.plain;
+        return (
+          <React.Fragment key={word}>
+            {i ? <View style={[s.stepLine, { backgroundColor: i <= at ? B.hue.mint.bg : B.tint }]} /> : null}
+            <View style={s.step}>
+              <View style={[s.stepDot, { backgroundColor: i > at ? B.tint : h.bg }]}>
+                {i < at ? <Check size={24} color={h.on} strokeWidth={3} /> : <Text style={[T.strong, { color: i === at ? h.on : B.mute }]}>{i + 1}</Text>}
+              </View>
+              <Text style={[T.small, s.centre, { color: i === at ? B.ink : B.mute }]}>{word}</Text>
+            </View>
+          </React.Fragment>
+        );
+      })}
+    </View>
+  );
+}
+
 const lift: ViewStyle = { shadowColor: B.shadow, shadowOpacity: 0.16, shadowRadius: 24, shadowOffset: { width: 0, height: 10 }, elevation: 8 };
 // one sheet for this file and look/bloomHome
 export const s = StyleSheet.create({
@@ -187,7 +269,9 @@ export const s = StyleSheet.create({
   keyBig: { minHeight: 72 },
   keyWords: { flexShrink: 1, alignItems: 'center' },
   keyRow: { flexDirection: 'row', gap: 8, alignItems: 'stretch' },
-  deck: { marginHorizontal: 12, marginBottom: 8, padding: 10, borderRadius: 46, backgroundColor: B.float, ...lift },
+  stack: { gap: 12 },
+  inBlock: { overflow: 'hidden', gap: 2 },
+  inShape: { position: 'absolute', right: -40, top: -46 },
   // parts
   leadWrap: { gap: 12 },
   lead: { borderRadius: 44, padding: 24, gap: 8, overflow: 'hidden' },
@@ -195,6 +279,24 @@ export const s = StyleSheet.create({
   headRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 8 },
   dockWrap: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 12 },
   dock: { padding: 10, gap: 8, borderRadius: 46, backgroundColor: B.float, ...lift },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  tileWrap: { flexGrow: 1, flexBasis: '40%' },
+  tileWrap3: { flexBasis: '28%' },
+  count: { minHeight: 96, paddingHorizontal: 16, paddingVertical: 12, justifyContent: 'center' },
+  entry: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, padding: 12, borderRadius: 28, backgroundColor: B.hue.plain.bg },
+  entryGap: { marginTop: 8 },
+  entryWhen: { width: 80, minHeight: 56, borderRadius: 22, paddingHorizontal: 6, paddingVertical: 6, backgroundColor: B.hue.sky.bg, alignItems: 'center', justifyContent: 'center' },
+  entryBody: { flex: 1, gap: 4 },
+  strip: { flexDirection: 'row', gap: 12, padding: 16, borderRadius: 28 },
+  stripWords: { flex: 1, gap: 4 },
+  fact: { paddingVertical: 12, gap: 2 },
+  factLine: { borderTopWidth: 2, borderTopColor: B.ground },
+  factRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 },
+  factValue: { flexShrink: 0, maxWidth: '62%', textAlign: 'right', fontVariant: TAB },
+  steps: { flexDirection: 'row', alignItems: 'flex-start' },
+  step: { width: 88, alignItems: 'center', gap: 6 },
+  stepDot: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
+  stepLine: { flex: 1, height: 6, borderRadius: 3, marginTop: 21, marginHorizontal: -14 },
   cheer: { alignSelf: 'stretch', minHeight: 230, alignItems: 'center', justifyContent: 'center' },
   cheerCentre: { position: 'absolute', left: '50%', top: '50%' },
   // Đăng nhập
