@@ -4,7 +4,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 import axios from 'axios';
 import { Phone, MessageCircle } from 'lucide-react-native';
 import { getAuthToken } from '../../services/TokenStorage';
-import { theme, UI_KIEU } from '../../theme';
+import { theme, UI_HUONG, UI_KIEU } from '../../theme';
 import { Button, Chip, ChipTone, Skeleton } from '../ui';
 import { buildTimeline, routeModel, RouteModel, TimelineItem, vnTime, weekModel } from '../../utils/homeToday';
 import { dialable, inShift, startsFromTimesheet, TeamEmployee, unitLabel, weekRange, workedText } from '../../utils/teamToday';
@@ -88,7 +88,7 @@ export function EmployeeDetailView({ emp, chip, hidden, now, data, failed }: { e
         : hasRoute ? <Svg width="100%" height={DETAIL_H} viewBox={`0 0 ${DETAIL_W} ${DETAIL_H}`} accessibilityLabel={`Lộ trình hôm nay ${km(route!.km)}`}>
             <Path d={route!.path} fill="none" stroke={b.blue} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
             {route!.marks.map((m, i) => <Circle key={i} cx={m.x} cy={m.y} r={4} fill={c.surface} stroke={b.blue} strokeWidth={2} />)}
-            {route!.start && <Circle cx={route!.start.x} cy={route!.start.y} r={5} fill={c.successText} />}
+            {route!.start && <Circle cx={route!.start.x} cy={route!.start.y} r={5} fill={H ? c.ink : c.successText} />}
             {route!.end && <Circle cx={route!.end.x} cy={route!.end.y} r={5} fill={b.coral} />}
           </Svg>
         : <Text style={s.hint}>{failed ? 'Chưa tải được lộ trình.' : 'Chưa có điểm GPS hôm nay.'}</Text>}
@@ -119,11 +119,13 @@ export function EmployeeDetailView({ emp, chip, hidden, now, data, failed }: { e
 const c = theme.colors, b = theme.brand, t = theme.typography, sp = theme.spacing;
 // Kiểu D · Vòng Ngọc (B270-3): the sheet's ground is white, so the three figures and the boxes are mist with no outline
 const KIEU_D = UI_KIEU === 'd';
+// H · ít màu (anh Cường 02:44): worked days in the main violet, today in the shift lime, a missed day pale violet
+const H = KIEU_D && UI_HUONG === 'h';
 const CELL = {
-  worked: { backgroundColor: c.successText },
-  live: { backgroundColor: c.successTint, borderWidth: 2, borderColor: c.successText },
+  worked: { backgroundColor: H ? b.coral : c.successText },
+  live: H ? { backgroundColor: theme.hero.live, borderWidth: 2, borderColor: b.coral } : { backgroundColor: c.successTint, borderWidth: 2, borderColor: c.successText },
   today: { backgroundColor: 'transparent', borderWidth: 1.5, borderStyle: 'dashed' as const, borderColor: c.inkSubtle },
-  missed: { backgroundColor: c.warningTint },
+  missed: { backgroundColor: H ? c.navyTint : c.warningTint },
   future: { backgroundColor: c.surfaceSunken },
 };
 const s = StyleSheet.create({

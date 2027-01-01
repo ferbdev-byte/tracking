@@ -7,7 +7,7 @@ import { Camera, ImagePlus, Check } from 'lucide-react-native';
 import ScreenReveal from '../components/ui/ScreenReveal';
 import { Button, Card, ScreenHeader, StateView } from '../components/ui';
 import DatePickerModal, { formatDay } from '../components/DatePickerModal';
-import { theme, UI_KIEU } from '../theme';
+import { theme, UI_HUONG, UI_KIEU } from '../theme';
 import { hapticFeedback } from '../utils/haptics';
 import { pickReceiptPhoto, sendError } from '../utils/receiptPhoto';
 import { FINANCE_ROLES } from '../api/finance';
@@ -156,7 +156,7 @@ export default function QuickEntryScreen({ navigation, route }: any) {
             <Text style={s.hint}>{r.photoUri ? 'Ảnh chứng từ đã lưu vào hồ sơ; web Kế toán thấy ngay.' : r.kind === 'EXPENSE' ? 'Chưa có chứng từ: hồ sơ nằm trong “Chứng từ còn thiếu” để chụp bổ sung.' : 'Web Kế toán thấy hồ sơ này ngay.'}</Text>
           </Card>
           <Button title="Mở hồ sơ" variant="secondary" onPress={() => navigation.navigate('EntryDetail', { id: result.entryId })} />
-          <Button title="Ghi khoản khác" pearl={KIEU_D} onPress={again} />
+          <Button title="Ghi khoản khác" pearl={KIEU_D && UI_HUONG !== 'h'} onPress={again} />
         </View>
       </SafeAreaView>
     );
@@ -267,7 +267,7 @@ export default function QuickEntryScreen({ navigation, route }: any) {
           </View>
         ) : null}
 
-        <Button title={busy ? 'Đang ghi…' : `${text.submit}${form.amount ? ` ${groupDigits(form.amount)} đ` : ''}`} size="lg" pearl={KIEU_D} onPress={submit} loading={busy} disabled={busy}
+        <Button title={busy ? 'Đang ghi…' : `${text.submit}${form.amount ? ` ${groupDigits(form.amount)} đ` : ''}`} size="lg" pearl={KIEU_D && UI_HUONG !== 'h'} onPress={submit} loading={busy} disabled={busy}
           accessibilityHint="Lưu hồ sơ, tải ảnh, ghi nhận vào sổ và ghi tiền nếu đã trả" />
         <Text style={s.hint}>Hệ thống không chuyển tiền ngân hàng: chỉ ghi lại việc bạn đã làm.</Text>
       </ScrollView>

@@ -8,7 +8,7 @@ import { AppState, StyleSheet, Switch, Text, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { Fingerprint } from 'lucide-react-native';
-import { theme, UI_KIEU } from '../theme';
+import { theme, UI_HUONG, UI_KIEU } from '../theme';
 import { Button } from './ui';
 
 // Kiểu D · Vòng Ngọc (B270-3): round icon cells; "Mở khóa" is the cover's one pearl button
@@ -76,7 +76,7 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
           <View style={s.mark}><Fingerprint size={44} color={theme.colors.navy} strokeWidth={1.6} /></View>
           <Text style={s.title} accessibilityRole="header">BLS HUB đang khóa</Text>
           <Text style={s.sub}>Ca làm và GPS vẫn chạy bình thường.</Text>
-          <Button title="Mở khóa" size="lg" variant="primary" pearl={KIEU_D ? Fingerprint : undefined} onPress={ask} style={{ alignSelf: 'stretch' }} accessibilityLabel="Mở khóa bằng vân tay, khuôn mặt hoặc mật khẩu máy" />
+          <Button title="Mở khóa" size="lg" variant="primary" pearl={KIEU_D && UI_HUONG !== 'h' ? Fingerprint : undefined} onPress={ask} style={{ alignSelf: 'stretch' }} accessibilityLabel="Mở khóa bằng vân tay, khuôn mặt hoặc mật khẩu máy" />
         </View>
       ) : null}
     </View>

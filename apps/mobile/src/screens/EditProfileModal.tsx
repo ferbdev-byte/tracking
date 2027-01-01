@@ -6,7 +6,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as ImagePicker from 'expo-image-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import { getAuthToken } from '../services/TokenStorage';
-import { theme, UI_KIEU } from '../theme';
+import { theme, UI_HUONG, UI_KIEU } from '../theme';
 import { Button, Sheet } from '../components/ui';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL || 'https://tracking-ih70.onrender.com';
@@ -170,7 +170,7 @@ export default function EditProfileModal({ visible, onClose, profile, onSuccess 
         {input('Số điện thoại', phone, setPhone, { keyboardType: 'phone-pad', maxLength: 100, autoComplete: 'tel' })}
 
         {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
-        <Button title="Lưu thay đổi" accessibilityLabel="Lưu thay đổi hồ sơ" pearl={KIEU_D} loading={loading} onPress={handleSave} />
+        <Button title="Lưu thay đổi" accessibilityLabel="Lưu thay đổi hồ sơ" pearl={KIEU_D && UI_HUONG !== 'h'} loading={loading} onPress={handleSave} />
         <Text style={styles.caption}>Lưu thông tin trước, rồi tải ảnh. Nếu ảnh lỗi, thông tin vẫn được lưu và app báo lý do.</Text>
       </ScrollView>
     </Sheet>
