@@ -13,6 +13,8 @@ import { formatDay, formatVnTime, formatVnWeekday, vnDateKey } from '../componen
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { TEAM_ROLES } from '../navigation/AppNavigator';
 import { hapticFeedback } from '../utils/haptics';
+import { bloomLook as B } from '../theme/bloom';
+import { DESK_H as H, Field } from '../components/look/bloomDesk';
 
 const API_URL = (process.env.EXPO_PUBLIC_API_URL && process.env.EXPO_PUBLIC_API_URL !== 'undefined') ? process.env.EXPO_PUBLIC_API_URL : 'https://tracking-ih70.onrender.com';
 const isNetworkError = (e: any) => e?.message === 'Network Error' || e?.code === 'ECONNABORTED';
@@ -262,6 +264,56 @@ export default function ReportScreen({ navigation }: any) {
     </>
   );
 
+  const todayHue = todayReport ? 'mint' : 'sky', k = B.hue[todayHue];
+  const today = (
+    <>
+      <View style={styles.formHeader}>
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.sectionTitle, H && { color: k.on }]} accessibilityRole="header">Báo cáo hôm nay</Text>
+          <Text style={[styles.hint, H && { color: k.mute }]}>{formatVnWeekday(todayKey)} · giờ Việt Nam</Text>
+        </View>
+        {todayReport ? (
+          <Chip label={`Đã gửi lúc ${formatVnTime(todayReport.updatedAt || todayReport.createdAt)} (có thể sửa)`} tone="ok" />
+        ) : loadError ? null : (
+          <Chip label="Chưa gửi" tone="mute" />
+        )}
+      </View>
+
+      <Text style={[styles.label, H && { color: k.on }]}>Nội dung công việc và kết quả</Text>
+      <TextInput
+        style={[styles.textArea, H && hs.textArea]}
+        value={content}
+        onChangeText={onChangeText}
+        placeholder="Nhập nội dung công việc và kết quả hôm nay..."
+        placeholderTextColor={theme.colors.inkSubtle}
+        accessibilityLabel="Nội dung báo cáo hôm nay"
+        multiline
+      />
+      {dirty ? <Text style={[styles.hint, H && { color: k.mute }]}>Đang soạn, chưa lưu. Tự làm mới không ghi đè nội dung bạn đang gõ.</Text> : null}
+      {!todayReport && loadError ? <Text style={[styles.hint, H && { color: k.mute }]}>Chưa biết hôm nay đã gửi hay chưa — lưu sẽ cập nhật đúng báo cáo hôm nay nếu đã có.</Text> : null}
+      {fieldError ? <Text style={[styles.fieldError, H && hs.bad]} accessibilityRole="alert">Vui lòng nhập nội dung báo cáo</Text> : null}
+      {saveError ? (
+        <View style={styles.errorCard} accessibilityRole="alert">
+          <Text style={styles.errorTitle}>Lỗi gửi báo cáo</Text>
+          <Text style={styles.errorText}>{saveError}</Text>
+          <Text style={styles.hint}>Nội dung vẫn ở trong ô.</Text>
+          <View style={styles.actionsRow}>
+            <Button title="Đóng" variant="ghost" size="sm" onPress={() => setSaveError(null)} />
+            <Button title="Thử lại" variant="secondary" size="sm" onPress={() => handleSubmit(0)} />
+          </View>
+        </View>
+      ) : null}
+
+      <Button
+        title="Lưu báo cáo hôm nay"
+        pearl={KIEU_D}
+        onPress={() => handleSubmit(0)}
+        loading={submitting}
+        style={{ marginTop: theme.spacing.s3 }}
+      />
+    </>
+  );
+
   const teamView = (
     <>
       <Text style={styles.sectionTitle} accessibilityRole="header">Báo cáo của đội · {formatDay(todayKey)}</Text>
@@ -329,52 +381,8 @@ export default function ReportScreen({ navigation }: any) {
 
         {team && scope === 'team' ? teamView : (
           <>
-            <Card>
-              <View style={styles.formHeader}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.sectionTitle} accessibilityRole="header">Báo cáo hôm nay</Text>
-                  <Text style={styles.hint}>{formatVnWeekday(todayKey)} · giờ Việt Nam</Text>
-                </View>
-                {todayReport ? (
-                  <Chip label={`Đã gửi lúc ${formatVnTime(todayReport.updatedAt || todayReport.createdAt)} (có thể sửa)`} tone="ok" />
-                ) : loadError ? null : (
-                  <Chip label="Chưa gửi" tone="mute" />
-                )}
-              </View>
-
-              <Text style={styles.label}>Nội dung công việc và kết quả</Text>
-              <TextInput
-                style={styles.textArea}
-                value={content}
-                onChangeText={onChangeText}
-                placeholder="Nhập nội dung công việc và kết quả hôm nay..."
-                placeholderTextColor={theme.colors.inkSubtle}
-                accessibilityLabel="Nội dung báo cáo hôm nay"
-                multiline
-              />
-              {dirty ? <Text style={styles.hint}>Đang soạn, chưa lưu. Tự làm mới không ghi đè nội dung bạn đang gõ.</Text> : null}
-              {!todayReport && loadError ? <Text style={styles.hint}>Chưa biết hôm nay đã gửi hay chưa — lưu sẽ cập nhật đúng báo cáo hôm nay nếu đã có.</Text> : null}
-              {fieldError ? <Text style={styles.fieldError} accessibilityRole="alert">Vui lòng nhập nội dung báo cáo</Text> : null}
-              {saveError ? (
-                <View style={styles.errorCard} accessibilityRole="alert">
-                  <Text style={styles.errorTitle}>Lỗi gửi báo cáo</Text>
-                  <Text style={styles.errorText}>{saveError}</Text>
-                  <Text style={styles.hint}>Nội dung vẫn ở trong ô.</Text>
-                  <View style={styles.actionsRow}>
-                    <Button title="Đóng" variant="ghost" size="sm" onPress={() => setSaveError(null)} />
-                    <Button title="Thử lại" variant="secondary" size="sm" onPress={() => handleSubmit(0)} />
-                  </View>
-                </View>
-              ) : null}
-
-              <Button
-                title="Lưu báo cáo hôm nay"
-                pearl={KIEU_D}
-                onPress={() => handleSubmit(0)}
-                loading={submitting}
-                style={{ marginTop: theme.spacing.s3 }}
-              />
-            </Card>
+            {/* H: today's report is a field of colour, sky until it is sent, mint once it is */}
+            {H ? <Field hue={todayHue}>{today}</Field> : <Card>{today}</Card>}
             {history}
           </>
         )}
@@ -414,4 +422,9 @@ const styles = StyleSheet.create({
   cardHeader: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm, marginBottom: theme.spacing.sm },
   cardDate: { ...theme.typography.bodyStrong, color: c.ink },
   cardContent: { ...theme.typography.body, color: c.ink },
+});
+// hướng H (B270-3o): the box to type in stands on the field of colour with its own ground; the error is a filled pill
+const hs = StyleSheet.create({
+  textArea: { minHeight: 140, borderRadius: 24, borderWidth: 3, borderColor: B.fieldLine, backgroundColor: B.float, color: B.ink, paddingHorizontal: 18 },
+  bad: { alignSelf: 'flex-start', overflow: 'hidden', borderRadius: 14, paddingHorizontal: 12, paddingVertical: 6, backgroundColor: B.bad, color: B.onBad },
 });

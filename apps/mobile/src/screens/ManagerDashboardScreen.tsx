@@ -13,6 +13,9 @@ import { formatVnTime } from '../components/DatePickerModal';
 import { StaffDirectory } from './StaffScreen';
 import { approvalQueue } from './LeaveScreen';
 import { hapticFeedback } from '../utils/haptics';
+import { bloomLook as B, type BloomHue } from '../theme/bloom';
+import { T } from '../components/look/bloom';
+import { DESK_H, Field, Tile } from '../components/look/bloomDesk';
 import EmployeeDetail, { callPhone } from '../components/team/EmployeeDetail';
 import {
   Attention, cardLine, dialable, GROUP_LABEL, onLeaveToday, SECTION_LABEL, SECTION_ORDER, teamAttention,
@@ -89,6 +92,7 @@ const PRIVACY_NOTE = 'Danh sách không hiện vị trí. GPS tạm ẩn trướ
 
 const KIND_COLOR = { lost: c.dangerText, stale: c.warningText, late: c.warningText, nocheckin: c.warningText };
 const SECTION_COLOR: Record<TeamSection, string> = { working: c.successText, none: c.line, ended: c.inkSubtle };
+const SECTION_HUE: Record<TeamSection, BloomHue> = { working: 'lime', none: 'sky', ended: 'plain' };
 const SHOW_CALLS = 5;
 
 /** Hướng B, top: who to call now (most urgent first) with a Gọi button each, and the one-line team summary. */
@@ -99,6 +103,39 @@ export function NeedsCall({ items, list, onCall, onOpen }: {
   const sum = teamSummary(list);
   const shown = all ? items : items.slice(0, SHOW_CALLS);
   const summary = `${sum.working}/${sum.total} đang trong ca · ${sum.checkins} lượt check-in`;
+  // H: the same list on a field of colour, coral while someone needs a call, mint when nobody does; Gọi is the ink key
+  if (DESK_H) {
+    const k = B.hue[items.length ? 'coral' : 'mint'];
+    return (
+      <Field hue={items.length ? 'coral' : 'mint'}>
+        {items.length ? <Text style={[T.big, { color: k.on }]} accessibilityRole="header">{items.length} người cần gọi</Text> : (
+          <View style={styles.okRow}>
+            <CheckCircle2 size={26} color={k.on} />
+            <Text style={[T.title, { flex: 1, color: k.on }]} accessibilityRole="header">Không có ai cần gọi</Text>
+          </View>
+        )}
+        {shown.map(a => (
+          <View key={`${a.id}-${a.kind}`} style={styles.callRow}>
+            <TouchableOpacity style={{ flex: 1 }} onPress={() => onOpen(a.id)} accessibilityRole="button" accessibilityLabel={`${a.name}, ${a.text}`} accessibilityHint="Mở chi tiết nhân viên">
+              <Text style={[T.strong, hs.name, { color: k.on }]}>{a.name}</Text>
+              <Text style={[T.body, { color: k.on }]}>{a.text}</Text>
+            </TouchableOpacity>
+            {dialable(a.phone) ? (
+              <TouchableOpacity onPress={() => onCall(a)} style={hs.call} accessibilityRole="button" accessibilityLabel={`Gọi ${a.name}`}>
+                <Phone size={20} color={B.inkKey.on} /><Text style={[T.key, { color: B.inkKey.on }]}>Gọi</Text>
+              </TouchableOpacity>
+            ) : <Text style={[T.body, { color: k.mute }]}>Chưa có số</Text>}
+          </View>
+        ))}
+        {items.length > SHOW_CALLS ? (
+          <TouchableOpacity onPress={() => setAll(v => !v)} accessibilityRole="button" style={styles.linkBtn}>
+            <Text style={[T.strong, { color: k.on }]}>{all ? 'Thu gọn' : `Xem thêm ${items.length - SHOW_CALLS} người`}</Text>
+          </TouchableOpacity>
+        ) : null}
+        <Text style={[T.strong, hs.sum, { color: k.on, borderTopColor: k.shape }]}>{summary}</Text>
+      </Field>
+    );
+  }
   return (
     <Card style={[styles.calls, items.length ? { borderColor: c.dangerText } : null]}>
       {items.length ? (
@@ -154,6 +191,21 @@ export function TeamGroupRow({ section, people, open, onToggle, onOpen }: {
   section: TeamSection; people: EmployeeItem[]; open: boolean; onToggle: () => void; onOpen: (e: EmployeeItem) => void;
 }) {
   const label = SECTION_LABEL[section];
+  // H: the count leads in a round badge of the group's hue (lime at work now, sky not in yet, plain gone home)
+  if (DESK_H) {
+    const k = B.hue[SECTION_HUE[section]];
+    return (
+      <View style={[styles.group, hs.group]}>
+        <TouchableOpacity onPress={onToggle} style={[styles.groupHead, hs.head]} accessibilityRole="button" accessibilityState={{ expanded: open }} aria-expanded={open} accessibilityLabel={`${label}, ${people.length} người`}>
+          <View style={[hs.badge, { backgroundColor: k.bg }]}><Text style={[T.title, hs.figures, { color: k.on }]}>{people.length}</Text></View>
+          <Text style={[T.strong, hs.name, { flex: 1, color: B.ink }]}>{label}</Text>
+          {open ? <ChevronUp size={24} color={B.ink} /> : <ChevronDown size={24} color={B.ink} />}
+        </TouchableOpacity>
+        {open ? (people.length ? people.map(e => <PersonRow key={e.id} emp={e} onPress={() => onOpen(e)} />)
+          : <Text style={[styles.hint, { padding: theme.spacing.s3 }]}>Không có ai.</Text>) : null}
+      </View>
+    );
+  }
   return (
     <View style={styles.group}>
       <TouchableOpacity onPress={onToggle} style={styles.groupHead} accessibilityRole="button" accessibilityState={{ expanded: open }} aria-expanded={open} accessibilityLabel={`${label}, ${people.length} người`}>
@@ -169,7 +221,9 @@ export function TeamGroupRow({ section, people, open, onToggle, onOpen }: {
 }
 
 /** A plain navigation row in the same style as the groups (leave queue, shortcuts). */
-function LinkRow({ label, value, Icon, onPress }: { label: string; value?: string | null; Icon: any; onPress: () => void }) {
+function LinkRow({ label, value, Icon, onPress, hue = 'plain' }: { label: string; value?: string | null; Icon: any; onPress: () => void; hue?: BloomHue }) {
+  // H: a wide tile of colour with the same words and count
+  if (DESK_H) return <Tile wide hue={hue} icon={Icon} label={label} value={value} onPress={onPress} a11y={value ? `${label}, ${value}` : label} />;
   return (
     <TouchableOpacity onPress={onPress} style={[styles.group, styles.groupHead]} accessibilityRole="button" accessibilityLabel={value ? `${label}, ${value}` : label}>
       <Icon size={18} color={c.navy} />
@@ -350,17 +404,17 @@ export default function ManagerDashboardScreen({ navigation, route }: any) {
               ) : (
                 <>
                   <NeedsCall items={attention} list={employees} onCall={a => call(a.phone)} onOpen={openId} />
-                  <LinkRow label="Bản đồ đội" value={String(employees.filter(e => (e as any).lastLocation).length)} Icon={MapIcon} onPress={() => go('TeamMap')} />
+                  <LinkRow label="Bản đồ đội" hue="sky" value={String(employees.filter(e => (e as any).lastLocation).length)} Icon={MapIcon} onPress={() => go('TeamMap')} />
                   {SECTION_ORDER.map(key => (
                     <TeamGroupRow key={key} section={key} people={sections[key]} open={open.has(key)} onToggle={() => toggle(key)} onOpen={e => setDetail(e)} />
                   ))}
                 </>
               )}
-              <LinkRow label="Đơn nghỉ chờ duyệt" value={pendingLeaves === null ? null : String(pendingLeaves)} Icon={CalendarCheck} onPress={() => go('LeaveScreen', { tab: 'approve' })} />
+              <LinkRow label="Đơn nghỉ chờ duyệt" hue={pendingLeaves ? 'sun' : 'plain'} value={pendingLeaves === null ? null : String(pendingLeaves)} Icon={CalendarCheck} onPress={() => go('LeaveScreen', { tab: 'approve' })} />
             </>
           ) : null}
           <LinkRow label="Nghỉ phép của tôi" Icon={CalendarDays} onPress={() => go('LeaveScreen', { tab: 'mine' })} />
-          <LinkRow label="Báo cáo ngày" Icon={FileText} onPress={() => go('ReportScreen')} />
+          <LinkRow label="Báo cáo ngày" hue="violet" Icon={FileText} onPress={() => go('ReportScreen')} />
           {!denied ? <Text style={styles.hint}>{updatedAt ? `Cập nhật ${updatedAt} · ` : ''}{PRIVACY_NOTE}</Text> : null}
         </ScrollView>
       )}
@@ -403,4 +457,14 @@ const styles = StyleSheet.create({
   person: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.s3, minHeight: 56, paddingHorizontal: theme.spacing.md, paddingVertical: theme.spacing.sm, borderTopWidth: KIEU_D ? 3 : 1, borderTopColor: KIEU_D ? c.canvas : c.line },
   empName: { ...theme.typography.bodyStrong, color: c.ink },
   empDept: { ...theme.typography.caption, color: c.inkMuted },
+});
+// hướng H (B270-3o): a group is a round plain block with its count in a badge; Gọi is the ink key on the field of colour
+const hs = StyleSheet.create({
+  name: { fontSize: 19, lineHeight: 25 },
+  call: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 56, paddingHorizontal: 20, borderRadius: 28, backgroundColor: B.inkKey.bg },
+  sum: { borderTopWidth: 2, paddingTop: 12, marginTop: 4 },
+  group: { borderRadius: 32, backgroundColor: B.hue.plain.bg },
+  head: { minHeight: 76, paddingVertical: 10, gap: 14 },
+  badge: { minWidth: 56, height: 56, borderRadius: 28, paddingHorizontal: 10, alignItems: 'center', justifyContent: 'center' },
+  figures: { fontVariant: ['tabular-nums'] },
 });

@@ -57,9 +57,9 @@ export function Pay({ label, value, hint, onPress, a11y }: { label: string; valu
   );
 }
 
-/** A tile: its picture at the top, its name at the foot, on a field of colour; `wide` takes the whole row, the picture left. */
-export function Tile({ hue, icon: I, label, sub, onPress, a11y, testID, wide }: {
-  hue: BloomHue; icon?: Icon; label: string; sub?: string | null; onPress: () => void; a11y?: string; testID?: string; wide?: boolean;
+/** A tile: its picture at the top, its name at the foot, on a field of colour; `wide` takes the whole row, the picture left and a count right. */
+export function Tile({ hue, icon: I, label, sub, value, onPress, a11y, testID, wide }: {
+  hue: BloomHue; icon?: Icon; label: string; sub?: string | null; value?: string | null; onPress: () => void; a11y?: string; testID?: string; wide?: boolean;
 }) {
   const c = B.hue[hue];
   return (
@@ -67,9 +67,10 @@ export function Tile({ hue, icon: I, label, sub, onPress, a11y, testID, wide }: 
       style={({ pressed }) => [st.tile, wide ? st.wide : st.half, { backgroundColor: c.bg }, pressed && st.tileDown]}>
       {I ? <View style={[st.icon, { backgroundColor: c.shape }]}><I size={26} color={c.on} strokeWidth={2.4} /></View> : null}
       <View style={wide ? st.grow : st.foot}>
-        <Text style={[T.title, { color: c.on }]} numberOfLines={3}>{label}</Text>
+        <Text style={[wide ? T.keyBig : T.title, { color: c.on }]} numberOfLines={3}>{label}</Text>
         {sub ? <Text style={[T.small, { color: c.mute }]} numberOfLines={2}>{sub}</Text> : null}
       </View>
+      {value ? <Text style={[T.title, st.figures, { color: c.on }]}>{value}</Text> : null}
     </Pressable>
   );
 }
