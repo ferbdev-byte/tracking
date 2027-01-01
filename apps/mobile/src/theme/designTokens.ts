@@ -213,7 +213,10 @@ export const palette = {
   dock: fresh.dock, onDock: fresh.onDock, onDockMuted: fresh.onDockMuted, glow: fresh.glow,
   // B270: words and icons on the lime (`glow`) — the ink in every light look, the forest ink in D's dark, where `ink` is light.
   // D's main action (ui/Button `pearl`) carries a round pearl: lime with an ink icon in the light, ink with a lime icon in the dark.
-  onGlow: TOI ? fresh.onTeal : fresh.ink, pearl: TOI ? fresh.onTeal : fresh.glow, onPearl: TOI ? fresh.glow : fresh.ink,
+  // Hướng H (Liquid Glass ít màu): lime is only for the live shift and the hold keys, so the pearl is white (ink at night)
+  // with a violet arrow.
+  onGlow: TOI ? fresh.onTeal : fresh.ink, pearl: TOI || (UI_KIEU === 'd' && UI_HUONG === 'h') ? fresh.onTeal : fresh.glow,
+  onPearl: UI_KIEU === 'd' && UI_HUONG === 'h' ? fresh.teal : TOI ? fresh.glow : fresh.ink,
   // B240b: the ground of the main screens; clear in kiểu B, so the sky drawn behind the app (ui/AppBackground) shows.
   screenGround: UI_KIEU === 'b' || (UI_KIEU === 'd' && UI_HUONG === 'h') ? 'transparent' : app.canvas,
   // Calm names, for new code.
