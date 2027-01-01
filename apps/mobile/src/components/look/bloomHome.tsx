@@ -17,6 +17,7 @@ import { dueLabel } from '../../api/tasks';
 import { vnd } from '../../api/finance';
 import { homeAction } from '../../utils/homeToday';
 import { BloomKey, BloomPop, Cookie, Rise, Spin, Squish, T, s } from './bloom';
+import { Vui } from './bloomVui';
 
 // ---- Hôm nay
 
@@ -97,7 +98,9 @@ export function HomeExpressive(p: HomeGonProps & { shift?: DayShift }) {
               {running ? <View style={s.pill}><Text style={[T.small, { color: B.hue.lime.on }]}>{word}</Text></View> : null}
               <Text style={[T.small, { color: shift.mute }]}>Ca {p.hours}</Text>
             </View>
-            {running ? <Worked elapsed={p.elapsed} on={shift.on} mute={shift.mute} /> : <Text style={[T.huge, { color: shift.on }]}>{word}</Text>}
+            {/* the shift has just started while Hôm nay is up: the mascot cheers by the time worked (look/bloomVui, he-thong 9) */}
+            {running ? (p.justStarted ? <Vui kind="vao-ca" size={72}><Worked elapsed={p.elapsed} on={shift.on} mute={shift.mute} /></Vui> : <Worked elapsed={p.elapsed} on={shift.on} mute={shift.mute} />)
+              : <Text style={[T.huge, { color: shift.on }]}>{word}</Text>}
             {running && since ? <Text style={[T.strong, { color: shift.mute }]}>Vào lúc {since.hh}:{since.mm}</Text> : null}
             <View style={s.heroFoot}><Text style={[T.strong, { color: shift.on }]}>Mở Ca làm</Text><ChevronRight size={22} color={shift.on} strokeWidth={2.6} /></View>
           </Squish>

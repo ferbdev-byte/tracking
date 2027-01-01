@@ -11,7 +11,7 @@ import { gonOn, UI_GON } from '../navigation/uiGon';
 import { AnimatedCheck, Button, Chip, ScreenHeader, StateView, Sheet, errorStatus } from '../components/ui';
 import { BigKey, Cheer, Dock, DOCK_ROOM, Fact, Head, Lead, Pop } from '../components/look/parts';
 import { BloomSteps, Cookie, T } from '../components/look/bloom';
-import { Party } from '../components/look/buddy';
+import { Vui, VUI_MS } from '../components/look/bloomVui';
 import { vnClock } from '../components/home/LiveClock';
 import { bloomLook as B } from '../theme/bloom';
 import { UI_HUONG } from '../theme/uiHuong';
@@ -76,8 +76,8 @@ export default function TaskDetailScreen({ route, navigation }: any) {
   const shoot = async () => { setAutoAt(null); setPhotos([]); if (await takePhoto()) setAutoAt(Date.now()); };
   const finishNow = () => { setDoneError(null); setDoneOpen(true); if (task.requirePhoto) void shoot(); else setAutoAt(Date.now()); };
   const closeDone = () => { setAutoAt(null); setDoneOpen(false); };
-  // H: the Party in the sheet goes back when it ends (look/buddy PARTY_MS, 2.4 s, he-thong 9); a timer here cut it short
-  const shownDone = () => { setDoneOk(true); if (!H) setTimeout(() => navigation.goBack(), 1200); };
+  // H: back once the mascot's cheer by "Đã xong" has run (look/bloomVui VUI_MS, he-thong 9); 1.2 s cut it short
+  const shownDone = () => { setDoneOk(true); setTimeout(() => navigation.goBack(), H ? VUI_MS : 1200); };
   const gon = gonOn(); // the one-tap done (C1) is for staff and office; quản lý keeps the full sheet
   const finishAsked = Number(route.params?.finish);
   useEffect(() => {
@@ -284,7 +284,7 @@ export default function TaskDetailScreen({ route, navigation }: any) {
 
       <Sheet visible={doneOpen} onClose={closeDone} title="Báo xong việc">
         <ScrollView style={{ maxHeight: 600 }} contentContainerStyle={styles.doneBody} keyboardShouldPersistTaps="handled">
-          {doneOk ? (H ? <Party inline word="Đã xong" figure="star" onDone={() => navigation.goBack()} />
+          {doneOk ? (H ? <View style={styles.hDone}><Vui kind="xong-viec" size={96}><Text style={[T.huge, { color: B.good }]} accessibilityRole="alert">Đã xong</Text></Vui></View>
             : <View style={styles.doneOk}><Cheer><AnimatedCheck size={96} /></Cheer><Text style={styles.doneOkText} accessibilityRole="alert">Đã xong</Text></View>) : <>
           {!gon && <Text style={styles.taskDesc}>{task.requirePhoto ? 'Người giao cần ít nhất 1 ảnh.' : 'Ảnh và ghi chú không bắt buộc.'} Tối đa {TASK_PHOTO_MAX} ảnh.</Text>}
           {H && gon ? <Text style={[T.title, { color: B.ink }]} numberOfLines={3}>{task.name}</Text> : null}
@@ -381,4 +381,5 @@ const styles = StyleSheet.create({
   hCountShape: { width: 188, height: 188 },
   hCountNum: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
   hCentre: { textAlign: 'center' },
+  hDone: { paddingVertical: 56 },
 });
