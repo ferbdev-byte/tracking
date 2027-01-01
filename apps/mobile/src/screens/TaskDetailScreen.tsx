@@ -12,6 +12,7 @@ import { AnimatedCheck, Button, Chip, ScreenHeader, StateView, Sheet, errorStatu
 import { BigKey, Cheer, Dock, DOCK_ROOM, Fact, Head, Lead, Pop } from '../components/look/parts';
 import { BloomSteps, Cookie, T } from '../components/look/bloom';
 import { Party } from '../components/look/buddy';
+import { vnClock } from '../components/home/LiveClock';
 import { bloomLook as B } from '../theme/bloom';
 import { UI_HUONG } from '../theme/uiHuong';
 import { formatVnDate, formatVnTime } from '../components/DatePickerModal';
@@ -174,6 +175,7 @@ export default function TaskDetailScreen({ route, navigation }: any) {
   const isDone = task.status === 'COMPLETED';
   const late = !!task.dueAt && isOverdue({ status: task.status, dueAt: task.dueAt });
   const next = points.find(p => p.status !== 'COMPLETED'); // the point the worker is heading to
+  const due = H && task.dueAt ? vnClock(Date.parse(task.dueAt)) : null;
 
   // The screen's one main action rides the bottom edge, in reach of a thumb (only one of the three shows at a time).
   const mainAction = isDone ? null
@@ -259,11 +261,11 @@ export default function TaskDetailScreen({ route, navigation }: any) {
         {/* H: the meta line above, set out in full (Claude chat 02/01 01:46: the middle stood empty) */}
         {H ? (
           <>
-            <View style={styles.hBlock}><BloomSteps steps={['Được giao', 'Đang làm', 'Xong việc']} at={isDone ? 2 : task.status === 'IN_PROGRESS' ? 1 : 0} /></View>
+            <View style={styles.hBlock}><BloomSteps steps={['Được giao', 'Đang làm', 'Xong việc']} at={isDone ? 3 : task.status === 'IN_PROGRESS' ? 1 : 0} /></View>
             <View style={styles.hBlock}>
               <Fact first label="Người giao" value={task.createdByName || 'Không ghi tên'} />
               <Fact label="Giao ngày" value={formatVnDate(task.createdAt)} />
-              <Fact label="Hạn" value={task.dueAt ? `${formatVnTime(task.dueAt)} · ${formatVnDate(task.dueAt)}` : 'Chưa có hạn'} tone={late ? 'bad' : undefined} />
+              <Fact label="Hạn" value={due ? `${due.hh}:${due.mm} · ${formatVnDate(task.dueAt)}` : 'Chưa có hạn'} tone={late ? 'bad' : undefined} />
               <Fact label="Ảnh khi xong" value={task.requirePhoto ? 'Cần ít nhất 1 ảnh' : 'Không bắt buộc'} />
               <Fact label="Điểm cần đến" value={points.length ? `${done}/${points.length} đã đến` : 'Không có'} />
             </View>

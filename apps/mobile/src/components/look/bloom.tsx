@@ -216,10 +216,10 @@ export function BloomFact({ label, value, note, tone, big, first }: { label: str
   );
 }
 
-/** Where a thing stands on its way (Được giao, Đang làm, Xong việc): passed stages are mint with a tick, the one now is violet. */
+/** Where a thing stands on its way (Được giao, Đang làm, Xong việc): passed stages are mint with a tick, the one now is violet; `at` = steps.length: all passed. */
 export function BloomSteps({ steps, at }: { steps: string[]; at: number }) {
   return (
-    <View style={s.steps} accessible accessibilityLabel={`${steps[at]}: bước ${at + 1} trên ${steps.length}`}>
+    <View style={s.steps} accessible accessibilityLabel={at >= steps.length ? `${steps[steps.length - 1]}: đủ ${steps.length} bước` : `${steps[at]}: bước ${at + 1} trên ${steps.length}`}>
       {steps.map((word, i) => {
         const h = i < at ? B.hue.mint : i === at ? B.hue.violet : B.hue.plain;
         return (
