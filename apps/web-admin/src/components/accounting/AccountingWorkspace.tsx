@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import HistoryTrail from "./HistoryTrail";
 import ReceiptScan from "./ReceiptScan";
@@ -8,17 +9,14 @@ import MyWork, { type Start } from "./MyWork";
 import { CatalogAccount, accountChoice, accountLabel, accountBlocker, defaultAccountId, defaultPayMethod, withAccount, NO_BANK_ACCOUNT } from "./paymentAccount";
 import FourStatusBar from "./FourStatusBar";
 import ListStateChip from "./ListStateChip";
-import EntryWizard, { type RecordProgress } from "./EntryWizard";
+import type { RecordProgress } from "./EntryWizard";
 import { Draft, toRequestBody, loadLocalDraft, clearLocalDraft, purgeLocalDrafts, isBlank, NO_PARTY_LABEL, digitsOnly, groupDigits, signedDigits, groupSigned, payOf } from "./entryForm";
 import { PAY_DEFAULTS, recordSteps, payVerb, paidLaterByDefault, type RecordStepId } from "./recordPlan";
-import QuickEntryForm from "./QuickEntryForm";
 import QuickLineBox from "./QuickLineBox";
 import { trimQuantity } from "./goodsForm";
 import { ACCEPT as PHOTO_ACCEPT, prepareForUpload } from "./phonePhoto";
-import CashOnHand from "./CashOnHand";
 import { quickModeOf, withMissingDocumentReason, autoPaymentReference, moneyLineKind } from "./quickEntry";
 import { attachFiles } from "./attachFiles";
-import SalaryAdvancePanel from "./SalaryAdvancePanel";
 import { recordState, rowAction, verbOf } from "./overviewLogic";
 import GuidePanel from "../guide/GuidePanel";
 import { errorWithFix } from "../guide/errorCatalog";
@@ -63,6 +61,11 @@ import {
   dangerStyle,
   isIncoming,
 } from "./types";
+// B275: parts that open only on demand (the entry form in the drawer, the cash and advance tabs) load when first shown, not with the page
+const EntryWizard = dynamic(() => import("./EntryWizard"), { loading: () => <p role="status">Đang mở…</p> });
+const QuickEntryForm = dynamic(() => import("./QuickEntryForm"), { loading: () => <p role="status">Đang mở…</p> });
+const CashOnHand = dynamic(() => import("./CashOnHand"), { loading: () => <p role="status">Đang mở…</p> });
+const SalaryAdvancePanel = dynamic(() => import("./SalaryAdvancePanel"), { loading: () => <p role="status">Đang mở…</p> });
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 const blank = (kind: string): Draft => ({
   id: crypto.randomUUID(),
