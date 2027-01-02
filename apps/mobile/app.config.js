@@ -53,6 +53,8 @@ module.exports = ({ config }) => ({
   plugins: [
       '@react-native-google-signin/google-signin',
     "./plugins/withGpsPrivacyDeadline",
+    // B275: APK_ABIS (eas.json env) narrows the ABIs packed in the APK; unset = all four, as before (tests/apk-abis.test.cjs)
+    "./plugins/withApkAbis",
     // B240e: a 1x1 home-screen widget, icon D with the dragon moving; a tap opens the app (plugins/withBlsHubWidget.js)
     "./plugins/withBlsHubWidget",
     // System splash (APK 1.0.8, icon D): the dragon with no disc on kiểu C's mist ground. The image is the first frame

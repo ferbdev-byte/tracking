@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import type { StyleProp, ViewStyle } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { theme, sky as skyB, UI_KIEU, UI_HUONG, bloomSky } from '../../theme';
+import { WEAK_DEVICE } from '../../theme/weakDevice'; // B275: an old Android phone draws the ground without the soft blobs
 // Calm canvas: one flat neutral colour, no gradients or decorative glows. Kiểu B (đề xuất B240b) paints a soft sky instead:
 // three light stops and three blurred blobs behind every main screen (their grounds are clear: palette.screenGround).
 // Hướng H (Liquid Glass ít màu) paints its own band under the glass: the main violet into a pale blue.
@@ -28,9 +29,11 @@ function AppBackground({ style }: AppBackgroundProps) {
             ))}
           </Defs>
           <Rect x="0" y="0" width="100" height="200" fill="url(#skyFall)" />
-          <Circle cx="8" cy="22" r="48" fill="url(#skyBlob0)" />
-          <Circle cx="98" cy="92" r="42" fill="url(#skyBlob1)" />
-          <Circle cx="18" cy="176" r="46" fill="url(#skyBlob2)" />
+          {WEAK_DEVICE ? null : (<>
+            <Circle cx="8" cy="22" r="48" fill="url(#skyBlob0)" />
+            <Circle cx="98" cy="92" r="42" fill="url(#skyBlob1)" />
+            <Circle cx="18" cy="176" r="46" fill="url(#skyBlob2)" />
+          </>)}
         </Svg>
       ) : null}
     </View>

@@ -30,6 +30,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { loadAppFonts } from './src/services/AppFonts';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL;
+const BOOT_ME_TIMEOUT_MS = 5000;
 
 // Bypass Ngrok and Localtunnel warning pages
 axios.defaults.headers.common['ngrok-skip-browser-warning'] = '69420';
@@ -101,8 +102,11 @@ export default function App() {
 
       const token = await getAuthToken();
       if (token && API_URL) {
+        // B275: the splash waited as long as the server took (Render cold start: tens of seconds). After BOOT_ME_TIMEOUT_MS the app
+        // opens as it does offline, and the same check goes on in the background (a 401 still ends the session: validateToken).
         await axios.get(`${API_URL}/api/v1/auth/me`, {
-          headers: { Authorization: `Bearer ${token}` }
+          headers: { Authorization: `Bearer ${token}` },
+          timeout: BOOT_ME_TIMEOUT_MS
         });
       } else if (!token) {
         setInitialRoute('Login');
@@ -112,6 +116,8 @@ export default function App() {
         // Clear token directly here so it won't be used on next boot if we are offline
         await removeAuthToken();
         setInitialRoute('Login');
+      } else if (e.code === 'ECONNABORTED') {
+        void validateToken();
       }
     } finally {
       // Since we returned early on migration error, reaching this finally block 
