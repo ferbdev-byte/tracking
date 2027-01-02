@@ -248,12 +248,12 @@ async function profileScenario({ stored, server, serverError, push, developer = 
       '../components/login/ParticleNetwork': 'ParticleNetwork', '../components/login/LoginHeader': 'LoginHeader', '../components/login/LoginBlobs': 'LoginBlobs',
       '../components/login/LoginCard': { __esModule: true, default: 'LoginCard', form: deep() }, '../components/ui/Button': 'Button', '../theme': { theme: deep() },
       '../components/ui/ScreenReveal': 'ScreenReveal',
-      // the directions not chosen yet (theme/uiHuong.ts): the build draws 'd', so LoginCard
-      '../theme/uiHuong': { UI_HUONG: 'd' }, '../components/look/keypad': { LoginKeypad: 'LoginKeypad' }, '../components/look/dayline': { LoginDayline: 'LoginDayline' },
+      // hướng H ships (owner 02/01/2027 13:16, theme/uiHuong.ts): LoginScreen hands the same state and actions to LoginExpressive
+      '../theme/uiHuong': { UI_HUONG: 'h' }, '../components/look/keypad': { LoginKeypad: 'LoginKeypad' }, '../components/look/dayline': { LoginDayline: 'LoginDayline' },
       '../components/look/bloomHome': { LoginExpressive: 'LoginExpressive' },
     }, { navigation: { replace() {} } });
     await h.flush(); assert.equal(removed, 1, 'remember off: the login screen drops a leftover session');
-    const card = () => h.find(n => n.type === 'LoginCard');
+    const card = () => h.find(n => n.type === 'LoginExpressive');
     await card().props.onLogin(); h.render();
     assert.deepEqual(plain(card().props.notice), { tone: 'danger', message: 'Vui lòng nhập đầy đủ thông tin.' }); assert.equal(posted.length, 0);
     card().props.setUsername('nv0001'); card().props.setPassword('secret-1'); h.render(); assert.equal(card().props.notice, null, 'typing clears the error');

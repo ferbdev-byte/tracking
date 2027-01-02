@@ -15,9 +15,12 @@ const Module = require('node:module');
 const original = Module._load;
 const stackNames = [];
 const haptics = [];
+const tabPresses = [];
 const Null = () => null;
 Module._load = function (id, parent, main) {
   if (id === 'react') return React;
+  // hướng H: look/bloomTab's tabs use hooks, so the press test below reads their props from a render
+  if (id === 'react-native' && parent && /bloomTab\.tsx$/.test(parent.filename)) return { ...RN, Pressable: (p) => { tabPresses.push(p); return React.createElement(RN.Pressable, p); } };
   if (id === 'react-native') return RN;
   if (id === 'expo-haptics') return {};
   if (id === 'expo-local-authentication') return { hasHardwareAsync: async () => false, isEnrolledAsync: async () => false, supportedAuthenticationTypesAsync: async () => [], authenticateAsync: async () => ({ success: false }), AuthenticationType: { FINGERPRINT: 1, FACIAL_RECOGNITION: 2 } };
@@ -26,13 +29,14 @@ Module._load = function (id, parent, main) {
   // the sky of kiểu B behind the app (ui/AppBackground, B240b); the shipped look draws none of it
   if (id === 'react-native-svg') return new Proxy({ __esModule: true, default: Null }, { get: (target, key) => key in target ? target[key] : Null });
   if (id === 'react-native-safe-area-context') return { useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) };
-  if (id === '@react-navigation/native') return { useIsFocused: () => true, useFocusEffect: () => {} };
+  // DefaultTheme and ThemeProvider: hướng H gives React Navigation a clear background (navigation/AppNavigator.tsx)
+  if (id === '@react-navigation/native') return { useIsFocused: () => true, useFocusEffect: () => {}, DefaultTheme: { dark: false, colors: {}, fonts: {} }, ThemeProvider: ({ children }) => children };
   if (id === '@react-navigation/native-stack') return { createNativeStackNavigator: () => ({ Navigator: ({ children }) => React.createElement(React.Fragment, null, children), Screen: ({ name }) => { stackNames.push(name); return null; } }) };
   if (id === '@react-navigation/bottom-tabs') return { createBottomTabNavigator: () => ({ Navigator: Null, Screen: Null }) };
   if (id === '@react-native-async-storage/async-storage') return { __esModule: true, default: { getItem: async () => null } };
   if (id === 'lucide-react-native') return original.call(this, require.resolve('lucide-react'), parent, main);
   if (id === '../utils/haptics' || id === '../../utils/haptics') return { hapticFeedback: { touch() { haptics.push('touch'); }, selection() { haptics.push('selection'); } } };
-  // the tab bars of the directions not chosen yet (theme/uiHuong.ts): the build draws 'd', and their modules reach expo
+  // the tab bars of directions E and F, not chosen (theme/uiHuong.ts; the build draws 'h'): their modules reach expo
   if (id === '../components/look/keypad' || id === '../components/look/dayline') return { TabKeys: Null, TabWords: Null };
   if (/^\.\.\/(screens|services|api)\//.test(id) || /^\.\.\/components\/(TermsGate|PushNotificationsBridge|ShiftPrivacyBridge)$/.test(id)) {
     return new Proxy({ __esModule: true, default: Null }, { get: (target, key) => key in target ? target[key] : async () => undefined });
@@ -42,7 +46,7 @@ Module._load = function (id, parent, main) {
 const h = React.createElement;
 const nav = require('../src/navigation/AppNavigator.tsx');
 const { StateView, Chip, Button, ScreenHeader, Sheet, Toast, errorStateKind, chipColors } = require('../src/components/ui/index.ts');
-const { theme, TAB_BAR_HEIGHT } = require('../src/theme/index.ts');
+const { theme, TAB_BAR_HEIGHT, UI_HUONG } = require('../src/theme/index.ts');
 assert.equal(nav.CUSTOM_TAB_BAR_HEIGHT, TAB_BAR_HEIGHT, 'one tab-bar height token (MS-029)');
 
 // --- Tabs by role (IA §1, §5.1)
@@ -120,8 +124,14 @@ const teamMarkup = renderToStaticMarkup(h(nav.BottomTabBar, tabProps(TEAM, 0, nu
 assert.match(teamMarkup, />Đội</);
 assert.doesNotMatch(teamMarkup, /Lương|chưa xem/);
 // Press: a different tab emits tabPress then navigates by route name; the focused tab does not navigate.
-const tree = nav.BottomTabBar(staffBar.props).props.children; // dock › bar (App v2: the sliding pill is the bar's first child)
-const items = React.Children.toArray(tree.props.children).flat().filter(item => item.props && item.props.accessibilityRole === 'tab');
+let items;
+if (UI_HUONG === 'h') {
+  tabPresses.length = 0; renderToStaticMarkup(h(nav.BottomTabBar, staffBar.props)); items = tabPresses.map(props => ({ props }));
+  assert.equal(items.length, 5, 'hướng H: five tabs read from the render');
+} else {
+  const tree = nav.BottomTabBar(staffBar.props).props.children; // dock › bar (App v2: the sliding pill is the bar's first child)
+  items = React.Children.toArray(tree.props.children).flat().filter(item => item.props && item.props.accessibilityRole === 'tab');
+}
 items[0].props.onPress();
 items[3].props.onPress();
 assert.deepEqual(staffBar.calls, [['emit', 'tabPress', 'HomeTab-k'], ['navigate', 'HomeTab'], ['emit', 'tabPress', 'PayTab-k']]);
@@ -158,11 +168,11 @@ assert.equal(errorStateKind({ response: { status: 429 } }), 'rateLimited');
 assert.equal(errorStateKind({ status: 403 }), 'noPermission');
 assert.equal(errorStateKind(new Error('x')), 'error');
 
-// --- Chips: tinted fill, text colour meets 4.5:1, label in words.
-const lum = hex => hex.slice(1).match(/../g).map(v => parseInt(v, 16) / 255).map(v => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+// --- Chips: tinted fill, text colour meets 4.5:1, label in words. Hướng H: the fill is glass, measured over its sky.
+const { bloomSky } = require('../src/theme/bloom.ts');
+const { worst } = require('./glass-ground.cjs');
 for (const [tone, { bg, fg }] of Object.entries(chipColors)) {
-  const [a, b] = [lum(fg), lum(bg)];
-  assert.ok((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) >= 4.5, `chip ${tone}`);
+  assert.ok(worst(fg, bg, bloomSky) >= 4.5, `chip ${tone}: ${worst(fg, bg, bloomSky).toFixed(2)}:1`);
   assert.match(renderToStaticMarkup(h(Chip, { label: `Trạng thái ${tone}`, tone })), new RegExp(`Trạng thái ${tone}`));
 }
 

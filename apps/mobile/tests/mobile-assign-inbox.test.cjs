@@ -8,6 +8,7 @@ for (const ext of ['.ts', '.tsx']) require.extensions[ext] = (mod, file) => mod.
 }).outputText, file);
 global.__DEV__ = false;
 const React = require('react');
+React.default = React; // Babel's interop: hướng H's desk/desk.tsx and look/bloom.tsx read React.Children, React.Fragment
 const { renderToStaticMarkup } = require('react-dom/server');
 const RN = require('react-native-web');
 const Module = require('node:module');

@@ -9,9 +9,13 @@ const { execFileSync } = require('node:child_process');
 const KIEU = process.env.B240B_KIEU;
 // B270: kiểu D · Vòng Ngọc runs twice, in the light and in the dark (theme/uiSac.ts, stubbed below like theme/uiKieu.ts).
 const SAC = process.env.B270_SAC === 'toi' ? 'toi' : 'sang';
+// B270o: the owner approved hướng H (02/01/2027 13:16), so the build draws it (theme/uiHuong.ts, stubbed below as well); the
+// looks before it still run with 'd', so their checks keep their meaning, and H runs in the light and in the dark.
+const HUONG = process.env.B270_HUONG === 'h' ? 'h' : 'd';
 if (!KIEU) {
-  for (const [k, sac] of [['hien-tai'], ['a'], ['b'], ['c'], ['d'], ['d', 'toi']]) process.stdout.write(execFileSync(process.execPath, [__filename], { env: { ...process.env, B240B_KIEU: k, B270_SAC: sac || '' }, encoding: 'utf8' }));
-  console.log('PASS ui-kieu: tokens per look, cookie shape, tab bar, Hôm nay stub (hold in A, C and D, slide otherwise), payslip bars in B hidden until shown, kiểu C fonts and contrast, kiểu D fonts and contrast in the light and in the dark');
+  assert.match(require('node:fs').readFileSync(`${__dirname}/../src/theme/uiHuong.ts`, 'utf8'), /^export const UI_HUONG = 'h' as UiHuong;$/m, 'the build draws hướng H');
+  for (const [k, sac, huong] of [['hien-tai'], ['a'], ['b'], ['c'], ['d'], ['d', 'toi'], ['d', '', 'h'], ['d', 'toi', 'h']]) process.stdout.write(execFileSync(process.execPath, [__filename], { env: { ...process.env, B240B_KIEU: k, B270_SAC: sac || '', B270_HUONG: huong || '' }, encoding: 'utf8' }));
+  console.log('PASS ui-kieu: tokens per look, cookie shape, tab bar, Hôm nay stub (hold in A, C and D, slide otherwise), payslip bars in B hidden until shown, kiểu C fonts and contrast, kiểu D fonts and contrast in the light and in the dark, hướng H the same in the light and in the dark');
   return;
 }
 
@@ -36,6 +40,7 @@ for (const name of ['G', 'Path', 'Rect', 'Circle', 'Defs', 'LinearGradient', 'Ra
 Module._load = function (id, parent, main) {
   if (/(^|\/)uiKieu$/.test(id)) return { UI_KIEU: KIEU };
   if (/(^|\/)uiSac$/.test(id)) return { UI_SAC: SAC };
+  if (/(^|\/)uiHuong$/.test(id)) return { UI_HUONG: HUONG };
   if (/\.ttf$/.test(id)) return id;
   if (id === 'react') return React;
   if (id === 'react-native') return RN;
@@ -55,25 +60,29 @@ Module._load = function (id, parent, main) {
 };
 
 const { theme, fresh, FRESH, FRESH_TOI, TOI, palette, DOCK_HEIGHT, TAB_BAR_HEIGHT, UI_KIEU } = require('../src/theme/index.ts');
-const tag = `[${KIEU}${SAC === 'toi' ? ' tối' : ''}]`;
+const H = KIEU === 'd' && HUONG === 'h';
+const tag = `[${KIEU}${SAC === 'toi' ? ' tối' : ''}${H ? ' H' : ''}]`;
 assert.equal(UI_KIEU, KIEU, `${tag} the look comes from theme/uiKieu`);
 assert.equal(TOI, KIEU === 'd' && SAC === 'toi', `${tag} only kiểu D has a dark scheme`);
 
 // 1. Tokens: same key names, the look's own values.
 const want = TOI ? FRESH_TOI : FRESH[KIEU];
-assert.equal(fresh, want, `${tag} the palette of the look`);
+// H: kiểu D's keys (light or dark) under hướng H's values (theme/bloom bloomFresh)
+if (H) assert.deepEqual(fresh, { ...want, ...require('../src/theme/bloom.ts').bloomFresh }, `${tag} the palette of the look`);
+else assert.equal(fresh, want, `${tag} the palette of the look`);
 assert.deepEqual(Object.keys(FRESH_TOI), Object.keys(FRESH.d), `${tag} the dark palette has every key of the light one, in order`);
-assert.equal(palette.canvas, want.ground, `${tag} the ground`);
-assert.equal(palette.screenGround, KIEU === 'b' ? 'transparent' : palette.canvas, `${tag} screens are clear only in B (the sky shows)`);
+assert.equal(palette.canvas, fresh.ground, `${tag} the ground`);
+assert.equal(palette.screenGround, KIEU === 'b' || H ? 'transparent' : palette.canvas, `${tag} screens are clear only in B and H (the sky shows)`);
 const r = theme.radius;
 if (KIEU === 'hien-tai') assert.deepEqual([r.pill, r.card, r.sheet, r.control], [12, 16, 22, 12], `${tag} today's ticket corners`);
 if (KIEU === 'a') assert.ok(r.card >= 28 && r.xl === 32 && r.pill === 9999, `${tag} cards rounded 28 to 32, pills round (${r.card}, ${r.xl})`);
 if (KIEU === 'b') assert.ok(r.card === 24 && r.sheet === 30 && r.pill === 9999, `${tag} soft cards and sheets (${r.card}, ${r.sheet})`);
 if (KIEU === 'c') assert.ok(r.card === 22 && r.sheet === 28 && r.control === 16 && r.pill === 16, `${tag} sign plates: cards 22, sheets 28, controls 16 (${r.card}, ${r.sheet}, ${r.control})`);
-if (KIEU === 'd') assert.deepEqual([r.pill, r.card, r.sheet, r.control, r.tile, r.xl], [9999, 28, 32, 20, 24, 36], `${tag} concentric corners: pills, cards 28, sheets 32, inputs 20, tiles 24, the state block 36`);
+if (KIEU === 'd' && !H) assert.deepEqual([r.pill, r.card, r.sheet, r.control, r.tile, r.xl], [9999, 28, 32, 20, 24, 36], `${tag} concentric corners: pills, cards 28, sheets 32, inputs 20, tiles 24, the state block 36`);
+if (H) assert.deepEqual([r.pill, r.card, r.sheet, r.control, r.tile, r.xl], [9999, 32, 40, 22, 28, 40], `${tag} rounder still: pills, cards 32, sheets 40, inputs 22, tiles 28, the block 40`);
 assert.equal(DOCK_HEIGHT, KIEU === 'a' || KIEU === 'd' ? 72 : KIEU === 'c' ? 68 : 66, `${tag} dock height`);
 assert.equal(TAB_BAR_HEIGHT - DOCK_HEIGHT, (RN.Platform.OS === 'ios' ? 104 : 92) - 66, `${tag} the room under the content follows the dock`);
-assert.ok(theme.typography.heroFigureXl.fontSize === (KIEU === 'c' ? 144 : KIEU === 'd' ? 72 : 84) && theme.typography.body.fontSize >= 16, `${tag} the block figure and body text sizes`);
+assert.ok(theme.typography.heroFigureXl.fontSize === (KIEU === 'c' ? 144 : H ? 80 : KIEU === 'd' ? 72 : 84) && theme.typography.body.fontSize >= 16, `${tag} the block figure and body text sizes`);
 const lum = (hex) => hex.slice(1).match(/../g).map((v) => { const s = parseInt(v, 16) / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; }).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
 const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
 
@@ -101,7 +110,7 @@ if (KIEU === 'c') {
 // 1c. B270 kiểu D · Vòng Ngọc, in the light and in the dark: its five Google Sans Flex cuts (OFL, shipped); every word on its
 // ground at 4.5:1 — reading text, the action colour and its words, the lime and the pearl, the dock, the status words and
 // tints, the figure tiles, the forest band, the four state blocks and their chips; edges, rings and dots 3:1.
-if (KIEU === 'd') {
+if (KIEU === 'd' && !H) {
   const { FONT, fontFiles, hero, tints, stateBlocks, brand, holdTones } = require('../src/theme/index.ts');
   const cuts = ['GoogleSansFlex-Regular', 'GoogleSansFlex-Medium', 'GoogleSansFlex-SemiBold', 'GoogleSansFlex-Bold', 'GoogleSansFlex-RoundedExtraBold'];
   assert.deepEqual(Object.values(FONT), cuts, `${tag} one family: four text weights and the rounded ExtraBold`);
@@ -142,6 +151,29 @@ if (KIEU === 'd') {
   if (!TOI) assert.ok(ratio(c.glow, c.canvas) < 3, `${tag} lime on the white ground is too faint for a word or a line (${ratio(c.glow, c.canvas).toFixed(2)}:1)`);
 }
 
+// 1d. B270o hướng H · Liquid Glass ít màu, in the light and in the dark: D's five cuts; every word H draws (components/look/
+// bloom.tsx, desk/desk.tsx) at 4.5:1: on the sky itself, on the glass wherever it floats on the sky (tests/glass-ground.cjs),
+// on the fields, on the one violet key, the ink key, the lime hold and the refusal red; money in and errors on the glass.
+if (H) {
+  const { FONT, fontFiles } = require('../src/theme/index.ts');
+  const { bloomLook: B, bloomSky: sky } = require('../src/theme/bloom.ts');
+  const { worst, grounds } = require('./glass-ground.cjs');
+  const cuts = ['GoogleSansFlex-Regular', 'GoogleSansFlex-Medium', 'GoogleSansFlex-SemiBold', 'GoogleSansFlex-Bold', 'GoogleSansFlex-RoundedExtraBold'];
+  assert.deepEqual(Object.values(FONT), cuts, `${tag} one family: four text weights and the rounded ExtraBold`);
+  assert.deepEqual(Object.keys(fontFiles()), cuts, `${tag} only D's five files load`);
+  const onSky = grounds('rgba(0, 0, 0, 0)', sky); // clear glass: every solid ground of the sky itself
+  // the good and bad words are measured on the glass they are set on (Note, Fig, the forms' error lines); on the bare sky's
+  // densest blob they read 3.67 (bad) and 4.16:1 (good) in the light, reported to the owner (B270o, 02/01/2027), not asserted
+  const words = [
+    ...onSky.flatMap((g) => [[B.ink, g], [B.mute, g]]),
+    ...Object.values(B.hue).flatMap((u) => [[u.on, u.bg], [u.mute, u.bg]]),
+    [B.key.on, B.key.bg], [B.inkKey.on, B.inkKey.bg], [B.onBad, B.bad],
+    ...[B.hue.plain.bg, B.float, B.field, B.tint].flatMap((bg) => [[B.ink, bg], [B.mute, bg]]),
+    ...[B.hue.plain.bg, B.float].flatMap((bg) => [[B.good, bg], [B.bad, bg]]),
+  ];
+  for (const [fg, bg] of words) assert.ok(worst(fg, bg, sky) >= 4.5, `${tag} ${fg} on ${bg}: ${worst(fg, bg, sky).toFixed(2)}:1`);
+}
+
 // 2. The hold-to-start cookie: wave 0 is a circle of radius size/2, a wave stays inside it, same commands either way.
 const { cookiePath } = require('../src/components/home/MorphStart.tsx');
 const pts = (d) => [...d.matchAll(/[ML]([\d.]+) ([\d.]+)/g)].map(([, x, y]) => [+x, +y]);
@@ -177,7 +209,9 @@ if (KIEU === 'a' || KIEU === 'c' || KIEU === 'd') {
   // in the shift the check-in is the pearl button, and from the end of the shift the stub holds "Giữ để kết thúc ca"
   if (KIEU === 'd') {
     const slim = { ...stubProps, hours: '07:30 – 17:30' };
-    assert.match(renderToStaticMarkup(h(HomeAction, slim)), /<svg-path d="M[\d.]+ [\d.]+ A/, `${tag} the day ring is drawn on the slimmed stub`);
+    // H: the keys stand in the page under the shift block, which carries the day ring, so HomeAction draws no head
+    if (H) assert.doesNotMatch(renderToStaticMarkup(h(HomeAction, slim)), /<svg-path/, `${tag} no ring on the keys`);
+    else assert.match(renderToStaticMarkup(h(HomeAction, slim)), /<svg-path d="M[\d.]+ [\d.]+ A/, `${tag} the day ring is drawn on the slimmed stub`);
     assert.match(renderToStaticMarkup(h(HomeAction, { ...slim, canStart: false })), /aria-disabled="true"/, `${tag} outside the start window the hold rests`);
     const live = { ...slim, status: 'ACTIVE', shiftStart: Date.now() - 3600000 };
     assert.match(renderToStaticMarkup(h(HomeAction, live)), />Chụp ảnh check-in</, `${tag} in shift: the check-in pearl button`);
@@ -207,4 +241,4 @@ if (KIEU === 'b') {
 } else {
   assert.doesNotMatch(pay, /pay-bars/, `${tag} the bars belong to B`);
 }
-console.log(`ok ${KIEU}${TOI ? ' (tối)' : ''}: tokens, cookie, tab bar, Hôm nay stub, payslip`);
+console.log(`ok ${KIEU}${H ? ' H' : ''}${TOI ? ' (tối)' : ''}: tokens, cookie, tab bar, Hôm nay stub, payslip`);

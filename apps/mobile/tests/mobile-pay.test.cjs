@@ -192,8 +192,9 @@ Module._load = function (id, parent, main) {
   assert.deepEqual(salaryList.PAY_TABS.map(p => [p.key, p.label, p.tint.fg, p.tint.bg]), [
     ['salary', 'Phiếu lương', ...pair('green', '#0F6E56', '#E1F5EE')], ['payroll', 'Bảng công', ...pair('blue', '#185FA5', '#E6F1FB')], ['advance', 'Ứng lương', ...pair('amber', '#993C1D', '#FAECE7')],
   ], 'Phiếu lương green and Bảng công blue as on the web; Ứng lương as the hub (kiểu D: leaf, river blue, gold ink)');
-  const lum = hex => { const v = hex.slice(1).match(/../g).map(x => parseInt(x, 16) / 255).map(x => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)); return v[0] * 0.2126 + v[1] * 0.7152 + v[2] * 0.0722; };
-  const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  // hướng H: a square or tab can be glass, measured over the sky it floats on (tests/glass-ground.cjs)
+  const { worst } = require('./glass-ground.cjs'), { bloomSky } = require('../src/theme/bloom.ts');
+  const ratio = (a, b) => worst(a, b, bloomSky);
   for (const p of salaryList.PAY_TABS) {
     for (const [fg, bg, what] of [[p.tint.fg, calm.surface, 'tab name'], [calm.onNavy, p.tint.fg, 'chosen tab'], [p.tint.fg, p.tint.bg, 'icon on its square'], [calm.ink, p.tint.tile, 'purpose line']]) {
       assert.ok(ratio(fg, bg) >= 4.5, `${p.key} ${what}: ${fg} on ${bg} (${ratio(fg, bg).toFixed(2)})`);

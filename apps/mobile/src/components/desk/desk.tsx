@@ -141,10 +141,10 @@ const moneySize = (text: string) => (text.length <= 9 ? 44 : text.length <= 12 ?
  * A figure line: what it is on the left, the number on the right in the heavy face. H: a round pale block, the number under
  * its name; money in or below zero is said by the colour of the number only (anh Cường 02:44).
  */
-export function Fig({ label, value, good, bad, note }: { label: string; value: string; good?: boolean; bad?: boolean; note?: string | null }) {
+export function Fig({ label, value, good, bad, note, a11y }: { label: string; value: string; good?: boolean; bad?: boolean; note?: string | null; a11y?: string }) {
   const size = moneySize(value);
   return (
-    <View style={f.fig}>
+    <View style={f.fig} accessible={!!a11y} accessibilityLabel={a11y}>
       <View style={f.line}>
         <Text style={f.label}>{label}</Text>
         <Text style={[f.value, H && { fontSize: size, lineHeight: Math.round(size * 1.15) }, good && { color: P.good }, bad && { color: P.bad }]} numberOfLines={H ? 1 : undefined}>{value}</Text>

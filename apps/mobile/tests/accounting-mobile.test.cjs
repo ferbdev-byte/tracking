@@ -252,14 +252,49 @@ const notFound = () => { const e = new Error('404'); e.response = { status: 404,
     walk(el);
     return out;
   };
-  const month = tilesOf(Fin.MonthTiles({ cash: [{ direction: 'IN', method: 'BANK', amount: '100' }], open: { review: 0, adjustments: 0, payment: 0, advanceBalance: '0', overdue: 2, receivable: '5', payable: '7' } }));
-  assert.deepEqual(Object.fromEntries(Object.entries(month).map(([k, [t]]) => [k, t])),
+  const monthEl = Fin.MonthTiles({ cash: [{ direction: 'IN', method: 'BANK', amount: '100' }], open: { review: 0, adjustments: 0, payment: 0, advanceBalance: '0', overdue: 2, receivable: '5', payable: '7' } });
+  const H = require(src('theme/uiHuong.ts')).UI_HUONG === 'h';
+  if (H) {
+    // hướng H (Liquid Glass ít màu): the month figures are lines on the glass with no tint; only money in takes the good
+    // colour, money out stays plain ink (never orange), the overdue count is the note under what is still to pay
+    const { Fig } = require(src('components/desk/desk.tsx'));
+    const figs = {};
+    const walk = n => { if (Array.isArray(n)) return n.forEach(walk); if (!n || typeof n !== 'object' || !n.props) return; if (n.type === Fig) figs[n.props.label] = [n.props.good ? 'good' : n.props.bad ? 'bad' : 'plain', n.props.note || null]; walk(n.props.children); };
+    walk(monthEl);
+    assert.deepEqual(figs, { 'Thu tháng này': ['good', null], 'Chi tháng này': ['plain', null], 'Còn phải thu': ['plain', null], 'Còn phải trả': ['plain', '2 quá hạn'] }, 'H: money in is good, the rest plain, never orange');
+  } else assert.deepEqual(Object.fromEntries(Object.entries(tilesOf(monthEl)).map(([k, [t]]) => [k, t])),
     { 'Thu tháng này': 'green', 'Chi tháng này': 'slate', 'Còn phải thu': 'blue', 'Còn phải trả': 'amber' }, 'same tint as the web for the same meaning; money out is slate, never orange');
   const Sheet = require(src('screens/MyTimesheetScreen.tsx'));
-  assert.deepEqual(tilesOf(Sheet.SummaryTiles({ s: { totalWorkDays: 18, lateCount: 2, totalWorkHours: 140, totalOvertimeHours: 3.5, approvedLeaveDays: 1, unauthorizedLeaveDays: 1, forgotEndShiftDays: 1 } })), {
-    'Ngày công': ['blue', null], 'Đi trễ': ['white', 'danger'], 'Tăng ca': ['amber', null], 'Nghỉ phép': ['violet', null], 'Vắng': ['violet', 'danger'], 'Quên kết ca': ['white', 'warn'],
-  }, 'HR tiles as the web; late/absence/unclosed counts take the status colour only when not zero');
-  assert.deepEqual(Object.values(tilesOf(Sheet.SummaryTiles({ s: null }))).map(([, tone]) => tone).filter(Boolean), [], 'zero counts carry no status colour');
+  const sheetFull = { totalWorkDays: 18, lateCount: 2, totalWorkHours: 140, totalOvertimeHours: 3.5, approvedLeaveDays: 1, unauthorizedLeaveDays: 1, forgotEndShiftDays: 1 };
+  if (H) {
+    // hướng H, one family (owner 02/01 02:44): every count on the quiet block, spoken as "label: value"; a count that needs
+    // a look (late, unexcused absence, unclosed shift) takes the refusal colour, and only when it is not zero
+    const B = require(src('theme/bloom.ts')).bloomLook;
+    const hTiles = el => {
+      const out = {};
+      const walk = n => {
+        if (Array.isArray(n)) return n.forEach(walk);
+        if (!n || typeof n !== 'object' || !n.props) return;
+        if (n.props.accessible && n.props.accessibilityLabel) {
+          const [value, label] = n.props.children, k = label.props.children;
+          assert.ok(n.props.accessibilityLabel.startsWith(`${k}: `), n.props.accessibilityLabel);
+          out[k] = [].concat(value.props.style).filter(x => x && x.color).pop().color === B.bad ? 'bad' : 'plain';
+          return;
+        }
+        walk(n.props.children);
+      };
+      walk(el);
+      return out;
+    };
+    assert.deepEqual(hTiles(Sheet.SummaryTiles({ s: sheetFull })), { 'Ngày công': 'plain', 'Đi trễ': 'bad', 'Tăng ca': 'plain', 'Nghỉ phép': 'plain', 'Vắng': 'bad', 'Quên kết ca': 'bad' },
+      'H: late/absence/unclosed counts take the refusal colour when not zero');
+    assert.deepEqual(Object.values(hTiles(Sheet.SummaryTiles({ s: null }))).filter(t => t !== 'plain'), [], 'zero counts carry no status colour');
+  } else {
+    assert.deepEqual(tilesOf(Sheet.SummaryTiles({ s: sheetFull })), {
+      'Ngày công': ['blue', null], 'Đi trễ': ['white', 'danger'], 'Tăng ca': ['amber', null], 'Nghỉ phép': ['violet', null], 'Vắng': ['violet', 'danger'], 'Quên kết ca': ['white', 'warn'],
+    }, 'HR tiles as the web; late/absence/unclosed counts take the status colour only when not zero');
+    assert.deepEqual(Object.values(tilesOf(Sheet.SummaryTiles({ s: null }))).map(([, tone]) => tone).filter(Boolean), [], 'zero counts carry no status colour');
+  }
   const homeSrc = fs.readFileSync(src('components/home/HomeDashboard.tsx'), 'utf8');
   assert.match(homeSrc, /<FigureTile tint="blue" label="Công chuẩn"/);
   assert.match(homeSrc, /<FigureTile tint="violet" label="Ngày nghỉ"/);
@@ -301,7 +336,8 @@ const notFound = () => { const e = new Error('404'); e.response = { status: 404,
   // B259: an employee's request on Ứng lương: name, amount, the day it was sent (Vietnam time), the note; Duyệt and Từ chối.
   // Từ chối needs a reason first; one press answers once even on a double tap.
   const ask = render(h(Pay.AskRow, { a: { id: 'q', userId: 'u', employeeName: 'Nguyễn Văn An', employeeCode: null, amount: '1500000', note: 'Sửa xe', createdAt: '2026-12-26T18:30:00.000Z' }, onDone() {} }));
-  assert.match(ask, /Nguyễn Văn An · 1\.500\.000 đ/);
+  if (H) assert.match(ask, /aria-label="Đề nghị của Nguyễn Văn An, 1\.500\.000 đ, gửi ngày 27\/12\/2026"/, 'H: the name and the amount are two lines, read out together');
+  else assert.match(ask, /Nguyễn Văn An · 1\.500\.000 đ/);
   assert.match(ask, /Gửi ngày 27\/12\/2026 · Sửa xe/, 'the day in Vietnam time');
   assert.match(ask, /aria-label="Duyệt đề nghị của Nguyễn Văn An"/);
   assert.match(ask, /aria-label="Từ chối đề nghị của Nguyễn Văn An"/);

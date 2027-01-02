@@ -118,7 +118,8 @@ export function MonthTiles({ cash, open }: { cash: CashRow[]; open: OpenFigures 
     ['Còn phải thu', Number(open?.receivable ?? 0) || 0, 'blue', HandCoins, null],
     ['Còn phải trả', Number(open?.payable ?? 0) || 0, 'amber', Receipt, overdue],
   ];
-  if (MOI) return <>{tiles.map(([k, v, , , alert]) => <Fig key={k} label={k} value={vnd(v)} good={k === 'Thu tháng này'} note={alert} />)}</>;
+  if (MOI) return <>{tiles.map(([k, v, , , alert]) => <Fig key={k} label={k} value={vnd(v)} good={k === 'Thu tháng này'} note={alert}
+    a11y={`${k}${alert ? ` · ${alert}` : ''}: ${vnd(v, false)} đồng`} />)}</>;
   return (
     <View style={s.tiles}>
       {[tiles.slice(0, 2), tiles.slice(2)].map((row, r) => (
@@ -264,7 +265,7 @@ export function CashCard({ cash, onMove, owner = false, openingForm = null, onOp
   // Hướng mới (components/desk): the figure on its own line, then the two moves as two full-width keys
   if (MOI) return (
     <View testID="cash-card">
-      <Fig label="Tiền mặt theo sổ" value={vnd(v.balance)} bad={negative} />
+      <Fig label="Tiền mặt theo sổ" value={vnd(v.balance)} bad={negative} a11y={`Tiền mặt theo sổ ${vnd(v.balance)}`} />
       <Block>
         <Text style={tx.mute}>{cashSourceText(v)} Đếm tiền thực tế để đối chiếu.{today}{last}</Text>
         {v.openingProblem ? <Note text={v.openingProblem} /> : null}
@@ -474,7 +475,7 @@ export default function FinanceScreen({ navigation, route }: any) {
               {!owner ? null : balance === null ? <Block><Skeleton height={56} borderRadius={0} /></Block>
                 : !balance.ok ? <Block><Text style={tx.bad}>Chưa tải được số dư.</Text></Block>
                 : balance.value === null ? <Block><Text style={tx.body}>Chưa thiết lập số dư đầu kỳ (làm trên web Kế toán › Thiết lập › Sổ quỹ ACB (cũ)).</Text></Block>
-                : <Fig label="Số dư Sổ quỹ ACB (tính từ số dư đầu kỳ)" value={vnd(balance.value)} note={updated ? `Cập nhật ${formatVnTime(updated)}` : null} />}
+                : <Fig label="Số dư Sổ quỹ ACB (tính từ số dư đầu kỳ)" value={vnd(balance.value)} note={updated ? `Cập nhật ${formatVnTime(updated)}` : null} a11y={`Số dư ${vnd(balance.value)}`} />}
             </> : part === 'cash' ? <>
               <Head>{HUB_PARTS.cash.purpose}</Head>
               <QuickLineCard navigation={navigation} />

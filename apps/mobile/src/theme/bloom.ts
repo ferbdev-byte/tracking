@@ -1,6 +1,7 @@
 // B270-2, hướng H · Expressive (vòng 3; owner 01/01/2027 23:53 on E and F: "sáng tạo hơn", not young, not the trend).
 // Material 3 Expressive on the real screens: large fields of colour in several hues, big round shapes that change under the
-// thumb, today as a bento, numbers set very large, springs. Not chosen: every build still draws 'd' (theme/uiHuong.ts).
+// thumb, today as a bento, numbers set very large, springs. Owner approved it as Liquid Glass ít màu (02/01/2027 13:16), so
+// every build draws 'h' (theme/uiHuong.ts).
 // Imports only the two build switches, because the theme loads this file in Node tests that cannot load react-native.
 import { UI_KIEU } from './uiKieu';
 import { UI_SAC } from './uiSac';

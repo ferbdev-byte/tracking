@@ -287,6 +287,8 @@ export interface Tint { fg: string; bg: string; tile: string; border: string }
 
 /** CSS `color-mix(in srgb, a p, b)`, computed once (React Native has no color-mix). */
 export function mixHex(a: string, b: string, p: number) {
+  // hướng H: a glass tint (rgba, lookStatus) is its own tile, it already mixes with whatever is under it
+  if (a.startsWith('rgba')) return a;
   const channel = (hex: string, i: number) => parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16);
   return `#${[0, 1, 2].map(i => Math.round(channel(a, i) * p + channel(b, i) * (1 - p)).toString(16).padStart(2, '0')).join('').toUpperCase()}`;
 }
