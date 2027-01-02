@@ -234,8 +234,9 @@ function PaperRow({ paper, busy, onOpen, onSave }: { paper: ReadPaper; busy: boo
  * waiting for kế toán. Their pages are already files in this Kho tài liệu. "Đúng, lưu" saves the kind and fields as kế toán
  * left them, describes those files and pairs the ACB line shown when it still fits; "Đúng hết" saves only the papers with no
  * yellow field. Nothing waiting, an older server (404) or a role that may not see them (403): no box at all.
+ * B257: Cần xử lý opens this same box in its queue row (one write path for papers).
  */
-function PapersToConfirm({ onSaved }: { onSaved: () => void }) {
+export function PapersToConfirm({ onSaved }: { onSaved: () => void }) {
   const [list, setList] = useState<ReadPaper[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");

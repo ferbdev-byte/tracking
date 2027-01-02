@@ -11,6 +11,7 @@ import ScrambleText from '../fx/ScrambleText';
 import { ChevronUp, ChevronDown } from '@/icons';
 import '../calm/dashboard/calm-dashboard.css';
 import VisualGuide from '../guide/VisualGuide';
+import { gpsBoundaryText } from '../../lib/shiftPrivacy';
 
 export type KpiCategory = 'CHECKED_IN' | 'LIVE' | 'STALE' | 'OFFLINE';
 
@@ -746,8 +747,6 @@ function PlanetHorizonScene({
   );
 }
 
-const clockVN = (t: number) => new Date(t).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' });
-const dayVN = (t: number) => Math.floor((t + 25200000) / 86400000);
 const ago = (ms: number) => {
   const m = Math.max(0, Math.round(ms / 60000));
   return m < 1 ? 'vừa xong' : m < 60 ? `${m} phút trước` : `${Math.floor(m / 60)} giờ ${m % 60} phút trước`;
@@ -760,7 +759,7 @@ const lost = (ms: number) => {
 /** Bốn ô thông tin của "Nhịp GPS hôm nay", luôn hiện kể cả khi dải 3D thu gọn. */
 function GpsPulseFacts({ pulse, countCheckedIn, countLive, onSelectEmployee }: { pulse: GpsPulse; countCheckedIn: number; countLive: number; onSelectEmployee?: (id: string) => void }) {
   const { inWindow, nextBoundary, now, latest, stalest } = pulse;
-  const nextText = `${clockVN(nextBoundary)}${dayVN(nextBoundary) !== dayVN(now) ? ' sáng mai' : ''}`;
+  const nextText = gpsBoundaryText(now, nextBoundary);
   const coverage = countCheckedIn > 0 ? Math.min(100, Math.round((countLive / countCheckedIn) * 100)) : 0;
   return (
     <div className="calm-db-pulse" aria-label="Nhịp GPS hôm nay">

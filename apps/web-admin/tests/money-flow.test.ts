@@ -8,6 +8,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   FLOW_TAGS, TAG_LABELS, net, periodTiles, chart, shiftDay, dayTitle, dayTotals, lineView, tagBody, nextTag, tagSavedText, tagErrorText, tagRows, balanceRows,
+  flowQuery, listTitle, filterLines, byDay, notSetUp, RANGES, SOURCE_FILTERS, TAG_FILTERS,
   type Flow, type FlowLine,
 } from "../src/components/accounting/moneyFlowLogic";
 import { tabsFor, tabOf } from "../src/components/accounting/accountingTabs";
@@ -107,7 +108,7 @@ test("money held: each bank balance with its date (owner only), the cash book, a
 test("the page: authFetch only, one write per press, saved only after the server answered, the chart has a table twin", () => {
   const page = src("components/accounting/MoneyFlow.tsx");
   assert.ok(!/\bfetch\(/.test(page.replace(/authFetch\(/g, "")), "every call through authFetch");
-  assert.ok(page.includes('`${API}/api/v1/accounting/flow${d ? `?day=${d}` : ""}`'));
+  assert.ok(page.includes('`${API}/api/v1/accounting/flow${flowQuery(range, d)}`'));
   assert.ok(page.includes('send("/flow/tag", tagBody(l, tag, crypto.randomUUID()))'), "a new id for every press");
   assert.ok(/const r = await send\("\/flow\/tag"[^]*?setStatus\(tagSavedText\(l, r\.tag \?\? null\)\)/.test(page), "the saved text follows the server's answer and shows the server's label");
   assert.ok(page.includes('role="img" aria-label={c.summary}') && page.includes("<summary>Xem số từng ngày</summary>") && page.includes('<th scope="row">'), "the chart has a table twin");
@@ -122,6 +123,41 @@ test("the page: authFetch only, one write per press, saved only after the server
   const css = src("components/accounting/accounting-calm.css");
   const at = css.indexOf("/* ── Dòng tiền (B242");
   assert.ok(at > 0 && !/#[0-9a-f]{3,8}\b/i.test(css.slice(at)), "the page's own CSS uses the calm tokens only");
+});
+
+test("B257 one list: today keeps the bare address, one day, this week or this month; filters by source and label; days newest first", () => {
+  assert.deepEqual([flowQuery(null, null), flowQuery(null, "2026-12-24"), flowQuery("week", null), flowQuery("month", "2026-12-24")], ["", "?day=2026-12-24", "?range=week", "?range=month"]);
+  assert.deepEqual([listTitle(flow()), listTitle(flow({ range: "week" })), listTitle(flow({ range: "month" })), listTitle(flow({ day: "2026-12-24" }))],
+    ["Hôm nay, 25/12/2026", "Tuần này, 21/12 – 25/12", "Tháng này, 01/12 – 25/12", "Hôm qua, 24/12/2026"]);
+  const ls = [
+    line({ id: "a", tag: "SALARY" }),
+    line({ id: "b", source: "CASH", account: "Tiền mặt", time: null }),
+    line({ id: "c", date: "2026-12-24", direction: "IN", amount: "10000000", canTag: false }),
+    line({ id: "d", date: "2026-12-24", note: "INTERNAL", counted: false, canTag: false }),
+  ];
+  const ids = (x: { id: string }[]) => x.map((l) => l.id);
+  assert.deepEqual([filterLines(ls, "ALL", "ALL"), filterLines(ls, "BANK", "ALL"), filterLines(ls, "CASH", "ALL"), filterLines(ls, "ALL", "SALARY")].map(ids),
+    [["a", "b", "c", "d"], ["a", "c", "d"], ["b"], ["a"]]);
+  assert.deepEqual(ids(filterLines(ls, "ALL", "NONE")), ["b"], "Chưa gắn nhãn = money out a person can still label");
+  assert.deepEqual(ids(filterLines(ls, "BANK", "NONE")), []);
+  assert.deepEqual(byDay(ls, "2026-12-25").map((g) => [g.title, ids(g.lines), g.totals.in, g.totals.out]), [
+    ["Hôm nay, 25/12/2026", ["a", "b"], "0 đ", "5.000.000 đ"],
+    ["Hôm qua, 24/12/2026", ["c", "d"], "10.000.000 đ", "0 đ"],
+  ], "a transfer between the company's own accounts is listed but not counted");
+  assert.deepEqual([RANGES, SOURCE_FILTERS, TAG_FILTERS].map((x) => x.map((o) => o.label)),
+    [["Hôm nay", "Tuần này", "Tháng này"], ["Cả hai", "Ngân hàng", "Tiền mặt"], ["Mọi nhãn", "Lương", "Vận hành", "Chi trả", "Khác", "Chưa gắn nhãn"]]);
+  const page = src("components/accounting/MoneyFlow.tsx");
+  assert.ok(page.includes('const shown = data ? filterLines(data.lines, source, tagF) : [];') && page.includes("byDay(shown, data.today)"), "the filters only hide lines already read");
+  assert.ok(page.includes('const pick = (d: string) => { if (data && /^\\d{4}-\\d{2}-\\d{2}$/.test(d) && d <= data.today) { setRange(null);'), "a day picked on the chart shows that day");
+  assert.ok(page.includes('href={moduleHref("cash")} className={`${buttonStyle} acct-btn--sm`}>Ghi khoản tiền mặt</Link>'), "hand-written cash lines are added on Thu chi");
+});
+
+test("B257 nothing set up yet: one card instead of a page of zeros, its setup link for the owner only", () => {
+  assert.deepEqual([notSetUp(flow({ accounts: 0 })), notSetUp(flow()), notSetUp(flow({ accounts: 0, balance: { bankVisible: true, bank: [], cash: { amount: "0", since: null, problem: null } } }))], [true, false, false]);
+  const page = src("components/accounting/MoneyFlow.tsx");
+  assert.ok(page.includes("{data && c && (notSetUp(data) ? ("), "the card replaces the whole page");
+  assert.ok(page.includes('{data.balance.bankVisible && <Link href="/accounting/accounts" className={`${buttonStyle} acct-btn--primary`}>Kết nối ACB</Link>}'), "the server says who sees the bank side");
+  assert.ok(page.includes('<Link href={moduleHref("cash")} className={buttonStyle}>Thêm tiền mặt</Link>'));
 });
 
 console.log(`\n${passed} passed (money flow)`);

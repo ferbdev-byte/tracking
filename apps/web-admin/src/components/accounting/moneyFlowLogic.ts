@@ -18,6 +18,7 @@ export type FlowLine = {
 export type AlertItem = { id: string; date: string; time?: string | null; amount: string; text: string; account: string | null };
 export type Flow = {
   generatedAt: string; today: string; day: string; accounts: number;
+  range?: FlowRange | null; // B257; an answer kept from before it has none (= one day)
   periods: { today: Period; week: Period; month: Period };
   days: (Pair & { date: string })[];
   tags: { month: Record<FlowTag | "UNTAGGED", string>; untagged: number };
@@ -80,6 +81,33 @@ export function dayTotals(lines: FlowLine[]) {
   for (const l of lines) if (l.counted) { if (l.direction === "IN") a += BigInt(l.amount); else b += BigInt(l.amount); }
   return { in: money(a.toString()), out: money(b.toString()), count: lines.length };
 }
+
+/** B257: the list shows one day, or every line of this week (from Monday) or this month at once. */
+export type FlowRange = "week" | "month";
+/** The page's one read: nothing for today (the address B255 warms and keeps), one day, or this week / this month. */
+export const flowQuery = (range: FlowRange | null, day: string | null) => (range ? `?range=${range}` : day ? `?day=${day}` : "");
+export const RANGES: { key: FlowRange | null; label: string }[] = [{ key: null, label: "Hôm nay" }, { key: "week", label: "Tuần này" }, { key: "month", label: "Tháng này" }];
+export function listTitle(f: Flow) {
+  const p = f.range ? f.periods[f.range] : null;
+  return p ? `${f.range === "week" ? "Tuần này" : "Tháng này"}, ${short(p.from)} – ${short(p.to)}` : dayTitle(f.day, f.today);
+}
+export type SourceFilter = "ALL" | "BANK" | "CASH";
+export type TagFilter = "ALL" | FlowTag | "NONE";
+export const SOURCE_FILTERS: { key: SourceFilter; label: string }[] = [{ key: "ALL", label: "Cả hai" }, { key: "BANK", label: "Ngân hàng" }, { key: "CASH", label: "Tiền mặt" }];
+export const TAG_FILTERS: { key: TagFilter; label: string }[] = [
+  { key: "ALL", label: "Mọi nhãn" }, ...FLOW_TAGS.map((t) => ({ key: t, label: TAG_LABELS[t] })), { key: "NONE", label: "Chưa gắn nhãn" },
+];
+/** The lines both filters keep. "Chưa gắn nhãn" = money out a person can still label (money in and transfers take no label). */
+export const filterLines = (lines: FlowLine[], source: SourceFilter, tag: TagFilter) =>
+  lines.filter((l) => (source === "ALL" || l.source === source) && (tag === "ALL" || (tag === "NONE" ? l.canTag && !l.tag : l.tag === tag)));
+/** A week or a month: one group per day in the server's order (newest day first), each with that day's totals. */
+export function byDay(lines: FlowLine[], today: string) {
+  const days = new Map<string, FlowLine[]>();
+  for (const l of lines) days.set(l.date, [...(days.get(l.date) ?? []), l]);
+  return [...days].map(([date, ls]) => ({ date, title: dayTitle(date, today), lines: ls, totals: dayTotals(ls) }));
+}
+/** Nothing to count yet: no company bank account this person sees and an empty cash book. One card replaces a page of zeros. */
+export const notSetUp = (f: Flow) => f.accounts === 0 && f.balance.cash === null;
 
 export type ChipView = { tone: "ok" | "warn" | "danger" | "info" | "mute"; text: string };
 export function lineView(l: FlowLine) {

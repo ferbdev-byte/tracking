@@ -183,7 +183,8 @@ export const AlertAssistant = memo(function AlertAssistant({
         shift.status === 'ON_BREAK' ||
         shift.status === 'OVERTIME' ||
         unifiedStatus.isWorking;
-      if (isWorking) {
+      // Đếm như ô Vào ca: ca còn mở từ hôm trước không tính là "đang làm" hôm nay (cảnh báo bên dưới vẫn dùng isWorking).
+      if (unifiedStatus.isWorking) {
         workingCount++;
       }
 

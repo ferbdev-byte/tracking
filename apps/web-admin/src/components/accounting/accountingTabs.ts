@@ -4,6 +4,9 @@
  * The accountant sees the first six (B242: "Dòng tiền" first); "Tiền công ty" and "Thiết lập" are the SUPER_ADMIN's (balances, account setup).
  * Pure data and rules only (no React), so the menu per role can be tested without a browser. Page URLs do not change; since
  * 11/11/2026 the job screen open on /accounting is named in the address (`?muc=thu-chi`), so F5 and the browser's Back keep it.
+ * B257 (owner 27/12/2026, "phần kế toán hơi rối"; three places approved 09:14): the menu shows only Dòng tiền, Cần xử lý (the old
+ * Hôm nay) and, for the SUPER_ADMIN, the Thiết lập gear. Every other tab is a book one row down inside Dòng tiền (areaOf), with
+ * its pages and its gate unchanged. The written guide is no menu item any more: each page links its own video lesson.
  */
 
 export type AccountingModuleSection = "overview" | "cash" | "advances" | "debts" | "payroll";
@@ -20,7 +23,7 @@ export const isModuleSection = (s: string): s is AccountingModuleSection => (MOD
  */
 export const MODULE_SLUG: Record<AccountingModuleSection, string> = { overview: "hom-nay", cash: "thu-chi", advances: "ung-tien", debts: "cong-no", payroll: "tra-luong" };
 export const moduleHref = (m: AccountingModuleSection) => (MODULE_SLUG[m] ? `/accounting?muc=${MODULE_SLUG[m]}` : "/accounting");
-/** The screen an address asks for; anything unknown is "Hôm nay". */
+/** The screen an address asks for; anything unknown is "Cần xử lý" (the old Hôm nay, still `?muc=hom-nay` so old links open it). */
 export function moduleFromSearch(search: string): AccountingModuleSection {
   const asked = new URLSearchParams(search).get("muc");
   return MODULE_SECTIONS.find((m) => MODULE_SLUG[m] !== "" && MODULE_SLUG[m] === asked) ?? "overview";
@@ -45,7 +48,7 @@ export type AccountingTab = {
 export const ACCOUNTING_TABS: AccountingTab[] = [
   // B242 (owner 25/12/2026): accounting is now first of all the money flow; its colour is the calm system's own (--calm-navy)
   { id: "flow", label: "Dòng tiền", href: "/accounting/dong-tien", hint: "Tiền vào, tiền ra mỗi ngày", color: "#0F766E", tint: "#DAF3EE" },
-  { id: "today", label: "Hôm nay", href: "/accounting", hint: "Việc cần làm hôm nay", color: "#185FA5", tint: "#E6F1FB", module: "overview" },
+  { id: "today", label: "Cần xử lý", href: "/accounting", hint: "Việc đang chờ, làm xong là hết", color: "#185FA5", tint: "#E6F1FB", module: "overview" },
   { id: "feed", label: "Biến động ACB", href: "/accounting/feed", hint: "Tiền ra vào tài khoản, tự về", color: "#0F6E56", tint: "#E1F5EE" },
   { id: "cash", label: "Thu chi", href: "/accounting", hint: "Sổ thu chi · ghi tay khoản tiền mặt", color: "#854F0B", tint: "#FAEEDA", module: "cash" },
   { id: "owed", label: "Ứng và công nợ", href: "/accounting", hint: "Ứng lương, ứng chuyến, xã còn nợ, trả lương", color: "#993C1D", tint: "#FAECE7", module: "advances" },
@@ -58,6 +61,12 @@ export const ACCOUNTING_TABS: AccountingTab[] = [
 export const tabsFor = (owner: boolean, scrap = true) =>
   ACCOUNTING_TABS.filter((t) => owner || !t.ownerOnly).map((t) => (t.id === "owed" && !scrap ? { ...t, label: "Ứng và lương", hint: "Ứng lương, ứng chuyến, trả lương" } : t));
 export const tabById = (id: AccountingTabId) => ACCOUNTING_TABS.find((t) => t.id === id)!;
+
+/** B257: the three places of the menu. Cần xử lý is the old Hôm nay, Thiết lập the gear; every other tab is a book of Dòng tiền. */
+export type AccountingAreaId = "flow" | "todo" | "settings";
+export const areaOf = (tab: AccountingTabId): AccountingAreaId => (tab === "today" ? "todo" : tab === "settings" ? "settings" : "flow");
+/** The books one row down inside Dòng tiền, for a role (Dòng tiền's own page is the menu's first place). */
+export const booksFor = (owner: boolean, scrap = true) => tabsFor(owner, scrap).filter((t) => t.id !== "flow" && areaOf(t.id) === "flow");
 
 export type AreaPage = { id: AccountingSection; label: string; href: string; ownerOnly?: boolean; accountantOnly?: boolean };
 /** The pages inside each tab (a row of sub-tabs, shown when a tab holds two or more pages). Nothing from the old menu is removed. */
@@ -95,7 +104,6 @@ export const TAB_PAGES: Record<AccountingTabId, AreaPage[]> = {
   settings: [
     { id: "settings", label: "Tài khoản & người giữ", href: "/accounting/accounts", ownerOnly: true },
     { id: "sepay", label: "Nối ACB tự động", href: "/accounting/noi-acb", ownerOnly: true },
-    { id: "guide", label: "Hướng dẫn", href: "/accounting/guide" },
   ],
 };
 /** B242: with the scrap trade off (`scrap` false) the debts are the owner's to look up only, and say so. */

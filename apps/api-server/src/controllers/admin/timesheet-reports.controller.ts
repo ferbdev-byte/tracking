@@ -54,7 +54,8 @@ export const getDashboard = async (req: AuthorizedRequest, res: Response) => {
     const userWhere = {
       AND: [
         { role: { in: ['USER', 'STAFF', 'OFFICE', 'ADMIN', 'SUPER_ADMIN'] } },
-        userScope
+        userScope,
+        { isActive: true } // B257: a locked account is not counted as staff or as "chưa vào ca"
       ]
     };
 

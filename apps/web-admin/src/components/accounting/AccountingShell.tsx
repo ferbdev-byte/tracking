@@ -3,7 +3,6 @@ import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeftRight,
-  BookOpen,
   Building2,
   FolderOpen,
   HandCoins,
@@ -21,7 +20,7 @@ import VisualGuide from "../guide/VisualGuide";
 import type { Module } from "./types";
 import { lessonForSection, lessonHref } from "./videoGuideLogic";
 import {
-  tabsFor, pagesFor, tabOf, tabById, isModuleSection, moduleHref,
+  tabsFor, pagesFor, tabOf, tabById, isModuleSection, moduleHref, areaOf, booksFor,
   type AccountingModuleSection, type AccountingSection, type AccountingTabId,
 } from "./accountingTabs";
 import "../calm/calm-primitives.css";
@@ -67,9 +66,26 @@ export function takeRequestedEntry(): { id: string; tab?: string } | null { cons
 /** B242: a record is waiting to open, so /accounting stays put instead of opening Dòng tiền. */
 export const hasRequestedEntry = () => requestedEntry !== null;
 
-/** Số việc cho chip "Hôm nay (n)": cùng GET /accounting/tasks (chỉ đọc) qua operationalFetch (cache 30 s, dedupe). Chỉ gọi khi vai trò được phép. */
+/** B257: the rows Cần xử lý adds to the server's to-do (papers read, salary advances to transfer…), as its last load in this tab
+ *  counted them. The menu count adds them, so it says the same number as the page once the page has been opened. */
+let queueExtra = 0;
+export function setQueueExtra(n: number) {
+  if (n === queueExtra) return;
+  queueExtra = n;
+  window.dispatchEvent(new Event("acct-queue-extra"));
+}
+// the rows are the signed-in person's: forgotten when they sign out or another account signs in (lib/auth.ts), never added to the next person's count
+if (typeof window !== "undefined") for (const e of ["auth-logout", "auth-account-changed"]) window.addEventListener(e, () => setQueueExtra(0));
+
+/** Số việc cho chip "Cần xử lý (n)": cùng GET /accounting/tasks (chỉ đọc) qua operationalFetch (cache 30 s, dedupe). Chỉ gọi khi vai trò được phép. */
 export function useWorklistCount(enabled: boolean): number | null {
   const [count, setCount] = useState<number | null>(null);
+  const [extra, setExtra] = useState(queueExtra);
+  useEffect(() => {
+    const changed = () => setExtra(queueExtra);
+    window.addEventListener("acct-queue-extra", changed);
+    return () => window.removeEventListener("acct-queue-extra", changed);
+  }, []);
   useEffect(() => {
     if (!enabled) return;
     let live = true;
@@ -80,7 +96,7 @@ export function useWorklistCount(enabled: boolean): number | null {
       .catch(() => {});
     return () => { live = false; };
   }, [enabled]);
-  return count;
+  return count === null ? null : count + extra;
 }
 
 /** Vai trò đọc từ JWT sau khi mount (an toàn hydration). null = chưa đọc. */
@@ -125,58 +141,85 @@ export interface AccountingTabsProps {
 }
 
 /**
- * The accounting menu (07/11/2026): a column of colour-coded tabs on the left (a scrolling row on a phone). Each tab is an icon in
- * a tinted square, its name and one line saying what it is for. Owner-only tabs appear once the role is known to be SUPER_ADMIN.
+ * The accounting menu (B257, owner 27/12/2026: "phần kế toán hơi rối"): a bar above the page with the two places, Dòng tiền and
+ * Cần xử lý (with its count), and at the right the Thiết lập gear for the SUPER_ADMIN. Inside Dòng tiền a quieter second row opens
+ * the books (Biến động ACB, Thu chi, Ứng và lương, Giấy tờ; Tiền công ty for the owner), each in its own colour, so every old page
+ * is still one press away. Owner-only parts appear once the role is known to be SUPER_ADMIN.
  */
 export function AccountingTabs({ section, count, onSelect }: AccountingTabsProps) {
   const owner = isAccountingOwner(useClientRole());
   const active = tabOf(section, owner);
+  const area = areaOf(active);
   const scrap = useScrap() === true;
   const tabs = tabsFor(owner, scrap);
-  const current = tabs.find((t) => t.id === active);
+  const places = tabs.filter((t) => t.id === "flow" || t.id === "today");
+  const gear = tabs.find((t) => t.id === "settings");
+  const books = booksFor(owner, scrap);
   const list = useRef<HTMLUListElement>(null);
-  // a phone shows the tabs as one scrolling row: bring the open tab into view (no vertical scroll, no animation loop)
+  // a phone shows the books as one scrolling row: bring the open book into view (no vertical scroll, no animation loop)
   useEffect(() => {
     const row = list.current;
     const open = row?.querySelector<HTMLElement>('[aria-current="page"]');
     if (row && open && row.scrollWidth > row.clientWidth) row.scrollLeft = Math.max(0, open.offsetLeft - 16);
   }, [active, owner]);
   return (
-    <nav aria-label="Kế toán" className="acct-nav">
-      <ul ref={list} className="acct-nav-list">
-        {tabs.map((tab) => {
-          const Icon = TAB_ICON[tab.id];
-          const isActive = tab.id === active;
-          const hasCount = tab.id === "today" && typeof count === "number";
-          const inner = (
-            <>
-              <span className="acct-nav-icon" aria-hidden="true"><Icon size={18} strokeWidth={2} /></span>
-              <span className="acct-nav-text">
-                <span className="acct-nav-label">{tab.label}{hasCount && <Chip tone={count! > 0 ? "warn" : "mute"} aria-hidden="true">{count}</Chip>}</span>
-                <span className="acct-nav-hint">{tab.hint}</span>
-              </span>
-            </>
-          );
-          const label = hasCount ? `${tab.label}, ${count} việc` : undefined;
-          return (
-            <li key={tab.id} className="acct-nav-li">
-              {tab.module ? (
-                <ModuleLink module={tab.module} onSelect={onSelect} className="acct-nav-tab" style={tabStyle(tab.id)} current={isActive} label={label}>{inner}</ModuleLink>
-              ) : (
-                <Link href={tab.href} className="acct-nav-tab" style={tabStyle(tab.id)} aria-current={isActive ? "page" : undefined}>{inner}</Link>
-              )}
-            </li>
-          );
-        })}
-        {/* the written guide: a small link for everyone (the SUPER_ADMIN also finds it under Thiết lập) */}
-        <li className="acct-nav-li acct-nav-li--guide">
-          <Link href="/accounting/guide" className="acct-nav-guide" aria-current={section === "guide" && !owner ? "page" : undefined}>
-            <BookOpen size={15} aria-hidden="true" /> Hướng dẫn
+    <div className="acct-top">
+      <nav aria-label="Kế toán" className="acct-nav">
+        <ul className="acct-nav-list">
+          {places.map((tab) => {
+            const Icon = TAB_ICON[tab.id];
+            const isActive = tab.id === active;
+            const hasCount = tab.id === "today" && typeof count === "number";
+            const inner = (
+              <>
+                <span className="acct-nav-icon" aria-hidden="true"><Icon size={18} strokeWidth={2} /></span>
+                <span className="acct-nav-text">
+                  <span className="acct-nav-label">{tab.label}{hasCount && <Chip tone={count! > 0 ? "warn" : "mute"} aria-hidden="true">{count}</Chip>}</span>
+                  <span className="acct-nav-hint">{tab.hint}</span>
+                </span>
+              </>
+            );
+            const label = hasCount ? `${tab.label}, ${count} việc` : undefined;
+            return (
+              <li key={tab.id} className="acct-nav-li">
+                {tab.module ? (
+                  <ModuleLink module={tab.module} onSelect={onSelect} className="acct-nav-tab" style={tabStyle(tab.id)} current={isActive} label={label}>{inner}</ModuleLink>
+                ) : (
+                  // Dòng tiền stays lit on the pages of its books ("true"); "page" only on its own page
+                  <Link href={tab.href} className="acct-nav-tab" style={tabStyle(tab.id)} aria-current={isActive ? "page" : area === "flow" ? "true" : undefined}>{inner}</Link>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+        {gear && (
+          <Link href={gear.href} className="acct-nav-gear" style={tabStyle(gear.id)} aria-current={area === "settings" ? "page" : undefined} title={gear.hint}>
+            <Settings size={18} strokeWidth={2} aria-hidden="true" />
+            <span className="acct-nav-gear-label">{gear.label}</span>
           </Link>
-        </li>
-      </ul>
-      {current && <p className="acct-nav-now" style={tabStyle(current.id)}>{current.hint}</p>}
-    </nav>
+        )}
+      </nav>
+      {area === "flow" && books.length > 0 && (
+        <nav aria-label="Sổ chi tiết" className="acct-books">
+          <span className="acct-books-title" aria-hidden="true">Sổ chi tiết</span>
+          <ul ref={list} className="acct-books-list">
+            {books.map((tab) => {
+              const Icon = TAB_ICON[tab.id];
+              const inner = <><span className="acct-book-icon" aria-hidden="true"><Icon size={14} strokeWidth={2} /></span>{tab.label}</>;
+              return (
+                <li key={tab.id}>
+                  {tab.module ? (
+                    <ModuleLink module={tab.module} onSelect={onSelect} className="acct-book" style={tabStyle(tab.id)} current={tab.id === active}>{inner}</ModuleLink>
+                  ) : (
+                    <Link href={tab.href} className="acct-book" style={tabStyle(tab.id)} aria-current={tab.id === active ? "page" : undefined} title={tab.hint}>{inner}</Link>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
+      )}
+    </div>
   );
 }
 
@@ -270,8 +313,8 @@ export function AccountingOwnerOnly({ role }: { role: string | null }) {
       title="Mục này chỉ chủ công ty xem"
       role={role ?? undefined}
       message="Nhập và ghép sao kê, số dư, báo cáo tiền và thiết lập tài khoản do chủ công ty làm. Kế toán ghi và xử lý hồ sơ ở Thu chi, Ứng và công nợ, Giấy tờ, xác nhận biến động của tài khoản mình giữ ở Biến động ACB, và xem sao kê công ty (chỉ xem)."
-      actionLabel="Về Hôm nay"
-      actionHref="/accounting"
+      actionLabel="Về Cần xử lý"
+      actionHref={moduleHref("overview")}
     />
   );
 }

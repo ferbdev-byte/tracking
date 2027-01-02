@@ -6,6 +6,7 @@ import { LucianEmployeeListSkeleton } from '../ui/LucianBloomSkeleton';
 import { LucianPullToRefresh } from '../ui/LucianPullToRefresh';
 import { Chip } from '../calm/Chip';
 import { StateBlock } from '../calm/StateBlock';
+import { gpsBoundaryText, isGpsDisplayWindow } from '../../lib/shiftPrivacy';
 import '../calm/dashboard/calm-dashboard.css';
 
 export interface FilterSuggestion {
@@ -99,18 +100,23 @@ export const EmployeeList = memo(function EmployeeList({
 
   // Empty state handling
   if (filteredMarkers.length === 0) {
+    // Outside GPS hours the page hides the whole list (page.tsx filteredMarkers), whatever the filters, while the
+    // count boxes still count everyone: say the list is paused instead of "no one" or "no match (+N kết quả)".
+    const paused = !isGpsDisplayWindow(now);
     const emptyNode = (
       <div className="calm-db-center">
-        {hasActiveFilters && filterSuggestions.length > 0 ? (
+        {!paused && hasActiveFilters && filterSuggestions.length > 0 ? (
           <FilteredEmptyState suggestions={filterSuggestions} onResetAll={onResetFilters} />
         ) : (
           <EmptyState
             message={
-              hasActiveFilters
+              paused
+                ? `Ngoài khung giờ GPS, danh sách tạm ẩn để bảo vệ quyền riêng tư. Mở lại lúc ${gpsBoundaryText(now)}.`
+                : hasActiveFilters
                 ? 'Không tìm thấy nhân viên phù hợp với bộ lọc'
                 : employees.length === 0
                 ? 'Chưa có nhân viên nào vào ca hôm nay'
-                : 'Không có nhân viên trong danh sách'
+                : 'Chưa ai trong ca có vị trí trên bản đồ. Bấm các ô số để xem từng người.'
             }
           />
         )}

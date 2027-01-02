@@ -103,8 +103,8 @@ export const modules: {
 }[] = [
   {
     id: "overview",
-    label: "Hôm nay",
-    description: "Việc cần làm hôm nay, tiền công ty và các nút bắt đầu một việc.",
+    label: "Cần xử lý",
+    description: "Mọi việc đang chờ trong một danh sách. Làm xong việc nào, việc đó tự ẩn.",
     steps: [],
   },
   {
@@ -130,7 +130,7 @@ export const modules: {
       "Không trừ vào lương: khoản này được quyết toán bằng biên nhận.",
       "Người nhận nộp chứng từ: mở khoản ứng, bấm “Quyết toán / hoàn ứng” và chọn quyết toán chi phí.",
       "Có tiền thừa trả lại: mở khoản ứng, bấm “Quyết toán / hoàn ứng” và chọn đã nhận lại tiền.",
-      "Khoản còn treo hiện ở “Hôm nay” cho đến khi quyết toán xong.",
+      "Khoản còn treo hiện ở “Cần xử lý” cho đến khi quyết toán xong.",
     ],
   },
   {
@@ -142,7 +142,7 @@ export const modules: {
       "Bấm “Ghi khoản phải trả” hoặc “Ghi khoản phải thu”: người liên quan, số tiền, nội dung, hạn thanh toán.",
       "Khi tiền về hoặc đi: mở khoản nợ, bấm “Ghi đã thu” hoặc “Ghi đã trả”.",
       "Trả nhiều lần được; số còn lại hệ thống tự tính.",
-      "Khoản đến hạn hoặc quá hạn hiện ở “Hôm nay”.",
+      "Khoản đến hạn hoặc quá hạn hiện ở “Cần xử lý”.",
     ],
   },
   {

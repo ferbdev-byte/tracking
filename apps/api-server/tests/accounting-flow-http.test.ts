@@ -377,6 +377,34 @@ async function main() {
     assert.deepEqual([future.status, future.json.code], [400, 'FLOW_DAY_FUTURE']);
   });
 
+  await test('B257 tuần này / tháng này: một danh sách mọi dòng trong khoảng, ngày mới nhất trước, đúng phạm vi từng người; khoảng sai bị từ chối', async () => {
+    for (const who of ['sa', 'acct', 'acct2']) {
+      for (const [range, from] of [['week', WEEK], ['month', MONTH]] as const) {
+        const r = await acc(who, 'GET', `/flow?range=${range}`);
+        assert.equal(r.status, 200, JSON.stringify(r.json));
+        assert.deepEqual([r.json.range, r.json.day], [range, T]);
+        const want = seen(who).filter((x) => x.date >= from && x.date <= T).map((x) => x.id);
+        assert.deepEqual([...r.json.lines.map((l: any) => l.id)].sort(), [...want].sort(), `${who} ${range}`);
+        const dates = r.json.lines.map((l: any) => l.date);
+        assert.deepEqual(dates, [...dates].sort().reverse(), `${who} ${range}: newest day first`);
+        checkTotals(who, r.json);
+      }
+    }
+    const month = await acc('sa', 'GET', '/flow?range=month');
+    const by = (id: string) => month.json.lines.find((l: any) => l.id === id);
+    assert.deepEqual([by(kSalary).tag, by(kInternal).counted], ['SALARY', false], 'the label and the not-counted note stay in a range');
+    // kOld3 is 10 days back, so "tháng này" holds it only from the 11th (this check failed on 01/01/2027); the loop above
+    // already checks which lines each range holds on any date
+    if (d(10) >= MONTH) assert.deepEqual(by(kOld3).alerts, ['NEW'], 'an older day keeps its warning');
+    assert.equal((await acc('sa', 'GET', '/flow')).json.range, null, 'no range: the lines of one day, as before');
+    assert.equal((await acc('sa', 'GET', `/flow?range=week&day=${d(1)}`)).json.day, T, 'a range always ends today');
+    assert.equal((await acc('it', 'GET', '/flow?range=month')).status, 403, 'IT: a range shows nothing either');
+    const other = await acc('saB', 'GET', '/flow?range=month');
+    assert.deepEqual([other.status, other.json.lines, other.json.accounts], [200, [], 0], 'another organisation: none of these lines');
+    const bad = await acc('sa', 'GET', '/flow?range=year');
+    assert.deepEqual([bad.status, bad.json.code], [400, 'FLOW_RANGE']);
+  });
+
   const failed = results.filter(([, ok]) => !ok).length;
   console.log(`\n${results.length - failed}/${results.length} passed`);
   server.close();

@@ -324,10 +324,11 @@ export function tripA(why: string) {
   console.log(`[contracts] A off for 30 minutes (${why})`);
 }
 /**
- * A's check not back this long after the upload (its checks on the Host took 6 to 18 s, 31/12/2026): Lưu opens with every field
- * yellow, as for a failed check, instead of waiting out A's 90 s; a check that still comes in later is taken (owner 01/01/2027 18:20).
+ * A's check not back 15 s after the upload (owner 01/01/2027 22:52: B once A is over 15 s, Lưu under 20 s): Lưu opens with every
+ * field yellow, as for a failed check, instead of waiting out A's 90 s. A's checks on the Host took 6 to 18 s (31/12/2026), so a
+ * check that still comes in later is taken.
  */
-const CHECK_WAIT_MS = () => Number(process.env.CONTRACT_CHECK_WAIT_MS || 18_000);
+const CHECK_WAIT_MS = () => Number(process.env.CONTRACT_CHECK_WAIT_MS || 15_000);
 /** Waiting for the Host's check: queued and not checked yet, or marked late by checkLate. */
 const CHECK_OPEN = Prisma.sql`"reading"->>'queue'='true' AND ("checkState"='PENDING' OR ("checkState"='FAILED' AND "reading"->>'late'='true'))`;
 async function checkLate(db: Client, org: string, id: string) {

@@ -34,7 +34,9 @@ export const getEmployees = async (req: AuthorizedRequest, res: Response) => {
     const userWhere = {
       AND: [
         { role: { in: ['USER', 'STAFF', 'OFFICE', 'ADMIN', 'SUPER_ADMIN', 'IT'] } },
-        userScope
+        userScope,
+        // B257: a locked account is not on the team boards; ?all=1 keeps it for the timesheet export picker (former staff)
+        ...(req.query.all === '1' ? [] : [{ isActive: true }])
       ]
     };
 

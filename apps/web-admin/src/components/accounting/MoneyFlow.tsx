@@ -15,9 +15,11 @@ import { errorWithFix } from "../guide/errorCatalog";
 import { Chip } from "../calm/Chip";
 import { StateBlock } from "../calm/StateBlock";
 import {
-  FLOW_TAGS, TAG_LABELS, balanceRows, chart, dayTitle, dayTotals, lineView, nextTag, periodTiles, shiftDay, tagBody, tagErrorText, tagRows, tagSavedText,
-  type Flow, type FlowLine, type FlowTag,
+  FLOW_TAGS, RANGES, SOURCE_FILTERS, TAG_FILTERS, TAG_LABELS, balanceRows, byDay, chart, dayTotals, filterLines, flowQuery, lineView, listTitle, nextTag, notSetUp,
+  periodTiles, shiftDay, tagBody, tagErrorText, tagRows, tagSavedText,
+  type Flow, type FlowLine, type FlowRange, type FlowTag, type SourceFilter, type TagFilter,
 } from "./moneyFlowLogic";
+import { moduleHref } from "./accountingTabs";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 
@@ -30,6 +32,9 @@ async function send(path: string, body: unknown) {
 
 export default function MoneyFlow() {
   const [day, setDay] = useState<string | null>(null); // null = today, as the server counts it
+  const [range, setRange] = useState<FlowRange | null>(null); // B257: null = the lines of one day
+  const [source, setSource] = useState<SourceFilter>("ALL");
+  const [tagF, setTagF] = useState<TagFilter>("ALL");
   // B255: today's last answer shows at once when the page opens again; load() below then brings the fresh one
   const [data, setData] = useState<Flow | null>(() => peekOperationalCache<Flow>(`${API}/api/v1/accounting/flow`) ?? null);
   const [error, setError] = useState("");
@@ -46,7 +51,7 @@ export default function MoneyFlow() {
     setLoading(true);
     try {
       const token = getToken();
-      const res = await operationalFetch(`${API}/api/v1/accounting/flow${d ? `?day=${d}` : ""}`, undefined, fresh ? 0 : 30_000);
+      const res = await operationalFetch(`${API}/api/v1/accounting/flow${flowQuery(range, d)}`, undefined, fresh ? 0 : 30_000);
       if (token !== getToken()) throw Error("Phiên hoặc tài khoản đã thay đổi. Mở lại màn hình.");
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw Object.assign(Error(body.error || "Chưa tải được dòng tiền. Tải lại để thử lại."), { code: body.code });
@@ -56,10 +61,11 @@ export default function MoneyFlow() {
     } finally {
       if (n === asked.current) setLoading(false);
     }
-  }, []);
+  }, [range]);
   useEffect(() => { void load(day); }, [day, load]);
 
-  const pick = (d: string) => { if (data && /^\d{4}-\d{2}-\d{2}$/.test(d) && d <= data.today) setDay(d === data.today ? null : d); };
+  const pick = (d: string) => { if (data && /^\d{4}-\d{2}-\d{2}$/.test(d) && d <= data.today) { setRange(null); setDay(d === data.today ? null : d); } };
+  const show = (r: FlowRange | null) => { setRange(r); setDay(null); };
 
   async function press(l: FlowLine, label: FlowTag) {
     if (busy) return;
@@ -91,7 +97,38 @@ export default function MoneyFlow() {
   }
 
   const c = data ? chart(data.days) : null;
-  const totals = data ? dayTotals(data.lines) : null;
+  const shown = data ? filterLines(data.lines, source, tagF) : [];
+  const filtered = source !== "ALL" || tagF !== "ALL";
+  const totals = dayTotals(shown);
+  const lineList = (ls: FlowLine[]) => (
+    <ul className="acct-feed-lines">
+      {ls.map((l) => {
+        const v = lineView(l);
+        return (
+          <li key={`${l.source}-${l.id}`} className="acct-feed-line">
+            <div className="acct-feed-line-head">
+              <div className="min-w-0" style={{ flex: "1 1 240px" }}>
+                <p className="acct-caption" style={{ margin: 0 }}>{v.when}</p>
+                <p className="acct-feed-desc">{v.text}</p>
+              </div>
+              <p className={`acct-feed-amount acct-num${l.direction === "IN" ? " acct-feed-amount--in" : ""}`}>{v.amount}</p>
+            </div>
+            {v.chips.length > 0 && <div className="acct-chips">{v.chips.map((x) => <Chip key={x.text} tone={x.tone}>{x.text}</Chip>)}</div>}
+            {l.canTag && (
+              <div className="acct-dt-tag">
+                <div className="acct-seg" role="group" aria-label={`Nhãn khoản ${v.amount}${l.time ? ` lúc ${l.time}` : ""}`}>
+                  {FLOW_TAGS.map((t) => (
+                    <button key={t} type="button" aria-pressed={l.tag === t} aria-disabled={busy !== null || undefined} onClick={() => void press(l, t)}>{TAG_LABELS[t]}</button>
+                  ))}
+                </div>
+                <span className="acct-caption">{busy === l.id ? "Đang lưu…" : v.tagged ?? "Chưa gắn nhãn"}</span>
+              </div>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
   return (
     <div className="flex flex-col gap-5">
       <header className="acct-head">
@@ -105,7 +142,24 @@ export default function MoneyFlow() {
       {error && <p role="alert" className="acct-alert">{error}</p>}
       <p role="status" className="acct-notice" hidden={!status}>{status}</p>
       {!data && !error && <StateBlock kind="loading" title="Đang tải dòng tiền…" lines={3} />}
-      {data && c && totals && (
+      {data && c && (notSetUp(data) ? (
+        // B257: nothing set up yet, so one card says what to do instead of a page of zeros
+        <section aria-labelledby="dt-start" className="acct-card flex flex-col gap-3" style={{ borderLeft: "4px solid var(--calm-navy)" }}>
+          <h2 id="dt-start" className="acct-h2">Chưa có số tiền nào để hiện</h2>
+          <p className="acct-lead" style={{ margin: 0 }}>
+            {data.balance.bankVisible ? "Trang này hiện số khi công ty có tài khoản ngân hàng hoặc tiền mặt trong sổ." : "Bạn chưa giữ tài khoản ngân hàng nào, và sổ tiền mặt chưa có khoản nào."}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {data.balance.bankVisible && <Link href="/accounting/accounts" className={`${buttonStyle} acct-btn--primary`}>Kết nối ACB</Link>}
+            <Link href={moduleHref("cash")} className={buttonStyle}>Thêm tiền mặt</Link>
+          </div>
+          <p className="acct-caption" style={{ margin: 0 }}>
+            {data.balance.bankVisible
+              ? "Kết nối ACB: thêm tài khoản công ty và chọn người giữ ở Thiết lập. Thêm tiền mặt: khai số tiền trong quỹ ở Thu chi."
+              : "Chủ công ty thêm tài khoản ngân hàng và chọn người giữ. Khoản thu, chi tiền mặt thì ghi ở Thu chi."}
+          </p>
+        </section>
+      ) : (
         <>
           {data.alerts && (data.alerts.big.total > 0 || data.alerts.fresh.total > 0) && (
             <section className="acct-card flex flex-col gap-3" aria-labelledby="dt-alerts" style={{ borderLeft: "4px solid var(--calm-warning-text)" }}>
@@ -224,7 +278,26 @@ export default function MoneyFlow() {
 
           <section aria-labelledby="dt-day" aria-busy={loading || undefined} className="flex flex-col gap-3">
             <div className="acct-card-head">
-              <h2 id="dt-day" className="acct-h2">{dayTitle(data.day, data.today)}</h2>
+              <h2 id="dt-day" className="acct-h2">{listTitle(data)}</h2>
+              <Link href={moduleHref("cash")} className={`${buttonStyle} acct-btn--sm`}>Ghi khoản tiền mặt</Link>
+            </div>
+            {/* B257: one list of bank and cash lines; filters only hide lines already read, they ask the server nothing */}
+            <div className="acct-dt-filters">
+              <div className="acct-seg" role="group" aria-label="Xem khoản của">
+                {RANGES.map((r) => (
+                  <button key={r.label} type="button" aria-pressed={r.key === null ? !range && !day : range === r.key} onClick={() => show(r.key)}>{r.label}</button>
+                ))}
+              </div>
+              {data.accounts > 0 && (
+                <div className="acct-seg" role="group" aria-label="Lọc theo nguồn tiền">
+                  {SOURCE_FILTERS.map((s) => <button key={s.key} type="button" aria-pressed={source === s.key} onClick={() => setSource(s.key)}>{s.label}</button>)}
+                </div>
+              )}
+              <div className="acct-seg" role="group" aria-label="Lọc theo nhãn">
+                {TAG_FILTERS.map((t) => <button key={t.key} type="button" aria-pressed={tagF === t.key} onClick={() => setTagF(t.key)}>{t.label}</button>)}
+              </div>
+            </div>
+            {!data.range && (
               <div className="acct-dt-nav">
                 <button type="button" className={`${buttonStyle} acct-btn--sm`} onClick={() => pick(shiftDay(data.day, -1))}><ChevronLeft size={14} aria-hidden="true" /> Ngày trước</button>
                 <label className="acct-caption flex items-center gap-2">
@@ -234,39 +307,24 @@ export default function MoneyFlow() {
                 {data.day < data.today && <button type="button" className={`${buttonStyle} acct-btn--sm`} onClick={() => pick(shiftDay(data.day, 1))}>Ngày sau <ChevronRight size={14} aria-hidden="true" /></button>}
                 {data.day < data.today && <button type="button" className={`${buttonStyle} acct-btn--sm`} onClick={() => pick(data.today)}>Về hôm nay</button>}
               </div>
-            </div>
-            <p className="acct-caption" style={{ margin: 0 }} aria-live="polite">
-              {totals.count ? `Vào ${totals.in} · Ra ${totals.out} · ${totals.count} khoản` : "Ngày này chưa có khoản tiền vào hay ra nào."}
-            </p>
-            {data.lines.length > 0 && (
-              <ul className="acct-feed-lines">
-                {data.lines.map((l) => {
-                  const v = lineView(l);
-                  return (
-                    <li key={`${l.source}-${l.id}`} className="acct-feed-line">
-                      <div className="acct-feed-line-head">
-                        <div className="min-w-0" style={{ flex: "1 1 240px" }}>
-                          <p className="acct-caption" style={{ margin: 0 }}>{v.when}</p>
-                          <p className="acct-feed-desc">{v.text}</p>
-                        </div>
-                        <p className={`acct-feed-amount acct-num${l.direction === "IN" ? " acct-feed-amount--in" : ""}`}>{v.amount}</p>
-                      </div>
-                      {v.chips.length > 0 && <div className="acct-chips">{v.chips.map((x) => <Chip key={x.text} tone={x.tone}>{x.text}</Chip>)}</div>}
-                      {l.canTag && (
-                        <div className="acct-dt-tag">
-                          <div className="acct-seg" role="group" aria-label={`Nhãn khoản ${v.amount}${l.time ? ` lúc ${l.time}` : ""}`}>
-                            {FLOW_TAGS.map((t) => (
-                              <button key={t} type="button" aria-pressed={l.tag === t} aria-disabled={busy !== null || undefined} onClick={() => void press(l, t)}>{TAG_LABELS[t]}</button>
-                            ))}
-                          </div>
-                          <span className="acct-caption">{busy === l.id ? "Đang lưu…" : v.tagged ?? "Chưa gắn nhãn"}</span>
-                        </div>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
             )}
+            <p className="acct-caption" style={{ margin: 0 }} aria-live="polite">
+              {totals.count ? `Vào ${totals.in} · Ra ${totals.out} · ${totals.count} khoản${filtered ? " khớp bộ lọc" : ""}`
+                : filtered && data.lines.length ? "Không có khoản nào khớp bộ lọc."
+                : data.range ? "Khoảng này chưa có khoản tiền vào hay ra nào." : "Ngày này chưa có khoản tiền vào hay ra nào."}
+              {filtered && <> <button type="button" className="acct-link" onClick={() => { setSource("ALL"); setTagF("ALL"); }}>Bỏ lọc</button></>}
+            </p>
+            {shown.length > 0 && (data.range
+              ? byDay(shown, data.today).map((g) => (
+                <div key={g.date} className="flex flex-col gap-2">
+                  <div className="acct-dt-group-head">
+                    <h3 className="acct-h3">{g.title}</h3>
+                    <p className="acct-caption">Vào {g.totals.in} · Ra {g.totals.out}</p>
+                  </div>
+                  {lineList(g.lines)}
+                </div>
+              ))
+              : lineList(shown))}
           </section>
 
           <section aria-labelledby="dt-tags" className="acct-card flex flex-col gap-3">
@@ -283,7 +341,7 @@ export default function MoneyFlow() {
             Số liệu lấy từ tài khoản ngân hàng tính vào sổ công ty và sổ tiền mặt. Nộp, rút tiền mặt và chuyển giữa các tài khoản công ty không tính là vào hay ra. Khoản riêng của chủ tài khoản không hiện. Hệ thống không chuyển tiền.
           </p>
         </>
-      )}
+      ))}
     </div>
   );
 }
