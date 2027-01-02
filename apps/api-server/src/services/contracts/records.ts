@@ -10,7 +10,7 @@ import { EventEmitter } from "events";
 import { Prisma } from "@prisma/client";
 import { AccountingError } from "../accounting/rules";
 import { deleteStorageObject, downloadPrivateFile, getSignedUrl, uploadPrivateFile } from "../../utils/storage";
-import { FIELDS, agree, cannotRead, fileType, fromHost, heicToJpeg, hostReads, pdfText, readByMachine, readCheck, readFast, readSecond, toReading, verify, type Bill, type Checked, type Field, type ReadError, type Reading } from "./reader";
+import { FIELDS, agree, cannotRead, fileType, fromHost, heicToJpeg, hostReads, pdfText, readByMachine, readerEnabled, readCheck, readFast, readSecond, toReading, verify, type Bill, type Checked, type Field, type ReadError, type Reading } from "./reader";
 
 type Tx = Prisma.TransactionClient;
 type DB = Pick<Tx, "$queryRaw" | "$executeRaw">;
@@ -58,14 +58,14 @@ const recordSpend = (db: DB, org: string, bill: Bill) => addSpend(db, org, bill)
 const COLS = Prisma.sql`c."id",c."status",c."code",c."title",c."number",c."party",to_char(c."signedDate",'YYYY-MM-DD') AS "signedDate",
   to_char(c."startDate",'YYYY-MM-DD') AS "startDate",c."term",to_char(c."endDate",'YYYY-MM-DD') AS "endDate",c."value"::text AS "value",
   c."endComputed",COALESCE(c."reading"->'check'->'termComputed',c."reading"->'fast'->'termComputed','false'::jsonb)='true'::jsonb AS "termComputed",c."unsure",c."quotes",c."readState",
-  CASE WHEN c."checkState"='PENDING' AND ((c."createdAt" < ${BOOT} AND c."reading"->>'queue' IS NULL) OR c."createdAt" < NOW() - ${CHECK_GIVE_UP}) THEN 'FAILED' ELSE c."checkState" END AS "checkState",c."confirmed",c."ended",c."reminded",c."source",c."uploadedBy",
+  CASE WHEN c."checkState"='PENDING' AND ((c."createdAt" < ${BOOT} AND c."reading"->>'queue' IS NULL) OR COALESCE((c."reading"->>'askedA')::timestamptz,c."createdAt") < NOW() - ${CHECK_GIVE_UP}) THEN 'FAILED' ELSE c."checkState" END AS "checkState",c."confirmed",c."ended",c."reminded",c."source",c."uploadedBy",
   COALESCE(NULLIF(TRIM(u."fullName"),''),u."username",c."uploadedByName") AS "uploadedByName",c."fileName",c."fileMime",c."fileSize",
-  c."reading"->>'note' AS "note",to_char(c."createdAt" AT TIME ZONE 'Asia/Ho_Chi_Minh','YYYY-MM-DD HH24:MI') AS "createdAt"`;
+  c."reading"->>'note' AS "note",COALESCE(c."status"='DRAFT' AND c."reading"->>'by'='B' AND c."reading"->'askedA' IS NULL,false) AS "canAskA",to_char(c."createdAt" AT TIME ZONE 'Asia/Ho_Chi_Minh','YYYY-MM-DD HH24:MI') AS "createdAt"`;
 type Row = {
   id: string; status: "DRAFT" | "SAVED"; code: string | null; title: string; number: string; party: string; signedDate: string | null; startDate: string | null;
   term: string; endDate: string | null; value: string | null; endComputed: boolean; termComputed: boolean; unsure: Field[]; quotes: Record<string, string>; readState: string; checkState: string;
   confirmed: boolean; ended: boolean; reminded: number; source: "ADMIN" | "ZALO"; uploadedBy: string | null; uploadedByName: string; fileName: string; fileMime: string; fileSize: number;
-  note: string | null; createdAt: string;
+  note: string | null; canAskA: boolean; createdAt: string;
 };
 export type Contract = Row & { history?: { at: string; text: string }[] };
 
@@ -225,6 +225,7 @@ export const LABEL: Record<Field, string> = { title: "Tên hợp đồng", numbe
  * sent on Zalo too (owner 31/12/2026 13:54: the assistant creates drafts, it never saves or confirms).
  */
 export async function upload(db: Client, by: By, input: { id?: unknown; buffer: Buffer; originalname: string }, source: "ADMIN" | "ZALO") {
+  const t0 = Date.now();
   let buf = input.buffer;
   const id = typeof input.id === "string" && UUID.test(input.id) ? input.id.toLowerCase() : randomUUID();
   let type = fileType(buf);
@@ -241,33 +242,37 @@ export async function upload(db: Client, by: By, input: { id?: unknown; buffer: 
   const key = `${by.organizationId}/${id}${EXT[type]}`;
   // with no Claude key here the reader on the Host reads it, under the Host's money cap (owner 31/12/2026 11:30)
   const queue = hostReads();
-  let why = cannotRead(buf) ?? (!queue && (await readerSpend(db, by.organizationId)) >= READ_BUDGET_USD() ? "BUDGET" : null);
-  // owner 01/01/2027 15:09: A (Claude) at its money cap, or out of money in the last 30 minutes: the machine (B) reads it now
-  const byB = why === "BUDGET" ? "BUDGET" : !why && queue && aOff() ? "CREDIT" : null;
-  if (byB) why = null;
-  const queued = queue && !why && !byB;
-  const bill: Bill = { usd: 0 };
-  // the file goes up while the machine reads it
-  const [stored, fast] = await Promise.allSettled([
-    uploadPrivateFile(BUCKET, key, buf, MIME[type] ?? type),
-    why || queued ? Promise.resolve(null) : byB ? machineRead(buf, type, byB, id) : readFast(buf, type, bill).then(toReading),
-  ]);
-  await recordSpend(db, by.organizationId, bill);
+  const why = cannotRead(buf);
+  // owner 02/01/2027 16:43 (as little API as can be): B (the machine) reads first, while the file goes up
+  const [stored, first] = await Promise.allSettled([uploadPrivateFile(BUCKET, key, buf, MIME[type] ?? type), why ? Promise.resolve(null) : machineRead(buf, type, "FIRST", id)]);
   if (stored.status === "rejected") throw new AccountingError("Chưa lưu được tệp. Thử lại.", 502);
-  let reading = fast.status === "fulfilled" ? fast.value : null;
-  let machine = byB;
-  if (fast.status === "rejected") {
-    console.error("[contracts] reading failed:", /^reader \d+$/.test(String(fast.reason?.message)) ? fast.reason.message : "error");
-    // A failed in this request: B reads it in the same request
-    if (!byB) { machine = "ERROR"; reading = await machineRead(buf, type, machine, id); }
+  const byMachine = first.status === "fulfilled" ? first.value : null;
+  let reading = byMachine;
+  const missing = byMachine ? needed(byMachine) : [];
+  // A (Claude) only for a field B could not read; A at its money cap, or out of money in the last 30 minutes: B's reading stands
+  let machine: string | null = why ? null : !missing.length && byMachine ? "FIRST"
+    : !queue && (await readerSpend(db, by.organizationId)) >= READ_BUDGET_USD() ? "BUDGET" : queue && aOff() ? "CREDIT" : null;
+  if (!why && !machine) console.log(`[contracts] ${id.slice(0, 8)}: B did not read ${missing.join(", ") || "it"}, asking A`);
+  const queued = queue && !why && !machine;
+  if (queued) reading = null;
+  if (!why && !machine && !queued) {
+    const bill: Bill = { usd: 0 };
+    try {
+      reading = toReading(await readFast(buf, type, bill));
+    } catch (error: any) {
+      console.error("[contracts] reading failed:", /^reader \d+$/.test(String(error?.message)) ? error.message : "error");
+      // A failed in this request: B's reading stands
+      machine = "ERROR";
+    }
+    await recordSpend(db, by.organizationId, bill);
   }
   // a file A read is read twice more in the background, even when the fast reading did not come back
-  const note = why ? READ_NOTE[why] : machine ? MACHINE_NOTE : reading ? noteOf(reading) : null;
+  const note = why ? READ_NOTE[why] : machine === "FIRST" ? FIRST_NOTE : machine ? MACHINE_NOTE : reading ? noteOf(reading) : null;
   const v = reading?.values ?? (Object.fromEntries(FIELDS.map((f) => [f, ""])) as Record<Field, string>);
   if (v.endDate && v.startDate && v.endDate < v.startDate) v.endDate = "";
   const unsure = reading ? reading.unsure : (["title", "party", "endDate"] as Field[]);
   const name = (input.originalname || "hop-dong").split(/[\\/]/).pop()!.replace(/[^\p{L}\p{N} ._()-]/gu, "").slice(0, 150).replace(/\.hei[cf]$/i, (ext) => (jpg ? ".jpg" : ext)) || "hop-dong";
-  const readState = why === "OFF" || why === "BUDGET" ? "OFF" : reading ? "READ" : queued ? "READING" : "FAILED";
+  const readState = why === "OFF" ? "OFF" : reading ? "READ" : queued ? "READING" : "FAILED";
   // read by machine: nothing more comes, Lưu is open once a person has checked the yellow fields
   const checkState = why ? "OFF" : machine ? "DONE" : "PENDING";
   const zalo = source === "ZALO";
@@ -298,11 +303,12 @@ export async function upload(db: Client, by: By, input: { id?: unknown; buffer: 
   }
   if (!why && !queued && !machine) void applyCheck(db, by.organizationId, id, buf, type).catch(() => undefined);
   if (queued) {
-    // B reads it alongside, so the draft is there at once if A fails, and 15 seconds after the upload if A has not read it by then
-    const early = readByMachine(buf, type).then((m) => m.reading, () => null);
-    waitingB.set(id, early);
-    setTimeout(() => void takeOver(db, by.organizationId, id, "SLOW").catch(() => console.error("[contracts] machine reading not stored")), A_WAIT_MS()).unref();
-    setTimeout(() => void checkLate(db, by.organizationId, id).catch(() => console.error("[contracts] late check not marked")), CHECK_WAIT_MS()).unref();
+    // B's reading is there at once if A fails, and 15 seconds after the upload if A has not read it by then
+    waitingB.set(id, Promise.resolve(byMachine));
+    // both waits count from the upload, B's own reading time included
+    const left = (ms: number) => Math.max(0, ms - (Date.now() - t0));
+    setTimeout(() => void takeOver(db, by.organizationId, id, "SLOW").catch(() => console.error("[contracts] machine reading not stored")), left(A_WAIT_MS())).unref();
+    setTimeout(() => void checkLate(db, by.organizationId, id).catch(() => console.error("[contracts] late check not marked")), left(CHECK_WAIT_MS())).unref();
     fileQueued.emit("file");
   }
   return { contract: (await one(db, by.organizationId, id))!, already: false };
@@ -310,6 +316,15 @@ export async function upload(db: Client, by: By, input: { id?: unknown; buffer: 
 
 // ---- B, the reading by machine (owner 01/01/2027 15:09): A (Claude) first; out of money, refused, down or slow, B reads it ----
 const MACHINE_NOTE = "Trợ lý đọc bằng máy vì dịch vụ đọc chính đang lỗi. Mọi ô đều cần kiểm theo giấy trước khi lưu.";
+const FIRST_NOTE = "Trợ lý đọc bằng máy. Mọi ô đều cần kiểm theo giấy trước khi lưu.";
+/**
+ * The fields every contract needs (owner 02/01/2027 16:43: the parties, the amount, the date, the term) that B left empty;
+ * A is asked only when this is not empty. A date is the signing or the start date; a term, the term or the end date.
+ */
+export function needed(r: Reading): string[] {
+  const v = r.values;
+  return [!v.party && "party", !v.value && "value", !v.signedDate && !v.startDate && "date", !v.term && !v.endDate && "term"].filter(Boolean) as string[];
+}
 /** How long A has to put its fast reading on a queued file before B does (owner: 15 seconds); a test sets it shorter. */
 const A_WAIT_MS = () => Number(process.env.CONTRACT_A_WAIT_MS || 15_000);
 /** A out of money: not asked for 30 minutes, then tried once again (owner 01/01/2027 15:09). In memory: a restart tries A again. */
@@ -378,6 +393,30 @@ async function takeOver(db: Client, org: string, id: string, why: string) {
 }
 
 /**
+ * "Đọc lại bằng AI" on a draft B read (owner 02/01/2027 16:43): A reads it as a fresh upload, once per file; B's values stay on the
+ * screen until A's are back, and B takes it again if A fails or is slow. false: not a draft B read, or A was asked already.
+ */
+export async function askA(db: Client, by: By, id: string) {
+  const queue = hostReads();
+  if (!queue && !readerEnabled()) return false;
+  const n = await db.$executeRaw`UPDATE "ContractRecord" SET "readState"=${queue ? "READING" : "READ"},"checkState"='PENDING',
+    "reading"=("reading"-'taken'-'late'-'by'-'why'-'review')||jsonb_build_object('note',NULL,'askedA',NOW(),'askedBy',${by.name.slice(0, 120)},'queue',${queue}),"updatedAt"=NOW()
+    WHERE "id"=${id} AND "organizationId"=${by.organizationId} AND "status"='DRAFT' AND "reading"->>'by'='B' AND "reading"->'askedA' IS NULL`;
+  if (!n) { if (!(await one(db, by.organizationId, id))) throw notFound(); return false; }
+  await event(db, by, id, "CHECK", `${by.name} bấm Đọc lại bằng AI.`);
+  console.log(`[contracts] ${id.slice(0, 8)}: read again by A, asked by a person`);
+  if (queue) {
+    setTimeout(() => void takeOver(db, by.organizationId, id, "SLOW").catch(() => console.error("[contracts] machine reading not stored")), A_WAIT_MS()).unref();
+    setTimeout(() => void checkLate(db, by.organizationId, id).catch(() => console.error("[contracts] late check not marked")), CHECK_WAIT_MS()).unref();
+    fileQueued.emit("file");
+  } else {
+    const r = (await db.$queryRaw<{ fileKey: string; fileMime: string }[]>`SELECT "fileKey","fileMime" FROM "ContractRecord" WHERE "id"=${id}`)[0];
+    void downloadPrivateFile(BUCKET, r.fileKey).then((buf) => applyCheck(db, by.organizationId, id, buf, r.fileMime)).catch(() => storeCheck(db, by.organizationId, id, null));
+  }
+  return true;
+}
+
+/**
  * For the worker on the Host that reads files again (owner 01/01/2027 15:09: within 45 minutes): drafts B read, or whose check
  * failed, not read again yet, with a link to the file. Only drafts and papers nobody has confirmed.
  */
@@ -430,7 +469,7 @@ const papersFrom = (list: unknown) => { try { return fromHost(list); } catch { t
  */
 export async function claim(db: Client, org: string) {
   const r = (await db.$queryRaw<{ id: string; fileKey: string; fileMime: string }[]>`UPDATE "ContractRecord" SET "reading"="reading"||jsonb_build_object('taken',NOW()),"updatedAt"=NOW()
-    WHERE "id"=(SELECT "id" FROM "ContractRecord" WHERE "organizationId"=${org} AND ${QUEUED} AND "reading"->>'taken' IS NULL AND "createdAt" > NOW() - ${CHECK_GIVE_UP}
+    WHERE "id"=(SELECT "id" FROM "ContractRecord" WHERE "organizationId"=${org} AND ${QUEUED} AND "reading"->>'taken' IS NULL AND COALESCE(("reading"->>'askedA')::timestamptz,"createdAt") > NOW() - ${CHECK_GIVE_UP}
       ORDER BY "createdAt" LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING "id","fileKey","fileMime"`)[0];
   if (!r) return null;
   try {

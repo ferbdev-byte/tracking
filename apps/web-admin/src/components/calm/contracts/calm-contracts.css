@@ -322,8 +322,10 @@
   .ct-viewer { padding: 8px; }
   .ct-form { flex: 1 1 0; }
   .ct-fields { gap: 8px 10px; padding: 10px 12px; }
-  .ct-form-foot { gap: 10px; padding: 8px 12px; }
-  .ct-save { min-width: 96px; }
+  /* the note on its own line above the links and Lưu: beside two links it was one word a line */
+  .ct-form-foot { flex-wrap: wrap; gap: 6px 10px; padding: 8px 12px; }
+  .ct-foot-text { flex-basis: 100%; }
+  .ct-save { min-width: 96px; margin-left: auto; }
   .ct-history li { grid-template-columns: minmax(0, 1fr); gap: 0; }
 
   .ct-zalo-body { grid-template-columns: minmax(0, 1fr); gap: 10px; }

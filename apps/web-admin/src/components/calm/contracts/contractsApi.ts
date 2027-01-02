@@ -11,7 +11,7 @@ export interface ContractRow {
   signedDate: string | null; startDate: string | null; term: string; endDate: string | null; value: string | null;
   endComputed: boolean; termComputed?: boolean; unsure: ContractField[]; quotes: Partial<Record<ContractField, string>>; readState: string; checkState: string;
   confirmed: boolean; ended: boolean; reminded: number; source: 'ADMIN' | 'ZALO'; uploadedByName: string; fileName: string; fileMime: string;
-  note: string | null; createdAt: string; history?: { at: string; text: string }[];
+  note: string | null; canAskA?: boolean; createdAt: string; history?: { at: string; text: string }[];
 }
 
 /** A change asked for on Zalo (renew, correct one field, end), waiting for Duyệt or Bỏ; `text` says it in words. */
@@ -57,6 +57,8 @@ export const handleContract = (id: string, input: { action: 'RENEW'; endDate: st
 /** Duyệt makes the change, by the person pressing it; Bỏ leaves the contract as it is. Answers the contract with its history. */
 export const decideProposal = (id: string, approve: boolean) =>
   call<{ data: ContractRow; changed: boolean }>(`/proposals/${encodeURIComponent(id)}/${approve ? 'approve' : 'drop'}`, post({}));
+/** "Đọc lại bằng AI" on a draft the machine read: A reads it in the background; answers the draft, still checking. */
+export const askAgainByAi = (id: string) => call<{ data: ContractRow }>(`/${encodeURIComponent(id)}/ask-a`, post({})).then((b) => b.data);
 export const removeDraft = (id: string) => call<{ removed: boolean }>(`/${encodeURIComponent(id)}`, { method: 'DELETE' });
 /** A link to the original file, good for one hour. */
 export const fileLink = (id: string) => call<{ data: { url: string; mime: string } }>(`/${encodeURIComponent(id)}/file`).then((b) => b.data);

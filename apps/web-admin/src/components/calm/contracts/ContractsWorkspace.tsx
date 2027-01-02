@@ -14,7 +14,7 @@ import {
   type Bucket, type ContractScan, type ContractValues, type ManagedContract,
 } from './contractsLogic';
 import {
-  ContractsError, decideProposal, fileKindOfMime, getContract, handleContract, listContracts, removeDraft, saveContract, toManaged, uploadContract, valuesOfRow,
+  ContractsError, askAgainByAi, decideProposal, fileKindOfMime, getContract, handleContract, listContracts, removeDraft, saveContract, toManaged, uploadContract, valuesOfRow,
   type ContractRow, type Proposal,
 } from './contractsApi';
 import { laterReading, queueReducer, rebase, sameScan } from './contractsQueue';
@@ -44,7 +44,7 @@ const EMPTY = Object.fromEntries(CONTRACT_FIELDS.map((f) => [f, ''])) as Contrac
 // a check that did not come back leaves nothing green: every field is compared with the paper
 const scanOf = (r: ContractRow, url?: string): ContractScan => ({
   id: r.id, fileName: r.fileName, fileKind: fileKindOfMime(r.fileMime), pages: 0, values: valuesOfRow(r), quotes: r.quotes ?? {}, endComputed: r.endComputed, termComputed: r.termComputed, url,
-  unsure: r.checkState === 'FAILED' ? [...CONTRACT_FIELDS] : r.unsure ?? [], checking: r.checkState === 'PENDING',
+  unsure: r.checkState === 'FAILED' ? [...CONTRACT_FIELDS] : r.unsure ?? [], checking: r.checkState === 'PENDING', canAskA: !!r.canAskA,
   note: r.note ?? (r.checkState === 'FAILED' ? 'Trợ lý chưa kiểm lại được tệp này. So từng ô với giấy rồi lưu.' : null),
 });
 const message = (e: unknown) => (e instanceof Error ? e.message : 'Máy chủ đang bận. Thử lại.');
@@ -311,6 +311,20 @@ export function ContractsWorkspace({ today, paper, recipient }: ContractsWorkspa
     if (!file.ready) { dropped.current.add(id); return; }
     removeDraft(id).catch((e) => setNotice({ kind: 'warn', text: `Chưa bỏ được ${file.scan.fileName}. ${message(e)}` }));
   };
+  // "Đọc lại bằng AI": the draft greys while A reads it, then takes A's reading as any later reading (the person's fields stay theirs)
+  const askAi = async (id: string) => {
+    try {
+      const r = await askAgainByAi(id);
+      const file = q.files.find((f) => f.id === id);
+      if (!file) return;
+      checking.current.add(id);
+      const scan = laterReading(file.scan, scanOf(r), edits.current.get(id), ownedOf(id));
+      rebase(edits.current, id, scan);
+      dispatch({ t: 'set', id, to: { ...file, scan, rev: (file.rev ?? 0) + 1 } });
+    } catch (e) {
+      setNotice({ kind: 'warn', text: `Chưa đọc lại được ${q.files.find((f) => f.id === id)?.scan.fileName ?? 'tệp này'}. ${message(e)}` });
+    }
+  };
   const recheck = (c: ManagedContract) => {
     const scan: ContractScan = { id: c.id, fileName: c.fileName, fileKind: c.fileKind, pages: c.pages, values: valuesOf(c), unsure: c.unsure, quotes: c.quotes, endComputed: c.endComputed, termComputed: c.termComputed };
     dispatch({ t: 'add', files: [{ id: `re-${c.id}`, ready: true, editId: c.id, scan }], open: true, front: true });
@@ -365,6 +379,7 @@ export function ContractsWorkspace({ today, paper, recipient }: ContractsWorkspa
           onRemove={remove}
           onBack={() => dispatch({ t: 'pick', id: null })}
           onEdit={(id, values) => edits.current.set(id, values)}
+          onAskA={askAi}
         />
       ) : (
         <>
