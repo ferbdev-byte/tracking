@@ -5,6 +5,7 @@
 // Imports only the two build switches, because the theme loads this file in Node tests that cannot load react-native.
 import { UI_KIEU } from './uiKieu';
 import { UI_SAC } from './uiSac';
+import { WEAK_DEVICE } from './weakDevice'; // B275: an old Android phone gets opaque glass (the same white the glass shows over the ground)
 
 const NIGHT = UI_KIEU === 'd' && UI_SAC === 'toi';
 const INK = '#1B1530';
@@ -33,8 +34,8 @@ export const bloomRadius = { xs: 10, sm: 16, md: 22, lg: 32, xl: 40, xxl: 44, fu
 // and warnings colour their words only (`good`, `bad`), never a whole block.
 /** a pane of frosted glass: white over the light ground, a breath of white at night (ink 7:1 and up, `mute` 4.5:1 and up) */
 const GLASS = NIGHT
-  ? { bg: 'rgba(255, 255, 255, 0.08)', on: '#F3EEFF', mute: '#B9B0D4', shape: 'rgba(185, 166, 255, 0.10)' }
-  : { bg: 'rgba(255, 255, 255, 0.68)', on: INK, mute: '#4F4866', shape: 'rgba(91, 61, 245, 0.07)' };
+  ? { bg: WEAK_DEVICE ? '#211F29' : 'rgba(255, 255, 255, 0.08)', on: '#F3EEFF', mute: '#B9B0D4', shape: 'rgba(185, 166, 255, 0.10)' }
+  : { bg: WEAK_DEVICE ? '#FCFBFE' : 'rgba(255, 255, 255, 0.68)', on: INK, mute: '#4F4866', shape: 'rgba(91, 61, 245, 0.07)' };
 
 /** A field and the ink that reads on it. Only violet is a colour; coral, sky, sun and mint are kept as names so no screen
  *  breaks, and all draw the same glass. `lime` is the one accent: the "Đang trong ca" pill and the hold keys, nothing else. */
