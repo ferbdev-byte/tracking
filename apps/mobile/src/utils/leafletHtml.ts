@@ -29,7 +29,8 @@ export function initialView(o: MapOptions): { lat: number; lng: number; zoom: nu
   return { lat: c.lat, lng: c.lng, zoom: fit.length > 1 ? 13 : 15, fit: fit.length > 1 ? fit : [] };
 }
 
-export function buildMapHtml(o: MapOptions): string {
+/** `css`: extra rules for the page's own controls (components/map/LeafletMap gives kiểu D its layer switch). */
+export function buildMapHtml(o: MapOptions, css = ''): string {
   const view = initialView(o);
   const data = safeJson({ markers: o.markers || [], places: o.places || [], pick: o.pick || null, pickMode: !!o.pickMode, view });
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
@@ -38,7 +39,7 @@ export function buildMapHtml(o: MapOptions): string {
 .lbl{background:#fff;border:0;border-radius:8px;padding:2px 6px;font-weight:600;color:#101828;box-shadow:0 1px 4px rgba(16,24,40,.25)}
 .lbl:before{display:none}.err{position:absolute;inset:0;display:none;align-items:center;justify-content:center;text-align:center;padding:24px;color:#475467}
 .sw{position:absolute;z-index:1000;top:10px;right:10px;display:flex;background:#fff;border-radius:10px;box-shadow:0 1px 4px rgba(16,24,40,.25);overflow:hidden}
-.sw button{border:0;background:#fff;padding:10px 12px;font-weight:600;color:#475467;min-height:44px}.sw button.on{background:#16295A;color:#fff}</style></head>
+.sw button{border:0;background:#fff;padding:10px 12px;font-weight:600;color:#475467;min-height:44px}.sw button.on{background:#16295A;color:#fff}${css}</style></head>
 <body><div id="m"></div><div class="err" id="e">Chưa tải được bản đồ. Kiểm tra mạng rồi mở lại.</div>
 <div class="sw"><button id="b0" class="on">Đường phố</button><button id="b1">Vệ tinh</button></div>
 <script src="https://unpkg.com/leaflet@${LEAFLET}/dist/leaflet.js"></script>

@@ -9,10 +9,10 @@ import {
 } from 'lucide-react-native';
 import ScreenReveal from '../components/ui/ScreenReveal';
 import AnimatedButton from '../components/AnimatedButton';
-import HubPart from '../components/HubPart';
+import HubPart, { ONE_TINT } from '../components/HubPart';
 import { AnimatedCheck, Button, Card, Chip, LivePulse, ScreenHeader, Sheet, Skeleton, StateView, errorStatus } from '../components/ui';
 import { formatVnTime } from '../components/DatePickerModal';
-import { theme } from '../theme';
+import { theme, UI_KIEU } from '../theme';
 import { hapticFeedback } from '../utils/haptics';
 import { pickReceiptPhoto, sendError } from '../utils/receiptPhoto';
 import { attachPhoto, getQuickContext } from '../api/accountingEntry';
@@ -26,7 +26,18 @@ import {
   type BankFeed, type Choice, type ConfirmResult, type FeedAccount, type FeedLine, type FeedParty,
 } from '../accounting/bankFeed';
 
+import { bloomLook as B } from '../theme/bloom';
+import { T } from '../components/look/bloom';
+import { DESK_H as H, Field } from '../components/look/bloomDesk';
+
 const c = theme.colors, t = theme.typography, sp = theme.spacing;
+// Hướng H (B270-3o): what waits for the accountant heads the screen as a count on the violet field (pale when nothing
+// waits); money in or out is said by the colour of the amount only, on a pale disc, in the title size.
+// Kiểu D · Vòng Ngọc (B270-3): every line is its own card with its own "Xác nhận", so the screen has no pearl button. The
+// purpose buttons are flat tints with no outline, boxes inside a card have 16 px corners, the arrow sits on a round cell,
+// and the partner list of the sheet is one mist card.
+const KIEU_D = UI_KIEU === 'd';
+const inCard = KIEU_D ? 16 : theme.radius.control;
 type Icon = React.ComponentType<{ size?: number; color?: string; strokeWidth?: number }>;
 const PURPOSE_ICON: Record<string, Icon> = {
   PURCHASE: ShoppingCart, EXPENSE: Receipt, ADVANCE: HandCoins, REVENUE: Wallet, FUNDING: PiggyBank, INTERNAL_TRANSFER: ArrowLeftRight, ADVANCE_RETURN: Undo2,
@@ -43,10 +54,10 @@ export function AccountCard({ a }: { a: FeedAccount }) {
   return (
     <HubPart tint={p} icon={Landmark} title={a.name || 'Tài khoản kế toán'} purpose={accountTitle({ ...a, name: '' }) || 'ACB'} testID="bank-account">
       <View style={s.status} accessibilityLiveRegion="polite">
-        <LivePulse live={w.live} color={p.fg} />
-        <Text style={[s.statusText, { color: w.live ? p.fg : c.warningText }]}>{w.text}</Text>
+        <LivePulse live={w.live} color={H ? B.good : p.fg} />
+        <Text style={[s.statusText, { color: w.live ? (H ? B.good : p.fg) : H ? B.bad : c.warningText }]}>{w.text}</Text>
       </View>
-      {w.problem ? <Text style={[s.hint, { color: c.warningText }]}>{w.problem}</Text> : null}
+      {w.problem ? <Text style={[s.hint, { color: H ? B.bad : c.warningText }]}>{w.problem}</Text> : null}
       {a.lastSyncAt ? <Text style={s.hint}>Nhận lần cuối {formatVnTime(a.lastSyncAt)}</Text> : null}
     </HubPart>
   );
@@ -59,8 +70,10 @@ export function LineHead({ line, account }: { line: FeedLine; account?: string |
   return (
     <View style={s.gapXs}>
       <View style={s.headRow}>
-        <View style={[s.arrow, { backgroundColor: inward ? c.successTint : c.surfaceSunken }]}><Arrow size={18} color={inward ? c.successText : c.inkMuted} strokeWidth={2.2} /></View>
-        <Text style={[s.amount, { color: inward ? c.successText : c.ink }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{signedAmount(line)}</Text>
+        <View style={[s.arrow, { backgroundColor: inward ? c.successTint : c.surfaceSunken }, H && hs.arrow, H && { backgroundColor: B.tint }]}>
+          <Arrow size={H ? 22 : 18} color={H ? (inward ? B.good : B.ink) : inward ? c.successText : c.inkMuted} strokeWidth={2.2} />
+        </View>
+        <Text style={[s.amount, { color: inward ? c.successText : c.ink }, H && { color: inward ? B.good : B.ink }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{signedAmount(line)}</Text>
         <Text style={s.when}>{lineWhen(line)}</Text>
       </View>
       <Text style={s.body} numberOfLines={3}>{line.description || 'Ngân hàng không ghi nội dung'}</Text>
@@ -75,14 +88,15 @@ export function PurposeGrid({ direction, value, onChange }: { direction: 'IN' | 
     <View style={s.grid} accessibilityRole="radiogroup" accessibilityLabel="Khoản này là gì?">
       {PURPOSES[direction].map(k => {
         const on = value === k;
-        const tint = PURPOSE_TINT[k];
+        // H: one colour; a chosen answer is the main violet, the rest glass with ink words (anh Cường 02:44)
+        const tint = H ? ONE_TINT : PURPOSE_TINT[k], offInk = H ? B.ink : tint.fg;
         const Glyph = PURPOSE_ICON[k];
         return (
           <AnimatedButton key={k} onPress={() => { hapticFeedback.selection(); onChange(k); }} accessibilityRole="radio" accessibilityState={{ checked: on }}
-            accessibilityLabel={`${LABEL_TEXT[k]}: ${LABEL_HINT[k]}`} style={[s.purpose, { backgroundColor: on ? tint.fg : tint.tile, borderColor: on ? tint.fg : tint.border }]}>
+            accessibilityLabel={`${LABEL_TEXT[k]}: ${LABEL_HINT[k]}`} style={[s.purpose, { backgroundColor: on ? tint.fg : KIEU_D ? tint.bg : tint.tile, borderColor: on ? tint.fg : tint.border }]}>
             <View style={s.purposeTop}>
-              <Glyph size={20} color={on ? c.onNavy : tint.fg} strokeWidth={2} />
-              <Text style={[s.purposeTitle, { color: on ? c.onNavy : tint.fg }]} numberOfLines={2}>{LABEL_TEXT[k]}</Text>
+              <Glyph size={20} color={on ? c.onNavy : offInk} strokeWidth={2} />
+              <Text style={[s.purposeTitle, { color: on ? c.onNavy : offInk }]} numberOfLines={2}>{LABEL_TEXT[k]}</Text>
               {on ? <Check size={18} color={c.onNavy} strokeWidth={2.6} /> : null}
             </View>
             <Text style={[s.purposeHint, { color: on ? c.onNavy : c.inkMuted }]} numberOfLines={2}>{LABEL_HINT[k]}</Text>
@@ -155,7 +169,7 @@ export function LineCard({ line, account, choice, edited, busy, error, settled, 
       {machine ? (
         <View style={s.machine}>
           <Text style={s.hint}>Máy nhận là</Text>
-          <Text style={[s.strong, { color: PURPOSE_TINT[line.classification]?.fg ?? c.ink }]}>
+          <Text style={[s.strong, { color: H ? B.ink : PURPOSE_TINT[line.classification]?.fg ?? c.ink }]}>
             {LABEL_TEXT[line.classification] || 'Đã phân loại'}{sug?.party ? ` · ${sug.party.name}` : ''}{sug?.category && sug.category !== LABEL_TEXT[line.classification] ? ` · ${sug.category}` : ''}
           </Text>
         </View>
@@ -344,6 +358,10 @@ export default function BankFeedScreen({ navigation }: any) {
           : feed === null ? <StateView kind="error" error={loadError} title={errorStatus(loadError) === 403 ? 'Bạn không xem được biến động tài khoản' : 'Chưa tải được biến động'} onRetry={() => void load()} />
           : !accounts.length ? <StateView kind="empty" title={noAccountText(me.role)} message="Khi chủ giao tài khoản ACB của bạn và nối tự động, mỗi khoản tiền ra vào sẽ tự hiện ở đây để bạn xác nhận." />
           : <>
+            {H ? <Field hue={waitingOpen ? 'violet' : 'plain'}>
+              <Text style={[T.giant, hs.figures, { color: B.hue[waitingOpen ? 'violet' : 'plain'].on }]}>{waitingOpen}</Text>
+              <Text style={[T.title, { color: B.hue[waitingOpen ? 'violet' : 'plain'].on }]} accessibilityRole="header">Chờ xác nhận</Text>
+            </Field> : null}
             {accounts.map(a => <AccountCard key={a.id} a={a} />)}
             <Text style={s.lead}>Chuyển tiền trên app ACB như bình thường. Mỗi khoản tự hiện ở đây: chọn khoản đó là gì rồi bấm Xác nhận. Không cần chụp màn hình ngân hàng.</Text>
             {loadError ? <Text style={s.error} accessibilityRole="alert">Chưa tải lại được, đang hiện danh sách lần trước. Kéo xuống để thử lại.</Text> : null}
@@ -399,11 +417,11 @@ export default function BankFeedScreen({ navigation }: any) {
 }
 
 const s = StyleSheet.create({
-  container: { flex: 1, backgroundColor: c.canvas },
+  container: { flex: 1, backgroundColor: c.screenGround },
   content: { paddingHorizontal: sp.md, paddingTop: sp.xs, paddingBottom: 120, gap: sp.s3 },
   gap: { gap: sp.sm },
   gapXs: { gap: sp.xs },
-  lead: { ...t.dense, color: c.inkMuted },
+  lead: H ? { ...T.body, color: B.mute } : { ...t.dense, color: c.inkMuted },
   section: { ...t.sectionTitle, color: c.ink, marginTop: sp.sm },
   hint: { ...t.caption, color: c.inkMuted },
   body: { ...t.body, color: c.ink },
@@ -414,23 +432,33 @@ const s = StyleSheet.create({
   doneText: { ...t.bodyStrong, color: c.successText },
   status: { flexDirection: 'row', alignItems: 'center', gap: sp.xs },
   statusText: { ...t.captionBold },
-  headRow: { flexDirection: 'row', alignItems: 'center', gap: sp.sm },
-  arrow: { width: 32, height: 32, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  amount: { ...t.figure, flex: 1 },
-  when: { ...t.caption, color: c.inkMuted, fontVariant: ['tabular-nums'] },
+  // D: the wide figure face left no room beside the time (an eight-digit amount was cut), so the time takes the line below
+  headRow: KIEU_D ? { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: sp.sm, rowGap: 2 } : { flexDirection: 'row', alignItems: 'center', gap: sp.sm },
+  arrow: KIEU_D ? { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' } : { width: 32, height: 32, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  amount: H ? { ...T.title, fontVariant: ['tabular-nums'], flex: 1 } : { ...t.figure, flex: 1 },
+  when: { ...t.caption, color: c.inkMuted, fontVariant: ['tabular-nums'], width: KIEU_D ? '100%' : undefined },
   question: { ...t.bodyStrong, color: c.ink },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: sp.sm },
-  purpose: { flexBasis: '47%', flexGrow: 1, minHeight: 64, gap: 2, padding: sp.s3, borderRadius: theme.radius.control, borderWidth: 1 },
+  purpose: { flexBasis: '47%', flexGrow: 1, minHeight: 64, gap: 2, padding: sp.s3, borderRadius: inCard, borderWidth: KIEU_D ? 0 : 1 },
   purposeTop: { flexDirection: 'row', alignItems: 'center', gap: sp.sm },
   purposeTitle: { ...t.bodyStrong, flex: 1 },
   purposeHint: { ...t.caption },
-  machine: { gap: 2, padding: sp.s3, borderRadius: theme.radius.control, backgroundColor: c.surfaceSunken },
-  party: { flexDirection: 'row', alignItems: 'center', gap: sp.sm, minHeight: 56, padding: sp.s3, borderRadius: theme.radius.control, borderWidth: 1, borderColor: c.borderControl, backgroundColor: c.surface },
+  machine: { gap: 2, padding: sp.s3, borderRadius: inCard, backgroundColor: c.surfaceSunken },
+  // D: the row is a control on a mist card, so it takes the ground colour and keeps its edge
+  party: { flexDirection: 'row', alignItems: 'center', gap: sp.sm, minHeight: 56, padding: sp.s3, borderRadius: inCard, borderWidth: 1, borderColor: c.borderControl, backgroundColor: KIEU_D ? c.canvas : c.surface },
   pressed: { backgroundColor: c.surfaceSunken },
-  remember: { flexDirection: 'row', alignItems: 'center', gap: sp.sm, padding: sp.s3, borderRadius: theme.radius.control, backgroundColor: c.successTint },
+  remember: { flexDirection: 'row', alignItems: 'center', gap: sp.sm, padding: sp.s3, borderRadius: inCard, backgroundColor: c.successTint },
   actions: { flexDirection: 'row', alignItems: 'center', gap: sp.sm },
   search: { ...t.body, color: c.ink, minHeight: 52, borderWidth: 1, borderColor: c.borderControl, borderRadius: theme.radius.control, paddingHorizontal: sp.s3, backgroundColor: c.surface, marginBottom: sp.sm },
-  sheetList: { maxHeight: 420, marginHorizontal: -sp.xl },
-  option: { flexDirection: 'row', alignItems: 'center', gap: sp.sm, minHeight: 56, paddingHorizontal: sp.xl, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line },
-  optionPad: { paddingHorizontal: sp.xl, paddingVertical: sp.s3 },
+  // D: the sheet is the ground itself, so the list is one mist card and its rows are cut by a strip of the ground colour
+  sheetList: KIEU_D ? { maxHeight: 420, borderRadius: theme.radius.card, backgroundColor: c.surface } : { maxHeight: 420, marginHorizontal: -sp.xl },
+  option: KIEU_D ? { flexDirection: 'row', alignItems: 'center', gap: sp.sm, minHeight: 56, paddingHorizontal: sp.md, borderTopWidth: 3, borderTopColor: c.canvas }
+    : { flexDirection: 'row', alignItems: 'center', gap: sp.sm, minHeight: 56, paddingHorizontal: sp.xl, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line },
+  optionPad: { paddingHorizontal: KIEU_D ? sp.md : sp.xl, paddingVertical: sp.s3 },
+});
+
+// H only (B270-3o): the count figures and the disc of money in or out
+const hs = StyleSheet.create({
+  figures: { fontVariant: ['tabular-nums'] },
+  arrow: { width: 44, height: 44, borderRadius: 22 },
 });

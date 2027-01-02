@@ -7,14 +7,18 @@ import { Camera } from 'lucide-react-native';
 import ScreenReveal from '../components/ui/ScreenReveal';
 import { AnimatedCheck, Button, ScreenHeader } from '../components/ui';
 import PaperCheck from '../components/PaperCheck';
-import { theme } from '../theme';
+import { theme, UI_KIEU } from '../theme';
 import { hapticFeedback } from '../utils/haptics';
 import { sendError } from '../utils/receiptPhoto';
 import { scanPaper } from '../services/paperScanner';
 import { confirmPaper, deliverPaper, keepPaper, notRead, Paper, savedText } from '../api/papers';
 import { roleGroups } from '../navigation/roleGroups';
+import { T } from '../components/look/bloom';
+import { bloomLook as B } from '../theme/bloom';
+import { UI_HUONG } from '../theme/uiHuong';
 
 const c = theme.colors, t = theme.typography, sp = theme.spacing;
+const KIEU_D = UI_KIEU === 'd'; // kiểu D · Vòng Ngọc (B270): the step's one main action is the pearl button
 type Step = { at: 'scan' } | { at: 'read' } | { at: 'check'; paper: Paper } | { at: 'saved'; text: string } | { at: 'kept' } | { at: 'idle'; error?: string };
 
 /**
@@ -60,7 +64,9 @@ export default function ScanPaperScreen({ navigation }: any) {
     finally { setBusy(false); }
   };
 
-  const again = <Button title="Chụp tờ khác" size="lg" icon={<Camera size={22} color={c.onNavy} />} onPress={scan} />;
+  const again = <Button title="Chụp tờ khác" size="lg" pearl={KIEU_D && Camera} icon={<Camera size={22} color={c.onNavy} />} onPress={scan} />;
+  // D: it stands in the mist tile, like the line after a save
+  const kept = <Text style={s.big} accessibilityRole="alert">Chưa có mạng. Giấy đã giữ trong máy, có mạng sẽ tự gửi.</Text>;
   return (
     <ScreenReveal><SafeAreaView style={s.container} edges={['left', 'right']}>
       <ScreenHeader guide="ScanPaper" title="Chụp giấy tờ" onBack={() => navigation.goBack()} />
@@ -74,20 +80,20 @@ export default function ScanPaperScreen({ navigation }: any) {
           <PaperCheck paper={step.paper} accountant={accountant} busy={busy} onSave={save} />
         ) : step.at === 'saved' ? (
           <View style={s.gap}>
-            <View style={s.center}><AnimatedCheck size={64} /><Text style={s.big} accessibilityRole="alert">{step.text}</Text></View>
+            <View style={s.center}><AnimatedCheck size={64} color={UI_KIEU === 'd' && UI_HUONG === 'h' ? B.key.bg : undefined} /><Text style={s.big} accessibilityRole="alert">{step.text}</Text></View>
             {again}
             <Button title="Xong" variant="secondary" size="lg" onPress={() => navigation.goBack()} />
           </View>
         ) : step.at === 'kept' ? (
           <View style={s.gap}>
-            <Text style={s.big} accessibilityRole="alert">Chưa có mạng. Giấy đã giữ trong máy, có mạng sẽ tự gửi.</Text>
+            {KIEU_D ? <View style={s.center}>{kept}</View> : kept}
             {again}
             <Button title="Xong" variant="secondary" size="lg" onPress={() => navigation.goBack()} />
           </View>
         ) : (
           <View style={s.gap}>
             {step.error ? <Text style={s.error} accessibilityRole="alert">{step.error}</Text> : null}
-            <Button title="Chụp giấy tờ" size="lg" icon={<Camera size={22} color={c.onNavy} />} onPress={scan} />
+            <Button title="Chụp giấy tờ" size="lg" pearl={KIEU_D && Camera} icon={<Camera size={22} color={c.onNavy} />} onPress={scan} />
           </View>
         )}
       </ScrollView>
@@ -96,10 +102,19 @@ export default function ScanPaperScreen({ navigation }: any) {
 }
 
 const s = StyleSheet.create({
-  container: { flex: 1, backgroundColor: c.canvas },
+  container: { flex: 1, backgroundColor: c.screenGround },
   content: { paddingHorizontal: sp.md, paddingTop: sp.xs, paddingBottom: 120, gap: sp.s3 },
   gap: { gap: sp.s3 },
-  center: { alignItems: 'center', gap: sp.s3, paddingVertical: sp.lg },
+  // D: what the machine is doing, and what it did, stand in a mist tile
+  center: { alignItems: 'center', gap: sp.s3, paddingVertical: sp.lg, ...(KIEU_D ? { paddingVertical: sp.xl, paddingHorizontal: sp.md, borderRadius: theme.radius.card, backgroundColor: c.surface } : null) },
   big: { ...t.bodyLg, fontSize: 19, lineHeight: 27, color: c.ink, textAlign: 'center' },
   error: { ...t.bodyStrong, fontSize: 17, color: c.dangerText },
+  // hướng H (B270-2o): what the machine is doing and what it did stand on the soft tint round 44, the words in the title size
+  ...(UI_KIEU === 'd' && UI_HUONG === 'h' ? {
+    content: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 120, gap: 16 },
+    gap: { gap: 14 },
+    center: { alignItems: 'center', gap: 14, paddingVertical: 32, paddingHorizontal: 20, borderRadius: 44, backgroundColor: B.tint },
+    big: { ...T.title, color: B.ink, textAlign: 'center' },
+    error: { ...T.strong, color: B.bad },
+  } as const : {}),
 });

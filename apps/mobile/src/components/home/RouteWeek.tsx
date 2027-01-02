@@ -2,7 +2,7 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import type { RouteModel, WeekDay } from '../../utils/homeToday';
-import { theme } from '../../theme';
+import { theme, UI_KIEU, UI_HUONG } from '../../theme';
 
 export const ROUTE_W = 140, ROUTE_H = 64;
 const km = (n: number) => `${n.toLocaleString('vi-VN', { maximumFractionDigits: 1 })} km`;
@@ -40,7 +40,8 @@ const CELL = {
   worked: { backgroundColor: c.successText },
   live: { backgroundColor: c.successTint, borderWidth: 2, borderColor: c.successText },
   today: { backgroundColor: 'transparent', borderWidth: 1.5, borderStyle: 'dashed' as const, borderColor: c.inkSubtle },
-  missed: { backgroundColor: c.warningTint },
+  // hướng H: the warning tint is clear glass, so a missed day keeps a thin ring in the warning colour
+  missed: { backgroundColor: c.warningTint, borderWidth: UI_KIEU === 'd' && UI_HUONG === 'h' ? 1.5 : 0, borderColor: c.warningText },
   future: { backgroundColor: c.surfaceSunken },
 };
 const s = StyleSheet.create({

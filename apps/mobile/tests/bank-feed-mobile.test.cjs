@@ -240,12 +240,18 @@ const account = over => ({ id: 'acc-1', name: 'ACB Kế toán', bankName: 'ACB',
   ok('no balance on the feed; only existing libraries (OTA to runtime 1.0.6); BankFeed is a stack route');
 
   // ---------- the hub: four colour-coded parts ----------
-  const lum = hex => { const v = hex.slice(1).match(/../g).map(x => parseInt(x, 16) / 255).map(x => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)); return v[0] * 0.2126 + v[1] * 0.7152 + v[2] * 0.0722; };
-  const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
-  const { calm } = require(src('theme/designTokens.ts'));
+  // hướng H: a square or card can be glass, measured over the sky it floats on (tests/glass-ground.cjs)
+  const { worst } = require('./glass-ground.cjs'), { bloomSky } = require(src('theme/bloom.ts'));
+  const ratio = (a, b) => worst(a, b, bloomSky);
+  const { calm, tints } = require(src('theme/designTokens.ts'));
+  // kiểu D (he-thong.md mục 4): each part takes the theme tint of its meaning, no orange or peach; the other looks keep the web's pairs
+  const kieuD = require(src('theme/uiKieu.ts')).UI_KIEU === 'd';
+  const pair = (name, fg, bg) => (kieuD ? [tints[name].fg, tints[name].bg] : [fg, bg]);
   assert.deepEqual(Object.fromEntries(Object.entries(Hub.HUB_PARTS).map(([k, p]) => [k, [p.title, p.fg, p.bg]])), {
-    bank: ['Biến động ACB', '#0F6E56', '#E1F5EE'], cash: ['Thu chi', '#854F0B', '#FAEEDA'], advance: ['Ứng và công nợ', '#993C1D', '#FAECE7'], papers: ['Giấy tờ', '#534AB7', '#EEEDFE'],
-  }, 'the web colours for the four parts');
+    bank: ['Biến động ACB', ...pair('green', '#0F6E56', '#E1F5EE')], cash: ['Thu chi', ...pair('amber', '#854F0B', '#FAEEDA')],
+    advance: ['Ứng và công nợ', ...pair('blue', '#993C1D', '#FAECE7')], papers: ['Giấy tờ', ...pair('violet', '#534AB7', '#EEEDFE')],
+  }, 'the web colours for the four parts (kiểu D: leaf, gold ink, river blue, plum)');
+  assert.equal(new Set(Object.values(Hub.HUB_PARTS).map(p => p.fg)).size, 4, 'four parts, four colours');
   assert.equal(Hub.HUB_PARTS.bank.purpose, 'Tiền ra vào tài khoản, tự về');
   for (const [k, p] of [...Object.entries(Hub.HUB_PARTS), ...Object.entries(Hub.PURPOSE_TINT)]) {
     for (const [fg, bg, what] of [[p.fg, p.bg, 'icon on its square'], [p.fg, p.tile, 'title on the card'], [calm.inkMuted, p.tile, 'purpose line'], [calm.ink, p.tile, 'text'], [calm.onNavy, p.fg, 'white on the part colour']]) {
@@ -254,12 +260,22 @@ const account = over => ({ id: 'acc-1', name: 'ACB Kế toán', bankName: 'ACB',
   }
   assert.deepEqual(Object.keys(Hub.PURPOSE_TINT).sort(), Object.keys(B.LABEL_TEXT).sort(), 'every purpose has a colour');
   const hub = render(h(Fin.default, { navigation: { navigate() {}, goBack() {} }, route: { name: 'FinanceTab' } }));
-  for (const p of Object.values(Hub.HUB_PARTS)) { assert.ok(hub.includes(p.title), p.title); assert.ok(hub.includes(p.purpose), p.purpose); }
-  for (const s of ['Ghi nhanh', 'aria-label="Ghi khoản: chọn chi, thu, ứng lương, ứng tiền công việc hoặc chụp chứng từ"', 'aria-label="Mở Biến động ACB"', 'aria-label="Ứng lương"', 'aria-label="Ứng tiền công việc"',
-    'Chứng từ còn thiếu', 'aria-label="Chụp và gắn chứng từ vào hồ sơ"', 'Điều chỉnh lương chờ', 'Số liệu tháng', 'Việc cần làm']) assert.ok(hub.includes(s), s);
+  const finSrc = fs.readFileSync(src('screens/FinanceScreen.tsx'), 'utf8');
+  if (require(src('theme/uiHuong.ts')).UI_HUONG === 'h') {
+    // hướng H (components/desk): the four parts are keys and one opens at a time under its purpose; at rest the hub shows the
+    // keys and the record key, and each part's purpose and entry keys are read from the source
+    for (const p of Object.values(Hub.HUB_PARTS)) assert.ok(hub.includes(p.title), p.title);
+    for (const s of ['aria-label="Ghi khoản: chọn chi, thu, ứng lương, ứng tiền công việc hoặc chụp chứng từ"', 'aria-label="Bốn phần việc kế toán"', 'Việc cần làm']) assert.ok(hub.includes(s), s);
+    for (const k of ['bank', 'cash', 'advance']) assert.match(finSrc, new RegExp(`part === '${k}' \\? <>\\s*<Head>\\{HUB_PARTS\\.${k}\\.purpose\\}</Head>`), `${k}: its purpose heads the open part`);
+    for (const s of ['`Mở Biến động ACB: ${bank.toConfirm} khoản chờ xác nhận`', 'keyA11y="Ứng lương"', 'keyA11y="Ứng tiền công việc"', 'a11y="Chụp và gắn chứng từ vào hồ sơ"',
+      '>Chứng từ còn thiếu</Head>', '<QuickLineCard navigation={navigation} />', '<MonthTiles cash={summary.value.cash} open={summary.value.open} />']) assert.ok(finSrc.includes(s), s);
+  } else {
+    for (const p of Object.values(Hub.HUB_PARTS)) { assert.ok(hub.includes(p.title), p.title); assert.ok(hub.includes(p.purpose), p.purpose); }
+    for (const s of ['Ghi nhanh', 'aria-label="Ghi khoản: chọn chi, thu, ứng lương, ứng tiền công việc hoặc chụp chứng từ"', 'aria-label="Mở Biến động ACB"', 'aria-label="Ứng lương"', 'aria-label="Ứng tiền công việc"',
+      'Chứng từ còn thiếu', 'aria-label="Chụp và gắn chứng từ vào hồ sơ"', 'Điều chỉnh lương chờ', 'Số liệu tháng', 'Việc cần làm']) assert.ok(hub.includes(s), s);
+  }
   const order2 = ['Biến động ACB', 'Thu chi', 'Ứng và công nợ', 'Giấy tờ'].map(t => hub.indexOf(t));
   assert.deepEqual([...order2].sort((a, b) => a - b), order2, 'the parts in order: bank, cash, advances, papers');
-  const finSrc = fs.readFileSync(src('screens/FinanceScreen.tsx'), 'utf8');
   assert.match(finSrc, /onPress=\{\(\) => go\('BankFeed'\)\}/);
   assert.match(finSrc, /fresh\('bankfeed', \(\) => getBankFeed\(\), setFeed\)/);
   const part = feed => render(h(Fin.BankPartBody, { feed, role: 'ACCOUNTANT' }));

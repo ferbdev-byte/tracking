@@ -29,7 +29,11 @@ import LoginBlobs from '../components/login/LoginBlobs';
 import LoginCard, { LoginCardRef, LoginNotice, form } from '../components/login/LoginCard';
 import Button from '../components/ui/Button';
 import ScreenReveal from '../components/ui/ScreenReveal';
-import { theme, fresh, stateBlocks, UI_KIEU } from '../theme';
+import { theme, fresh, stateBlocks, UI_KIEU, TOI } from '../theme';
+import { UI_HUONG } from '../theme/uiHuong';
+import { LoginKeypad } from '../components/look/keypad';
+import { LoginDayline } from '../components/look/dayline';
+import { LoginExpressive } from '../components/look/bloomHome';
 
 const API_URL =
   process.env.EXPO_PUBLIC_API_URL && process.env.EXPO_PUBLIC_API_URL !== 'undefined'
@@ -176,18 +180,37 @@ export default function LoginScreen({ navigation }: { navigation: any }) {
     finally { setLoading(false); }
   };
 
+  // B270 (theme/uiHuong.ts, two directions shown to the owner, none chosen yet): the same state and actions in the direction's own view
+  const Moi = UI_HUONG === 'e' ? LoginKeypad : UI_HUONG === 'f' ? LoginDayline : UI_HUONG === 'h' ? LoginExpressive : null;
+  if (Moi) return (
+    <View style={[styles.container, { backgroundColor: theme.colors.screenGround }]}>
+      <StatusBar style={TOI ? 'light' : 'dark'} />
+      <ParticleNetwork isSuccess={isSuccess} onSuccessAnimationDone={handleNavigateHome} />
+      <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+          <ScrollView contentContainerStyle={{ flexGrow: 1 }} bounces={false} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+            <Moi username={username} setUsername={value => { setUsername(value); setNotice(null); }} password={password} setPassword={value => { setPassword(value); setNotice(null); }}
+              totpCode={totpCode} setTotpCode={setTotpCode} rememberMe={rememberMe} setRememberMe={setRememberMe} loading={loading} isSuccess={isSuccess} slow={showSlowWarning} notice={notice}
+              onLogin={handleLogin} onGoogle={handleGoogle} onRegister={() => setRegisterOpen(true)} onResend={resendEmail} />
+            <RegistrationPanel visible={registerOpen} onClose={() => setRegisterOpen(false)} onRegistered={(email: string) => { setUsername(email); setRegisterOpen(false); }} />
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+    </View>
+  );
+
   return (
     <View style={styles.container}>
       {/* Direction B · Bạc hà tươi (Claude Design canvas): the mint ground with three drifting blobs, dark status-bar content. */}
       <StatusBar style={UI_KIEU === 'a' || UI_KIEU === 'c' ? 'light' : 'dark'} />
       <LoginBlobs />
       <ParticleNetwork isSuccess={isSuccess} onSuccessAnimationDone={handleNavigateHome} />
-      <SafeAreaView style={styles.safeArea}>
+      <SafeAreaView style={styles.safeArea} edges={UI_KIEU === 'd' ? ['top', 'left', 'right'] : undefined}>
         <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
           <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
             <ScrollView contentContainerStyle={styles.scrollContent} bounces={false} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
               <ScreenReveal fill={false}><LoginHeader /></ScreenReveal>
-              <View style={UI_KIEU === 'c' ? styles.sheet : undefined}>
+              <View style={SHEET ? styles.sheet : undefined}>
               <ScreenReveal fill={false} delay={90}><LoginCard
                 ref={cardRef}
                 username={username}
@@ -231,15 +254,19 @@ export default function LoginScreen({ navigation }: { navigation: any }) {
   );
 }
 
+// The form lies on a sheet that rises over the header: kiểu C and kiểu D.
+const SHEET = UI_KIEU === 'c' || UI_KIEU === 'd';
 const styles = StyleSheet.create({
   // B240b: kiểu A sets Đăng nhập on one cobalt field (white words, the white card), kiểu B on the sky
   // B240c kiểu C: the forest sign at the top (LoginHeader), the form on the mist ground that rises over it with 28 px corners
   // and runs to the bottom of the page
-  container: { flex: 1, backgroundColor: UI_KIEU === 'a' ? stateBlocks.before.bg : UI_KIEU === 'c' ? fresh.teal : theme.colors.screenGround },
+  // B270 kiểu D: the lime poster at the top (LoginHeader, the ring of LoginBlobs), the form on the ground sheet that rises
+  // over it with the block's 36 px corners and runs under the gesture bar (no lime strip below it)
+  container: { flex: 1, backgroundColor: UI_KIEU === 'a' ? stateBlocks.before.bg : UI_KIEU === 'c' ? fresh.teal : UI_KIEU === 'd' ? theme.colors.glow : theme.colors.screenGround },
   safeArea: { flex: 1 },
-  scrollContent: { flexGrow: 1, paddingHorizontal: theme.spacing.md, paddingTop: theme.spacing.xl, paddingBottom: UI_KIEU === 'c' ? 0 : theme.spacing.xxl },
+  scrollContent: { flexGrow: 1, paddingHorizontal: theme.spacing.md, paddingTop: theme.spacing.xl, paddingBottom: SHEET ? 0 : theme.spacing.xxl },
   sheet: { flexGrow: 1, marginHorizontal: -theme.spacing.md, paddingHorizontal: theme.spacing.md, paddingTop: theme.spacing.lg, paddingBottom: theme.spacing.xxl,
-    backgroundColor: theme.colors.screenGround, borderTopLeftRadius: 28, borderTopRightRadius: 28 },
+    backgroundColor: theme.colors.screenGround, borderTopLeftRadius: UI_KIEU === 'd' ? theme.radius.xl : 28, borderTopRightRadius: UI_KIEU === 'd' ? theme.radius.xl : 28 },
   links: { flexDirection: 'row', flexWrap: 'wrap', columnGap: theme.spacing.md },
   footnote: { marginTop: theme.spacing.s3, ...(UI_KIEU === 'a' ? { color: fresh.onTealMuted } : null) },
 });

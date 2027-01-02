@@ -18,12 +18,21 @@ import {
   LAST_SEEN_SALARY_SLIP_KEY,
 } from '../api/payroll';
 import { Button, Card, Chip, ScreenHeader, StateView, errorStatus } from '../components/ui';
-import { theme } from '../theme';
+import { theme, UI_KIEU } from '../theme';
 import { isReduceMotionEnabled } from '../theme/motion';
 import { hapticFeedback } from '../utils/haptics';
-import { Kv, PayIconButton, StatusChip, fmtDate, isOffline, payErrorState } from './PayrollListScreen';
+import { Kv, PayBlock, PayIconButton, StatusChip, fmtDate, isOffline, payErrorState } from './PayrollListScreen';
+import { T } from '../components/look/bloom';
+import { bloomLook as B } from '../theme/bloom';
+import { UI_HUONG } from '../theme/uiHuong';
 
 const c = theme.colors;
+const KIEU_D = UI_KIEU === 'd'; // kiểu D · Vòng Ngọc (B270)
+const BLOOM = KIEU_D && UI_HUONG === 'h';
+/** Words and icons on the full-screen viewer's dark ground (D: the forest band's white, the same in the light and in the dark). */
+const VIEWER_ON = KIEU_D ? theme.hero.ink : c.onNavy;
+/** The viewer's toolbar buttons (D: ui/Button's side button for the forest band). */
+const VIEWER_BTN = KIEU_D ? 'onDark' as const : 'secondary' as const;
 /** The server signs file links for 600 s (MP-076); renew a little before that. */
 export const LINK_TTL_MS = 9 * 60 * 1000;
 
@@ -110,17 +119,17 @@ export function SalaryDetailBody({ slip, linkBroken, renewing, showImage, imageL
   return (
     <View style={styles.stack}>
       {/* MP-054…057, MP-079 (Chức vụ, ảnh/chữ cái đầu) */}
-      <Card>
+      <Card style={BLOOM ? styles.hLead : undefined} padding={BLOOM ? 'xl' : undefined}>
         <View style={styles.cardBody}>
-          <View style={styles.head}>
-            <View style={styles.headText}>
-              <Text style={styles.strong} numberOfLines={1}>Phiếu lương tháng {slip.month}/{slip.year}</Text>
-              <Text style={styles.caption} numberOfLines={1}>{periodLine(slip.periodName)}</Text>
+          <View style={BLOOM ? styles.hHead : styles.head}>
+            <View style={BLOOM ? styles.hHeadText : styles.headText}>
+              <Text style={[styles.strong, BLOOM && styles.hTitle]} numberOfLines={KIEU_D ? 2 : 1}>Phiếu lương tháng {slip.month}/{slip.year}</Text>
+              <Text style={[styles.caption, BLOOM && styles.hMute]} numberOfLines={1}>{periodLine(slip.periodName)}</Text>
             </View>
             <StatusChip isNew={false} />
           </View>
           <View>
-            <Text style={styles.caption}>Thực lĩnh</Text>
+            <Text style={[styles.caption, BLOOM && styles.hMute]}>Thực lĩnh</Text>
             <Text style={styles.net} numberOfLines={1} adjustsFontSizeToFit>{formatVND(b.net)}</Text>
           </View>
           <View style={styles.userRow}>
@@ -130,67 +139,61 @@ export function SalaryDetailBody({ slip, linkBroken, renewing, showImage, imageL
               <View style={styles.avatar} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden><Text style={styles.avatarText}>{initials(slip.user?.fullName)}</Text></View>
             )}
             <View style={styles.headText}>
-              <Text style={styles.strong}>{slip.user?.fullName || 'Nhân viên'}</Text>
+              <Text style={[styles.strong, BLOOM && styles.hOn]}>{slip.user?.fullName || 'Nhân viên'}</Text>
               {slip.user?.employeeCode || slip.user?.department ? (
-                <Text style={styles.caption}>
+                <Text style={[styles.caption, BLOOM && styles.hMute]}>
                   {slip.user?.employeeCode ? `Mã NV: ${slip.user.employeeCode}` : ''}
                   {slip.user?.department ? `${slip.user?.employeeCode ? ' • ' : ''}${slip.user.department}` : ''}
                 </Text>
               ) : null}
-              {slip.user?.position ? <Text style={styles.caption}>Chức vụ: {slip.user.position}</Text> : null}
+              {slip.user?.position ? <Text style={[styles.caption, BLOOM && styles.hMute]}>Chức vụ: {slip.user.position}</Text> : null}
             </View>
           </View>
-          {slip.salaryPublishedAt ? <Text style={styles.caption}>Phát hành: {fmtDate(slip.salaryPublishedAt)}</Text> : null}
+          {slip.salaryPublishedAt ? <Text style={[styles.caption, BLOOM && styles.hMute]}>Phát hành: {fmtDate(slip.salaryPublishedAt)}</Text> : null}
         </View>
       </Card>
 
       {/* MP-058…064 */}
-      <Card>
-        <View style={styles.cardBody}>
-          <Text style={styles.section} accessibilityRole="header">Chi tiết các khoản lương</Text>
-          {slip.standardWorkDays != null || slip.actualWorkDays != null ? (
-            <View style={styles.grid}>
-              <Kv label="Công chuẩn" value={slip.standardWorkDays != null ? `${slip.standardWorkDays} công` : '-'} />
-              <Kv label="Công thực tế" value={slip.actualWorkDays != null ? `${slip.actualWorkDays} công` : '-'} tone="ok" />
+      <PayBlock title="Chi tiết các khoản lương">
+        {slip.standardWorkDays != null || slip.actualWorkDays != null ? (
+          <View style={styles.grid}>
+            <Kv label="Công chuẩn" value={slip.standardWorkDays != null ? `${slip.standardWorkDays} công` : '-'} />
+            <Kv label="Công thực tế" value={slip.actualWorkDays != null ? `${slip.actualWorkDays} công` : '-'} tone="ok" />
+          </View>
+        ) : null}
+        {!b.hasItems ? (
+          <Text style={styles.emptyItems}>Phiếu lương chi tiết đang được kế toán cập nhật</Text>
+        ) : (
+          <>
+            {([['Các khoản thu nhập', b.income, false], ['Các khoản khác', b.other, false], ['Các khoản khấu trừ', b.deduction, true]] as const).map(([title, list, deduction]) =>
+              list.length ? (
+                <View key={title} style={styles.group}>
+                  <Text style={styles.overline} accessibilityRole="header">{title}</Text>
+                  {list.map(item => <ItemRow key={item.id} item={item} deduction={deduction} />)}
+                </View>
+              ) : null
+            )}
+            <View style={styles.summary}>
+              <SumRow label="Tổng thu nhập" value={formatVND(b.totalIncome)} />
+              {b.totalOther > 0 ? <SumRow label="Tổng khoản khác" value={formatVND(b.totalOther)} /> : null}
+              {b.totalDeduction > 0 ? <SumRow label="Tổng khấu trừ" value={`-${formatVND(b.totalDeduction)}`} danger /> : null}
+              <SumRow label="Thực lĩnh" value={formatVND(b.net)} strong />
             </View>
-          ) : null}
-          {!b.hasItems ? (
-            <Text style={styles.emptyItems}>Phiếu lương chi tiết đang được kế toán cập nhật</Text>
-          ) : (
-            <>
-              {([['Các khoản thu nhập', b.income, false], ['Các khoản khác', b.other, false], ['Các khoản khấu trừ', b.deduction, true]] as const).map(([title, list, deduction]) =>
-                list.length ? (
-                  <View key={title} style={styles.group}>
-                    <Text style={styles.overline} accessibilityRole="header">{title}</Text>
-                    {list.map(item => <ItemRow key={item.id} item={item} deduction={deduction} />)}
-                  </View>
-                ) : null
-              )}
-              <View style={styles.summary}>
-                <SumRow label="Tổng thu nhập" value={formatVND(b.totalIncome)} />
-                {b.totalOther > 0 ? <SumRow label="Tổng khoản khác" value={formatVND(b.totalOther)} /> : null}
-                {b.totalDeduction > 0 ? <SumRow label="Tổng khấu trừ" value={`-${formatVND(b.totalDeduction)}`} danger /> : null}
-                <SumRow label="Thực lĩnh" value={formatVND(b.net)} strong />
-              </View>
-            </>
-          )}
-        </View>
-      </Card>
+          </>
+        )}
+      </PayBlock>
 
       {/* MP-078/079: fields the API already returns for the employee's own slip */}
       {extra.length || slip.note ? (
-        <Card>
-          <View style={styles.cardBody}>
-            <Text style={styles.section} accessibilityRole="header">Thông tin thêm từ phiếu</Text>
-            {extra.map(row => <SumRow key={row.label} label={row.label} value={row.value} />)}
-            {slip.note ? <Text style={styles.text}>Ghi chú kế toán: {slip.note}</Text> : null}
-          </View>
-        </Card>
+        <PayBlock title="Thông tin thêm từ phiếu">
+          {extra.map(row => <SumRow key={row.label} label={row.label} value={row.value} />)}
+          {slip.note ? <Text style={styles.text}>Ghi chú kế toán: {slip.note}</Text> : null}
+        </PayBlock>
       ) : null}
 
       {/* MP-065…069, MP-076 */}
       {kind !== 'none' ? (
-        <Card>
+        <Card style={BLOOM ? styles.hCard : undefined} padding={BLOOM ? 'xl' : undefined}>
           <View style={styles.cardBody}>
             <View style={styles.head}>
               {kind === 'pdf' ? <FileText size={20} color={c.navy} /> : <FileImage size={20} color={c.navy} />}
@@ -198,7 +201,7 @@ export function SalaryDetailBody({ slip, linkBroken, renewing, showImage, imageL
                 <Text style={styles.strong}>Phiếu lương bản gốc</Text>
                 <Text style={styles.caption}>{kind === 'pdf' ? 'Tài liệu PDF chính thức từ kế toán' : 'Bản chụp phiếu lương đã ký duyệt'}</Text>
               </View>
-              <Chip label={kind === 'pdf' ? 'PDF' : 'ẢNH'} tone={kind === 'pdf' ? 'info' : 'mute'} />
+              <Chip label={kind === 'pdf' ? 'PDF' : KIEU_D ? 'Ảnh' : 'ẢNH'} tone={kind === 'pdf' ? 'info' : 'mute'} />
             </View>
             {!linkOk ? (
               <View style={styles.linkWarn} accessibilityRole="alert">
@@ -207,7 +210,8 @@ export function SalaryDetailBody({ slip, linkBroken, renewing, showImage, imageL
               </View>
             ) : kind === 'pdf' ? (
               <>
-                <Button title="Xem file PDF" icon={<ExternalLink size={16} color={c.onNavy} />} onPress={onOpenFile} accessibilityLabel={openFileLabel('pdf')} />
+                {/* D: the slip is a screen to read, so opening the file is the tonal pill, like Xem file ảnh beside it */}
+                <Button title="Xem file PDF" variant={KIEU_D ? 'secondary' : 'primary'} icon={<ExternalLink size={16} color={KIEU_D ? c.ink : c.onNavy} />} onPress={onOpenFile} accessibilityLabel={openFileLabel('pdf')} />
                 <Text style={styles.caption}>Tài liệu sẽ được mở trong ứng dụng xem PDF hoặc trình duyệt trên máy. Phóng to bằng trình xem của máy (Android và iOS).</Text>
               </>
             ) : (
@@ -250,7 +254,7 @@ export function SalaryDetailBody({ slip, linkBroken, renewing, showImage, imageL
       )}
 
       {/* MP-070 */}
-      <Card variant="subtle">
+      <Card variant="subtle" style={BLOOM ? styles.hCard : undefined} padding={BLOOM ? 'xl' : undefined}>
         <View style={styles.cardBody}>
           <View style={styles.row}>
             <ShieldCheck size={16} color={c.successText} />
@@ -297,7 +301,7 @@ function ImageViewer({ uri, title, visible, onClose, onOpenOriginal, onError }: 
           <View style={styles.viewerHead}>
             <Text style={styles.viewerTitle} numberOfLines={1} accessibilityRole="header">{title}</Text>
             <TouchableOpacity onPress={onClose} style={styles.viewerClose} accessibilityRole="button" accessibilityLabel="Đóng trình xem ảnh">
-              <X size={22} color={c.onNavy} />
+              <X size={22} color={VIEWER_ON} />
             </TouchableOpacity>
           </View>
           <GestureDetector gesture={Gesture.Simultaneous(pinch, pan, doubleTap)}>
@@ -311,11 +315,11 @@ function ImageViewer({ uri, title, visible, onClose, onOpenOriginal, onError }: 
             </View>
           </GestureDetector>
           <View style={styles.toolbar}>
-            <Button title="−" variant="secondary" size="sm" disabled={view.zoom <= ZOOM_STEPS[0]} onPress={() => apply(stepZoom(view.zoom, -1), view.x, view.y)} accessibilityLabel="Thu nhỏ ảnh" />
-            <Button title="Vừa màn hình" variant="secondary" size="sm" onPress={() => apply(1, 0, 0)} />
-            <Button title="+" variant="secondary" size="sm" disabled={view.zoom >= ZOOM_STEPS[ZOOM_STEPS.length - 1]} onPress={() => apply(stepZoom(view.zoom, 1), view.x, view.y)} accessibilityLabel="Phóng to ảnh" />
+            <Button title="−" variant={VIEWER_BTN} size="sm" disabled={view.zoom <= ZOOM_STEPS[0]} onPress={() => apply(stepZoom(view.zoom, -1), view.x, view.y)} accessibilityLabel="Thu nhỏ ảnh" />
+            <Button title="Vừa màn hình" variant={VIEWER_BTN} size="sm" onPress={() => apply(1, 0, 0)} />
+            <Button title="+" variant={VIEWER_BTN} size="sm" disabled={view.zoom >= ZOOM_STEPS[ZOOM_STEPS.length - 1]} onPress={() => apply(stepZoom(view.zoom, 1), view.x, view.y)} accessibilityLabel="Phóng to ảnh" />
             <Text style={styles.viewerText} accessibilityLiveRegion="polite">{pct}</Text>
-            <Button title="Mở ảnh gốc" variant="secondary" size="sm" onPress={onOpenOriginal} accessibilityLabel={openFileLabel('image')} />
+            <Button title="Mở ảnh gốc" variant={VIEWER_BTN} size="sm" onPress={onOpenOriginal} accessibilityLabel={openFileLabel('image')} />
           </View>
           <Text style={styles.viewerHint}>Dùng 2 ngón tay hoặc chạm đúp để thu phóng, kéo để di chuyển. Nút quay lại của Android đóng trình xem.</Text>
         </SafeAreaView>
@@ -459,9 +463,9 @@ export default function SalaryDetailScreen({ route, navigation }: any) {
 }
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: c.canvas },
+  safeArea: { flex: 1, backgroundColor: c.screenGround },
   scroll: { paddingHorizontal: theme.spacing.md, paddingBottom: theme.spacing.xxl, gap: theme.spacing.s3 },
-  stack: { gap: theme.spacing.s3 },
+  stack: { gap: KIEU_D ? theme.spacing.md : theme.spacing.s3 },
   cardBody: { gap: theme.spacing.s3 },
   head: { flexDirection: 'row', alignItems: 'flex-start', gap: theme.spacing.sm },
   headText: { flex: 1, minWidth: 0 },
@@ -470,16 +474,18 @@ const styles = StyleSheet.create({
   text: { ...theme.typography.body, color: c.ink },
   caption: { ...theme.typography.caption, color: c.inkMuted },
   overline: { ...theme.typography.overline, color: c.inkMuted },
-  section: { ...theme.typography.sectionTitle, color: c.ink },
   // App v2: money in the app font with tabular figures (no monospace); the net amount is the screen's largest figure.
   net: { ...theme.typography.display, fontSize: 34, lineHeight: 42, color: c.ink },
-  money: { ...theme.typography.amount, fontWeight: '500', color: c.ink },
-  moneyStrong: { ...theme.typography.amount, fontWeight: '700', color: c.ink },
-  userRow: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.s3, paddingTop: theme.spacing.s3, borderTopWidth: 1, borderTopColor: c.line },
-  avatar: { width: 40, height: 40, borderRadius: 16, backgroundColor: c.navyTint, alignItems: 'center', justifyContent: 'center' },
+  // D: each weight is its own font file (a stacked weight is drawn as a fake bold): a line's amount in the semibold file, a total in the bold one
+  money: KIEU_D ? { ...theme.typography.bodyLg, fontVariant: ['tabular-nums'], color: c.ink } : { ...theme.typography.amount, fontWeight: '500', color: c.ink },
+  moneyStrong: { ...theme.typography.amount, ...(KIEU_D ? null : { fontWeight: '700' }), color: c.ink },
+  // D: no rule inside a tile; the person sits on a strip of the white ground
+  userRow: KIEU_D ? { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.s3, padding: theme.spacing.s3, borderRadius: theme.radius.sm, backgroundColor: c.canvas }
+    : { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.s3, paddingTop: theme.spacing.s3, borderTopWidth: 1, borderTopColor: c.line },
+  avatar: { width: 40, height: 40, borderRadius: KIEU_D ? 20 : 16, backgroundColor: c.navyTint, alignItems: 'center', justifyContent: 'center' },
   avatarText: { ...theme.typography.bodyStrong, color: c.navy },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm },
-  emptyItems: { ...theme.typography.body, color: c.inkMuted, textAlign: 'center', paddingVertical: theme.spacing.md, backgroundColor: c.surfaceSunken, borderRadius: theme.radius.sm },
+  emptyItems: { ...theme.typography.body, color: c.inkMuted, textAlign: 'center', paddingVertical: theme.spacing.md, paddingHorizontal: KIEU_D ? theme.spacing.s3 : 0, backgroundColor: KIEU_D ? c.canvas : c.surfaceSunken, borderRadius: theme.radius.sm },
   group: { gap: theme.spacing.sm },
   itemRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: theme.spacing.s3 },
   itemText: { flex: 1, minWidth: 0 },
@@ -487,17 +493,61 @@ const styles = StyleSheet.create({
   sumRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: theme.spacing.s3 },
   linkWarn: { gap: theme.spacing.sm, padding: theme.spacing.s3, borderRadius: theme.radius.sm, backgroundColor: c.warningTint },
   warnText: { ...theme.typography.body, color: c.warningText },
-  toggle: { minHeight: 44, paddingHorizontal: theme.spacing.s3, justifyContent: 'center', borderRadius: theme.radius.sm, borderWidth: 1, borderColor: c.borderControl, backgroundColor: c.surface },
+  // D: a pale lime pill with ink words, as the look's secondary button (ui/Button)
+  toggle: KIEU_D ? { minHeight: 56, paddingHorizontal: theme.spacing.xl, justifyContent: 'center', borderRadius: theme.radius.pill, backgroundColor: c.navyTint }
+    : { minHeight: 44, paddingHorizontal: theme.spacing.s3, justifyContent: 'center', borderRadius: theme.radius.sm, borderWidth: 1, borderColor: c.borderControl, backgroundColor: c.surface },
   toggleText: { ...theme.typography.bodyStrong, color: c.ink },
   preview: { gap: theme.spacing.sm },
   previewImage: { width: '100%', height: 320, borderRadius: theme.radius.sm, backgroundColor: c.surfaceSunken },
   previewSpinner: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0 },
-  viewer: { flex: 1, backgroundColor: c.ink },
+  // D: the viewer is the forest band in the light and in the dark (`ink` itself turns light in the dark)
+  viewer: { flex: 1, backgroundColor: KIEU_D ? theme.hero.ground : c.ink },
   viewerHead: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm, paddingHorizontal: theme.spacing.md, minHeight: 56 },
-  viewerTitle: { ...theme.typography.routeTitle, color: c.onNavy, flex: 1 },
+  viewerTitle: { ...theme.typography.routeTitle, color: VIEWER_ON, flex: 1 },
   viewerClose: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: theme.radius.sm },
   stage: { flex: 1, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   toolbar: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: theme.spacing.sm, paddingHorizontal: theme.spacing.md, paddingTop: theme.spacing.sm },
-  viewerText: { ...theme.typography.bodyStrong, color: c.onNavy, minWidth: 48, textAlign: 'center' },
-  viewerHint: { ...theme.typography.caption, color: c.onNavy, textAlign: 'center', padding: theme.spacing.md },
+  viewerText: { ...theme.typography.bodyStrong, color: VIEWER_ON, minWidth: 48, textAlign: 'center' },
+  viewerHint: { ...theme.typography.caption, color: VIEWER_ON, textAlign: 'center', padding: theme.spacing.md },
+  hLead: {},
+  hCard: {},
+  hTitle: {},
+  hOn: {},
+  hMute: {},
+  hHead: {},
+  hHeadText: {},
+  // hướng H (B270-2o): the slip's net pay on a violet field round 44 (the person on a cell of its own shape colour), the
+  // blocks under it quiet round 36, sums on a cell of the ground, the expired-link warning and the image switch tint
+  // blocks; no word under 15
+  ...(BLOOM ? {
+    // the state label above the month so the title is not cut beside it
+    hHead: { flexDirection: 'column-reverse', alignItems: 'flex-start', gap: 10 },
+    hHeadText: { alignSelf: 'stretch', minWidth: 0 },
+    stack: { gap: 16 },
+    cardBody: { gap: 14 },
+    strong: { ...T.strong, color: B.ink },
+    text: { ...T.body, color: B.ink },
+    caption: { ...T.small, color: B.mute },
+    overline: { ...T.body, color: B.mute },
+    net: { ...T.money, color: B.hue.violet.on },
+    money: { ...T.strong, fontVariant: ['tabular-nums'], color: B.ink },
+    moneyStrong: { ...T.title, fontVariant: ['tabular-nums'], color: B.ink },
+    userRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 28, backgroundColor: B.hue.violet.shape },
+    avatar: { width: 48, height: 48, borderRadius: 24, backgroundColor: B.hue.violet.mute, alignItems: 'center', justifyContent: 'center' },
+    avatarText: { ...T.strong, color: B.hue.violet.bg },
+    grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+    emptyItems: { ...T.body, color: B.mute, textAlign: 'center', padding: 16, backgroundColor: B.ground, borderRadius: 24, overflow: 'hidden' },
+    group: { gap: 10 },
+    summary: { gap: 10, padding: 16, borderRadius: 24, backgroundColor: B.ground },
+    linkWarn: { gap: 10, padding: 16, borderRadius: 24, backgroundColor: B.tint },
+    warnText: { ...T.body, color: B.ink },
+    toggle: { minHeight: 56, paddingHorizontal: 24, justifyContent: 'center', borderRadius: 28, backgroundColor: B.tint },
+    toggleText: { ...T.key, color: B.ink },
+    previewImage: { width: '100%', height: 320, borderRadius: 24, backgroundColor: B.ground },
+    hLead: { borderRadius: 44, backgroundColor: B.hue.violet.bg },
+    hCard: { borderRadius: 36, backgroundColor: B.hue.plain.bg, ...B.glass },
+    hTitle: { ...T.title, color: B.hue.violet.on },
+    hOn: { color: B.hue.violet.on },
+    hMute: { color: B.hue.violet.mute },
+  } as const : {}),
 });

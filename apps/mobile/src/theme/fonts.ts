@@ -6,9 +6,18 @@
 // Đề xuất B240c, C · Bảng hiệu ngoài trời (theme/uiKieu.ts): Big Shoulders Bold, a condensed civic-signage face, sets titles
 // and the screen's figures (narrow, so a figure can be very big and stay on one line); Work Sans in two weights sets every
 // word read. Both SIL OFL (assets/fonts/BigShoulders-OFL.txt, WorkSans-OFL.txt), both with every Vietnamese letter and ₫.
+// Kiểu D · Vòng Ngọc (B270): one family, Google Sans Flex (SIL OFL 1.1, no reserved font name: assets/fonts/GoogleSansFlex-OFL.txt),
+// cut from the v5.000 variable font into five static files — text at 400, 500, 600 and 700, and a fully rounded ExtraBold
+// (ROND 100) for titles and figures. The source has no ₫: each cut adds one (đ over a bar). Tabular figures are in every cut.
 import { UI_KIEU } from './uiKieu';
 
-export const FONT = UI_KIEU === 'c' ? {
+export const FONT = UI_KIEU === 'd' ? {
+  regular: 'GoogleSansFlex-Regular',
+  medium: 'GoogleSansFlex-Medium',
+  semibold: 'GoogleSansFlex-SemiBold',
+  bold: 'GoogleSansFlex-Bold',
+  heavy: 'GoogleSansFlex-RoundedExtraBold',
+} as const : UI_KIEU === 'c' ? {
   regular: 'WorkSans-Regular',
   medium: 'WorkSans-Regular',
   semibold: 'WorkSans-Bold',
@@ -74,9 +83,16 @@ export function installAppFont() {
 }
 
 /** The files for expo-font's loadAsync, keyed by family (a function, so Node tests that import the theme never load a .ttf). */
-export function fontFiles() {
+export function fontFiles(): Record<string, any> {
   // shortcut: every look's files sit in the bundle (static requires: C's 475 KB, the other looks' 476 KB, kept while the web
   // demo switches looks); drop the Manrope and Bricolage files when Giấy & Mực, A and B leave the code
+  if (UI_KIEU === 'd') return {
+    'GoogleSansFlex-Regular': require('../../assets/fonts/GoogleSansFlex-Regular.ttf'),
+    'GoogleSansFlex-Medium': require('../../assets/fonts/GoogleSansFlex-Medium.ttf'),
+    'GoogleSansFlex-SemiBold': require('../../assets/fonts/GoogleSansFlex-SemiBold.ttf'),
+    'GoogleSansFlex-Bold': require('../../assets/fonts/GoogleSansFlex-Bold.ttf'),
+    'GoogleSansFlex-RoundedExtraBold': require('../../assets/fonts/GoogleSansFlex-RoundedExtraBold.ttf'),
+  };
   if (UI_KIEU === 'c') return {
     'WorkSans-Regular': require('../../assets/fonts/WorkSans-Regular.ttf'),
     'WorkSans-Bold': require('../../assets/fonts/WorkSans-Bold.ttf'),

@@ -127,7 +127,7 @@ Module._load = function (id, parent, main) {
 
   // Ready: MP-041…046 + "MỚI" only on the newest when unseen.
   const ready = view({ updatedAt: new Date(2026, 10, 5, 9, 41) });
-  assert.equal((ready.match(/>MỚI</g) || []).length, 1);
+  assert.equal((ready.match(/>Mới</g) || []).length, 1); // kiểu D sets no line in capitals (B270): "Mới", "Công tính", "Ảnh"
   // Direction B (canvas B-Luong, 09/11/2026): the newest slip is the teal card, its amount hidden until the eye is pressed;
   // older months are short rows under "Các tháng trước" with no amount in the list.
   assert.match(ready, /aria-label="Phiếu lương tháng 10\/2026, thực lĩnh đang ẩn, TÀI LIỆU PDF, mới"/);
@@ -145,20 +145,20 @@ Module._load = function (id, parent, main) {
   assert.match(ready, /Đã phát hành/);
   assert.match(ready, /Kéo xuống để làm mới · Cập nhật lúc 09:41/);
   assert.match(ready, /aria-label="Làm mới danh sách phiếu lương"/);
-  assert.equal((view({ lastSeenId: 's10' }).match(/>MỚI</g) || []).length, 0, 'seen newest: no badge');
-  assert.equal((view({ lastSeenId: 's9' }).match(/>MỚI</g) || []).length, 1, 'older slip seen: newest still new');
+  assert.equal((view({ lastSeenId: 's10' }).match(/>Mới</g) || []).length, 0, 'seen newest: no badge');
+  assert.equal((view({ lastSeenId: 's9' }).match(/>Mới</g) || []).length, 1, 'older slip seen: newest still new');
 
   // --- Bảng công card: API standard days, no money (MP-018…022, MP-081/082).
   const ts10 = { id: 't10', month: 10, year: 2026, periodName: 'Bảng lương tháng 10/2026', standardWorkDays: 27, actualWorkDays: 25, effectiveWorkDays: 25, overDays: 0, isOverStandard: false, leaveDays: 2, leaveHours: 16, overtimeHours: 6, note: 'Ghi chú mẫu', status: 'PUBLISHED', publishedAt: '2026-11-04T03:00:00Z' };
   const card = render(h(list.PayrollCard, { item: ts10, isNew: true, onPress() {} }));
   assert.match(card, /Bảng công tháng 10\/2026/);
   assert.match(card, /Bảng công tháng 10\/2026<\/div>.*Bảng công tháng 10\/2026/s, 'periodName "bảng lương" reads "Bảng công"');
-  assert.match(card, /CÔNG TÍNH/);
+  assert.match(card, /Công tính/);
   assert.match(card, /min\(thực tế, chuẩn\)/);
   assert.match(card, /27 công/);
   assert.match(card, /2 ngày \(16h\)/);
   assert.match(card, />6h</);
-  assert.match(card, />MỚI</);
+  assert.match(card, />Mới</);
   assert.doesNotMatch(card, /₫/, 'timesheet never shows money');
   const nullStd = render(h(list.PayrollCard, { item: { ...ts10, standardWorkDays: null, publishedAt: null }, isNew: false, onPress() {} }));
   assert.match(nullStd, /--/);
@@ -185,12 +185,16 @@ Module._load = function (id, parent, main) {
   assert.match(stacked, /aria-label="Quay lại"/);
 
   // --- Công & Lương colours (07/11/2026): each part in the web colour, its purpose line under the tabs, every pair 4.5:1.
+  const { calm, tints } = require('../src/theme/designTokens.ts');
+  // kiểu D (he-thong.md mục 4): the theme tints by name (leaf, river blue, gold ink); the other looks keep the web's pairs
+  const kieuD = require('../src/theme/uiKieu.ts').UI_KIEU === 'd';
+  const pair = (name, fg, bg) => (kieuD ? [tints[name].fg, tints[name].bg] : [fg, bg]);
   assert.deepEqual(salaryList.PAY_TABS.map(p => [p.key, p.label, p.tint.fg, p.tint.bg]), [
-    ['salary', 'Phiếu lương', '#0F6E56', '#E1F5EE'], ['payroll', 'Bảng công', '#185FA5', '#E6F1FB'], ['advance', 'Ứng lương', '#993C1D', '#FAECE7'],
-  ], 'Phiếu lương green and Bảng công blue as on the web; Ứng lương as the hub');
-  const lum = hex => { const v = hex.slice(1).match(/../g).map(x => parseInt(x, 16) / 255).map(x => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)); return v[0] * 0.2126 + v[1] * 0.7152 + v[2] * 0.0722; };
-  const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
-  const { calm } = require('../src/theme/designTokens.ts');
+    ['salary', 'Phiếu lương', ...pair('green', '#0F6E56', '#E1F5EE')], ['payroll', 'Bảng công', ...pair('blue', '#185FA5', '#E6F1FB')], ['advance', 'Ứng lương', ...pair('amber', '#993C1D', '#FAECE7')],
+  ], 'Phiếu lương green and Bảng công blue as on the web; Ứng lương as the hub (kiểu D: leaf, river blue, gold ink)');
+  // hướng H: a square or tab can be glass, measured over the sky it floats on (tests/glass-ground.cjs)
+  const { worst } = require('./glass-ground.cjs'), { bloomSky } = require('../src/theme/bloom.ts');
+  const ratio = (a, b) => worst(a, b, bloomSky);
   for (const p of salaryList.PAY_TABS) {
     for (const [fg, bg, what] of [[p.tint.fg, calm.surface, 'tab name'], [calm.onNavy, p.tint.fg, 'chosen tab'], [p.tint.fg, p.tint.bg, 'icon on its square'], [calm.ink, p.tint.tile, 'purpose line']]) {
       assert.ok(ratio(fg, bg) >= 4.5, `${p.key} ${what}: ${fg} on ${bg} (${ratio(fg, bg).toFixed(2)})`);
@@ -209,7 +213,7 @@ Module._load = function (id, parent, main) {
 
   // --- Chi tiết bảng công (MP-031…035).
   const tsBody = render(h(payrollDetail.PayrollDetailBody, { slip: { ...ts10, isOverStandard: true, overDays: 1 } }));
-  for (const text of [/CÔNG TÍNH TRONG THÁNG/, /min\(công thực tế, công chuẩn\)/, /Ngày phát hành: /, /Thông tin công &amp; Giờ làm/, /Công chuẩn/, /27 công/, /6 giờ/,
+  for (const text of [/Công tính trong tháng/,/min\(công thực tế, công chuẩn\)/, /Ngày phát hành: /, /Thông tin công &amp; Giờ làm/, /Công chuẩn/, /27 công/, /6 giờ/,
     /Phần vượt \(1 ngày\) được ghi nhận vào giờ tăng ca\./, /Thời gian nghỉ trong tháng/, /2 ngày/, /16 giờ/, /Ghi chú từ quản trị/, /Ghi chú mẫu/]) assert.match(tsBody, text);
   assert.doesNotMatch(tsBody, /₫/);
   assert.doesNotMatch(render(h(payrollDetail.PayrollDetailBody, { slip: { ...ts10, note: null } })), /Ghi chú từ quản trị/);
@@ -243,7 +247,7 @@ Module._load = function (id, parent, main) {
   const closed = body({ slip: image });
   assert.match(closed, />Xem file ảnh</);
   assert.match(closed, /aria-expanded="false"/);
-  assert.match(closed, />ẢNH</);
+  assert.match(closed, />Ảnh</);
   assert.match(closed, /aria-label="Mở ảnh phiếu lương gốc bằng ứng dụng ngoài"/);
   const open = body({ slip: image, showImage: true });
   assert.match(open, />Thu gọn ảnh</);

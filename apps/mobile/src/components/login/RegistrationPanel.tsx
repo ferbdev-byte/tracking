@@ -5,7 +5,7 @@ import { X } from 'lucide-react-native';
 import { registerWithEmail, resendVerification, identityError } from '../../services/MobileIdentity';
 import Button from '../ui/Button';
 import { form, NoticeBox, LoginNotice } from './LoginCard';
-import { theme } from '../../theme';
+import { theme, UI_KIEU } from '../../theme';
 
 export default function RegistrationPanel({ visible, onClose, onRegistered }: {
   visible: boolean; onClose: () => void; onRegistered: (email: string) => void;
@@ -61,10 +61,10 @@ export default function RegistrationPanel({ visible, onClose, onRegistered }: {
               {field('Email', 'Email đăng ký', email, setEmail, { maxLength: 254, autoCapitalize: 'none', keyboardType: 'email-address', autoComplete: 'email' })}
               {field('Mật khẩu · ít nhất 8 ký tự', 'Mật khẩu đăng ký', password, setPassword, { secureTextEntry: true, autoComplete: 'new-password' })}
               {field('Nhập lại mật khẩu', 'Nhập lại mật khẩu', confirmation, setConfirmation, { secureTextEntry: true, autoComplete: 'new-password' })}
-              <Button size="lg" title={busy ? 'Đang tạo tài khoản…' : 'Tạo tài khoản'} disabled={busy} onPress={submit} />
+              <Button size="lg" title={busy ? 'Đang tạo tài khoản…' : 'Tạo tài khoản'} disabled={busy} onPress={submit} pearl={UI_KIEU === 'd'} />
               <Text style={form.note}>Nút "Quay lại" của Android cũng đóng đăng ký; mật khẩu đã gõ bị xoá khi đóng.</Text>
             </> : <>
-              <Button size="lg" title="Đã xác minh · Về đăng nhập" onPress={() => { setSent(false); setNotice(null); onRegistered(email.trim()); }} />
+              <Button size="lg" title="Đã xác minh · Về đăng nhập" onPress={() => { setSent(false); setNotice(null); onRegistered(email.trim()); }} pearl={UI_KIEU === 'd'} />
               <Button variant="secondary" title={busy ? 'Đang gửi…' : 'Gửi lại email xác minh'} disabled={busy} onPress={resend} />
             </>}
           </View>

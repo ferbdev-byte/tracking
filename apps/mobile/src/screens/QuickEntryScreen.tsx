@@ -7,7 +7,8 @@ import { Camera, ImagePlus, Check } from 'lucide-react-native';
 import ScreenReveal from '../components/ui/ScreenReveal';
 import { Button, Card, ScreenHeader, StateView } from '../components/ui';
 import DatePickerModal, { formatDay } from '../components/DatePickerModal';
-import { theme } from '../theme';
+import { theme, UI_HUONG, UI_KIEU } from '../theme';
+import { bloomLook as B } from '../theme/bloom';
 import { hapticFeedback } from '../utils/haptics';
 import { pickReceiptPhoto, sendError } from '../utils/receiptPhoto';
 import { FINANCE_ROLES } from '../api/finance';
@@ -18,13 +19,20 @@ import {
 } from '../api/accountingEntry';
 import { cashPaymentWarning, goodsBody, goodsTotal, lineAmount } from '../accounting/goodsForm';
 import GoodsLines from '../components/GoodsLines';
+import { MOI } from '../components/desk/desk';
+import { Denied, Pick } from '../components/desk/forms';
 
 const c = theme.colors, t = theme.typography, sp = theme.spacing;
-const newIds = () => ({ entryId: String(uuid.v4()), payId: String(uuid.v4()) });
+// Kiểu D · Vòng Ngọc (B270-3): the one "Ghi …" button carries the pearl; the choices are pills; rows of a list are cut by a
+// strip of the ground colour.
+const KIEU_D = UI_KIEU === 'd';
+const H = KIEU_D && UI_HUONG === 'h';
+const newIds =() => ({ entryId: String(uuid.v4()), payId: String(uuid.v4()) });
 const blank = (kind: QuickKind): QuickForm => ({ kind, title: '', party: '', amount: '', date: vnToday(), paid: true, method: 'CASH', accountId: '', photoUri: '', goods: [] });
 
 /** Two or three choices side by side (Chi/Thu, Đã chi/Chưa chi, Tiền mặt/Chuyển khoản). */
 export function Choice<T extends string>({ value, options, onChange, label }: { value: T; options: [T, string][]; onChange: (v: T) => void; label: string }) {
+  if (MOI) return <Pick value={value} options={options} onChange={onChange} label={label} />;
   return (
     <View style={s.choice} accessibilityRole="radiogroup" accessibilityLabel={label}>
       {options.map(([v, text]) => {
@@ -129,6 +137,7 @@ export default function QuickEntryScreen({ navigation, route }: any) {
   const again = () => { setForm(f => blank(f.kind)); setIds(newIds()); setResult(null); setSaved(false); setTried(false); setDoneSteps([]); setError(null); setSearch(''); };
 
   if (role !== null && !FINANCE_ROLES.includes(role)) {
+    if (MOI) return <Denied title={text.title} head="Chỉ Kế toán và chủ được ghi tiền" text="Tài khoản của bạn không có quyền kế toán." onBack={() => navigation.goBack()} />;
     return <SafeAreaView style={s.container} edges={['left', 'right']}><ScreenHeader title={text.title} onBack={() => navigation.goBack()} />
       <View style={s.content}><StateView kind="noPermission" title="Chỉ Kế toán và chủ được ghi tiền" message="Tài khoản của bạn không có quyền kế toán." action={{ label: 'Quay lại', onPress: () => navigation.goBack() }} /></View></SafeAreaView>;
   }
@@ -149,7 +158,7 @@ export default function QuickEntryScreen({ navigation, route }: any) {
             <Text style={s.hint}>{r.photoUri ? 'Ảnh chứng từ đã lưu vào hồ sơ; web Kế toán thấy ngay.' : r.kind === 'EXPENSE' ? 'Chưa có chứng từ: hồ sơ nằm trong “Chứng từ còn thiếu” để chụp bổ sung.' : 'Web Kế toán thấy hồ sơ này ngay.'}</Text>
           </Card>
           <Button title="Mở hồ sơ" variant="secondary" onPress={() => navigation.navigate('EntryDetail', { id: result.entryId })} />
-          <Button title="Ghi khoản khác" onPress={again} />
+          <Button title="Ghi khoản khác" pearl={KIEU_D && UI_HUONG !== 'h'} onPress={again} />
         </View>
       </SafeAreaView>
     );
@@ -260,7 +269,7 @@ export default function QuickEntryScreen({ navigation, route }: any) {
           </View>
         ) : null}
 
-        <Button title={busy ? 'Đang ghi…' : `${text.submit}${form.amount ? ` ${groupDigits(form.amount)} đ` : ''}`} size="lg" onPress={submit} loading={busy} disabled={busy}
+        <Button title={busy ? 'Đang ghi…' : `${text.submit}${form.amount ? ` ${groupDigits(form.amount)} đ` : ''}`} size="lg" pearl={KIEU_D && UI_HUONG !== 'h'} onPress={submit} loading={busy} disabled={busy}
           accessibilityHint="Lưu hồ sơ, tải ảnh, ghi nhận vào sổ và ghi tiền nếu đã trả" />
         <Text style={s.hint}>Hệ thống không chuyển tiền ngân hàng: chỉ ghi lại việc bạn đã làm.</Text>
       </ScrollView>
@@ -269,7 +278,7 @@ export default function QuickEntryScreen({ navigation, route }: any) {
 }
 
 const s = StyleSheet.create({
-  container: { flex: 1, backgroundColor: c.canvas },
+  container: { flex: 1, backgroundColor: c.screenGround },
   content: { paddingHorizontal: sp.md, paddingTop: sp.xs, paddingBottom: 120, gap: sp.s3 },
   gap: { gap: sp.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: sp.sm },
@@ -280,20 +289,23 @@ const s = StyleSheet.create({
   strong: { ...t.bodyStrong, color: c.ink },
   hint: { ...t.caption, color: c.inkMuted },
   error: { ...t.bodyStrong, color: c.dangerText },
-  warn: { ...t.body, color: c.warningText, backgroundColor: c.warningTint, padding: sp.s3, borderRadius: theme.radius.control },
+  // H · ít màu (anh Cường 02:45): notes and the missing list sit on glass, only the words carry a colour (like CashMove)
+  warn: H ? { ...t.body, color: B.hue.plain.on, backgroundColor: B.hue.plain.bg, padding: 16, borderRadius: 24, overflow: 'hidden' }
+    : { ...t.body, color: c.warningText, backgroundColor: c.warningTint, padding: sp.s3, borderRadius: theme.radius.control },
   input: { ...t.body, color: c.ink, minHeight: 48, borderWidth: 1, borderColor: c.borderControl, borderRadius: theme.radius.control, paddingHorizontal: sp.s3, backgroundColor: c.surface },
   amountRow: { flexDirection: 'row', alignItems: 'center', gap: sp.sm },
-  amount: { flex: 1, minWidth: 0, fontSize: 24, lineHeight: 32, fontWeight: '600', fontVariant: ['tabular-nums'], minHeight: 56 },
+  // D: the figure role carries its own face, so no weight is set on top of it
+  amount: KIEU_D ? { ...t.figure, flex: 1, minWidth: 0, minHeight: 56 } : { flex: 1, minWidth: 0, fontSize: 24, lineHeight: 32, fontWeight: '600', fontVariant: ['tabular-nums'], minHeight: 56 },
   unit: { ...t.sectionTitle, color: c.inkMuted },
   computed: { backgroundColor: c.surfaceSunken },
   choice: { flexDirection: 'row', flexWrap: 'wrap', gap: sp.sm },
-  choiceItem: { flexGrow: 1, flexBasis: '30%', minHeight: 48, borderRadius: theme.radius.control, borderWidth: 1, borderColor: c.borderControl, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center', paddingHorizontal: sp.s3 },
+  choiceItem: { flexGrow: 1, flexBasis: '30%', minHeight: 48, borderRadius: KIEU_D ? theme.radius.pill : theme.radius.control, borderWidth: KIEU_D ? 0 : 1, borderColor: c.borderControl, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center', paddingHorizontal: sp.s3 },
   choiceOn: { backgroundColor: c.navy, borderColor: c.navy },
   choiceText: { ...t.bodyStrong, color: c.ink },
   picked: { flexDirection: 'row', alignItems: 'center', gap: sp.sm, padding: sp.s3, borderRadius: theme.radius.control, backgroundColor: c.navyTint },
   person: { flexDirection: 'row', alignItems: 'center', gap: sp.sm, minHeight: 48, paddingHorizontal: sp.s3 },
-  line: { borderTopWidth: 1, borderTopColor: c.line },
+  line: KIEU_D ? { borderTopWidth: 3, borderTopColor: c.canvas } : { borderTopWidth: 1, borderTopColor: c.line },
   preview: { width: '100%', height: 220, borderRadius: theme.radius.card, backgroundColor: c.surfaceSunken },
-  problems: { gap: 4, padding: sp.s3, borderRadius: theme.radius.control, backgroundColor: c.dangerTint },
+  problems: H ? { gap: 4, padding: 16, borderRadius: 24, backgroundColor: B.hue.plain.bg } : { gap: 4, padding: sp.s3, borderRadius: theme.radius.control, backgroundColor: c.dangerTint },
   dot: { width: 16, height: 16, borderRadius: 8, borderWidth: 2, borderColor: c.line },
 });

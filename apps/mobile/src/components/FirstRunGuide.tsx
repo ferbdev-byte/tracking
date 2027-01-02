@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { theme } from '../theme';
+import { theme, UI_KIEU } from '../theme';
 import { Button, Sheet } from './ui';
 import { guidePages } from '../utils/screenGuides';
 
@@ -42,7 +42,7 @@ export default function FirstRunGuide() {
       {p.lines.map(line => <Text key={line} style={s.line}>{line}</Text>)}
       <View style={s.actions}>
         {last ? null : <Button variant="ghost" title="Bỏ qua" onPress={close} style={s.skip} />}
-        <Button title={last ? 'Bắt đầu dùng' : 'Tiếp'} onPress={() => (last ? close() : setPage(page + 1))} style={s.next} />
+        <Button title={last ? 'Bắt đầu dùng' : 'Tiếp'} onPress={() => (last ? close() : setPage(page + 1))} style={s.next} pearl={UI_KIEU === 'd'} />
       </View>
     </Sheet>
   );

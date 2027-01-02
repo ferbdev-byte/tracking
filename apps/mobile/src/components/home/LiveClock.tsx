@@ -17,7 +17,7 @@ export function vnClock(ms: number) {
 export default function LiveClock({ style, secondsStyle, start = Date.now(), hero }: {
   style?: StyleProp<TextStyle>; secondsStyle?: StyleProp<TextStyle>; start?: number;
   /** Đề xuất B240: the clock as the screen's big figure (ui/HeroFigure), the seconds trailing small. */
-  hero?: { color: string; tailColor: string; size?: 'xl' | 'lg' };
+  hero?: { color: string; tailColor: string; size?: 'xl' | 'lg' | 'sm' };
 }) {
   const focused = useIsFocused();
   const [now, setNow] = useState(start);

@@ -6,13 +6,15 @@ import { Calendar } from 'lucide-react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
 import { getAuthToken } from '../services/TokenStorage';
-import { theme, TAB_BAR_HEIGHT } from '../theme';
+import { theme, TAB_BAR_HEIGHT, UI_KIEU } from '../theme';
 import { useFocusEffect } from '@react-navigation/native';
 import { Button, Card, Chip, ScreenHeader, StateView, Toast, errorStateKind } from '../components/ui';
 import { formatDay, formatVnTime, formatVnWeekday, vnDateKey } from '../components/DatePickerModal';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { TEAM_ROLES } from '../navigation/AppNavigator';
 import { hapticFeedback } from '../utils/haptics';
+import { bloomLook as B } from '../theme/bloom';
+import { DESK_H as H, Field } from '../components/look/bloomDesk';
 
 const API_URL = (process.env.EXPO_PUBLIC_API_URL && process.env.EXPO_PUBLIC_API_URL !== 'undefined') ? process.env.EXPO_PUBLIC_API_URL : 'https://tracking-ih70.onrender.com';
 const isNetworkError = (e: any) => e?.message === 'Network Error' || e?.code === 'ECONNABORTED';
@@ -262,6 +264,57 @@ export default function ReportScreen({ navigation }: any) {
     </>
   );
 
+  // one main colour (anh Cường 02:44): the block is pale, "Lưu báo cáo hôm nay" stays the one violet key; the chip says sent or not
+  const k = B.hue.plain;
+  const today = (
+    <>
+      <View style={styles.formHeader}>
+        <View style={{ flex: 1, minWidth: 200 }}>
+          <Text style={[styles.sectionTitle, H && { color: k.on }]} accessibilityRole="header">Báo cáo hôm nay</Text>
+          <Text style={[styles.hint, H && { color: k.mute }]}>{formatVnWeekday(todayKey)} · giờ Việt Nam</Text>
+        </View>
+        {todayReport ? (
+          <Chip label={`Đã gửi lúc ${formatVnTime(todayReport.updatedAt || todayReport.createdAt)} (có thể sửa)`} tone="ok" />
+        ) : loadError ? null : (
+          <Chip label="Chưa gửi" tone="mute" />
+        )}
+      </View>
+
+      <Text style={[styles.label, H && { color: k.on }]}>Nội dung công việc và kết quả</Text>
+      <TextInput
+        style={[styles.textArea, H && hs.textArea]}
+        value={content}
+        onChangeText={onChangeText}
+        placeholder="Nhập nội dung công việc và kết quả hôm nay..."
+        placeholderTextColor={theme.colors.inkSubtle}
+        accessibilityLabel="Nội dung báo cáo hôm nay"
+        multiline
+      />
+      {dirty ? <Text style={[styles.hint, H && { color: k.mute }]}>Đang soạn, chưa lưu. Tự làm mới không ghi đè nội dung bạn đang gõ.</Text> : null}
+      {!todayReport && loadError ? <Text style={[styles.hint, H && { color: k.mute }]}>Chưa biết hôm nay đã gửi hay chưa — lưu sẽ cập nhật đúng báo cáo hôm nay nếu đã có.</Text> : null}
+      {fieldError ? <Text style={[styles.fieldError, H && hs.bad]} accessibilityRole="alert">Vui lòng nhập nội dung báo cáo</Text> : null}
+      {saveError ? (
+        <View style={styles.errorCard} accessibilityRole="alert">
+          <Text style={styles.errorTitle}>Lỗi gửi báo cáo</Text>
+          <Text style={styles.errorText}>{saveError}</Text>
+          <Text style={styles.hint}>Nội dung vẫn ở trong ô.</Text>
+          <View style={styles.actionsRow}>
+            <Button title="Đóng" variant="ghost" size="sm" onPress={() => setSaveError(null)} />
+            <Button title="Thử lại" variant="secondary" size="sm" onPress={() => handleSubmit(0)} />
+          </View>
+        </View>
+      ) : null}
+
+      <Button
+        title="Lưu báo cáo hôm nay"
+        pearl={KIEU_D && !H}
+        onPress={() => handleSubmit(0)}
+        loading={submitting}
+        style={{ marginTop: theme.spacing.s3 }}
+      />
+    </>
+  );
+
   const teamView = (
     <>
       <Text style={styles.sectionTitle} accessibilityRole="header">Báo cáo của đội · {formatDay(todayKey)}</Text>
@@ -329,51 +382,8 @@ export default function ReportScreen({ navigation }: any) {
 
         {team && scope === 'team' ? teamView : (
           <>
-            <Card>
-              <View style={styles.formHeader}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.sectionTitle} accessibilityRole="header">Báo cáo hôm nay</Text>
-                  <Text style={styles.hint}>{formatVnWeekday(todayKey)} · giờ Việt Nam</Text>
-                </View>
-                {todayReport ? (
-                  <Chip label={`Đã gửi lúc ${formatVnTime(todayReport.updatedAt || todayReport.createdAt)} (có thể sửa)`} tone="ok" />
-                ) : loadError ? null : (
-                  <Chip label="Chưa gửi" tone="mute" />
-                )}
-              </View>
-
-              <Text style={styles.label}>Nội dung công việc và kết quả</Text>
-              <TextInput
-                style={styles.textArea}
-                value={content}
-                onChangeText={onChangeText}
-                placeholder="Nhập nội dung công việc và kết quả hôm nay..."
-                placeholderTextColor={theme.colors.inkSubtle}
-                accessibilityLabel="Nội dung báo cáo hôm nay"
-                multiline
-              />
-              {dirty ? <Text style={styles.hint}>Đang soạn, chưa lưu. Tự làm mới không ghi đè nội dung bạn đang gõ.</Text> : null}
-              {!todayReport && loadError ? <Text style={styles.hint}>Chưa biết hôm nay đã gửi hay chưa — lưu sẽ cập nhật đúng báo cáo hôm nay nếu đã có.</Text> : null}
-              {fieldError ? <Text style={styles.fieldError} accessibilityRole="alert">Vui lòng nhập nội dung báo cáo</Text> : null}
-              {saveError ? (
-                <View style={styles.errorCard} accessibilityRole="alert">
-                  <Text style={styles.errorTitle}>Lỗi gửi báo cáo</Text>
-                  <Text style={styles.errorText}>{saveError}</Text>
-                  <Text style={styles.hint}>Nội dung vẫn ở trong ô.</Text>
-                  <View style={styles.actionsRow}>
-                    <Button title="Đóng" variant="ghost" size="sm" onPress={() => setSaveError(null)} />
-                    <Button title="Thử lại" variant="secondary" size="sm" onPress={() => handleSubmit(0)} />
-                  </View>
-                </View>
-              ) : null}
-
-              <Button
-                title="Lưu báo cáo hôm nay"
-                onPress={() => handleSubmit(0)}
-                loading={submitting}
-                style={{ marginTop: theme.spacing.s3 }}
-              />
-            </Card>
+            {/* H: today's report is a field of colour, sky until it is sent, mint once it is */}
+            {H ? <Field hue="plain">{today}</Field> : <Card>{today}</Card>}
             {history}
           </>
         )}
@@ -384,25 +394,28 @@ export default function ReportScreen({ navigation }: any) {
 }
 
 const c = theme.colors;
+// Kiểu D · Vòng Ngọc (B270-3): "Lưu báo cáo hôm nay" is the screen's pearl button; the box to type in is white on the mist card
+const KIEU_D = UI_KIEU === 'd';
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: c.canvas },
+  container: { flex: 1, backgroundColor: c.screenGround },
   inset: { marginHorizontal: theme.spacing.md },
   scroll: { paddingHorizontal: theme.spacing.md, paddingTop: theme.spacing.xs, paddingBottom: TAB_BAR_HEIGHT + 30, gap: theme.spacing.s3 },
-  seg: { flexDirection: 'row', backgroundColor: c.surface, borderWidth: 1, borderColor: c.line, borderRadius: theme.radius.pill, padding: 4 },
+  seg: { flexDirection: 'row', backgroundColor: c.surface, borderWidth: KIEU_D ? 0 : 1, borderColor: c.line, borderRadius: theme.radius.pill, padding: 4 },
   segItem: { flex: 1, minHeight: 44, borderRadius: theme.radius.pill, alignItems: 'center', justifyContent: 'center' },
   segItemOn: { backgroundColor: c.navy },
   segText: { ...theme.typography.bodyStrong, color: c.inkMuted },
   segTextOn: { color: c.onNavy },
-  formHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: theme.spacing.sm, marginBottom: theme.spacing.s3 },
+  // wrap: a long chip ("Đã gửi lúc … (có thể sửa)") goes under the title instead of squeezing it to one word a line
+  formHeader: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: theme.spacing.sm, marginBottom: theme.spacing.s3 },
   sectionTitle: { ...theme.typography.sectionTitle, color: c.ink },
   label: { ...theme.typography.bodyStrong, color: c.ink, marginBottom: theme.spacing.xs },
   hint: { ...theme.typography.caption, color: c.inkMuted },
   textArea: {
     borderWidth: 1, borderColor: c.borderControl, borderRadius: theme.radius.control, padding: theme.spacing.s3,
-    ...theme.typography.body, backgroundColor: c.surface, color: c.ink, minHeight: 120, textAlignVertical: 'top', marginBottom: theme.spacing.xs,
+    ...theme.typography.body, backgroundColor: KIEU_D ? c.canvas : c.surface, color: c.ink, minHeight: 120, textAlignVertical: 'top', marginBottom: theme.spacing.xs,
   },
   fieldError: { ...theme.typography.body, color: c.dangerText, marginTop: theme.spacing.xs },
-  errorCard: { marginTop: theme.spacing.s3, padding: theme.spacing.s3, borderRadius: theme.radius.card, borderWidth: 1, borderColor: c.dangerText, backgroundColor: c.dangerTint, gap: theme.spacing.xs },
+  errorCard: { marginTop: theme.spacing.s3, padding: theme.spacing.s3, borderRadius: KIEU_D ? 16 : theme.radius.card, borderWidth: KIEU_D ? 0 : 1, borderColor: c.dangerText, backgroundColor: c.dangerTint, gap: theme.spacing.xs },
   errorTitle: { ...theme.typography.bodyStrong, color: c.dangerText },
   errorText: { ...theme.typography.body, color: c.ink },
   actionsRow: { flexDirection: 'row', gap: theme.spacing.sm, marginTop: theme.spacing.xs },
@@ -411,4 +424,9 @@ const styles = StyleSheet.create({
   cardHeader: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm, marginBottom: theme.spacing.sm },
   cardDate: { ...theme.typography.bodyStrong, color: c.ink },
   cardContent: { ...theme.typography.body, color: c.ink },
+});
+// hướng H (B270-3o): the box to type in stands on the field of colour with its own ground; the error is a filled pill
+const hs = StyleSheet.create({
+  textArea: { minHeight: 140, borderRadius: 24, borderWidth: 3, borderColor: B.fieldLine, backgroundColor: B.float, color: B.ink, paddingHorizontal: 18 },
+  bad: { color: B.bad },
 });

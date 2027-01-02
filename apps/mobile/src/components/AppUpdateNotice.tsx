@@ -4,9 +4,11 @@ import * as Updates from 'expo-updates';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Sheet from './ui/Sheet';
 import FieldButton from './FieldButton';
-import { theme } from '../theme';
+import { theme, UI_HUONG, UI_KIEU } from '../theme';
 import { markInAppReload } from '../services/TokenStorage';
 
+// Kiểu D · Vòng Ngọc (B270-3): "Cập nhật ngay" is the sheet's pearl button, on its own row above "Để sau"
+const KIEU_D = UI_KIEU === 'd';
 const CHECK_UPDATE = 'fieldpulse:check-update';
 type Mode = 'checking' | 'downloading' | 'ready' | 'current' | 'error' | 'unavailable' | 'installing';
 const copy: Record<Mode, [string, string]> = {
@@ -109,7 +111,7 @@ export default function AppUpdateNotice() {
       <Text style={styles.note}>Giữ đăng nhập và dữ liệu chờ đồng bộ.</Text>
       {mode === 'ready' ? <View style={styles.row}>
         <View style={styles.half}><FieldButton variant="secondary" title="Để sau" onPress={() => setMode(null)} /></View>
-        <View style={styles.half}><FieldButton title="Cập nhật ngay" onPress={install} /></View>
+        <View style={styles.half}><FieldButton title="Cập nhật ngay" pearl={UI_HUONG !== 'h'} onPress={install} /></View>
       </View> : <>
         <FieldButton variant={mode === 'error' ? 'primary' : 'secondary'} title={mode === 'error' ? 'Thử lại' : busy ? copy[mode][0] : 'Đã hiểu'} loading={busy} onPress={mode === 'error' ? check : () => setMode(null)} />
         {busy && <FieldButton variant="ghost" title="Tiếp tục sử dụng" onPress={() => setMode(null)} />}
@@ -129,6 +131,7 @@ const styles = StyleSheet.create({
   progressBlock: { gap: theme.spacing.xs },
   track: { height: 6, borderRadius: theme.radius.full, backgroundColor: c.surfaceSunken, overflow: 'hidden' },
   fill: { height: '100%', backgroundColor: c.navy, borderRadius: theme.radius.full },
-  row: { flexDirection: 'row', gap: theme.spacing.sm },
-  half: { flex: 1 },
+  // D: the pearl pill needs the full width, so the pair stacks with "Cập nhật ngay" on top
+  row: { flexDirection: KIEU_D ? 'column-reverse' : 'row', gap: theme.spacing.sm },
+  half: KIEU_D ? {} : { flex: 1 },
 });

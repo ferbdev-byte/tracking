@@ -12,7 +12,7 @@ import {
   ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { theme } from '../../theme';
+import { theme, UI_KIEU } from '../../theme';
 import { isReduceMotionEnabled } from '../../theme/motion';
 import AnimatedButton from '../AnimatedButton';
 import { X } from 'lucide-react-native';
@@ -120,15 +120,19 @@ export default function Sheet({
 }
 
 const c = theme.colors;
+const PEARL = UI_KIEU === 'd';
 const styles = StyleSheet.create({
   overlay: { flex: 1, justifyContent: 'flex-end' },
   backdrop: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: c.overlay },
   sheetContainer: {
-    backgroundColor: c.surface,
+    // Kiểu D (B270): a sheet is the ground itself, so the tonal cards inside it still read; a hairline marks its top edge
+    // (in the dark the scrim alone would not part it from the screen behind)
+    backgroundColor: PEARL ? c.canvas : c.surface,
     borderTopLeftRadius: theme.radius.sheet,
     borderTopRightRadius: theme.radius.sheet,
     maxHeight: SCREEN_HEIGHT * 0.88,
     ...theme.shadows.drawer,
+    ...(PEARL ? { borderTopWidth: 1, borderColor: c.line } : null),
   },
   handleContainer: { width: '100%', alignItems: 'center', paddingVertical: theme.spacing.sm },
   handleBar: { width: 44, height: 5, borderRadius: 3, backgroundColor: c.line },
@@ -142,6 +146,6 @@ const styles = StyleSheet.create({
     paddingBottom: theme.spacing.sm,
   },
   headerTitle: { flex: 1, ...theme.typography.sectionTitle, fontSize: 20, lineHeight: 28, color: c.ink },
-  closeButton: { width: 44, height: 44, borderRadius: 16, backgroundColor: c.surfaceSunken, alignItems: 'center', justifyContent: 'center' },
+  closeButton: { width: 44, height: 44, borderRadius: PEARL ? 22 : 16, backgroundColor: c.surfaceSunken, alignItems: 'center', justifyContent: 'center' },
   body: { paddingHorizontal: theme.spacing.xl, paddingTop: theme.spacing.sm },
 });

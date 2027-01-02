@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import { ChevronRight } from 'lucide-react-native';
-import { theme } from '../../theme';
+import { theme, UI_KIEU } from '../../theme';
 import type { TintName } from '../../theme/designTokens';
 
 type Icon = React.ComponentType<{ size?: number; color?: string; strokeWidth?: number }>;
@@ -56,7 +56,8 @@ const s = StyleSheet.create({
   line: { borderTopWidth: 3, borderTopColor: c.canvas },
   pressed: { backgroundColor: c.surfaceSunken },
   disabled: { opacity: 0.5 },
-  icon: { width: 42, height: 42, borderRadius: theme.radius.sm, backgroundColor: c.navyTint, alignItems: 'center', justifyContent: 'center' },
+  // D: a round disc, as every icon holder of the look
+  icon: { width: 42, height: 42, borderRadius: UI_KIEU === 'd' ? 21 : theme.radius.sm, backgroundColor: c.navyTint, alignItems: 'center', justifyContent: 'center' },
   text: { flex: 1, minWidth: 0, gap: 2 },
   title: { ...theme.typography.bodyStrong, color: c.ink },
   subtitle: { ...theme.typography.dense, color: c.inkMuted },

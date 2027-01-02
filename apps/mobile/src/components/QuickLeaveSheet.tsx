@@ -6,12 +6,18 @@
 import React, { useRef, useState } from 'react';
 import { View, Text, StyleSheet, TextInput, TouchableOpacity } from 'react-native';
 import axios from 'axios';
+import { Check } from 'lucide-react-native';
 import { Button, Sheet } from './ui';
 import { vnDateKey } from './DatePickerModal';
 import { getAuthToken } from '../services/TokenStorage';
-import { theme } from '../theme';
+import { theme, UI_KIEU } from '../theme';
 import { hapticFeedback } from '../utils/haptics';
+import { T } from './look/bloom';
+import { bloomLook as B } from '../theme/bloom';
+import { UI_HUONG } from '../theme/uiHuong';
 
+const KIEU_D = UI_KIEU === 'd'; // kiểu D · Vòng Ngọc (B270)
+const BLOOM = KIEU_D && UI_HUONG === 'h';
 const API_URL = process.env.EXPO_PUBLIC_API_URL || 'https://tracking-ih70.onrender.com';
 const WEEKDAY = ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
 
@@ -29,6 +35,12 @@ export function leaveAnswer(day: string, status?: string | null, httpStatus?: nu
 }
 
 const REASONS = [{ key: 'om', label: 'Ốm', type: 'SICK' }, { key: 'nha', label: 'Việc nhà', type: 'OTHER' }, { key: 'khac', label: 'Khác', type: 'OTHER' }] as const;
+
+// D: the field being typed in wears the action colour, 2 px (he-thong.md 7.5); the state ends with the field
+function Field(p: React.ComponentProps<typeof TextInput>) {
+  const [on, setOn] = useState(false);
+  return <TextInput {...p} style={[p.style, KIEU_D && on && s.inputOn]} onFocus={() => setOn(true)} onBlur={() => setOn(false)} />;
+}
 
 export default function QuickLeaveSheet({ visible, onClose, onMore }: { visible: boolean; onClose: () => void; onMore: () => void }) {
   const tomorrow = vnDateKey(Date.now() + 86400000);
@@ -63,7 +75,7 @@ export default function QuickLeaveSheet({ visible, onClose, onMore }: { visible:
     <Sheet visible={visible} onClose={close} title="Xin nghỉ" closeLabel="Đóng xin nghỉ">
       {answer?.ok ? <View style={s.body}>
         <Text style={s.done} accessibilityRole="alert">{answer.text}</Text>
-        <Button size="lg" title="Xong" onPress={close} />
+        <Button size="lg" title="Xong" pearl={KIEU_D && Check} onPress={close} />
       </View> : <View style={s.body}>
         <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Nghỉ ${dayText(shown)}. Chạm để đổi ngày`} onPress={() => setPickDay(v => !v)} style={s.day}>
           <Text style={s.dayLabel}>Nghỉ ngày</Text>
@@ -80,9 +92,9 @@ export default function QuickLeaveSheet({ visible, onClose, onMore }: { visible:
             onPress={() => r.key === 'khac' ? setOther(true) : void send(r.type, r.label)} />)}
         </View>
         {other ? <View style={s.other}>
-          <TextInput value={text} onChangeText={setText} placeholder="Ghi ngắn, có thể bỏ trống" style={s.input} maxLength={120}
+          <Field value={text} onChangeText={setText} placeholder="Ghi ngắn, có thể bỏ trống" style={s.input} maxLength={120}
             returnKeyType="send" onSubmitEditing={() => void send('OTHER', text.trim() || 'Khác')} accessibilityLabel="Lý do khác, có thể bỏ trống" />
-          <Button size="lg" title="Gửi" loading={busy} onPress={() => void send('OTHER', text.trim() || 'Khác')} />
+          <Button size="lg" title="Gửi" pearl={KIEU_D} loading={busy} onPress={() => void send('OTHER', text.trim() || 'Khác')} />
         </View> : null}
         {busy && !other ? <Text style={s.hint} accessibilityRole="alert">Đang gửi…</Text> : null}
         {answer ? <Text style={s.error} accessibilityRole="alert">{answer.text}</Text> : null}
@@ -95,21 +107,44 @@ export default function QuickLeaveSheet({ visible, onClose, onMore }: { visible:
 const c = theme.colors;
 const s = StyleSheet.create({
   body: { gap: theme.spacing.s3, paddingBottom: theme.spacing.md },
-  day: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.line, borderRadius: theme.radius.card, padding: theme.spacing.md, gap: 2 },
+  // D: a mist tile without an outline; the day chips are mist pills and the chosen one takes the action colour
+  day: { backgroundColor: c.surface, borderWidth: KIEU_D ? 0 : 1, borderColor: c.line, borderRadius: theme.radius.card, padding: theme.spacing.md, gap: 2 },
   dayLabel: { ...theme.typography.bodyLg, color: c.inkMuted },
   dayValue: { ...theme.typography.sectionTitle, color: c.ink },
   dayHint: { ...theme.typography.bodyLg, color: c.navy },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm },
-  chip: { minHeight: 48, paddingHorizontal: theme.spacing.s3, borderRadius: theme.radius.pill, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface, justifyContent: 'center' },
-  chipOn: { backgroundColor: c.navyTint, borderColor: c.navy },
+  chip: { minHeight: 48, paddingHorizontal: KIEU_D ? theme.spacing.md : theme.spacing.s3, borderRadius: theme.radius.pill, borderWidth: 1, borderColor: KIEU_D ? c.surface : c.line, backgroundColor: c.surface, justifyContent: 'center' },
+  chipOn: { backgroundColor: KIEU_D ? c.navy : c.navyTint, borderColor: c.navy },
   chipText: { ...theme.typography.bodyStrong, color: c.ink },
-  chipTextOn: { color: c.navy },
-  ask: { ...theme.typography.bodyStrong, color: c.ink, marginTop: theme.spacing.xs },
+  chipTextOn: { color: KIEU_D ? c.onNavy : c.navy },
+  ask: { ...(KIEU_D ? theme.typography.captionBold : theme.typography.bodyStrong), color: KIEU_D ? c.inkMuted : c.ink, marginTop: theme.spacing.xs },
   reasons: { flexDirection: 'row', gap: theme.spacing.sm },
   reason: { flex: 1 },
   other: { gap: theme.spacing.sm },
-  input: { minHeight: 52, borderWidth: 1, borderColor: c.borderControl, borderRadius: theme.radius.control, paddingHorizontal: theme.spacing.s3, fontSize: 18, color: c.ink, backgroundColor: c.surface },
+  // D: what is typed is set in the look's reading type, not in the system font
+  input: { minHeight: 52, borderWidth: 1, borderColor: c.borderControl, borderRadius: theme.radius.control, paddingHorizontal: theme.spacing.s3, ...(KIEU_D ? theme.typography.body : { fontSize: 18 }), color: c.ink, backgroundColor: c.surface },
+  inputOn: { borderColor: c.navy, borderWidth: 2 },
   hint: { ...theme.typography.bodyLg, color: c.inkMuted },
   error: { ...theme.typography.bodyLg, color: c.dangerText },
   done: { ...theme.typography.sectionTitle, color: c.successText, paddingVertical: theme.spacing.md },
+  // hướng H (B270-2o): the day a sky block round 36 with the day big, the day chips round plates (the chosen one the action
+  // key), the field round 22 with a heavy line; no word under 15
+  ...(BLOOM ? {
+    day: { backgroundColor: B.tint, borderRadius: 36, padding: 20, gap: 4 },
+    dayLabel: { ...T.small, color: B.mute },
+    dayValue: { ...T.title, color: B.ink },
+    dayHint: { ...T.small, color: B.mute },
+    chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+    chip: { minHeight: 56, paddingHorizontal: 20, borderRadius: 28, backgroundColor: B.hue.plain.bg, justifyContent: 'center' },
+    chipOn: { backgroundColor: B.key.bg },
+    chipText: { ...T.strong, color: B.ink },
+    chipTextOn: { color: B.key.on },
+    ask: { ...T.small, color: B.mute, marginTop: 6 },
+    reasons: { flexDirection: 'row', gap: 10 },
+    input: { minHeight: 64, borderWidth: 2, borderColor: B.fieldLine, borderRadius: 22, paddingHorizontal: 18, ...T.body, color: B.ink, backgroundColor: B.field },
+    inputOn: { borderColor: B.key.bg, borderWidth: 3 },
+    hint: { ...T.body, color: B.mute },
+    error: { ...T.body, color: B.bad },
+    done: { ...T.title, color: B.good, paddingVertical: 16 },
+  } as const : {}),
 });

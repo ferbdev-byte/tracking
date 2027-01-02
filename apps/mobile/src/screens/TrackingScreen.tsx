@@ -3,6 +3,11 @@ import ShiftStartPanel from '../components/tracking/ShiftStartPanel';
 import TrackingInstrument from '../components/tracking/TrackingInstrument';
 import RouteSheet from '../components/tracking/RouteSheet';
 import ShiftAction from '../components/tracking/ShiftAction';
+import { UI_HUONG } from '../theme/uiHuong';
+import { ShiftSign, ShiftKeys } from '../components/look/keypad';
+import { BloomShiftSign, BloomShiftKeys } from '../components/look/bloomShift';
+import { useJustStarted } from '../components/look/bloomVui';
+import { ShiftNow } from '../components/look/dayline';
 import { loadHomeToday } from '../services/HomeTodayData';
 import type { RoutePoint } from '../utils/homeToday';
 import ShiftStatusChips from '../components/tracking/ShiftStatusChips';
@@ -39,6 +44,7 @@ import {
 import {
   X,
   UploadCloud,
+  Camera,
   RefreshCw,
   ShieldCheck,
   MapPin,
@@ -157,6 +163,7 @@ export default function TrackingScreen({ navigation, route }: any) {
   >("unknown");
   const [isOnline, setIsOnline] = useState(true);
   const [elapsedTime, setElapsedTime] = useState("00:00:00");
+  const [shiftStart, setShiftStart] = useState<number | null>(null); // kiểu D: where the day ring's worked span begins (ShiftAction)
   const [showBatteryHint, setShowBatteryHint] = useState(false);
   // Hiển thị trạng thái (chip, thẻ đo): đọc lại quy tắc ghi vị trí, không tự bật/tắt GPS.
   const [gpsAllowed, setGpsAllowed] = useState(false);
@@ -166,6 +173,15 @@ export default function TrackingScreen({ navigation, route }: any) {
   // at most every 30 s; and the pinned action stub's height, so the last card scrolls clear of it.
   const [routePoints, setRoutePoints] = useState<RoutePoint[]>([]);
   const [stubHeight, setStubHeight] = useState(0);
+  // hướng H: the mascot cheers on the shift's block when the shift has just started on this screen (never in other looks)
+  const justStarted = useJustStarted(shiftStatus, UI_HUONG === "h");
+  // H: Ca làm also cheers for a start it ran itself (its own hold, or Hôm nay's request landing here from the full Hôm nay, which
+  // stays on Ca làm): useJustStarted skips the first 2.5 s after the screen mounts, and opening Ca làm to start is that case
+  const startAskedRef = useRef(0);
+  const [startedHere, setStartedHere] = useState(false);
+  useEffect(() => {
+    if (shiftStatus === "ACTIVE" && startAskedRef.current && Date.now() - startAskedRef.current < 120000) { startAskedRef.current = 0; setStartedHere(true); }
+  }, [shiftStatus]);
   const routeReadAt = useRef(0);
   useEffect(() => {
     if (!user?.id || Date.now() - routeReadAt.current < 30000) return;
@@ -337,8 +353,10 @@ export default function TrackingScreen({ navigation, route }: any) {
       setElapsedTime(
         `${h.toString().padStart(2, "0")}:${m.toString().padStart(2, "0")}:${s.toString().padStart(2, "0")}`,
       );
+      setShiftStart(startMs);
     } else {
       setElapsedTime("00:00:00");
+      setShiftStart(null);
     }
   };
 
@@ -854,6 +872,7 @@ export default function TrackingScreen({ navigation, route }: any) {
     }
     hapticFeedback.action();
     const tStart = Date.now();
+    if (UI_HUONG === "h") startAskedRef.current = tStart;
     if (__DEV__) console.log(`[PERF][${tStart}] handleStartShift initiated`);
 
     setShiftLoadingStep("Kiểm tra quyền...");
@@ -1712,7 +1731,7 @@ export default function TrackingScreen({ navigation, route }: any) {
             <SafeAreaView style={styles.cameraOverlay}>
               <View style={styles.cameraHeader}>
                 <AnimatedButton onPress={cancelCamera} style={styles.iconBtnOnDark} accessibilityRole="button" accessibilityLabel="Đóng camera">
-                  <X size={24} color={c.onNavy} />
+                  <X size={24} color={CAM.on} />
                 </AnimatedButton>
                 <Text style={styles.cameraTitle} accessibilityRole="header">Chụp ảnh tại điểm check-in</Text>
                 <View style={{ width: 44 }} />
@@ -1722,7 +1741,7 @@ export default function TrackingScreen({ navigation, route }: any) {
                 <Text style={styles.sub}>Hướng camera vào khu vực cần ghi nhận rồi bấm chụp</Text>
                 <View style={styles.row}><ShieldCheck color={c.successText} size={20} /><Text style={[styles.body, { flex: 1 }]}>Ảnh được gửi qua kết nối bảo mật tới quản lý của bạn</Text></View>
                 <View style={styles.row}><MapPin color={c.inkMuted} size={20} /><Text style={[styles.body, { flex: 1 }]}>Ảnh và vị trí GPS được gửi về quản lý để xác nhận bạn có mặt</Text></View>
-                <Button title="Chụp ảnh" size="lg" onPress={takePicture} disabled={isUploading || !cameraReady} loading={isUploading} accessibilityLabel="Chụp ảnh hiện trường" />
+                <Button title="Chụp ảnh" size="lg" pearl={KIEU_D ? Camera : undefined} onPress={takePicture} disabled={isUploading || !cameraReady} loading={isUploading} accessibilityLabel="Chụp ảnh hiện trường" />
               </View>
             </SafeAreaView>
           </CameraView>
@@ -1758,11 +1777,11 @@ export default function TrackingScreen({ navigation, route }: any) {
             />
             <SafeAreaView style={styles.previewHeader}>
               <AnimatedButton onPress={cancelCheckin} disabled={isUploading} style={styles.iconBtnOnDark} accessibilityRole="button" accessibilityLabel="Đóng xem trước">
-                <X size={24} color={c.onNavy} />
+                <X size={24} color={CAM.on} />
               </AnimatedButton>
               <View style={styles.previewBadge}>
                 <Text style={styles.previewBadgeText}>
-                  {checkinType === "OVERTIME" ? "XÁC NHẬN TĂNG CA" : "XÁC NHẬN CHECK-IN"}
+                  {sentence(checkinType === "OVERTIME" ? "XÁC NHẬN TĂNG CA" : "XÁC NHẬN CHECK-IN")}
                 </Text>
               </View>
               <View style={{ width: 44 }} />
@@ -1773,6 +1792,7 @@ export default function TrackingScreen({ navigation, route }: any) {
               {gonOn() && checkinType === "REGULAR" && !uploadError && !isUploading ? <Text style={styles.autoSend} accessibilityRole="alert">Tự gửi sau 5 giây.</Text> : <Button
                 title={isUploading ? uploadingStep || "Đang tải lên..." : "Tải lên"}
                 size="lg"
+                pearl={KIEU_D ? UploadCloud : undefined}
                 onPress={() => confirmAndUploadCheckin(false)}
                 disabled={isUploading}
                 icon={isUploading ? <ActivityIndicator color={c.onNavy} size="small" /> : <UploadCloud color={c.onNavy} size={20} />}
@@ -1840,6 +1860,10 @@ export default function TrackingScreen({ navigation, route }: any) {
           {KIEU_B && <BlurView pointerEvents="none" intensity={50} tint="default" style={StyleSheet.absoluteFill} />}
           {KIEU_B && <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.sheetVeil]} />}
           {KIEU_B && <ScreenPurpose guide="Tracking" style={{ paddingHorizontal: sp.s4 }} />}
+          {/* B270 (theme/uiHuong.ts, two directions shown to the owner, none chosen yet): E reads the shift as the sign at the top */}
+          {UI_HUONG === "e" && inShift && <ShiftSign status={shiftStatus} elapsed={elapsedTime} />}
+          {/* hướng H (chosen 02/01 01:45): the time worked as the shift's block, violet at work, sun on a break */}
+          {UI_HUONG === "h" && inShift && <BloomShiftSign status={shiftStatus} elapsed={elapsedTime} hours={`${SHIFT_HOURS.start} – ${SHIFT_HOURS.end}`} cheer={justStarted || startedHere} />}
           <View style={styles.pad}>
             <ShiftStatusChips status={shiftStatus} now={now} overtimeStart={overtimeMs} collecting={gpsAllowed} devPaused={devPaused}
               shiftless={!!user?.allowTrackingWithoutShift} hasLocation={!!currentLocation} online={isOnline} pending={pendingCount} />
@@ -1870,6 +1894,12 @@ export default function TrackingScreen({ navigation, route }: any) {
               motion={visualMotion} bottomInset={0} onStart={handleStartShift} />
           ) : (
             <View style={styles.activeShiftView}>
+              {/* B270 hướng F: the mark of now carries the time worked and every action of the shift */}
+              {UI_HUONG === "f" && <View style={{ marginHorizontal: -sp.s4 }}>
+                <ShiftNow status={shiftStatus} elapsed={elapsedTime} locked={lockedAfterCutoff} ending={isShiftLoading} endingLabel={shiftLoadingStep} resumeOpen={resumeOpen}
+                  resuming={isBreakLoading} breaking={isBreakLoading} online={isOnline} checkinBlocked={checkinBlocked} onCheckin={() => handleCapturePhoto("REGULAR")} onBreak={handleStartBreak}
+                  onEnd={() => handleEndShift(true)} onConfirmEnd={() => handleEndShift()} onResume={handleEndBreak} />
+              </View>}
               <View>
                 <Text style={styles.note}>
                   {new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })} · {new Date().toLocaleDateString("vi-VN", { weekday: "long", day: "2-digit", month: "2-digit", year: "numeric" })}
@@ -1881,11 +1911,11 @@ export default function TrackingScreen({ navigation, route }: any) {
               <Text style={styles.note} accessibilityRole="text">{policyLine}</Text>
 
               <Card><View style={styles.stack} accessibilityLabel="Thao tác ca làm">
-                {banner && <Text style={[styles.banner, shiftStatus === "OVERTIME" ? styles.bannerInfo : policy === "LUNCH_BREAK" ? styles.bannerMute : styles.bannerWarn]} accessibilityRole="text">{banner}</Text>}
+                {banner && <Text style={[styles.banner, shiftStatus === "OVERTIME" ? styles.bannerInfo : policy === "LUNCH_BREAK" ? styles.bannerMute : styles.bannerWarn]} accessibilityRole="text">{sentence(banner)}</Text>}
 
                 {(shiftStatus === "ACTIVE" || shiftStatus === "OVERTIME") && <>
                   <PlaceHint location={gpsAllowed ? currentLocation : null} />
-                  <Button title="Check-in ảnh" size="lg" onPress={() => handleCapturePhoto("REGULAR")} disabled={checkinBlocked} accessibilityLabel="Check In hiện trường" />
+                  {!MOVED && <Button title="Check-in ảnh" size="lg" pearl={KIEU_D ? Camera : undefined} onPress={() => handleCapturePhoto("REGULAR")} disabled={checkinBlocked} accessibilityLabel="Check In hiện trường" />}
                   {!!checkinWhy && <Text style={styles.note}>{checkinWhy}</Text>}
                 </>}
 
@@ -1902,7 +1932,7 @@ export default function TrackingScreen({ navigation, route }: any) {
                 {lockedAfterCutoff ? <>
                   <Button title={`Ca đã kết thúc lúc ${SHIFT_HOURS.end}`} variant="secondary" disabled onPress={() => {}} />
                   <Text style={styles.note}>Máy chủ tự đóng ca lúc {SHIFT_HOURS.end}; trên máy ca chuyển sang "Đã kết thúc" trong vòng 10 giây.</Text>
-                </> : <View style={styles.row}>
+                </> : MOVED ? null : <View style={styles.row}>
                   {(shiftStatus === "ACTIVE" || shiftStatus === "OVERTIME") && <Button title="Tạm rời ca" variant="secondary" style={{ flex: 1 }} onPress={handleStartBreak} loading={isBreakLoading} disabled={!isOnline} accessibilityLabel="Tạm rời ca" />}
                   {/* Đề xuất B240: in shift, Kết thúc ca is the slide on the action stub (ShiftAction); on a break the stub resumes, so it stays here */}
                   {shiftStatus === "ON_BREAK" && <Button title={isShiftLoading ? shiftLoadingStep || "Đang kết thúc ca..." : "Kết thúc ca"} variant="danger" style={{ flex: 1 }} onPress={() => handleEndShift()} disabled={isShiftLoading} accessibilityLabel="Kết thúc ca" />}
@@ -1929,9 +1959,9 @@ export default function TrackingScreen({ navigation, route }: any) {
                         : `${Number(item.latitude).toFixed(5)}, ${Number(item.longitude).toFixed(5)}`;
                       return (
                         <View key={item.id} style={styles.logRow} accessible accessibilityLabel={`${item.type === "OVERTIME" ? "Check-in tăng ca" : "Check-in"} ${timeStr}, ${position}, ${label}`}>
-                          {item.imageUri ? <Image source={{ uri: item.imageUri }} style={styles.logThumb} /> : <View style={[styles.logThumb, styles.logThumbEmpty]}><Text style={styles.note}>ẢNH</Text></View>}
+                          {item.imageUri ? <Image source={{ uri: item.imageUri }} style={styles.logThumb} /> : <View style={[styles.logThumb, styles.logThumbEmpty]}><Text style={styles.note}>{sentence("ẢNH")}</Text></View>}
                           <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                            <View style={styles.row}><Text style={[styles.bodyStrong, { flex: 1 }]}>{item.type === "OVERTIME" ? "CHECK-IN TĂNG CA" : "CHECK-IN"}</Text><Text style={styles.amount}>{timeStr}</Text></View>
+                            <View style={styles.row}><Text style={[styles.bodyStrong, { flex: 1 }]}>{sentence(item.type === "OVERTIME" ? "CHECK-IN TĂNG CA" : "CHECK-IN")}</Text><Text style={styles.amount}>{timeStr}</Text></View>
                             <Text style={styles.amount}>{position}</Text>
                             <Chip label={label} tone={tone} />
                           </View>
@@ -1946,9 +1976,15 @@ export default function TrackingScreen({ navigation, route }: any) {
           )}
           </View>
         </ScrollView>
-        {inShift && <ShiftAction status={shiftStatus} elapsed={elapsedTime} speed={currentLocation?.speed} paused={!gpsAllowed || devPaused}
+        {inShift && UI_HUONG === "e" && <ShiftKeys status={shiftStatus} locked={lockedAfterCutoff} ending={isShiftLoading} endingLabel={shiftLoadingStep} resumeOpen={resumeOpen} resuming={isBreakLoading}
+          breaking={isBreakLoading} online={isOnline} checkinBlocked={checkinBlocked} insetBottom={insets.bottom} onCheckin={() => handleCapturePhoto("REGULAR")} onBreak={handleStartBreak}
+          onEnd={() => handleEndShift(true)} onConfirmEnd={() => handleEndShift()} onResume={handleEndBreak} onHeight={setStubHeight} />}
+        {inShift && UI_HUONG === "h" && <BloomShiftKeys status={shiftStatus} locked={lockedAfterCutoff} ending={isShiftLoading} endingLabel={shiftLoadingStep} resumeOpen={resumeOpen} resuming={isBreakLoading}
+          breaking={isBreakLoading} online={isOnline} checkinBlocked={checkinBlocked} insetBottom={insets.bottom} onCheckin={() => handleCapturePhoto("REGULAR")} onBreak={handleStartBreak}
+          onEnd={() => handleEndShift(true)} onConfirmEnd={() => handleEndShift()} onResume={handleEndBreak} onHeight={setStubHeight} />}
+        {inShift && UI_HUONG === "d" && <ShiftAction status={shiftStatus} elapsed={elapsedTime} speed={currentLocation?.speed} paused={!gpsAllowed || devPaused}
           locked={lockedAfterCutoff} ending={isShiftLoading} endingLabel={shiftLoadingStep} resumeOpen={resumeOpen} resuming={isBreakLoading}
-          insetBottom={insets.bottom} onEnd={() => handleEndShift(true)} onConfirmEnd={() => handleEndShift()} onResume={handleEndBreak} onHeight={setStubHeight} />}
+          insetBottom={insets.bottom} shiftStart={shiftStart} onEnd={() => handleEndShift(true)} onConfirmEnd={() => handleEndShift()} onResume={handleEndBreak} onHeight={setStubHeight} />}
       </SafeAreaView>
       <BatteryOptimizationGuard shiftActive={shiftStatus === "ACTIVE"} />
       {isDeveloper && <DiagnosticModal
@@ -1960,7 +1996,14 @@ export default function TrackingScreen({ navigation, route }: any) {
 }
 
 const c = theme.colors, t = theme.typography, sp = theme.spacing;
-const KIEU_A = UI_KIEU === "a", KIEU_B = UI_KIEU === "b";
+const KIEU_A = UI_KIEU === "a", KIEU_B = UI_KIEU === "b", KIEU_D = UI_KIEU === "d";
+// B270 hướng E and F: Check-in, Tạm rời ca and Kết thúc ca leave the page for the direction's own place (keypad / mark of now)
+const MOVED = UI_HUONG !== "d";
+// The camera and the photo preview are a dark room with light words. Kiểu D takes the dock's pair, which stays dark in its
+// dark look too (there `ink` is light and `onNavy` is ink).
+const CAM = KIEU_D ? { ground: c.dock, on: c.onDock } : { ground: c.ink, on: c.onNavy };
+// D sets no line in capitals: the same words in sentence case (GPS keeps its capitals)
+const sentence = (s: string) => KIEU_D ? (s[0] + s.slice(1).toLowerCase()).replace(/gps/g, "GPS") : s;
 const BLOCK_WORD: Record<string, string> = { ACTIVE: "Đang trong ca", ON_BREAK: "Đang tạm nghỉ", OVERTIME: "Đang tăng ca", ENDED: "Đã kết thúc ca" };
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: c.screenGround },
@@ -1986,7 +2029,8 @@ const styles = StyleSheet.create({
   note: { ...t.caption, color: c.inkSubtle },
   amount: { ...t.amount, color: c.inkMuted },
   noteBox: { ...t.body, color: c.inkMuted, backgroundColor: c.surfaceSunken, padding: sp.s3, borderRadius: theme.radius.control },
-  iconBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center", borderRadius: theme.radius.control, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface },
+  // D: a round mist button, no edge
+  iconBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center", borderRadius: KIEU_D ? 22 : theme.radius.control, borderWidth: KIEU_D ? 0 : 1, borderColor: c.line, backgroundColor: c.surface },
   banner: { ...t.overline, padding: sp.s3, borderRadius: theme.radius.control, textAlign: "center" },
   bannerWarn: { color: c.warningText, backgroundColor: c.warningTint },
   bannerInfo: { color: c.navy, backgroundColor: c.navyTint },
@@ -1995,18 +2039,19 @@ const styles = StyleSheet.create({
   logThumb: { width: 56, height: 56, borderRadius: theme.radius.control, backgroundColor: c.surfaceSunken },
   logThumbEmpty: { alignItems: "center", justifyContent: "center" },
 
-  cameraRoot: { flex: 1, backgroundColor: c.ink },
+  cameraRoot: { flex: 1, backgroundColor: CAM.ground },
   cameraFull: { flex: 1 },
   cameraOverlay: { flex: 1, justifyContent: "space-between" },
   cameraHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: sp.s4, paddingVertical: sp.s3, backgroundColor: c.overlay },
-  cameraTitle: { ...t.sectionTitle, color: c.onNavy, flex: 1, textAlign: "center" },
-  iconBtnOnDark: { width: 44, height: 44, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: c.overlay },
-  finder: { alignSelf: "center", width: 280, height: 200, borderRadius: theme.radius.card, borderWidth: 2, borderColor: c.onNavy },
+  // D: the smaller strong face, so the title stays on one line between the close button and its mirror space
+  cameraTitle: { ...(KIEU_D ? t.bodyStrong : t.sectionTitle), color: CAM.on, flex: 1, textAlign: "center" },
+  iconBtnOnDark: { width: 44, height: 44, borderRadius: KIEU_D ? 22 : 16, alignItems: "center", justifyContent: "center", backgroundColor: c.overlay },
+  finder: { alignSelf: "center", width: 280, height: 200, borderRadius: theme.radius.card, borderWidth: 2, borderColor: CAM.on },
   cameraPanel: { marginHorizontal: sp.s4, padding: sp.s4, gap: sp.s3, borderRadius: theme.radius.sheet, backgroundColor: c.surface },
   previewImage: { flex: 1 },
   previewHeader: { position: "absolute", top: 0, left: 0, right: 0, paddingHorizontal: sp.s4, paddingVertical: sp.s3, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   previewBadge: { paddingHorizontal: sp.s3, paddingVertical: sp.s1, borderRadius: theme.radius.control, backgroundColor: c.overlay },
-  previewBadgeText: { ...t.overline, color: c.onNavy },
+  previewBadgeText: { ...t.overline, color: CAM.on },
   previewPanel: { position: "absolute", left: 0, right: 0 },
   errorText: { ...t.body, color: c.dangerText, backgroundColor: c.dangerTint, padding: sp.s3, borderRadius: theme.radius.control },
   autoSend: { ...t.bodyStrong, fontSize: 19, lineHeight: 26, color: c.ink, textAlign: "center", paddingVertical: sp.sm },

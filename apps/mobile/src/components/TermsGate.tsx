@@ -3,14 +3,14 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { ShieldCheck } from 'lucide-react-native';
+import { ArrowRight, ShieldCheck } from 'lucide-react-native';
 import { getAuthToken } from '../services/TokenStorage';
 import { logout, stopSyncInterval } from '../services/SyncService';
 import { stopBackgroundTracking } from '../services/BackgroundTasks';
 import { stopHeartbeatService } from '../services/HeartbeatService';
 import { disconnectSocket } from '../services/SocketClient';
 import { acceptTerms, hasTermsReceipt, loadTerms, TermsDocument } from '../services/TermsService';
-import { theme, UI_KIEU } from '../theme';
+import { theme, TOI, UI_KIEU, UI_HUONG, bloomLook } from '../theme';
 
 const LOAD_ERROR = 'Chưa tải được điều khoản. Hãy kết nối mạng và thử lại.';
 const SESSION_ERROR = 'Phiên đăng nhập không còn hiệu lực. Vui lòng đăng nhập lại.';
@@ -71,12 +71,15 @@ export default function TermsGate({ children }: { children: React.ReactNode }) {
   };
   if (allowed) return <>{children}</>;
   const loading = busy && !document;
+  // the words of the consent button: its only child outside kiểu D (tests find the button by them)
+  const agree = <Text style={s.primaryText}>{busy ? 'Đang lưu xác nhận…' : 'Đồng ý và tiếp tục'}</Text>;
   return <SafeAreaView style={s.root}>
-    <StatusBar style="dark" />
+    <StatusBar style={TOI ? 'light' : 'dark'} />
     <ScrollView contentContainerStyle={s.content}>
       <View style={s.card}>
         <View style={s.head}>
-          <View style={s.brand}><ShieldCheck color={theme.colors.navy} size={20} /><Text style={s.eyebrow}>BLS HUB · Quyền riêng tư</Text></View>
+          {BLOOM && <View pointerEvents="none" style={s.blob} />}
+          <View style={s.brand}><ShieldCheck color={BLOOM ? bloomLook.hue.violet.on : theme.colors.navy} size={20} /><Text style={s.eyebrow}>BLS HUB · Quyền riêng tư</Text></View>
           <Text accessibilityRole="header" style={s.title}>Minh bạch trước.{'\n'}Đồng hành sau.</Text>
           <Text style={s.intro}>Điều khoản sử dụng & thông báo xử lý dữ liệu cá nhân. Vui lòng đọc trước khi tiếp tục.</Text>
         </View>
@@ -93,7 +96,7 @@ export default function TermsGate({ children }: { children: React.ReactNode }) {
           <Text style={s.note}>Phiên bản {document.version} · Xác nhận được lưu theo tài khoản trên máy chủ.</Text>
           {!!error && <Text accessibilityRole="alert" style={s.alert}>{error}</Text>}
           <Pressable accessibilityRole="checkbox" accessibilityState={{ checked, disabled: busy }} accessibilityLabel="Tôi đã đọc và đồng ý với điều khoản và phạm vi xử lý dữ liệu" disabled={busy} onPress={() => setChecked(value => !value)} style={s.checkRow}><View style={[s.check, checked && s.selected]}><Text style={s.checkText}>{checked ? '✓' : ''}</Text></View><Text style={s.checkLabel}>Tôi đã đọc, hiểu và đồng ý với điều khoản cùng phạm vi xử lý dữ liệu nêu trên.</Text></Pressable>
-          <Pressable accessibilityRole="button" disabled={!checked || busy} accessibilityState={{ disabled: !checked || busy, busy }} onPress={() => void confirm()} style={[s.button, s.primary, (!checked || busy) && s.disabled]}><Text style={s.primaryText}>{busy ? 'Đang lưu xác nhận…' : 'Đồng ý và tiếp tục'}</Text></Pressable>
+          <Pressable accessibilityRole="button" disabled={!checked || busy} accessibilityState={{ disabled: !checked || busy, busy }} onPress={() => void confirm()} style={[s.button, s.primary, (!checked || busy) && s.disabled]}>{D ? <><View style={s.pearl}><ArrowRight color={c.onPearl} size={24} strokeWidth={2.4} /></View>{agree}</> : agree}</Pressable>
         </View>}
         <View style={s.block}>
           <Pressable accessibilityRole="button" disabled={busy} onPress={() => void logout()} style={[s.button, s.danger]}><Text style={s.dangerText}>Không đồng ý · Đăng xuất</Text></Pressable>
@@ -119,6 +122,35 @@ const outdoor = UI_KIEU === 'c' ? (() => {
     primaryText: { ...t.bodyStrong, color: c.onNavy }, dangerText: { ...t.bodyStrong, color: c.dangerText },
   };
 })() : null;
+// Kiểu D · Vòng Ngọc (B270): one mist card with no lines (the sections are spaced, not ruled), the consent box a white
+// inset, round-ended buttons and the pearl on "Đồng ý và tiếp tục". Only read in kiểu D, as `outdoor` is in kiểu C.
+const D = UI_KIEU === 'd';
+const vongNgoc = D ? (() => {
+  const t = theme.typography, r = theme.radius;
+  return {
+    card: { backgroundColor: c.surface, borderRadius: r.card, overflow: 'hidden' as const },
+    head: { padding: 20, gap: 8 }, eyebrow: { ...t.captionBold, color: c.navy }, title: { ...t.pageTitle, color: c.ink }, intro: { ...t.body, color: c.inkMuted },
+    block: { paddingHorizontal: 20, paddingVertical: 16, gap: 10 }, section: { paddingHorizontal: 20, paddingVertical: 10, gap: 4 },
+    heading: { ...t.bodyStrong, color: c.ink }, body: { ...t.body, color: c.inkMuted }, note: { ...t.caption, color: c.inkMuted },
+    footer: { margin: 12, padding: 16, gap: 12, backgroundColor: c.canvas, borderRadius: r.tile },
+    alert: { ...t.body, color: c.dangerText, backgroundColor: c.dangerTint, padding: 12, borderRadius: 16 },
+    check: { width: 26, height: 26, borderWidth: 2, borderColor: c.borderControl, borderRadius: 8, alignItems: 'center' as const, justifyContent: 'center' as const, backgroundColor: c.surface },
+    checkText: { ...t.bodyStrong, color: c.onNavy }, checkLabel: { ...t.body, flex: 1, color: c.ink },
+    button: { minHeight: 64, borderRadius: 32, alignItems: 'center' as const, justifyContent: 'center' as const, paddingHorizontal: 20 },
+    danger: { backgroundColor: c.dangerTint }, primaryText: { ...t.bodyStrong, color: c.onNavy }, dangerText: { ...t.bodyStrong, color: c.dangerText },
+    pearl: { position: 'absolute' as const, left: 6, top: 6, width: 52, height: 52, borderRadius: 26, backgroundColor: c.pearl, alignItems: 'center' as const, justifyContent: 'center' as const },
+  };
+})() : null;
+// Hướng H (chosen 02/01/2027 01:45): the head is the violet field, white words over a pale round shape; the rest is kiểu D's
+const BLOOM = D && UI_HUONG === 'h';
+const bloomHead = BLOOM ? (() => {
+  const t = theme.typography, v = bloomLook.hue.violet;
+  return {
+    head: { padding: 24, paddingTop: 28, gap: 10, backgroundColor: v.bg, overflow: 'hidden' as const },
+    eyebrow: { ...t.captionBold, color: v.mute }, title: { ...t.pageTitle, color: v.on }, intro: { ...t.body, color: v.mute },
+    blob: { position: 'absolute' as const, right: -60, top: -70, width: 200, height: 200, borderRadius: 100, backgroundColor: v.shape },
+  };
+})() : null;
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: c.canvas }, content: { padding: 16, paddingBottom: 32, maxWidth: 680, width: '100%', alignSelf: 'center' },
   card: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.line, borderRadius: 12, overflow: 'hidden' },
@@ -133,5 +165,8 @@ const s = StyleSheet.create({
   button: { minHeight: 52, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, borderWidth: 1 },
   primary: { backgroundColor: c.navy, borderColor: c.navy }, primaryText: { color: c.onNavy, fontWeight: '600', fontSize: 14 }, disabled: { opacity: .5 },
   danger: { backgroundColor: c.surface, borderColor: c.dangerText }, dangerText: { color: c.dangerText, fontWeight: '600', fontSize: 14 },
+  pearl: {}, blob: {},
   ...outdoor,
+  ...vongNgoc,
+  ...bloomHead,
 });

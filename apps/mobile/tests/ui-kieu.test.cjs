@@ -7,9 +7,15 @@ const assert = require('node:assert/strict');
 const { execFileSync } = require('node:child_process');
 
 const KIEU = process.env.B240B_KIEU;
+// B270: kiểu D · Vòng Ngọc runs twice, in the light and in the dark (theme/uiSac.ts, stubbed below like theme/uiKieu.ts).
+const SAC = process.env.B270_SAC === 'toi' ? 'toi' : 'sang';
+// B270o: the owner approved hướng H (02/01/2027 13:16), so the build draws it (theme/uiHuong.ts, stubbed below as well); the
+// looks before it still run with 'd', so their checks keep their meaning, and H runs in the light and in the dark.
+const HUONG = process.env.B270_HUONG === 'h' ? 'h' : 'd';
 if (!KIEU) {
-  for (const k of ['hien-tai', 'a', 'b', 'c']) process.stdout.write(execFileSync(process.execPath, [__filename], { env: { ...process.env, B240B_KIEU: k }, encoding: 'utf8' }));
-  console.log('PASS ui-kieu: tokens per look, cookie shape, tab bar, Hôm nay stub (hold in A and C, slide otherwise), payslip bars in B hidden until shown, kiểu C fonts and contrast');
+  assert.match(require('node:fs').readFileSync(`${__dirname}/../src/theme/uiHuong.ts`, 'utf8'), /^export const UI_HUONG = 'h' as UiHuong;$/m, 'the build draws hướng H');
+  for (const [k, sac, huong] of [['hien-tai'], ['a'], ['b'], ['c'], ['d'], ['d', 'toi'], ['d', '', 'h'], ['d', 'toi', 'h']]) process.stdout.write(execFileSync(process.execPath, [__filename], { env: { ...process.env, B240B_KIEU: k, B270_SAC: sac || '', B270_HUONG: huong || '' }, encoding: 'utf8' }));
+  console.log('PASS ui-kieu: tokens per look, cookie shape, tab bar, Hôm nay stub (hold in A, C and D, slide otherwise), payslip bars in B hidden until shown, kiểu C fonts and contrast, kiểu D fonts and contrast in the light and in the dark, hướng H the same in the light and in the dark');
   return;
 }
 
@@ -33,6 +39,8 @@ const SVG = { __esModule: true, default: svgPart('svg-root') };
 for (const name of ['G', 'Path', 'Rect', 'Circle', 'Defs', 'LinearGradient', 'RadialGradient', 'Stop']) SVG[name] = svgPart(`svg-${name.toLowerCase()}`);
 Module._load = function (id, parent, main) {
   if (/(^|\/)uiKieu$/.test(id)) return { UI_KIEU: KIEU };
+  if (/(^|\/)uiSac$/.test(id)) return { UI_SAC: SAC };
+  if (/(^|\/)uiHuong$/.test(id)) return { UI_HUONG: HUONG };
   if (/\.ttf$/.test(id)) return id;
   if (id === 'react') return React;
   if (id === 'react-native') return RN;
@@ -51,22 +59,32 @@ Module._load = function (id, parent, main) {
   return original.call(this, id, parent, main);
 };
 
-const { theme, fresh, FRESH, palette, DOCK_HEIGHT, TAB_BAR_HEIGHT, UI_KIEU } = require('../src/theme/index.ts');
-const tag = `[${KIEU}]`;
+const { theme, fresh, FRESH, FRESH_TOI, TOI, palette, DOCK_HEIGHT, TAB_BAR_HEIGHT, UI_KIEU } = require('../src/theme/index.ts');
+const H = KIEU === 'd' && HUONG === 'h';
+const tag = `[${KIEU}${SAC === 'toi' ? ' tối' : ''}${H ? ' H' : ''}]`;
 assert.equal(UI_KIEU, KIEU, `${tag} the look comes from theme/uiKieu`);
+assert.equal(TOI, KIEU === 'd' && SAC === 'toi', `${tag} only kiểu D has a dark scheme`);
 
 // 1. Tokens: same key names, the look's own values.
-assert.equal(fresh, FRESH[KIEU], `${tag} the palette of the look`);
-assert.equal(palette.canvas, FRESH[KIEU].ground, `${tag} the ground`);
-assert.equal(palette.screenGround, KIEU === 'b' ? 'transparent' : palette.canvas, `${tag} screens are clear only in B (the sky shows)`);
+const want = TOI ? FRESH_TOI : FRESH[KIEU];
+// H: kiểu D's keys (light or dark) under hướng H's values (theme/bloom bloomFresh)
+if (H) assert.deepEqual(fresh, { ...want, ...require('../src/theme/bloom.ts').bloomFresh }, `${tag} the palette of the look`);
+else assert.equal(fresh, want, `${tag} the palette of the look`);
+assert.deepEqual(Object.keys(FRESH_TOI), Object.keys(FRESH.d), `${tag} the dark palette has every key of the light one, in order`);
+assert.equal(palette.canvas, fresh.ground, `${tag} the ground`);
+assert.equal(palette.screenGround, KIEU === 'b' || H ? 'transparent' : palette.canvas, `${tag} screens are clear only in B and H (the sky shows)`);
 const r = theme.radius;
 if (KIEU === 'hien-tai') assert.deepEqual([r.pill, r.card, r.sheet, r.control], [12, 16, 22, 12], `${tag} today's ticket corners`);
 if (KIEU === 'a') assert.ok(r.card >= 28 && r.xl === 32 && r.pill === 9999, `${tag} cards rounded 28 to 32, pills round (${r.card}, ${r.xl})`);
 if (KIEU === 'b') assert.ok(r.card === 24 && r.sheet === 30 && r.pill === 9999, `${tag} soft cards and sheets (${r.card}, ${r.sheet})`);
 if (KIEU === 'c') assert.ok(r.card === 22 && r.sheet === 28 && r.control === 16 && r.pill === 16, `${tag} sign plates: cards 22, sheets 28, controls 16 (${r.card}, ${r.sheet}, ${r.control})`);
-assert.equal(DOCK_HEIGHT, KIEU === 'a' ? 72 : KIEU === 'c' ? 68 : 66, `${tag} dock height`);
+if (KIEU === 'd' && !H) assert.deepEqual([r.pill, r.card, r.sheet, r.control, r.tile, r.xl], [9999, 28, 32, 20, 24, 36], `${tag} concentric corners: pills, cards 28, sheets 32, inputs 20, tiles 24, the state block 36`);
+if (H) assert.deepEqual([r.pill, r.card, r.sheet, r.control, r.tile, r.xl], [9999, 32, 40, 22, 28, 40], `${tag} rounder still: pills, cards 32, sheets 40, inputs 22, tiles 28, the block 40`);
+assert.equal(DOCK_HEIGHT, KIEU === 'a' || KIEU === 'd' ? 72 : KIEU === 'c' ? 68 : 66, `${tag} dock height`);
 assert.equal(TAB_BAR_HEIGHT - DOCK_HEIGHT, (RN.Platform.OS === 'ios' ? 104 : 92) - 66, `${tag} the room under the content follows the dock`);
-assert.ok(theme.typography.heroFigureXl.fontSize === (KIEU === 'c' ? 144 : 84) && theme.typography.body.fontSize >= 16, `${tag} the block figure and body text sizes`);
+assert.ok(theme.typography.heroFigureXl.fontSize === (KIEU === 'c' ? 144 : H ? 80 : KIEU === 'd' ? 72 : 84) && theme.typography.body.fontSize >= 16, `${tag} the block figure and body text sizes`);
+const lum = (hex) => hex.slice(1).match(/../g).map((v) => { const s = parseInt(v, 16) / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; }).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
 
 // 1b. Đề xuất B240c kiểu C · Bảng hiệu ngoài trời: its own fonts (OFL, shipped), the forest slab and gold plate, the status
 // tints and sign colours, every word on its ground at 4.5:1 (the brief: outdoors, strong sun), edges and idle marks 3:1.
@@ -76,8 +94,6 @@ if (KIEU === 'c') {
   assert.deepEqual(Object.keys(fontFiles()).sort(), ['BigShoulders-Bold', 'WorkSans-Bold', 'WorkSans-Regular'], `${tag} only C's three files load`);
   for (const file of ['BigShoulders-Bold', 'WorkSans-Bold', 'WorkSans-Regular']) assert.ok(fs.statSync(`${__dirname}/../assets/fonts/${file}.ttf`).size > 80000, `${file} shipped`);
   for (const file of ['BigShoulders-OFL', 'WorkSans-OFL']) assert.match(fs.readFileSync(`${__dirname}/../assets/fonts/${file}.txt`, 'utf8'), /SIL Open Font License/, `${file}: the licence ships with the font`);
-  const lum = (hex) => hex.slice(1).match(/../g).map((v) => { const s = parseInt(v, 16) / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; }).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
-  const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
   const c = theme.colors;
   const words = [[c.ink, c.canvas], [c.inkMuted, c.canvas], [c.ink, c.surface], [c.inkMuted, c.surface], [c.inkMuted, c.surfaceSunken], [c.navy, c.navyTint], [c.onNavy, c.navy],
     [slab.on, slab.bg], [slab.onMuted, slab.bg], [slab.onPlate, slab.plate], [slab.onPlate, slab.plateDeep],
@@ -89,6 +105,73 @@ if (KIEU === 'c') {
   for (const [fg, bg] of words) assert.ok(ratio(fg, bg) >= 4.5, `${tag} ${fg} on ${bg}: ${ratio(fg, bg).toFixed(2)}:1`);
   for (const [fg, bg] of [[c.borderControl, c.surface], [c.borderControl, c.canvas], [hero.idle, hero.ground], [slab.plate, slab.bg]]) assert.ok(ratio(fg, bg) >= 3, `${tag} shape ${fg} on ${bg}: ${ratio(fg, bg).toFixed(2)}:1`);
   assert.ok(ratio(slab.plate, c.canvas) < 3, `${tag} gold on the light ground is too faint (${ratio(slab.plate, c.canvas).toFixed(2)}:1): gold only sits on forest`);
+}
+
+// 1c. B270 kiểu D · Vòng Ngọc, in the light and in the dark: its five Google Sans Flex cuts (OFL, shipped); every word on its
+// ground at 4.5:1 — reading text, the action colour and its words, the lime and the pearl, the dock, the status words and
+// tints, the figure tiles, the forest band, the four state blocks and their chips; edges, rings and dots 3:1.
+if (KIEU === 'd' && !H) {
+  const { FONT, fontFiles, hero, tints, stateBlocks, brand, holdTones } = require('../src/theme/index.ts');
+  const cuts = ['GoogleSansFlex-Regular', 'GoogleSansFlex-Medium', 'GoogleSansFlex-SemiBold', 'GoogleSansFlex-Bold', 'GoogleSansFlex-RoundedExtraBold'];
+  assert.deepEqual(Object.values(FONT), cuts, `${tag} one family: four text weights and the rounded ExtraBold`);
+  assert.deepEqual(Object.keys(fontFiles()), cuts, `${tag} only D's five files load`);
+  for (const file of cuts) assert.ok(fs.statSync(`${__dirname}/../assets/fonts/${file}.ttf`).size > 80000, `${file} shipped`);
+  assert.match(fs.readFileSync(`${__dirname}/../assets/fonts/GoogleSansFlex-OFL.txt`, 'utf8'), /SIL Open Font License/, `${tag} the licence ships with the font`);
+  const blend = (rgba, under) => {
+    const [cr, cg, cb, a] = rgba.match(/[\d.]+/g).map(Number), u = under.slice(1).match(/../g).map((v) => parseInt(v, 16));
+    return '#' + [cr, cg, cb].map((v, i) => Math.round(v * a + u[i] * (1 - a)).toString(16).padStart(2, '0')).join('').toUpperCase();
+  };
+  const c = theme.colors, f = fresh;
+  // a hold tone as it is drawn: `band` is translucent, its pill over the forest block and its sweep over that pill
+  const holds = Object.values(holdTones).map((t) => {
+    const plate = t.plate.startsWith('rgba') ? blend(t.plate, stateBlocks.live.bg) : t.plate;
+    return { ...t, plate, sweep: t.sweep.startsWith('rgba') ? blend(t.sweep, plate) : t.sweep };
+  });
+  const words = [[c.ink, c.canvas], [c.inkMuted, c.canvas], [c.ink, c.surface], [c.inkMuted, c.surface], [c.ink, c.surfaceSunken], [c.inkMuted, c.surfaceSunken],
+    [c.navy, c.canvas], [c.navy, c.surface], [c.navy, c.surfaceSunken], [c.navy, c.navyTint], [c.onNavy, c.navy], [c.onNavy, c.navyHover], [brand.onCoral, brand.coral],
+    [c.onGlow, c.glow], [c.onPearl, c.pearl], [c.pearl, c.navy], [c.onDock, c.dock], [c.onDockMuted, c.dock], [c.onGlow, c.glow],
+    [c.ink, f.tealSoft], [c.inkMuted, f.tealSoft], [f.onTint, f.tealTint], [f.onTint, f.tealSoft], [f.onTeal, f.teal], [f.onTealMuted, f.teal], [f.sun, blend(f.glassDark, f.teal)],
+    [c.successText, c.successTint], [c.warningText, c.warningTint], [c.dangerText, c.dangerTint], [c.onNavy, f.badge],
+    ...[c.successText, c.warningText, c.dangerText, f.red].flatMap((fg) => [[fg, c.canvas], [fg, c.surface]]),
+    [f.sky, f.skyTint], [f.violet, f.violetTint], [f.amber, f.amberTint], [f.rose, f.roseTint],
+    ...Object.values(tints).flatMap((tn) => [[tn.fg, tn.bg], [tn.fg, tn.tile], [c.ink, tn.tile], [c.inkMuted, tn.tile]]),
+    ...[hero.ground, hero.chip].flatMap((bg) => [hero.ink, hero.inkMuted, hero.live, hero.pause, hero.overtime].map((fg) => [fg, bg])),
+    ...Object.values(stateBlocks).flatMap((b) => { const chip = blend(b.chip, b.bg); return [[b.on, b.bg], [b.onMuted, b.bg], [b.accent, b.bg], [b.on, chip], [b.onMuted, chip]]; }),
+    // the pale lime tonal button; the hold pill (home/HoldPlate) at rest and under its sweep, and disabled on each state block
+    [c.ink, c.navyTint], ...holds.flatMap((t) => [[t.label, t.plate], [t.label, t.sweep], [t.sub, t.plate], [t.sub, t.sweep], [t.onPearl, t.pearl]]),
+    ...Object.values(stateBlocks).map((b) => [b.onMuted, blend(b.soft, b.bg)])];
+  words.forEach(([fg, bg], i) => assert.ok(/^#[0-9A-F]{6}$/i.test(fg) && /^#[0-9A-F]{6}$/i.test(bg), `${tag} pair ${i} is two solid colours (${fg}, ${bg})`));
+  for (const [fg, bg] of words) assert.ok(ratio(fg, bg) >= 4.5, `${tag} ${fg} on ${bg}: ${ratio(fg, bg).toFixed(2)}:1`);
+  const shapes = [[c.borderControl, c.surface], [c.borderControl, c.canvas], [hero.idle, hero.ground], [c.glow, c.dock], [brand.badge, c.dock], [brand.badge, c.canvas], [brand.badge, c.surface],
+    [f.ring, c.canvas], [f.ring, c.surface], [brand.dotBreak, c.surface], [brand.dotIdle, c.surface], ...Object.values(stateBlocks).map((b) => [b.accent, b.bg]),
+    // the quiet `band` pill is a tone of its block on purpose: its white pearl is what marks it
+    ...holds.flatMap((t) => [[t.pearl, t.plate], [t.pearl, t.sweep]]), [holdTones.ink.plate, stateBlocks.before.bg], [holdTones.lime.plate, stateBlocks.live.bg], [holdTones.band.pearl, stateBlocks.live.bg]];
+  for (const [fg, bg] of shapes) assert.ok(ratio(fg, bg) >= 3, `${tag} shape ${fg} on ${bg}: ${ratio(fg, bg).toFixed(2)}:1`);
+  // the lime is a fill that carries ink, never a word or a line on the light ground
+  if (!TOI) assert.ok(ratio(c.glow, c.canvas) < 3, `${tag} lime on the white ground is too faint for a word or a line (${ratio(c.glow, c.canvas).toFixed(2)}:1)`);
+}
+
+// 1d. B270o hướng H · Liquid Glass ít màu, in the light and in the dark: D's five cuts; every word H draws (components/look/
+// bloom.tsx, desk/desk.tsx) at 4.5:1: on the sky itself, on the glass wherever it floats on the sky (tests/glass-ground.cjs),
+// on the fields, on the one violet key, the ink key, the lime hold and the refusal red; money in and errors on the glass.
+if (H) {
+  const { FONT, fontFiles } = require('../src/theme/index.ts');
+  const { bloomLook: B, bloomSky: sky } = require('../src/theme/bloom.ts');
+  const { worst, grounds } = require('./glass-ground.cjs');
+  const cuts = ['GoogleSansFlex-Regular', 'GoogleSansFlex-Medium', 'GoogleSansFlex-SemiBold', 'GoogleSansFlex-Bold', 'GoogleSansFlex-RoundedExtraBold'];
+  assert.deepEqual(Object.values(FONT), cuts, `${tag} one family: four text weights and the rounded ExtraBold`);
+  assert.deepEqual(Object.keys(fontFiles()), cuts, `${tag} only D's five files load`);
+  const onSky = grounds('rgba(0, 0, 0, 0)', sky); // clear glass: every solid ground of the sky itself
+  // the good and bad words are measured on the glass they are set on (Note, Fig, the forms' error lines); on the bare sky's
+  // densest blob they read 3.67 (bad) and 4.16:1 (good) in the light, reported to the owner (B270o, 02/01/2027), not asserted
+  const words = [
+    ...onSky.flatMap((g) => [[B.ink, g], [B.mute, g]]),
+    ...Object.values(B.hue).flatMap((u) => [[u.on, u.bg], [u.mute, u.bg]]),
+    [B.key.on, B.key.bg], [B.inkKey.on, B.inkKey.bg], [B.onBad, B.bad],
+    ...[B.hue.plain.bg, B.float, B.field, B.tint].flatMap((bg) => [[B.ink, bg], [B.mute, bg]]),
+    ...[B.hue.plain.bg, B.float].flatMap((bg) => [[B.good, bg], [B.bad, bg]]),
+  ];
+  for (const [fg, bg] of words) assert.ok(worst(fg, bg, sky) >= 4.5, `${tag} ${fg} on ${bg}: ${worst(fg, bg, sky).toFixed(2)}:1`);
 }
 
 // 2. The hold-to-start cookie: wave 0 is a circle of radius size/2, a wave stays inside it, same commands either way.
@@ -111,16 +194,29 @@ assert.equal((bar.match(/role="tab"/g) || []).length, 5, `${tag} five tabs`);
 assert.equal((bar.match(/aria-selected="true"/g) || []).length, 1, `${tag} one current tab`);
 assert.equal(bar.includes('<blur-view>'), KIEU === 'b', `${tag} the bar is glass only in B`);
 
-// 4. Hôm nay's action stub before the shift: A holds a shape, the others slide; the same accessible "Bắt đầu ca" button.
+// 4. Hôm nay's action stub before the shift: A holds a shape, C the gold plate, D the pearl pill, the others slide; the same
+// accessible "Bắt đầu ca" button.
 const { HomeAction } = require('../src/components/home/HomeDashboard.tsx');
 const stubProps = { status: 'NO_SHIFT', elapsed: '00:00:00', loading: false, canStart: true, shiftStart: null, breakMinutes: 0, onStart() {}, onCheckin() {}, onNavigate() {} };
 const stubMarkup = renderToStaticMarkup(h(HomeAction, stubProps));
 assert.match(stubMarkup, /aria-label="Bắt đầu ca"/, `${tag} one start button for screen readers`);
-if (KIEU === 'a' || KIEU === 'c') {
+if (KIEU === 'a' || KIEU === 'c' || KIEU === 'd') {
   assert.match(stubMarkup, />Giữ để vào ca</, `${tag} hold to start`);
   assert.doesNotMatch(stubMarkup, /Trượt để vào ca/);
   if (KIEU === 'a') assert.match(stubMarkup, /<svg-path d="M[\d.]+ [\d.]+ L/, `${tag} the cookie is drawn`);
-  else assert.doesNotMatch(stubMarkup, /<svg-path/, `${tag} the gold plate is a plain block, no drawn shape`);
+  else assert.doesNotMatch(stubMarkup, /<svg-path/, `${tag} the plate is a plain block, no drawn shape`);
+  // D: the slimmed Hôm nay has no attendance card, so its stub (the one with the hours) carries the day ring and its pearl;
+  // in the shift the check-in is the pearl button, and from the end of the shift the stub holds "Giữ để kết thúc ca"
+  if (KIEU === 'd') {
+    const slim = { ...stubProps, hours: '07:30 – 17:30' };
+    // H: the keys stand in the page under the shift block, which carries the day ring, so HomeAction draws no head
+    if (H) assert.doesNotMatch(renderToStaticMarkup(h(HomeAction, slim)), /<svg-path/, `${tag} no ring on the keys`);
+    else assert.match(renderToStaticMarkup(h(HomeAction, slim)), /<svg-path d="M[\d.]+ [\d.]+ A/, `${tag} the day ring is drawn on the slimmed stub`);
+    assert.match(renderToStaticMarkup(h(HomeAction, { ...slim, canStart: false })), /aria-disabled="true"/, `${tag} outside the start window the hold rests`);
+    const live = { ...slim, status: 'ACTIVE', shiftStart: Date.now() - 3600000 };
+    assert.match(renderToStaticMarkup(h(HomeAction, live)), />Chụp ảnh check-in</, `${tag} in shift: the check-in pearl button`);
+    assert.match(renderToStaticMarkup(h(HomeAction, { ...live, endOpen: true, onEnd() {} })), />Giữ để kết thúc ca</, `${tag} end of shift: hold to end`);
+  }
 } else {
   assert.match(stubMarkup, /Trượt để vào ca/, `${tag} slide to start`);
   assert.doesNotMatch(stubMarkup, /Giữ để vào ca/);
@@ -145,4 +241,4 @@ if (KIEU === 'b') {
 } else {
   assert.doesNotMatch(pay, /pay-bars/, `${tag} the bars belong to B`);
 }
-console.log(`ok ${KIEU}: tokens, cookie, tab bar, Hôm nay stub, payslip`);
+console.log(`ok ${KIEU}${H ? ' H' : ''}${TOI ? ' (tối)' : ''}: tokens, cookie, tab bar, Hôm nay stub, payslip`);

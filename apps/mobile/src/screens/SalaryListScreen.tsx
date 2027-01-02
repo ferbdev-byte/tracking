@@ -13,23 +13,35 @@ import {
   SALARY_FILE_LABEL,
   LAST_SEEN_SALARY_SLIP_KEY,
 } from '../api/payroll';
-import { Card, HeroFigure, ScreenHeader } from '../components/ui';
+import { Button, Card, HeroFigure, ScreenHeader } from '../components/ui';
 import { theme, motionSpec, fresh, UI_KIEU } from '../theme';
 import { useReduceMotion } from '../theme/motion';
 import type { HubTint } from '../accounting/hub';
 import { PAY_TINTS } from '../accounting/payTints';
 import { hapticFeedback } from '../utils/haptics';
+import { T } from '../components/look/bloom';
+import { BigKey } from '../components/look/parts';
+import { bloomLook as B } from '../theme/bloom';
+import { UI_HUONG } from '../theme/uiHuong';
 import { PayrollSection, SlipList, SlipListCopy, SlipTarget, fmtDate } from './PayrollListScreen';
 import { salaryBreakdown } from './SalaryDetailScreen';
 
 export { LAST_SEEN_SALARY_SLIP_KEY };
 
 const c = theme.colors;
-const KIEU_A = UI_KIEU === 'a', KIEU_B = UI_KIEU === 'b', KIEU_C = UI_KIEU === 'c';
+const KIEU_A = UI_KIEU === 'a', KIEU_B = UI_KIEU === 'b', KIEU_C = UI_KIEU === 'c', KIEU_D = UI_KIEU === 'd';
+const BLOOM = KIEU_D && UI_HUONG === 'h';
+// D: each weight is its own font file, so a weight stacked on a type role is drawn as a fake bold; the other looks keep theirs
+const W = (w: '700' | '800') => (KIEU_D ? null : { fontWeight: w });
 // B240b kiểu B: the newest slip is a solid white card (reads in sun) with cobalt marks; the other looks keep the cobalt card.
 // B240c kiểu C: the forest card keeps the figure; its one action and the "MỚI" tag are dragon gold (gold only on forest).
+// B270 kiểu D: the newest slip is the forest band (theme.hero, the same forest in the light and in the dark); its one action
+// is ui/Button's pearl on the band (`button`/`onButton` are not drawn in D); "MỚI" is dragon gold, which D keeps for the
+// dragon and for pay day.
 const H = KIEU_B
   ? { bg: c.surface, on: c.ink, muted: c.inkMuted, cell: c.surfaceSunken, eye: fresh.tealTint, eyeIcon: fresh.teal, chip: fresh.tealTint, button: fresh.teal, onButton: fresh.onTeal }
+  : KIEU_D
+  ? { bg: theme.hero.ground, on: theme.hero.ink, muted: theme.hero.inkMuted, cell: theme.hero.chip, eye: theme.hero.chip, eyeIcon: theme.hero.ink, chip: fresh.sun, button: c.glow, onButton: c.onGlow }
   : { bg: fresh.teal, on: fresh.onTeal, muted: fresh.onTealMuted, cell: fresh.glassDark, eye: fresh.glassDark, eyeIcon: fresh.onTeal, chip: KIEU_C ? fresh.glow : fresh.onTealMuted,
     button: KIEU_C ? fresh.glow : fresh.onTeal, onButton: fresh.teal };
 
@@ -55,7 +67,7 @@ function SalaryHero({ item, isNew, onPress }: { item: SalarySlipSummary; isNew: 
   const reduceMotion = useReduceMotion();
   const drift = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    if (reduceMotion) { drift.setValue(0); return; }
+    if (reduceMotion || KIEU_D) { drift.setValue(0); return; } // D draws no circle
     const loop = Animated.loop(Animated.sequence([
       Animated.timing(drift, { toValue: 1, duration: 2000, useNativeDriver: true, isInteraction: false }),
       Animated.timing(drift, { toValue: 0, duration: 2000, useNativeDriver: true, isInteraction: false }),
@@ -64,13 +76,13 @@ function SalaryHero({ item, isNew, onPress }: { item: SalarySlipSummary; isNew: 
   }, [reduceMotion, drift]);
   return (
     <View style={styles.hero} accessibilityLabel={`${title}, thực lĩnh ${shown ? net : 'đang ẩn'}, ${label}${isNew ? ', mới' : ''}`}>
-      {!KIEU_C && <Animated.View pointerEvents="none" style={[styles.heroBlob, { transform: [{ translateY: drift.interpolate({ inputRange: [0, 1], outputRange: [0, -6] }) }] }]} />}
+      {!KIEU_C && !KIEU_D && <Animated.View pointerEvents="none" style={[styles.heroBlob, { transform: [{ translateY: drift.interpolate({ inputRange: [0, 1], outputRange: [0, -6] }) }] }]} />}
       <View style={styles.heroHead}>
         <View style={styles.headText}>
-          <Text style={styles.heroTitle} numberOfLines={1}>{`Lương tháng ${item.month}/${item.year}`}</Text>
+          <Text style={styles.heroTitle} numberOfLines={BLOOM ? 2 : 1}>{`Lương tháng ${item.month}/${item.year}`}</Text>
           <Text style={styles.heroCaption} numberOfLines={1}>{item.salaryPublishedAt ? `Phát hành: ${fmtDate(item.salaryPublishedAt)}` : periodLine(item.periodName)}</Text>
         </View>
-        {isNew ? <Text style={styles.heroNew}>MỚI</Text> : null}
+        {isNew ? <Text style={styles.heroNew}>{KIEU_D ? 'Mới' : 'MỚI'}</Text> : null}
       </View>
       <View style={styles.heroAmountRow}>
         <View style={styles.headText}>
@@ -88,11 +100,20 @@ function SalaryHero({ item, isNew, onPress }: { item: SalarySlipSummary; isNew: 
         <View style={styles.heroCell}><Text style={styles.heroCellLabel}>Công thực tế</Text><Text style={styles.heroCellValue} numberOfLines={1}>{days ?? '--'}</Text></View>
         <View style={styles.heroCell}><Text style={styles.heroCellLabel}>Trạng thái</Text><Text style={styles.heroCellValue} numberOfLines={1}>Đã phát hành</Text></View>
       </View>
-      <TouchableOpacity style={styles.heroButton} onPress={onPress} activeOpacity={0.85}
-        accessibilityRole="button" accessibilityLabel={`Xem chi tiết ${title.toLowerCase()}`} accessibilityHint="Mở chi tiết phiếu lương">
-        <Text style={styles.heroButtonText}>Xem chi tiết phiếu</Text>
-        <ChevronRight size={18} color={H.onButton} strokeWidth={2.4} />
-      </TouchableOpacity>
+      {BLOOM ? (
+        // H (ít màu): a glass key on the violet block, lime stays for the shift only
+        <BigKey tone="plain" label="Xem chi tiết phiếu" onPress={onPress} a11y={`Xem chi tiết ${title.toLowerCase()}`} hint="Mở chi tiết phiếu lương" />
+      ) : KIEU_D ? (
+        // D: the tab's one pearl button, the lime pill with an ink pearl that ui/Button draws on the forest block
+        <Button pearl variant="inverse" title="Xem chi tiết phiếu" onPress={onPress}
+          accessibilityLabel={`Xem chi tiết ${title.toLowerCase()}`} accessibilityHint="Mở chi tiết phiếu lương" />
+      ) : (
+        <TouchableOpacity style={styles.heroButton} onPress={onPress} activeOpacity={0.85}
+          accessibilityRole="button" accessibilityLabel={`Xem chi tiết ${title.toLowerCase()}`} accessibilityHint="Mở chi tiết phiếu lương">
+          <Text style={styles.heroButtonText}>Xem chi tiết phiếu</Text>
+          <ChevronRight size={18} color={H.onButton} strokeWidth={2.4} />
+        </TouchableOpacity>
+      )}
     </View>
   );
 }
@@ -229,7 +250,7 @@ export default function SalaryListScreen({ navigation, route }: any) {
               aria-selected={selected}
               accessibilityLabel={label + (unread[key] ? ', có phiếu mới chưa xem' : '')}
             >
-              <Text style={[styles.tabText, selected && styles.tabTextSelected]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{label}</Text>
+              <Text style={[styles.tabText, selected && styles.tabTextSelected]} numberOfLines={BLOOM ? 2 : 1} adjustsFontSizeToFit minimumFontScale={0.8}>{label}</Text>
               {/* App v2: a red dot, not a chip, so the label keeps its room in the pill (the label above says it in words). */}
               {unread[key] ? <View style={[styles.newDot, selected && styles.newDotOn]} /> : null}
             </TouchableOpacity>
@@ -238,7 +259,7 @@ export default function SalaryListScreen({ navigation, route }: any) {
       </View>
       <Animated.View style={[styles.pane, { opacity: rise, transform: [{ translateY: rise.interpolate({ inputRange: [0, 1], outputRange: [motionSpec.revealOffset, 0] }) }] }]}>
       <View style={styles.purpose} testID="pay-purpose">
-        <View style={[styles.purposeIcon, { backgroundColor: active.tint.bg }]}><ActiveIcon size={16} color={active.tint.fg} strokeWidth={2} /></View>
+        <View style={[styles.purposeIcon, { backgroundColor: BLOOM ? B.tint : active.tint.bg }]}><ActiveIcon size={16} color={BLOOM ? B.key.bg : active.tint.fg} strokeWidth={2} /></View>
         <Text style={styles.purposeText} accessibilityLiveRegion="polite">{active.purpose}</Text>
       </View>
       <View style={[styles.pane, tab !== 'salary' && styles.hidden]}>
@@ -271,12 +292,12 @@ const styles = StyleSheet.create({
   tab: { flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: theme.spacing.xs, borderRadius: theme.radius.pill, paddingHorizontal: 6 },
   tabSelected: { backgroundColor: fresh.teal },
   // flexShrink lets adjustsFontSizeToFit shrink a long name (large text, 360 dp) instead of running into the next tab
-  tabText: { ...theme.typography.body, fontSize: 14, fontWeight: '700', color: c.ink, flexShrink: 1 },
+  tabText: KIEU_D ? { ...theme.typography.captionBold, color: c.ink, flexShrink: 1 } : { ...theme.typography.body, fontSize: 14, fontWeight: '700', color: c.ink, flexShrink: 1 },
   // what the open part is for: one quiet line with the part's small icon, no box
   purpose: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm, marginHorizontal: theme.spacing.md, marginBottom: theme.spacing.xs },
-  purposeIcon: { width: 28, height: 28, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  purposeIcon: { width: 28, height: 28, borderRadius: KIEU_D ? 14 : 10, alignItems: 'center', justifyContent: 'center' },
   purposeText: { ...theme.typography.dense, flex: 1, minWidth: 0, color: c.inkMuted },
-  tabTextSelected: { fontWeight: '800', color: fresh.onTeal },
+  tabTextSelected: { ...W('800'), color: fresh.onTeal },
   newDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: c.dangerText },
   newDotOn: { backgroundColor: c.onNavy },
   pane: { flex: 1 },
@@ -286,19 +307,20 @@ const styles = StyleSheet.create({
   // the newest slip: teal card 28, glass cells, white button, a soft mint circle drifting in the corner
   // B240b: kiểu A rounds the card to 32 with more room, kiểu B makes it a solid white card with a soft shadow
   // kiểu C: no blob and no shadow (it lies on the ground), a gold plate button like the one on Hôm nay's slab
-  hero: { borderRadius: KIEU_A ? theme.radius.xl : KIEU_B || KIEU_C ? theme.radius.card : 20, backgroundColor: H.bg, padding: KIEU_A ? 24 : 20, gap: KIEU_A ? 16 : 14, overflow: 'hidden',
-    ...(KIEU_B || KIEU_C ? theme.shadows.card : theme.shadows.elevated) },
+  // kiểu D: the screen's main block, 36 px corners, flat on the white ground, no circle (it showed through behind the pearl button)
+  hero: { borderRadius: KIEU_A || KIEU_D ? theme.radius.xl : KIEU_B || KIEU_C ? theme.radius.card : 20, backgroundColor: H.bg, padding: KIEU_A || KIEU_D ? 24 : 20, gap: KIEU_A || KIEU_D ? 16 : 14, overflow: 'hidden',
+    ...(KIEU_B || KIEU_C || KIEU_D ? theme.shadows.card : theme.shadows.elevated) },
   heroBlob: { position: 'absolute', right: -30, bottom: -40, width: 150, height: 150, borderRadius: 75, backgroundColor: fresh.glowSoft },
   heroHead: { flexDirection: 'row', alignItems: 'flex-start', gap: theme.spacing.sm },
-  heroTitle: { ...theme.typography.bodyStrong, fontWeight: '800', color: H.on },
+  heroTitle: { ...theme.typography.bodyStrong, ...W('800'), color: H.on },
   heroCaption: { ...theme.typography.caption, color: H.muted },
-  heroNew: { ...theme.typography.captionBold, fontWeight: '800', overflow: 'hidden', paddingHorizontal: 10, paddingVertical: 3, borderRadius: 8, backgroundColor: H.chip, color: fresh.tealDeep },
+  heroNew: { ...theme.typography.captionBold, ...W('800'), overflow: 'hidden', paddingHorizontal: KIEU_D ? 12 : 10, paddingVertical: KIEU_D ? 4 : 3, borderRadius: KIEU_D ? theme.radius.full : 8, backgroundColor: H.chip, color: fresh.tealDeep },
   heroAmountRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 12 },
-  eye: { width: 44, height: 44, borderRadius: KIEU_A ? 22 : 16, backgroundColor: H.eye, alignItems: 'center', justifyContent: 'center' },
+  eye: { width: 44, height: 44, borderRadius: KIEU_A || KIEU_D ? 22 : 16, backgroundColor: H.eye, alignItems: 'center', justifyContent: 'center' },
   heroCells: { flexDirection: 'row', gap: 8 },
-  heroCell: { flex: 1, minWidth: 0, borderRadius: KIEU_A ? 20 : 12, backgroundColor: H.cell, paddingHorizontal: 12, paddingVertical: 10, gap: 2 },
+  heroCell: { flex: 1, minWidth: 0, borderRadius: KIEU_A || KIEU_D ? 20 : 12, backgroundColor: H.cell, paddingHorizontal: KIEU_D ? 14 : 12, paddingVertical: 10, gap: 2 },
   heroCellLabel: { ...theme.typography.caption, color: H.muted },
-  heroCellValue: { ...theme.typography.bodyStrong, fontWeight: '800', color: H.on },
+  heroCellValue: { ...theme.typography.bodyStrong, ...W('800'), color: H.on },
   heroButton: { height: KIEU_A ? 56 : KIEU_C ? 56 : 50, borderRadius: KIEU_A ? 28 : KIEU_C ? theme.radius.control : 25, backgroundColor: H.button, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
   heroButtonText: { ...theme.typography.bodyStrong, fontWeight: '800', color: H.onButton },
   // kiểu B's bars: label and amount over a full-width track
@@ -313,8 +335,37 @@ const styles = StyleSheet.create({
   rowWrap: { gap: theme.spacing.s3 },
   olderTitle: { ...theme.typography.sectionTitle, color: c.ink, marginTop: theme.spacing.sm },
   monthRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  monthBadge: { width: 44, height: 44, borderRadius: 15, backgroundColor: fresh.tealTint, alignItems: 'center', justifyContent: 'center' },
-  monthBadgeTop: { fontSize: 13, lineHeight: 15, fontWeight: '800', color: fresh.teal },
-  monthBadgeNum: { fontSize: 16, lineHeight: 18, fontWeight: '800', color: fresh.teal },
-  monthTitle: { ...theme.typography.bodyStrong, fontWeight: '800', color: c.ink },
+  monthBadge: { width: 44, height: 44, borderRadius: KIEU_D ? 22 : 15, backgroundColor: fresh.tealTint, alignItems: 'center', justifyContent: 'center' },
+  // D: the badge's two lines are set in the type scale's bold files (a bare size is drawn in the system font)
+  monthBadgeTop: { ...(KIEU_D ? theme.typography.captionBold : null), fontSize: 13, lineHeight: 15, ...W('800'), color: fresh.teal },
+  monthBadgeNum: { ...(KIEU_D ? theme.typography.bodyStrong : null), fontSize: 16, lineHeight: 18, ...W('800'), color: fresh.teal },
+  monthTitle: { ...theme.typography.bodyStrong, ...W('800'), color: c.ink },
+  // hướng H (B270-2o): the same blocks round and heavy (look/bloom): the newest slip a violet field 44, its cells 28, the parts
+  // switch a round plate with the action key, the older months on quiet blocks with a sky month disc; no word under 15
+  ...(BLOOM ? {
+    tabs: { flexDirection: 'row', gap: 6, marginHorizontal: 16, marginBottom: 10, padding: 6, borderRadius: 36, backgroundColor: B.hue.plain.bg, ...B.glass },
+    // each tab as wide as its words so "Phiếu lương" is not cut on a 390 phone
+    tab: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, borderRadius: 28, paddingHorizontal: 4 },
+    tabSelected: { backgroundColor: B.key.bg },
+    tabText: { ...T.strong, color: B.ink, flexShrink: 1 },
+    newDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: B.key.bg },
+    newDotOn: { backgroundColor: B.key.on },
+    tabTextSelected: { color: B.key.on },
+    purposeIcon: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+    purposeText: { ...T.small, flex: 1, minWidth: 0, color: B.mute },
+    caption: { ...T.small, color: B.mute },
+    hero: { borderRadius: 44, backgroundColor: H.bg, padding: 24, gap: 14, overflow: 'hidden' },
+    heroTitle: { ...T.title, color: H.on },
+    heroCaption: { ...T.small, color: H.muted },
+    heroNew: { ...T.small, overflow: 'hidden', paddingHorizontal: 14, paddingVertical: 6, borderRadius: 999, backgroundColor: B.hue.violet.mute, color: B.hue.violet.bg },
+    eye: { width: 56, height: 56, borderRadius: 28, backgroundColor: H.eye, alignItems: 'center', justifyContent: 'center' },
+    heroCell: { flex: 1, minWidth: 0, borderRadius: 28, backgroundColor: H.cell, paddingHorizontal: 16, paddingVertical: 12, gap: 2 },
+    heroCellLabel: { ...T.small, color: H.muted },
+    heroCellValue: { ...T.strong, color: H.on },
+    olderTitle: { ...T.title, color: B.ink, marginTop: 8 },
+    monthBadge: { width: 60, height: 60, borderRadius: 30, backgroundColor: B.tint, alignItems: 'center', justifyContent: 'center' },
+    monthBadgeTop: { ...T.small, color: B.mute },
+    monthBadgeNum: { ...T.title, color: B.ink },
+    monthTitle: { ...T.strong, color: B.ink },
+  } as const : {}),
 });

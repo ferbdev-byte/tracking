@@ -2,19 +2,26 @@ import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, Image, TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Camera, ImagePlus } from 'lucide-react-native';
+import { Camera, Check, ImagePlus } from 'lucide-react-native';
 import ScreenReveal from '../components/ui/ScreenReveal';
 import { Button, Card, ScreenHeader, StateView } from '../components/ui';
-import { theme } from '../theme';
+import { theme, UI_KIEU } from '../theme';
 import { hapticFeedback } from '../utils/haptics';
 import { pickReceiptPhoto, sendError } from '../utils/receiptPhoto';
 import { isConnectionError } from '../api/accountingEntry';
 import { findLines, pairReceipt, readReceipt, uploadReceiptPage, type AcbLine, type Reading } from '../api/receiptCapture';
 import { forgetPhotos, keepReceipt, keptCount, lineText, MAX_PAGES, money, readingRows, sendKept } from '../accounting/receiptFlow';
 import { SCREEN_GUIDES } from '../utils/screenGuides';
+import { bloomLook as B } from '../theme/bloom';
+import { BloomKey, T } from '../components/look/bloom';
+import { DESK_H as H, Field } from '../components/look/bloomDesk';
 
 const c = theme.colors, t = theme.typography, sp = theme.spacing;
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+// Kiểu D · Vòng Ngọc (B270-3): the one main button of each step carries the pearl
+const KIEU_D = UI_KIEU === 'd';
+// Hướng H (B270-3o): what the machine read is a pale field, the ACB line it found the violet one (the answer now), the
+// saved paper a pale one; each step has one solid key, the other way out is plain.
+const UUID =/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 type Step = 'shoot' | 'busy' | 'pick' | 'done';
 // the header's "Màn này để …" line (B116: every screen has one, from utils/screenGuides.ts)
 export const PURPOSE = `Màn này để ${SCREEN_GUIDES.ReceiptCapture.purpose}.`;
@@ -118,14 +125,55 @@ export default function ReceiptCaptureScreen({ navigation, route }: any) {
         {kept ? <Text style={s.text}>Còn {kept} hóa đơn giữ trên máy, tự gửi khi có mạng.</Text> : null}
         {error ? <Text style={s.error} accessibilityRole="alert">{error}</Text> : null}
 
-        {step === 'shoot' ? <>
+        {H && step === 'shoot' ? <>
+          {pages.length ? <>
+            <Text style={s.strong}>Đã chụp {pages.length} tờ</Text>
+            <View style={s.thumbs}>{pages.map((uri, i) => <Image key={uri} source={{ uri }} style={s.thumb} accessibilityLabel={`Tờ ${i + 1}`} />)}</View>
+            {pages.length < MAX_PAGES ? <BloomKey tone="plain" icon={Camera} label={`Chụp tờ ${pages.length + 1}`} onPress={() => shoot('camera')} /> : null}
+            <View testID="receipt-send"><BloomKey big label={`Xong, gửi ${pages.length} tờ`} onPress={send} /></View>
+          </> : <>
+            <View testID="receipt-shoot"><BloomKey big icon={Camera} label="Chụp tờ 1" onPress={() => shoot('camera')} /></View>
+            <BloomKey tone="plain" icon={ImagePlus} label="Chọn ảnh có sẵn" onPress={() => shoot('library')} />
+            <Text style={s.text}>Hóa đơn nhiều tờ: chụp hết từng tờ rồi bấm Xong.</Text>
+          </>}
+        </> : null}
+        {H && step === 'pick' ? <>
+          <Field hue="plain">
+            <Text style={[T.title, { color: B.hue.plain.on }]}>{rows.length ? 'Máy đọc được' : 'Máy chưa đọc được số tiền.'}</Text>
+            {rows.map(([k, v]) => <View key={k} style={s.row}><Text style={[T.body, { color: B.hue.plain.mute }]}>{k}</Text><Text style={[T.strong, { color: B.hue.plain.on }]}>{v}</Text></View>)}
+          </Field>
+          {line ? <>
+            <Field hue="violet">
+              <View style={s.gap} accessibilityLabel={`${lineText(line)}, ${line.description}`}>
+                <Text style={[T.title, { color: B.hue.violet.on }]}>{lineText(line)}</Text>
+                <Text style={[T.body, { color: B.hue.violet.on }]} numberOfLines={2}>{line.description}</Text>
+                <Text style={[T.body, { color: B.hue.violet.mute }]}>{line.accountName}</Text>
+              </View>
+            </Field>
+            <View testID="receipt-save"><BloomKey big icon={Check} label="Đúng, lưu" onPress={() => save(line)} /></View>
+            <BloomKey tone="plain" label="Không phải" onPress={() => (at + 1 < lines.length ? setAt(at + 1) : setLines([]))} />
+          </> : <>
+            <Text style={s.strong}>Không khớp dòng ACB nào.</Text>
+            <Text style={s.text}>Gõ số tiền trên hóa đơn để tìm lại, hoặc để ảnh vào Chờ ghép.</Text>
+            <TextInput style={s.input} value={typed} onChangeText={setTyped} keyboardType="number-pad" maxLength={15} placeholder="Số tiền, ví dụ 8500000"
+              placeholderTextColor={B.mute} accessibilityLabel="Số tiền trên hóa đơn" />
+            <BloomKey tone="plain" label="Tìm theo số tiền này" onPress={search} />
+            <View testID="receipt-wait"><BloomKey big label="Để vào Chờ ghép" onPress={waiting} /></View>
+          </>}
+        </> : null}
+        {H && step === 'done' ? <>
+          <Field hue="plain"><Text style={[T.title, { color: B.hue.plain.on }]} accessibilityRole="alert">{done}</Text></Field>
+          <BloomKey big icon={Camera} label="Chụp hóa đơn khác" onPress={reset} />
+        </> : null}
+
+        {!H && step === 'shoot' ? <>
           {pages.length ? <>
             <Text style={s.strong}>Đã chụp {pages.length} tờ</Text>
             <View style={s.thumbs}>{pages.map((uri, i) => <Image key={uri} source={{ uri }} style={s.thumb} accessibilityLabel={`Tờ ${i + 1}`} />)}</View>
             {pages.length < MAX_PAGES ? <Button title={`Chụp tờ ${pages.length + 1}`} size="lg" variant="secondary" icon={<Camera size={20} color={c.ink} />} onPress={() => shoot('camera')} /> : null}
-            <Button title={`Xong, gửi ${pages.length} tờ`} size="lg" onPress={send} testID="receipt-send" />
+            <Button title={`Xong, gửi ${pages.length} tờ`} size="lg" pearl={KIEU_D} onPress={send} testID="receipt-send" />
           </> : <>
-            <Button title="Chụp tờ 1" size="lg" icon={<Camera size={20} color={c.onNavy} />} onPress={() => shoot('camera')} testID="receipt-shoot" />
+            <Button title="Chụp tờ 1" size="lg" pearl={KIEU_D ? Camera : undefined} icon={KIEU_D ? undefined : <Camera size={20} color={c.onNavy} />} onPress={() => shoot('camera')} testID="receipt-shoot" />
             <Button title="Chọn ảnh có sẵn" size="lg" variant="ghost" icon={<ImagePlus size={20} color={c.navy} />} onPress={() => shoot('library')} />
             <Text style={s.text}>Hóa đơn nhiều tờ: chụp hết từng tờ rồi bấm Xong.</Text>
           </>}
@@ -133,7 +181,7 @@ export default function ReceiptCaptureScreen({ navigation, route }: any) {
 
         {step === 'busy' ? <StateView kind="loading" title={busyText} /> : null}
 
-        {step === 'pick' ? <>
+        {!H && step === 'pick' ? <>
           <Card style={s.gap}>
             <Text style={s.strong}>{rows.length ? 'Máy đọc được' : 'Máy chưa đọc được số tiền.'}</Text>
             {rows.map(([k, v]) => <View key={k} style={s.row}><Text style={s.text}>{k}</Text><Text style={s.strong}>{v}</Text></View>)}
@@ -144,7 +192,7 @@ export default function ReceiptCaptureScreen({ navigation, route }: any) {
               <Text style={s.text} numberOfLines={2}>{line.description}</Text>
               <Text style={s.text}>{line.accountName}</Text>
             </Card>
-            <Button title="Đúng, lưu" size="lg" onPress={() => save(line)} testID="receipt-save" />
+            <Button title="Đúng, lưu" size="lg" pearl={KIEU_D ? Check : undefined} onPress={() => save(line)} testID="receipt-save" />
             <Button title="Không phải" size="lg" variant="secondary" onPress={() => (at + 1 < lines.length ? setAt(at + 1) : setLines([]))} />
           </> : <>
             <Text style={s.strong}>Không khớp dòng ACB nào.</Text>
@@ -152,13 +200,13 @@ export default function ReceiptCaptureScreen({ navigation, route }: any) {
             <TextInput style={s.input} value={typed} onChangeText={setTyped} keyboardType="number-pad" maxLength={15} placeholder="Số tiền, ví dụ 8500000"
               placeholderTextColor={c.inkSubtle} accessibilityLabel="Số tiền trên hóa đơn" />
             <Button title="Tìm theo số tiền này" size="lg" variant="secondary" onPress={search} />
-            <Button title="Để vào Chờ ghép" size="lg" onPress={waiting} testID="receipt-wait" />
+            <Button title="Để vào Chờ ghép" size="lg" pearl={KIEU_D} onPress={waiting} testID="receipt-wait" />
           </>}
         </> : null}
 
-        {step === 'done' ? <>
+        {!H && step === 'done' ? <>
           <Text style={[s.strong, { color: c.successText }]} accessibilityRole="alert">{done}</Text>
-          <Button title="Chụp hóa đơn khác" size="lg" onPress={reset} />
+          <Button title="Chụp hóa đơn khác" size="lg" pearl={KIEU_D ? Camera : undefined} onPress={reset} />
         </> : null}
       </ScrollView>
     </SafeAreaView></ScreenReveal>
@@ -166,15 +214,17 @@ export default function ReceiptCaptureScreen({ navigation, route }: any) {
 }
 
 const s = StyleSheet.create({
-  container: { flex: 1, backgroundColor: c.canvas },
+  container: { flex: 1, backgroundColor: c.screenGround },
   content: { paddingHorizontal: sp.md, paddingTop: sp.xs, paddingBottom: 120, gap: sp.s3 },
   gap: { gap: sp.sm },
   row: { flexDirection: 'row', justifyContent: 'space-between', gap: sp.sm },
-  text: { ...t.bodyLg, color: c.inkMuted },
-  strong: { ...t.h3, color: c.ink },
-  error: { ...t.h3, color: c.dangerText },
-  box: { ...t.bodyLg, color: c.ink, backgroundColor: c.navyTint, padding: sp.s3, borderRadius: theme.radius.control },
+  text: H ? { ...T.body, color: B.mute } : { ...t.bodyLg, color: c.inkMuted },
+  strong: H ? { ...T.title, color: B.ink } : { ...t.h3, color: c.ink },
+  error: H ? { ...T.strong, color: B.bad } : { ...t.h3, color: c.dangerText },
+  box: H ? { ...T.strong, color: B.hue.plain.on, backgroundColor: B.hue.plain.bg, padding: 20, borderRadius: 32, overflow: 'hidden' }
+    : { ...t.bodyLg, color: c.ink, backgroundColor: c.navyTint, padding: sp.s3, borderRadius: theme.radius.control },
   thumbs: { flexDirection: 'row', flexWrap: 'wrap', gap: sp.sm },
-  thumb: { width: 96, height: 128, borderRadius: theme.radius.control, backgroundColor: c.surfaceSunken },
-  input: { ...t.bodyLg, color: c.ink, minHeight: 52, borderWidth: 1, borderColor: c.borderControl, borderRadius: theme.radius.control, paddingHorizontal: sp.s3, backgroundColor: c.surface },
+  thumb: { width: 96, height: 128, borderRadius: H ? 24 : theme.radius.control, backgroundColor: c.surfaceSunken },
+  input: H ? { ...T.title, color: B.ink, minHeight: 72, borderWidth: 3, borderColor: B.fieldLine, borderRadius: 28, paddingHorizontal: 18, backgroundColor: B.field, fontVariant: ['tabular-nums'] }
+    : { ...t.bodyLg, color: c.ink, minHeight: 52, borderWidth: 1, borderColor: c.borderControl, borderRadius: theme.radius.control, paddingHorizontal: sp.s3, backgroundColor: c.surface },
 });

@@ -4,10 +4,15 @@ import axios from 'axios';
 import * as Updates from 'expo-updates';
 import Constants from 'expo-constants';
 import { getAuthToken } from '../services/TokenStorage';
-import { theme } from '../theme';
+import { theme, UI_HUONG, UI_KIEU } from '../theme';
+// H · ít màu (anh Cường 02:45): the result sits on glass, only its words carry the colour
+import { bloomLook as B } from '../theme/bloom';
 import { Button, Sheet, errorStatus } from '../components/ui';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL || 'https://tracking-ih70.onrender.com';
+// Kiểu D · Vòng Ngọc (B270-3): the kind of report is a row of pills (the chosen one forest), the facts sent along are mist
+// tiles on the white sheet, and "Gửi báo cáo" is the sheet's pearl button
+const KIEU_D = UI_KIEU === 'd';
 export type SupportCategory = 'BUG' | 'FEEDBACK' | 'ACCOUNT' | 'OTHER';
 // Same labels as the server (SUPPORT_CATEGORY_LABELS); BUG is the default.
 export const SUPPORT_CATEGORIES: Array<[SupportCategory, string]> = [['BUG', 'Báo lỗi'], ['FEEDBACK', 'Góp ý'], ['ACCOUNT', 'Tài khoản'], ['OTHER', 'Hỗ trợ khác']];
@@ -117,11 +122,11 @@ export default function SupportModal({ visible, onClose, profile }: SupportModal
           <Text style={[styles.caption, styles.counter]}>{message.length}/{SUPPORT_MAX_LENGTH}</Text>
         </View>
 
-        {result && tone ? <View style={[styles.result, { backgroundColor: tone.bg }]} accessibilityRole={result.tone === 'ok' ? undefined : 'alert'} accessibilityLiveRegion="polite">
+        {result && tone ? <View style={[styles.result, { backgroundColor: UI_HUONG === 'h' ? B.hue.plain.bg : tone.bg }]} accessibilityRole={result.tone === 'ok' ? undefined : 'alert'} accessibilityLiveRegion="polite">
           <Text style={[styles.resultTitle, { color: tone.fg }]}>{result.title}</Text>
           <Text style={[styles.resultText, { color: tone.fg }]}>{result.message}</Text>
         </View> : null}
-        <Button title="Gửi báo cáo" accessibilityLabel="Gửi báo cáo hỗ trợ" loading={loading} onPress={handleSubmit} />
+        <Button title="Gửi báo cáo" accessibilityLabel="Gửi báo cáo hỗ trợ" pearl={KIEU_D && UI_HUONG !== 'h'} loading={loading} onPress={handleSubmit} />
         <Text style={styles.caption}>Báo cáo gửi tới quản trị cấp cao và IT của tổ chức. Không kèm vị trí hay nhật ký trên máy.</Text>
       </ScrollView>
     </Sheet>
@@ -138,17 +143,18 @@ const styles = StyleSheet.create({
   body: { gap: theme.spacing.s3, paddingBottom: theme.spacing.md },
   label: { ...theme.typography.bodyStrong, color: c.ink },
   choices: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm },
-  choice: { minHeight: 44, paddingHorizontal: theme.spacing.s3, borderRadius: theme.radius.control, borderWidth: 1, borderColor: c.borderControl, backgroundColor: c.surface, justifyContent: 'center' },
-  choiceOn: { borderColor: c.navy, backgroundColor: c.navyTint },
+  choice: KIEU_D ? { minHeight: 44, paddingHorizontal: theme.spacing.md, borderRadius: theme.radius.pill, backgroundColor: c.surface, justifyContent: 'center' }
+    : { minHeight: 44, paddingHorizontal: theme.spacing.s3, borderRadius: theme.radius.control, borderWidth: 1, borderColor: c.borderControl, backgroundColor: c.surface, justifyContent: 'center' },
+  choiceOn: KIEU_D ? { backgroundColor: c.navy } : { borderColor: c.navy, backgroundColor: c.navyTint },
   choiceText: { ...theme.typography.body, color: c.ink },
-  choiceTextOn: { color: c.navy, fontWeight: '600' },
+  choiceTextOn: KIEU_D ? { color: c.onNavy, fontFamily: theme.typography.bodyStrong.fontFamily } : { color: c.navy, fontWeight: '600' },
   sectionTitle: { ...theme.typography.overline, color: c.inkMuted, marginTop: theme.spacing.xs },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm },
-  kv: { width: '48%', flexGrow: 1, gap: 2, padding: theme.spacing.sm, borderRadius: theme.radius.control, backgroundColor: c.surfaceSunken },
+  kv: { width: '48%', flexGrow: 1, gap: 2, padding: KIEU_D ? theme.spacing.s3 : theme.spacing.sm, borderRadius: theme.radius.control, backgroundColor: KIEU_D ? c.surface : c.surfaceSunken },
   caption: { ...theme.typography.caption, color: c.inkMuted },
   value: { ...theme.typography.body, color: c.ink },
   field: { gap: 6 },
-  textArea: { minHeight: 140, borderWidth: 1, borderColor: c.borderControl, borderRadius: theme.radius.control, padding: theme.spacing.s3, fontSize: 16, lineHeight: 22, color: c.ink, backgroundColor: c.surface },
+  textArea: { ...(KIEU_D ? theme.typography.body : { fontSize: 16, lineHeight: 22 }), minHeight: 140, borderWidth: 1, borderColor: c.borderControl, borderRadius: theme.radius.control, padding: theme.spacing.s3, color: c.ink, backgroundColor: c.surface },
   counter: { alignSelf: 'flex-end' },
   result: { borderRadius: theme.radius.control, padding: theme.spacing.s3, gap: 2 },
   resultTitle: { ...theme.typography.bodyStrong },

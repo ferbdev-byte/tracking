@@ -15,13 +15,18 @@ import {
 } from '../api/payroll';
 import { Card, Chip, StateView, ScreenHeader, errorStatus } from '../components/ui';
 import type { StateKind } from '../components/ui';
-import { theme, TAB_BAR_HEIGHT } from '../theme';
+import { theme, TAB_BAR_HEIGHT, UI_KIEU } from '../theme';
 import { hapticFeedback } from '../utils/haptics';
+import { T } from '../components/look/bloom';
+import { bloomLook as B } from '../theme/bloom';
+import { UI_HUONG } from '../theme/uiHuong';
 
 // M-PAY building blocks shared by the four pay screens (Bảng công here; Lương shell, slip and
 // timesheet details import from this file). Artboards: MobilePay, MobilePayDetail.
 
 const c = theme.colors;
+const KIEU_D = UI_KIEU === 'd'; // kiểu D · Vòng Ngọc (B270)
+const BLOOM = KIEU_D && UI_HUONG === 'h';
 
 export const PAY_OFFLINE = {
   title: 'Cần mạng để xem lương',
@@ -56,16 +61,24 @@ export const fmtDate = (iso: string) => new Date(iso).toLocaleDateString('vi-VN'
 export const days = (value: number | null | undefined) => (value != null ? `${value} công` : '--');
 
 export function StatusChip({ isNew }: { isNew: boolean }) {
-  return isNew ? <Chip label="MỚI" tone="info" style={styles.newChip} /> : <Chip label="Đã phát hành" tone="ok" />;
+  // D sets no line in capitals: the same words in sentence case
+  return isNew ? <Chip label={KIEU_D ? 'Mới' : 'MỚI'} tone="info" style={styles.newChip} /> : <Chip label="Đã phát hành" tone="ok" />;
 }
 
 export function Kv({ label, value, tone }: { label: string; value: string; tone?: 'ok' | 'warn' }) {
   return (
     <View style={styles.kv}>
       <Text style={styles.kvLabel}>{label}</Text>
-      <Text style={[styles.kvValue, tone === 'warn' && { color: c.warningText }, tone === 'ok' && { color: c.successText }]}>{value}</Text>
+      <Text style={[styles.kvValue, !BLOOM && tone === 'warn' && { color: c.warningText }, !BLOOM && tone === 'ok' && { color: c.successText }]}>{value}</Text>
     </View>
   );
+}
+
+/** A titled block of a pay detail. Kiểu D: the title stands on the white ground above its mist card; the other looks keep it inside the card. */
+export function PayBlock({ title, children }: { title: string; children: React.ReactNode }) {
+  const head = <Text style={styles.sectionTitle} accessibilityRole="header">{title}</Text>;
+  if (!KIEU_D) return <Card><View style={styles.cardBody}>{head}{children}</View></Card>;
+  return <View style={styles.block}>{head}<Card style={BLOOM ? styles.hCard : undefined} padding={BLOOM ? 'xl' : undefined}><View style={styles.cardBody}>{children}</View></Card></View>;
 }
 
 export function CardFooter({ left }: { left: string }) {
@@ -233,18 +246,18 @@ export function PayrollCard({ item, isNew, onPress }: { item: PayrollSlipSummary
   const title = `Bảng công tháng ${item.month}/${item.year}`;
   const paid = item.effectiveWorkDays != null ? String(item.effectiveWorkDays) : '--';
   return (
-    <Card variant={isNew ? 'outlined' : 'surface'} onPress={onPress} accessibilityLabel={`${title}, công tính ${paid} công${isNew ? ', mới' : ''}`} accessibilityHint="Mở chi tiết bảng công">
+    <Card variant={isNew ? 'outlined' : 'surface'} style={BLOOM ? styles.hCard : undefined} padding={BLOOM ? 'xl' : undefined} onPress={onPress} accessibilityLabel={`${title}, công tính ${paid} công${isNew ? ', mới' : ''}`} accessibilityHint="Mở chi tiết bảng công">
       <View style={styles.cardBody}>
         <View style={styles.head}>
           <View style={styles.headText}>
-            <Text style={styles.cardTitle} numberOfLines={1}>{title}</Text>
+            <Text style={styles.cardTitle} numberOfLines={KIEU_D ? 2 : 1}>{title}</Text>
             <Text style={styles.caption} numberOfLines={1}>{periodLine(item.periodName)}</Text>
           </View>
           <StatusChip isNew={isNew} />
         </View>
         <View style={styles.figureRow}>
           <View>
-            <Text style={styles.overline}>CÔNG TÍNH</Text>
+            <Text style={styles.overline}>{KIEU_D ? 'Công tính' : 'CÔNG TÍNH'}</Text>
             <Text style={styles.caption}>min(thực tế, chuẩn)</Text>
           </View>
           <Text style={styles.figure}>{paid}<Text style={styles.unit}> công</Text></Text>
@@ -300,29 +313,54 @@ export default function PayrollListScreen({ navigation, route }: any) {
 }
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: c.canvas },
+  safeArea: { flex: 1, backgroundColor: c.screenGround },
   // Room for the floating tab bar when this list is the Lương tab.
   listContent: { paddingHorizontal: theme.spacing.md, paddingBottom: TAB_BAR_HEIGHT + theme.spacing.md, flexGrow: 1 },
   listHead: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm, paddingVertical: theme.spacing.sm },
   listHeadText: { flex: 1, minWidth: 0, gap: 2 },
   sectionTitle: { ...theme.typography.sectionTitle, color: c.ink },
   separator: { height: theme.spacing.s3 },
-  iconButton: { width: 44, height: 44, borderRadius: theme.radius.control, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center' },
+  iconButton: { width: 44, height: 44, borderRadius: KIEU_D ? theme.radius.full : theme.radius.control, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center' },
   cardBody: { gap: theme.spacing.s3 },
+  block: { gap: theme.spacing.s3, marginTop: theme.spacing.xs },
   head: { flexDirection: 'row', alignItems: 'flex-start', gap: theme.spacing.sm },
   headText: { flex: 1, minWidth: 0 },
   cardTitle: { ...theme.typography.bodyStrong, color: c.ink },
   caption: { ...theme.typography.caption, color: c.inkMuted },
   overline: { ...theme.typography.overline, color: c.inkMuted },
-  newChip: { borderWidth: 1, borderColor: c.navy },
+  // D: chips are tonal pills without an outline
+  newChip: KIEU_D ? {} : { borderWidth: 1, borderColor: c.navy },
   figureRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   figure: { ...theme.typography.figureLg, color: c.ink },
   unit: { ...theme.typography.body, color: c.inkMuted },
   kvGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm },
-  kv: { flexGrow: 1, flexBasis: '45%', backgroundColor: c.surfaceSunken, borderRadius: theme.radius.sm, paddingVertical: theme.spacing.sm, paddingHorizontal: 10, gap: 2 },
+  // D: a cell is the white ground showing through the mist card
+  kv: KIEU_D ? { flexGrow: 1, flexBasis: '45%', backgroundColor: c.canvas, borderRadius: theme.radius.sm, paddingVertical: 10, paddingHorizontal: 14, gap: 2 }
+    : { flexGrow: 1, flexBasis: '45%', backgroundColor: c.surfaceSunken, borderRadius: theme.radius.sm, paddingVertical: theme.spacing.sm, paddingHorizontal: 10, gap: 2 },
   kvLabel: { ...theme.typography.caption, color: c.inkMuted },
   kvValue: { ...theme.typography.bodyStrong, color: c.ink, fontVariant: ['tabular-nums'] },
   footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: theme.spacing.sm },
   footerLink: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   footerLinkText: { ...theme.typography.captionBold, color: c.navy },
+  hCard: {},
+  // hướng H (B270-2o): the same card a quiet block round 36 (the new one keeps its action-colour outline), the count big,
+  // the cells the ground showing through, round 24; no word under 15
+  ...(BLOOM ? {
+    // the state label sits above the title so the month never gets cut beside it
+    head: { flexDirection: 'column-reverse', alignItems: 'flex-start', gap: 10 },
+    headText: { alignSelf: 'stretch', minWidth: 0 },
+    sectionTitle: { ...T.title, color: B.ink },
+    iconButton: { width: 56, height: 56, borderRadius: 28, backgroundColor: B.hue.plain.bg, ...B.glass, alignItems: 'center', justifyContent: 'center' },
+    hCard: { borderRadius: 36, backgroundColor: B.hue.plain.bg, ...B.glass },
+    cardBody: { gap: 14 },
+    cardTitle: { ...T.strong, color: B.ink },
+    caption: { ...T.small, color: B.mute },
+    overline: { ...T.body, color: B.mute },
+    figure: { ...T.money, color: B.ink },
+    unit: { ...T.body, color: B.mute },
+    kv: { flexGrow: 1, flexBasis: '45%', backgroundColor: B.ground, borderRadius: 24, paddingVertical: 12, paddingHorizontal: 16, gap: 2 },
+    kvLabel: { ...T.small, color: B.mute },
+    kvValue: { ...T.strong, color: B.ink, fontVariant: ['tabular-nums'] },
+    footerLinkText: { ...T.small, color: B.key.bg },
+  } as const : {}),
 });

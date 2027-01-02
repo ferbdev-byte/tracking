@@ -16,11 +16,14 @@ const none = {
 // cards, rows and round buttons: no shadow, a sand hairline (spread into a style like the shadow it replaces)
 // Đề xuất B240c, C · Bảng hiệu ngoài trời: nothing casts a shadow but what floats over the page (sheets, toasts, a floating
 // button), and then only a short forest one: under a noon sun a shadow is not seen, tone and size carry the order instead.
-const card = UI_KIEU === 'a' || UI_KIEU === 'c' ? { ...none, borderWidth: 0, borderColor: 'transparent' }
+// Kiểu D · Vòng Ngọc (B270): cards are tone on the white ground (no line, no shadow) and the main button is flat; only what
+// floats over the page (a floating button, sheets, toasts) casts a soft forest shadow. The dock and the pinned action block
+// cast none: a ring of the ground cuts them out of the page (navigation/TabBar, home/ActionStub).
+const card = UI_KIEU === 'a' || UI_KIEU === 'c' || UI_KIEU === 'd' ? { ...none, borderWidth: 0, borderColor: 'transparent' }
   : UI_KIEU === 'b' ? { shadowColor: '#1B2A6B', shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.1, shadowRadius: 16, elevation: 3, borderWidth: 0, borderColor: 'transparent' }
   : { ...none, borderWidth: 1, borderColor: '#D3C9B4' };
 
-const shade = UI_KIEU === 'b' ? '#1B2A6B' : UI_KIEU === 'a' ? '#12131C' : UI_KIEU === 'c' ? '#082A1F' : '#17140F';
+const shade = UI_KIEU === 'b' ? '#1B2A6B' : UI_KIEU === 'a' ? '#12131C' : UI_KIEU === 'c' ? '#082A1F' : UI_KIEU === 'd' ? '#0B2A1F' : '#17140F';
 // the attendance card, the main buttons and the ink dock (C: a short one, only for what floats)
 const lifted = UI_KIEU === 'c' ? { shadowColor: shade, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.16, shadowRadius: 10, elevation: 4 } : {
   shadowColor: shade,
@@ -45,7 +48,7 @@ export const shadows = {
   card,
   elevated: lifted,
   float: lifted,
-  accent: lifted,
+  accent: UI_KIEU === 'd' ? none : lifted,
   danger: none,
   drawer,
 } as const;

@@ -2,18 +2,23 @@ import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { Camera } from 'lucide-react-native';
 import { Button } from '../ui';
-import { theme, slab } from '../../theme';
+import { theme, UI_KIEU } from '../../theme';
 import { roleGroups } from '../../navigation/roleGroups';
 import { dueLabel, type AssignedTask } from '../../api/tasks';
 import { vnd } from '../../api/finance';
 import { GpsProblemCard, gpsCardOf, type Todo } from './HomeDashboard';
 
 const c = theme.colors, t = theme.typography, sp = theme.spacing;
+// Kiểu D · Vòng Ngọc (B270): the screen's one filled action is the pearl in the pinned block, so a task's own button is the
+// pale lime tonal pill (ink words and icon); the other looks keep the filled button, its icon in the button's own words colour.
+const TASK = UI_KIEU === 'd' ? 'secondary' as const : 'accent' as const, TASK_ICON = UI_KIEU === 'd' ? c.ink : theme.brand.onCoral;
 const STATUS: Record<string, string> = { ACTIVE: 'Đang trong ca', ON_BREAK: 'Đang tạm rời', OVERTIME: 'Đang tăng ca', ENDED: 'Đã hết ca' };
 export type GonMoney = { in: number; out: number; cash: number | null };
 export type GonNeeds = { untagged: number; untaggedDay?: string | null; asks: number; advances: number; papers: number; missing: number; tasks: number };
 export type HomeGonProps = {
   role?: string | null; name: string; status: string; elapsed: string; hours: string; online: boolean; pending: number; gpsOff: boolean;
+  /** Hướng H: the shift has just started while Hôm nay is up (look/bloomVui useJustStarted); the look may cheer. */
+  justStarted?: boolean;
   /** B251 L1: what keeps background GPS off during the shift; one red card with the one button that fixes it */
   gpsProblem?: 'permission' | 'services' | 'stopped' | null; onFixGps?: () => void;
   tasks: AssignedTask[] | null; todos: Todo[] | null; money?: GonMoney | null; needs?: GonNeeds | null;
@@ -86,12 +91,12 @@ export default function HomeGon(p: HomeGonProps) {
               <Text style={s.cardTitle}>Báo cáo hôm nay</Text>
               <Text style={s.reportText}>{p.report.text}</Text>
               {p.report.state === 'sent' ? <Text style={s.sent} accessibilityRole="alert">Đã gửi báo cáo hôm nay.</Text>
-                : <Button title="Gửi báo cáo" variant="accent" size="lg" loading={p.report.state === 'busy'} onPress={() => p.onSendReport?.(p.report!.text)} />}
+                : <Button title="Gửi báo cáo" variant="accent" size="lg" pearl={UI_KIEU === 'd'} loading={p.report.state === 'busy'} onPress={() => p.onSendReport?.(p.report!.text)} />}
               {p.report.state === 'error' ? <Text style={s.problem} accessibilityRole="alert">Chưa gửi được. Kiểm tra mạng rồi bấm lại.</Text> : null}
             </View>
           ) : null}
           {g.includes('office') ? (
-            <Button title="Chụp giấy tờ" variant="accent" size="lg" icon={<Camera size={24} color={slab.onPlate} />} onPress={() => p.onNavigate('ScanPaper')}
+            <Button title="Chụp giấy tờ" variant="accent" size="lg" icon={<Camera size={24} color={theme.brand.onCoral} />} onPress={() => p.onNavigate('ScanPaper')}
               accessibilityHint="Máy đọc giấy và tự xếp đúng loại" style={s.scan} />
           ) : null}
           <Text style={s.section}>Việc của tôi</Text>
@@ -101,7 +106,7 @@ export default function HomeGon(p: HomeGonProps) {
               <View key={task.id} style={s.task}>
                 <Text style={s.taskTitle} numberOfLines={2}>{task.name}</Text>
                 {task.dueAt ? <Text style={s.taskDue}>{dueLabel({ status: task.status, dueAt: task.dueAt })}</Text> : null}
-                <Button title={task.requirePhoto ? 'Chụp ảnh xong việc' : 'Xong'} variant="accent" size="lg" icon={task.requirePhoto ? <Camera size={22} color={slab.onPlate} /> : undefined}
+                <Button title={task.requirePhoto ? 'Chụp ảnh xong việc' : 'Xong'} variant={TASK} size="lg" icon={task.requirePhoto ? <Camera size={22} color={TASK_ICON} /> : undefined}
                   onPress={() => p.onNavigate('TaskDetail', { task, finish: Date.now() })} accessibilityLabel={`Xong việc ${task.name}`} />
               </View>
             ))}

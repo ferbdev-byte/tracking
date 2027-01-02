@@ -14,6 +14,7 @@ import { ShieldCheck, CloudOff, Banknote, FileSpreadsheet, CalendarDays, Calenda
 import LiveClock from './LiveClock';
 import AnimatedButton from '../AnimatedButton';
 import { Button, Card, Chip, ChipTone, CountUp, FigureTile, HeroFigure, ListRow, LivePulse, Skeleton, StateView } from '../ui';
+import PearlRing from '../ui/PearlRing';
 import ScreenReveal from '../ui/ScreenReveal';
 import { SHIFT_HOURS, SHIFT_TIMES, privacyDay, trackingWindowOpen } from '../../services/ShiftPrivacy';
 import { clockSkewMessage } from '../../services/ClockSkew';
@@ -22,6 +23,11 @@ import { useReduceMotion } from '../../theme/motion';
 import type { StateBlockKey, TintName } from '../../theme/designTokens';
 import type { HomeCard } from '../../navigation/roleGroups';
 import ScreenPurpose from '../ui/ScreenPurpose';
+import { UI_HUONG } from '../../theme/uiHuong';
+import { bloomLook as B, type BloomHue } from '../../theme/bloom';
+import { BloomKey, Cookie, Spin, T as BT } from '../look/bloom';
+import { BLOOM_HOLD } from '../look/bloomShift';
+import { Vui } from '../look/bloomVui';
 
 interface Notice { id: string; title: string; body?: string; kind?: string; onPress: () => void }
 export interface Todo { key: string; count: number; tone: ChipTone; title: string; sub: string; route: string }
@@ -29,6 +35,8 @@ export interface TeamToday { total: number; checkedIn: number; notCheckedIn: num
 export interface FinanceToday { tasks: number; missing: number; adjustments: number | null; route: string }
 export interface HomeDashboardProps {
   ownerId?: string; name: string; avatarUrl?: string; status: string; elapsed: string;
+  /** Hướng H: the shift has just started while Hôm nay is up (look/bloomVui useJustStarted): the mascot cheers by the greeting. */
+  justStarted?: boolean;
   online: boolean; pending: number; locationPermission: boolean; loading: boolean;
   /** B192d: the phone's location switch (undefined = not read yet, treated as on); clock gap with the server (ClockSkew). */
   locationServices?: boolean; clockSkewMs?: number | null;
@@ -76,7 +84,11 @@ export interface HomeDashboardProps {
 // takes the shift's state; kiểu B lets the greeting drift away faster than the page as it scrolls (a light parallax).
 // Đề xuất B240c kiểu C (Bảng hiệu ngoài trời): no block and no card — the greeting, the clock (144 px signage figures) and the
 // ruler stand on the page ground in ink, the chips carry sign shapes, and the action is the gold plate on the forest slab.
-const KIEU_A = UI_KIEU === 'a', KIEU_B = UI_KIEU === 'b', KIEU_C = UI_KIEU === 'c';
+// Kiểu D · Vòng Ngọc (B270): the greeting stands on the white ground; the attendance card is a quiet mist card with the day
+// as a ring beside the clock (ui/PearlRing); the state's colour belongs to the one block in the thumb zone (HomeAction).
+const KIEU_A = UI_KIEU === 'a', KIEU_B = UI_KIEU === 'b', KIEU_C = UI_KIEU === 'c', KIEU_D = UI_KIEU === 'd';
+// Hướng H · Expressive (chosen 02/01/2027 01:45): BLOOM_CARD and HUE_OF below
+const BLOOM = KIEU_D && UI_HUONG === 'h';
 
 const SHIFT_CHIP: Record<string, [string, ChipTone, string]> = {
   ACTIVE: ['Trong ca', 'ok', 'Ca làm đang mở'],
@@ -141,24 +153,45 @@ export function HomeAction(p: ShiftProps & { style?: StyleProp<ViewStyle>; onHei
   // Đề xuất B240f: from the end of the shift the stub holds "Giữ để kết thúc ca" (the hold is the confirmation).
   const ending = !!(p.onEnd && p.endOpen && p.status === 'ACTIVE');
   const action = ending ? 'start' : shown;
+  // Kiểu D: the stub is the state's colour block (theme stateBlocks) — lime when it is the person's move, the forest while
+  // the shift runs, pale gold on a break, mist when nothing can be done now (ended, loading, outside the start window)
+  const key = !active && p.status !== 'ENDED' && (p.loading || !p.canStart) ? 'ended' : blockKey(p.status);
+  const tone = KIEU_D ? stateBlocks[key] : null, band = key === 'live';
+  const ink = tone ? { color: tone.on } : null, mark = tone ? tone.accent : stubMark;
+  const main = tone ? (band ? 'inverse' : 'primary') : stubMain, side = tone ? (band ? 'onDark' : 'outline') : stubSide;
+  // D, slimmed Hôm nay: the working day as a ring with the pearl at now (that page has no attendance card to carry it)
+  const day = tone && p.hours ? ringModel(p.status, Date.now(), p.status === 'OVERTIME', p.shiftStart) : null;
   // B240f vòng 2: the slimmed Hôm nay has no shift card, so the stub is the card: the hours (a tap opens Ca làm), the state
   const state = active ? `${label} · ${p.elapsed}` : p.status === 'ENDED' ? 'Đã hết ca' : 'Chưa vào ca';
   const head = p.hours ? <Pressable onPress={() => p.onNavigate('TrackingTab')} accessibilityRole="button" accessibilityLabel={`Ca ${p.hours}, ${state}. Mở Ca làm`} style={s.stubHead}>
-    {active && <LivePulse live={live} color={stubMark} size={8} />}
-    <View style={s.stubWho}><Text style={s.stubHours} numberOfLines={1} adjustsFontSizeToFit>{p.hours}</Text><Text style={s.stubHeadText}>{state}</Text></View>
+    {day && tone ? <PearlRing size={56} from={day.from} to={day.to} rest={[day.lunchFrom, day.lunchTo]} track={tone.track} fill={tone.accent} pearl={tone.accent} ground={tone.bg} />
+      : active && <LivePulse live={live} color={mark} size={8} />}
+    <View style={s.stubWho}><Text style={[s.stubHours, ink]} numberOfLines={1} adjustsFontSizeToFit>{p.hours}</Text><Text style={[s.stubHeadText, ink]}>{state}</Text></View>
   </Pressable> : <View style={s.stubHead}>
-    {active && <LivePulse live={live} color={stubMark} size={8} />}
-    <Text style={s.stubHeadText} numberOfLines={2}>{active ? `${label} · ${p.elapsed}` : since[0]}</Text>
-    {action === 'checkin' && <Button title="Mở Ca làm" variant={stubSide} onPress={() => p.onNavigate('TrackingTab')} accessibilityLabel="Mở Ca làm" style={s.stubSide} />}
+    {active && <LivePulse live={live} color={mark} size={8} />}
+    <Text style={[s.stubHeadText, ink]} numberOfLines={2}>{active ? `${label} · ${p.elapsed}` : since[0]}</Text>
+    {action === 'checkin' && <Button title="Mở Ca làm" variant={side} onPress={() => p.onNavigate('TrackingTab')} accessibilityLabel="Mở Ca làm" style={s.stubSide} />}
   </View>;
   const startHint = 'Kiểm tra quyền vị trí, lấy GPS, gửi máy chủ rồi mở Ca làm';
-  return <ActionStub shape={action} live={live} head={head} style={p.style} onHeight={p.onHeight}>
-    {ending ? <HoldPlate label="Giữ để kết thúc ca" sub="Giữ nút khoảng 1 giây" onComplete={p.onEnd!} accessibilityLabel="Kết thúc ca" accessibilityHint="Lấy vị trí, gửi máy chủ rồi kết thúc ca" />
-      : action === 'checkin' ? <Button title={p.hours ? 'Chụp ảnh check-in' : 'Check-in ảnh'} variant={stubMain} size="lg" icon={<Camera size={20} color={stubMainIcon} />} onPress={p.onCheckin || (() => p.onNavigate('TrackingTab'))} accessibilityLabel="Check-in ảnh tại điểm" accessibilityHint="Mở Ca làm và bật camera" />
-      : action === 'resume' ? <Button title="Mở Ca làm để tiếp tục" variant={stubMain} size="lg" onPress={() => p.onNavigate('TrackingTab')} accessibilityLabel="Mở Ca làm để tiếp tục" />
-      : action === 'history' ? <Button title="Xem lịch sử check-in & ca" variant={stubSide} size="lg" onPress={() => p.onNavigate('CheckinHistory')} />
+  // H: the keys stand in the page under the shift block (HomeScreen pins nothing): the attendance card already says the state,
+  // and a band over the tab bar covered the list (Claude chat 02/01 01:46). The same actions, words and conditions.
+  if (BLOOM) return <View style={s.bloomKeys}>
+    {ending ? <HoldPlate skin={BLOOM_HOLD} label="Giữ để kết thúc ca" sub="Giữ nút khoảng 1 giây" onComplete={p.onEnd!} accessibilityLabel="Kết thúc ca" accessibilityHint="Lấy vị trí, gửi máy chủ rồi kết thúc ca" />
+      : action === 'checkin' ? <>
+        <BloomKey big icon={Camera} label={p.hours ? 'Chụp ảnh check-in' : 'Check-in ảnh'} onPress={p.onCheckin || (() => p.onNavigate('TrackingTab'))} a11y="Check-in ảnh tại điểm" hint="Mở Ca làm và bật camera" />
+        <BloomKey tone="plain" label="Mở Ca làm" onPress={() => p.onNavigate('TrackingTab')} />
+      </>
+      : action === 'resume' ? <BloomKey big label="Mở Ca làm để tiếp tục" onPress={() => p.onNavigate('TrackingTab')} />
+      : action === 'history' ? <BloomKey big tone="plain" label="Xem lịch sử check-in & ca" onPress={() => p.onNavigate('CheckinHistory')} />
+      : <HoldPlate skin={BLOOM_HOLD} label={p.loading ? 'Đang tải…' : 'Giữ để vào ca'} sub="Giữ nút khoảng 1 giây" onComplete={p.onStart} disabled={p.loading || !p.canStart} accessibilityLabel="Bắt đầu ca" accessibilityHint={startHint} />}
+  </View>;
+  return <ActionStub shape={action} live={live} head={head} style={p.style} onHeight={p.onHeight} fill={tone?.bg}>
+    {ending ? <HoldPlate tone="lime" label="Giữ để kết thúc ca" sub="Giữ nút khoảng 1 giây" onComplete={p.onEnd!} accessibilityLabel="Kết thúc ca" accessibilityHint="Lấy vị trí, gửi máy chủ rồi kết thúc ca" />
+      : action === 'checkin' ? <Button title={p.hours ? 'Chụp ảnh check-in' : 'Check-in ảnh'} variant={main} size="lg" pearl={KIEU_D ? Camera : undefined} icon={<Camera size={20} color={stubMainIcon} />} onPress={p.onCheckin || (() => p.onNavigate('TrackingTab'))} accessibilityLabel="Check-in ảnh tại điểm" accessibilityHint="Mở Ca làm và bật camera" />
+      : action === 'resume' ? <Button title="Mở Ca làm để tiếp tục" variant={main} size="lg" pearl={KIEU_D} onPress={() => p.onNavigate('TrackingTab')} accessibilityLabel="Mở Ca làm để tiếp tục" />
+      : action === 'history' ? <Button title="Xem lịch sử check-in & ca" variant={side} size="lg" onPress={() => p.onNavigate('CheckinHistory')} />
       : KIEU_A ? <MorphStart label={p.loading ? 'Đang tải…' : 'Giữ để vào ca'} sub="Giữ nút khoảng 1 giây" onComplete={p.onStart} disabled={p.loading || !p.canStart} accessibilityLabel="Bắt đầu ca" accessibilityHint={startHint} />
-      : KIEU_C ? <HoldPlate label={p.loading ? 'Đang tải…' : 'Giữ để vào ca'} sub="Giữ nút khoảng 1 giây" onComplete={p.onStart} disabled={p.loading || !p.canStart} accessibilityLabel="Bắt đầu ca" accessibilityHint={startHint} />
+      : KIEU_C || KIEU_D ? <HoldPlate label={p.loading ? 'Đang tải…' : 'Giữ để vào ca'} sub="Giữ nút khoảng 1 giây" onComplete={p.onStart} disabled={p.loading || !p.canStart} accessibilityLabel="Bắt đầu ca" accessibilityHint={startHint} />
       : <SlideToStart ground={stubSlide} label={p.loading ? 'Đang tải…' : 'Trượt để vào ca'} onComplete={p.onStart} disabled={p.loading || !p.canStart} accessibilityLabel="Bắt đầu ca" accessibilityHint={startHint} />}
   </ActionStub>;
 }
@@ -206,7 +239,11 @@ export default function HomeDashboard(p: HomeDashboardProps) {
   const gps = gpsState(p.status, now, p.overtimeStart ?? null, p.shiftless, { permission: p.locationPermission, locationOn: p.locationServices });
   const gpsOn = gps === 'Đang ghi' || gps.startsWith('Tới ');
   const reduceMotion = useReduceMotion();
-  const tone = KIEU_C ? GROUND : stateBlocks[blockKey(p.status)], bs = KIEU_A ? BLOCK[blockKey(p.status)] : KIEU_C ? GROUND_STYLE : null;
+  const hue = bloomHueOf(p.status);
+  const tone = BLOOM ? BLOOM_CARD[hue] : KIEU_C ? GROUND : KIEU_D ? CARD : stateBlocks[blockKey(p.status)], bs = KIEU_A ? BLOCK[blockKey(p.status)] : KIEU_C ? GROUND_STYLE : BLOOM ? BLOOM_STYLE[hue] : KIEU_D ? CARD_STYLE : null;
+  // D: the date, the greeting and the bell stand on the white ground (`hs`); `bs` is the attendance card's own tones, and the
+  // figure steps down to leave room for the ring beside it
+  const hs = KIEU_D ? null : bs, figure = KIEU_D ? 'sm' as const : bs ? 'xl' as const : 'lg' as const;
   // C: what the GPS chip's sign says — round when it records, a triangle when it cannot, a diamond outside the window or on a break
   const gpsSign: ChipTone = gpsOn ? 'ok' : gps === 'Không ghi được' ? 'warn' : gps === 'Ngoài khung giờ' || gps === 'Tạm dừng' ? 'info' : 'mute';
   const syncWarn = !p.online || p.pending > 0;
@@ -277,29 +314,33 @@ export default function HomeDashboard(p: HomeDashboardProps) {
     <View style={KIEU_A && bs ? [s.block, bs.block] : s.head}>
     <Animated.View style={[s.top, drift]}>
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={[s.date, bs?.muted]}>{today}</Text>
+        <Text style={[s.date, hs?.muted]}>{today}</Text>
         {/* 3 lines: a long name wraps instead of being cut where text cannot shrink (web, very large font scale) */}
-        <Text style={[s.greeting, bs?.greeting]} accessibilityRole="header" numberOfLines={3} adjustsFontSizeToFit minimumFontScale={0.7}>{greeting[0]}{'\n'}{greeting[1]}</Text>
+        {(() => {
+          const words = <Text style={[s.greeting, hs?.greeting]} accessibilityRole="header" numberOfLines={3} adjustsFontSizeToFit minimumFontScale={0.7}>{greeting[0]}{'\n'}{KIEU_D ? <Text style={s.greetingSub}>{greeting[1]}</Text> : greeting[1]}</Text>;
+          return BLOOM && p.justStarted ? <Vui kind="vao-ca" size={76}>{words}</Vui> : words;
+        })()}
       </View>
-      <AnimatedButton onPress={() => p.onNavigate('Notifications')} style={[s.iconButton, bs?.chip]} accessibilityRole="button" accessibilityLabel={unread ? `${unread} thông báo chưa đọc, mở hộp thông báo` : 'Không có thông báo chưa đọc, mở hộp thông báo'}>
-        <Bell size={20} color={bs ? tone.on : c.ink} strokeWidth={2} />
-        {unread > 0 && <View style={[s.count, bs?.count]}><Text style={s.countText}>{unread > 9 ? '9+' : unread}</Text></View>}
+      <AnimatedButton onPress={() => p.onNavigate('Notifications')} style={[s.iconButton, hs?.chip]} accessibilityRole="button" accessibilityLabel={unread ? `${unread} thông báo chưa đọc, mở hộp thông báo` : 'Không có thông báo chưa đọc, mở hộp thông báo'}>
+        <Bell size={20} color={hs ? tone.on : c.ink} strokeWidth={2} />
+        {unread > 0 && <View style={[s.count, hs?.count]}><Text style={s.countText}>{unread > 9 ? '9+' : unread}</Text></View>}
       </AnimatedButton>
     </Animated.View>
     {!KIEU_A && <ScreenPurpose guide="Home" style={{ paddingHorizontal: 0, marginTop: -sp.s3, marginBottom: 0 }} />}
     {!p.online && <View style={s.offline} accessibilityRole="alert"><CloudOff size={18} color={c.warningText} /><Text style={s.offlineText}>Ngoại tuyến{p.pending ? ` · ${p.pending} mục chờ đồng bộ` : ''}. Dữ liệu được giữ trên thiết bị.</Text></View>}
 
     {/* Chấm công: the screen's first and largest answer — how is my shift today, and the one thing to do now */}
-    <ScreenReveal fill={false} delay={0}><View style={[s.punch, bs && s.punchOnBlock]}>
-      <DayRing model={ring} elapsed={p.elapsed} active={active} tone={bs ? { tick: tone.track, lunch: tone.soft, worked: tone.accent, text: tone.onMuted } : undefined}>
+    <ScreenReveal fill={false} delay={0}><View style={[s.punch, KIEU_D ? bs?.block : bs && s.punchOnBlock, BLOOM && s.punchBloom]}>
+      {BLOOM && <Spin style={s.punchShape}><Cookie size={240} color={tone.track} /></Spin>}
+      <DayRing model={ring} elapsed={p.elapsed} active={active} tone={bs ? { tick: tone.track, lunch: tone.soft, worked: tone.accent, text: tone.onMuted, ground: tone.bg } : undefined}>
         {active ? <>
-          <View style={s.ringStatus}><LivePulse live={live} color={bs ? tone.accent : fresh.glow} size={8} /><Text style={[s.ringStatusText, bs?.accent]}>{label}</Text></View>
-          {p.loading ? <Skeleton width={160} height={64} borderRadius={12} /> : <HeroFigure value={p.elapsed} color={bs ? tone.on : fresh.onDock} size={bs ? 'xl' : 'lg'} />}
+          <View style={s.ringStatus}><LivePulse live={live} color={BLOOM ? B.hue.lime.bg : bs ? tone.accent : fresh.glow} size={8} /><Text style={[s.ringStatusText, bs?.accent]}>{label}</Text></View>
+          {p.loading ? <Skeleton width={160} height={64} borderRadius={12} /> : <HeroFigure value={p.elapsed} color={bs ? tone.on : fresh.onDock} size={figure} />}
           <Text style={[s.ringSub, bs?.muted]}>đã làm hôm nay</Text>
         </> : <>
           <Text style={[s.ringSub, bs?.muted]}>{p.status === 'ENDED' ? label : 'Bây giờ'}</Text>
           {/* the time now, ticking, until the shift starts */}
-          <LiveClock hero={{ color: bs ? tone.on : fresh.onDock, tailColor: bs ? tone.onMuted : fresh.onDockMuted, size: bs ? 'xl' : 'lg' }} start={now} />
+          <LiveClock hero={{ color: bs ? tone.on : fresh.onDock, tailColor: bs ? tone.onMuted : fresh.onDockMuted, size: figure }} start={now} />
           <Text style={[s.ringShift, bs?.accent]}>Ca {SHIFT_HOURS.morning.split('–')[0]} – {SHIFT_HOURS.end}</Text>
         </>}
       </DayRing>
@@ -315,9 +356,9 @@ export default function HomeDashboard(p: HomeDashboardProps) {
           {p.pointsToday == null ? <Text style={[s.chipText, bs?.muted]}>—</Text> : <CountUp value={p.pointsToday} format={String} style={[s.chipText, bs?.muted]} />}
           <Text style={[s.chipText, bs?.muted]} numberOfLines={1}>điểm vị trí</Text>
         </View>
-        <View style={[s.chip, bs?.chip, (!p.online || p.pending > 0) ? s.chipWarn : (bs ? bs.chip : s.chipOn)]} accessible accessibilityLabel={syncText}>
+        <View style={[s.chip, bs?.chip, (!p.online || p.pending > 0) && !BLOOM ? s.chipWarn : (bs ? bs.chip : s.chipOn)]} accessible accessibilityLabel={syncText}>
           {KIEU_C && <Sign tone={syncWarn ? 'warn' : 'ok'} color={SIGN_COLOR[syncWarn ? 'warn' : 'ok']} />}
-          <Text style={[s.chipText, bs?.muted, (!p.online || p.pending > 0) ? s.chipTextWarn : (bs ? bs.on : s.chipTextOn)]}>{!p.online ? 'Ngoại tuyến' : p.pending ? `${p.pending} chờ gửi` : 'Đã đồng bộ'}</Text>
+          <Text style={[s.chipText, bs?.muted, (!p.online || p.pending > 0) && !BLOOM ? s.chipTextWarn : (bs ? bs.on : s.chipTextOn)]}>{!p.online ? 'Ngoại tuyến' : p.pending ? `${p.pending} chờ gửi` : 'Đã đồng bộ'}</Text>
         </View>
       </View>
 
@@ -346,14 +387,17 @@ export default function HomeDashboard(p: HomeDashboardProps) {
     <View style={s.section}>
       <Text style={s.h2} accessibilityRole="header">Lối tắt của bạn</Text>
       {/* One cream sheet cut into stubs, two across (đề xuất B240, grouping): every shortcut on screen, none hidden behind a sideways scroll */}
-      <View style={s.grid}>{actions.map((a, i) =>
-        <ScreenReveal key={a.route} fill={false} pop delay={120 + i * 70} style={s.gridCell}>
-          <AnimatedButton onPress={() => p.onNavigate(a.route)} style={s.pill} accessibilityRole="button" accessibilityLabel={a.unread ? `${a.title}, ${a.unreadLabel}` : a.title}>
-            <View style={[s.pillIcon, { backgroundColor: theme.tints[a.tint].bg }]}><a.Icon size={18} color={theme.tints[a.tint].fg} strokeWidth={2.2} /></View>
-            <Text style={s.pillText}>{a.title}</Text>
+      <View style={s.grid}>{actions.map((a, i) => {
+        // H: each shortcut is a field of the colour of its meaning, the icon large at the top, the words at the foot
+        const h = BLOOM ? B.hue[HUE_OF[a.tint] || 'plain'] : null;
+        return <ScreenReveal key={a.route} fill={false} pop delay={120 + i * 70} style={s.gridCell}>
+          <AnimatedButton onPress={() => p.onNavigate(a.route)} style={[s.pill, h && [s.pillBloom, { backgroundColor: h.bg }]]} accessibilityRole="button" accessibilityLabel={a.unread ? `${a.title}, ${a.unreadLabel}` : a.title}>
+            <View style={[s.pillIcon, h ? s.pillIconBloom : { backgroundColor: theme.tints[a.tint].bg }]}><a.Icon size={h ? 28 : 18} color={h ? h.on : theme.tints[a.tint].fg} strokeWidth={h ? 2.4 : 2.2} /></View>
+            <Text style={[s.pillText, h && [s.pillTextBloom, { color: h.on }]]}>{a.title}</Text>
             {a.unread && <View style={s.unread} />}
           </AnimatedButton>
-        </ScreenReveal>)}</View>
+        </ScreenReveal>;
+      })}</View>
       <Text style={s.note}>Chấm đỏ: có phiếu lương / bảng công mới hơn lần xem gần nhất.</Text>
     </View>
 
@@ -402,17 +446,21 @@ const s = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'flex-start', gap: sp.s3 },
   date: { ...t.caption, color: c.inkMuted },
   // kiểu C: the clock is the sign on Hôm nay, so the greeting steps down to a 30 px title
-  greeting: { ...(KIEU_C ? t.h1 : t.pageTitleXl), color: c.ink },
-  iconButton: { width: 46, height: 46, borderRadius: 12, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center', ...theme.shadows.card },
+  // D: the first line is the page title (as "Chào Hà" on the slimmed page), the second a quiet 22 px line under it, so the
+  // greeting takes two lines and the attendance card stays above the pinned block
+  greeting: { ...(KIEU_C ? t.h1 : KIEU_D ? t.pageTitle : t.pageTitleXl), color: c.ink },
+  greetingSub: KIEU_D ? { ...t.h2, color: c.inkMuted } : {},
+  iconButton: { width: 46, height: 46, borderRadius: KIEU_D ? 23 : 12, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center', ...theme.shadows.card },
   count: { position: 'absolute', top: -5, right: -5, minWidth: 20, height: 20, paddingHorizontal: 5, borderRadius: 10, backgroundColor: fresh.badge, borderWidth: 2, borderColor: c.canvas, alignItems: 'center', justifyContent: 'center' },
   countText: { fontSize: 12, lineHeight: 14, fontWeight: '800', color: c.onNavy, fontVariant: ['tabular-nums'] },
-  offline: { flexDirection: 'row', alignItems: 'center', gap: sp.s2, paddingHorizontal: sp.s4, paddingVertical: sp.s3, borderRadius: 12, backgroundColor: c.warningTint },
+  offline: { flexDirection: 'row', alignItems: 'center', gap: sp.s2, paddingHorizontal: sp.s4, paddingVertical: sp.s3, borderRadius: KIEU_D ? theme.radius.control : 12, backgroundColor: c.warningTint },
   offlineText: { ...t.dense, fontWeight: '700', color: c.warningText, flex: 1 },
   head: { gap: 20 },
   // B240b kiểu A: the state's colour as one full-bleed block under the status bar, its lower corners rounded big
   block: { marginHorizontal: -18, marginTop: -sp.s4, paddingHorizontal: 18, paddingTop: sp.s4, paddingBottom: 28, gap: 20, borderBottomLeftRadius: 40, borderBottomRightRadius: 40 },
   // The attendance card (direction C): an ink ticket on the paper ground — paper-white words, lime for what is live
-  punch: { backgroundColor: fresh.dock, borderRadius: KIEU_B ? 28 : 20, padding: 20, gap: 14, alignItems: 'stretch', ...theme.shadows.elevated },
+  // D: a mist card (its colour comes from CARD below), no shadow
+  punch: { backgroundColor: fresh.dock, borderRadius: KIEU_D ? theme.radius.card : KIEU_B ? 28 : 20, padding: 20, gap: 14, alignItems: 'stretch', ...(KIEU_D ? null : theme.shadows.elevated) },
   punchOnBlock: { backgroundColor: 'transparent', padding: 0, borderRadius: 0, ...theme.shadows.none },
   ringStatus: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   ringStatusText: { ...t.captionBold, color: fresh.glow },
@@ -420,7 +468,7 @@ const s = StyleSheet.create({
   ringShift: { ...t.captionBold, color: fresh.glow },
   since: { ...t.caption, color: fresh.onDockMuted },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: KIEU_C ? 7 : 4, paddingHorizontal: KIEU_C ? 12 : 10, paddingVertical: KIEU_C ? 7 : 6, borderRadius: KIEU_C ? 999 : 8, backgroundColor: 'rgba(255, 253, 248, 0.1)' },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: KIEU_C ? 7 : 4, paddingHorizontal: KIEU_C || KIEU_D ? 12 : 10, paddingVertical: KIEU_C || KIEU_D ? 7 : 6, borderRadius: KIEU_C || KIEU_D ? 999 : 8, backgroundColor: 'rgba(255, 253, 248, 0.1)' },
   chipOn: { backgroundColor: fresh.glowSoft },
   chipWarn: { backgroundColor: c.warningTint },
   chipDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: fresh.glow },
@@ -429,7 +477,7 @@ const s = StyleSheet.create({
   chipTextWarn: { color: c.warningText, fontWeight: '700' },
   actions: { gap: sp.s2 },
   // The action stub: its head line (white on cobalt, figures in step) and the narrow second action beside it
-  stubHead: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 28 },
+  stubHead: { flexDirection: 'row', alignItems: 'center', gap: KIEU_D ? 12 : 6, minHeight: 28 },
   stubHeadText: { flex: 1, ...t.bodyStrong, color: stubInk, fontVariant: ['tabular-nums'] },
   stubWho: { flex: 1 },
   stubHours: { ...t.display, fontSize: 34, lineHeight: 40, color: stubInk },
@@ -451,7 +499,7 @@ const s = StyleSheet.create({
   h2: { ...t.sectionTitle, color: c.ink },
   sub: { ...t.dense, color: c.inkMuted }, note: { ...t.caption, color: c.inkMuted }, bodyStrong: { ...t.bodyStrong, color: c.ink },
   doneRow: { flexDirection: 'row', alignItems: 'center', gap: sp.s3 },
-  doneDot: { width: 40, height: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  doneDot: { width: 40, height: 40, borderRadius: KIEU_D ? 20 : 10, alignItems: 'center', justifyContent: 'center' },
   teamNum: { ...t.figureLg, color: c.ink },
   teamOf: { ...t.dense, color: c.inkMuted },
   teamBar: { flexDirection: 'row', height: 12, borderRadius: 3, overflow: 'hidden', gap: 3 },
@@ -464,12 +512,19 @@ const s = StyleSheet.create({
   countChip: { alignSelf: 'center' },
   // Shortcuts (đề xuất B240): one cream sheet cut into stubs by 3 px strips of the paper ground, a square tinted icon on each
   // B240c kiểu C: separate white plates 10 px apart, 18 px corners (no shared sheet)
-  grid: KIEU_C ? { flexDirection: 'row', flexWrap: 'wrap', gap: 10 }
+  grid: KIEU_C || BLOOM ? { flexDirection: 'row', flexWrap: 'wrap', gap: 10 }
     : { flexDirection: 'row', flexWrap: 'wrap', gap: 3, borderRadius: theme.radius.card, overflow: 'hidden', backgroundColor: c.canvas, ...theme.shadows.card },
   gridCell: { flexBasis: '45%', flexGrow: 1 },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 64, paddingHorizontal: 12, paddingVertical: 10, backgroundColor: c.surface, ...(KIEU_C ? { borderRadius: theme.radius.tile } : null) },
-  pillIcon: { width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  pillIcon: { width: 36, height: 36, borderRadius: KIEU_D ? 18 : 10, alignItems: 'center', justifyContent: 'center' },
   pillText: { ...t.bodyStrong, color: c.ink, flex: 1 },
+  // H: the shortcut tile (icon over words) and the attendance card's corners and turning shape
+  pillBloom: { flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'space-between', minHeight: 112, borderRadius: 28, padding: 16, gap: 12 },
+  pillIconBloom: { width: 'auto', height: 'auto' },
+  pillTextBloom: { ...BT.key, flex: 0 },
+  punchBloom: { borderRadius: 44, padding: 24, overflow: 'hidden' },
+  bloomKeys: { gap: 8 },
+  punchShape: { position: 'absolute', right: -80, top: -70 },
   unread: { width: 10, height: 10, borderRadius: 5, backgroundColor: fresh.badge, borderWidth: 2, borderColor: c.surface, position: 'absolute', top: 10, right: 10 },
 });
 // B240b kiểu A: the words and marks of the colour block for each shift state (theme stateBlocks), built once.
@@ -483,6 +538,22 @@ const BLOCK = Object.fromEntries((Object.keys(stateBlocks) as StateBlockKey[]).m
 // chips; the ruler's ticks are the line colour, worked ticks forest (gold never sits on the light ground).
 const GROUND = { bg: c.canvas, on: c.ink, onMuted: c.inkMuted, accent: fresh.teal, track: c.line, soft: c.surfaceSunken, chip: c.surface } as const;
 const GROUND_STYLE = blockStyle(GROUND);
+// Kiểu D: the same roles on the mist attendance card — ink words, the forest for what is live (lime in the dark), white chips
+const CARD = { bg: c.surface, on: c.ink, onMuted: c.inkMuted, accent: fresh.teal, track: c.line, soft: c.surfaceSunken, chip: c.canvas } as const;
+const CARD_STYLE = blockStyle(CARD);
+// Hướng H (chosen 02/01/2027 01:45): the attendance card is the shift's field of colour, as on the slimmed Hôm nay — violet at
+// work (the live marks lime), sun on a break, the quiet lilac before and after — with each hue's own words (7:1) and chips
+// a reader can still pick out: ink chips on the violet, the paler sun, the floating white on the lilac.
+const BLOOM_CARD = {
+  // Liquid Glass ít màu: white on the violet card; lime is only the live dot of "Trong ca" (LivePulse below)
+  violet: { bg: B.hue.violet.bg, on: B.hue.violet.on, onMuted: B.hue.violet.mute, accent: B.hue.violet.on, track: B.hue.violet.shape, soft: B.hue.violet.shape, chip: B.inkKey.bg },
+  sun: { bg: B.hue.plain.bg, on: B.hue.plain.on, onMuted: B.hue.plain.mute, accent: B.hue.plain.on, track: B.hue.plain.shape, soft: B.hue.plain.shape, chip: B.hue.plain.shape },
+  plain: { bg: B.hue.plain.bg, on: B.hue.plain.on, onMuted: B.hue.plain.mute, accent: B.key.bg, track: B.hue.plain.shape, soft: B.hue.plain.shape, chip: B.float },
+};
+const BLOOM_STYLE = { violet: blockStyle(BLOOM_CARD.violet), sun: blockStyle(BLOOM_CARD.sun), plain: blockStyle(BLOOM_CARD.plain) };
+const bloomHueOf = (status: string): keyof typeof BLOOM_CARD => status === 'ACTIVE' || status === 'OVERTIME' ? 'violet' : status === 'ON_BREAK' ? 'sun' : 'plain';
+// the shortcuts' tints as H's hues (by meaning: money mint, work time sky, leave violet, reports sun, people the quiet lilac)
+const HUE_OF: Partial<Record<TintName, BloomHue>> = { green: 'mint', blue: 'sky', violet: 'violet', amber: 'sun', slate: 'plain' };
 const SIGN_COLOR: Record<ChipTone, string> = { ok: c.successText, warn: c.warningText, danger: c.dangerText, info: fresh.teal, mute: c.inkMuted };
 const GPS_CARD = {
   permission: { text: 'App chưa được dùng vị trí nên không ghi được đường đi. Bấm Mở cài đặt, cho app dùng vị trí mọi lúc.', button: 'Mở cài đặt' },
