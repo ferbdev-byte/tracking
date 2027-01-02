@@ -48,7 +48,8 @@
         "EXPO_PUBLIC_FIREBASE_API_KEY": "AIzaSyCtMAnvYhc8oXR317e9YAg8r1EmN2WfwSM",
         "EXPO_PUBLIC_FIREBASE_PROJECT_ID": "fieldpulse-bao-long",
         "EXPO_PUBLIC_FIREBASE_APP_ID": "1:290877046083:web:21d8ad2bb1d25de6c043f6",
-        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "290877046083-l15ju9fmr3i1v6qfj9altaliogkrel46.apps.googleusercontent.com"
+        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "290877046083-l15ju9fmr3i1v6qfj9altaliogkrel46.apps.googleusercontent.com",
+        "APK_ABIS": "arm64-v8a,armeabi-v7a"
       }
     },
     "demo": {
