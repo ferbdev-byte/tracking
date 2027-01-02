@@ -42,9 +42,10 @@ const FORM_ORDER: ContractField[] = ['number', 'title', 'party', 'signedDate', '
  * with the words it read on the paper underneath. Saving is always a person's press on Lưu (or Enter).
  * Dates are typed as dd/mm/yyyy, the way the paper prints them: a native date box shows month first on an English browser.
  */
-function CheckForm({ file, code, duplicate, onField, onSave, onRemove, onEdit }: {
+function CheckForm({ file, code, duplicate, onField, onSave, onRemove, onEdit, onAskA }: {
   file: PendingFile; code: string; duplicate: (number: string) => string | null;
   onField: (field: ContractField) => void; onSave: (values: ContractValues) => void; onRemove: () => void; onEdit?: (values: ContractValues) => void;
+  onAskA?: () => void;
 }) {
   const { scan, ready } = file;
   // the fast reading, greyed, until both careful readings are back
@@ -167,6 +168,7 @@ function CheckForm({ file, code, duplicate, onField, onSave, onRemove, onEdit }:
             : checking ? 'Đang kiểm lại từng ô với giấy. Lưu mở khi kiểm xong.'
             : shownProblem ?? (twin ? `Số hợp đồng này đã có ở ${twin}.` : scan.note || (yellow.length ? `${yellow.length} ô vàng: so với giấy rồi lưu.` : 'Trợ lý đọc rõ các ô.'))}
         </p>
+        {onAskA && scan.canAskA && ready && !checking && !file.editId && <button type="button" className="hr-link" onClick={onAskA}>Đọc lại bằng AI</button>}
         <button type="button" className="hr-link" onClick={onRemove}>{file.editId ? 'Để sau' : 'Bỏ tệp này'}</button>
         <button ref={saveRef} type="submit" className="calm-btn calm-btn--primary ct-save" disabled={!ready || checking}>Lưu<kbd className="ct-kbd" aria-hidden="true">Enter</kbd></button>
       </div>
@@ -190,10 +192,12 @@ export interface ContractCheckProps {
   onBack: () => void;
   /** The person typed in a field of this file. */
   onEdit?: (id: string, values: ContractValues) => void;
+  /** "Đọc lại bằng AI" on a file the machine read. */
+  onAskA?: (id: string) => void;
 }
 
 /** The original paper on the left, the fields the assistant filled in on the right. One file at a time; saving moves on to the next. */
-export function ContractCheck({ queue, current, code, paper, duplicate, onPick, onSave, onRemove, onBack, onEdit }: ContractCheckProps) {
+export function ContractCheck({ queue, current, code, paper, duplicate, onPick, onSave, onRemove, onBack, onEdit, onAskA }: ContractCheckProps) {
   const [zoom, setZoom] = useState(1);
   // phone: the paper strip opened up to read more of the page
   const [tall, setTall] = useState(false);
@@ -255,6 +259,7 @@ export function ContractCheck({ queue, current, code, paper, duplicate, onPick, 
           onSave={(values) => onSave(current.id, values)}
           onRemove={() => onRemove(current.id)}
           onEdit={onEdit && ((values) => onEdit(current.id, values))}
+          onAskA={onAskA && (() => onAskA(current.id))}
         />
       </div>
     </section>

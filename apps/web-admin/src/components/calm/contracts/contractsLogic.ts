@@ -66,6 +66,8 @@ export interface ContractScan extends ContractReading {
   url?: string;
   /** The fast reading is shown greyed while the two careful readings run; Lưu waits for them. */
   checking?: boolean;
+  /** Read by the machine only: "Đọc lại bằng AI" is offered, once per file. */
+  canAskA?: boolean;
 }
 
 /** PDF or picture by name and type; null for anything else, which is not taken. */

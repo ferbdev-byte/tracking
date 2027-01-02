@@ -112,6 +112,27 @@ const textPdf = (lines: string[]) => {
   out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${at.map((x) => `${String(x).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
   return Buffer.from(out, 'latin1');
 };
+/** The same with Vietnamese lines: a Type0 font whose ToUnicode maps each 2-byte code to itself, so the text layer reads as written. */
+const vnPdf = (lines: string[]) => {
+  const hex = (s: string) => [...s].map((ch) => ch.codePointAt(0)!.toString(16).padStart(4, '0')).join('');
+  const stream = lines.map((l, i) => `BT /F1 10 Tf 40 ${760 - i * 14} Td <${hex(l)}> Tj ET`).join('\n');
+  const cmap = '/CIDInit /ProcSet findresource begin 12 dict begin begincmap /CMapName /U def 1 begincodespacerange <0000> <FFFF> endcodespacerange 1 beginbfrange <0000> <FFFF> <0000> endbfrange endcmap CMapName currentdict /CMap defineresource pop end end';
+  const objs = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
+    `<< /Length ${Buffer.byteLength(stream)} >>\nstream\n${stream}\nendstream`,
+    '<< /Type /Font /Subtype /Type0 /BaseFont /Arial /Encoding /Identity-H /DescendantFonts [6 0 R] /ToUnicode 7 0 R >>',
+    '<< /Type /Font /Subtype /CIDFontType2 /BaseFont /Arial /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /DW 500 >>',
+    `<< /Length ${cmap.length} >>\nstream\n${cmap}\nendstream`];
+  let out = '%PDF-1.4\n';
+  const at: number[] = [];
+  objs.forEach((o, i) => { at.push(Buffer.byteLength(out)); out += `${i + 1} 0 obj\n${o}\nendobj\n`; });
+  const xref = Buffer.byteLength(out);
+  out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${at.map((x) => `${String(x).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+  return Buffer.from(out, 'utf8');
+};
+/** A made-up sale contract as a text PDF; `value` false leaves the amount off the paper. */
+const salePdf = (no: string, value = true) => vnPdf(['HỢP ĐỒNG MUA BÁN PHẾ LIỆU MẪU', `Số: ${no}`, 'Hôm nay, ngày 10 tháng 01 năm 2026', 'BÊN A: CÔNG TY TNHH BẢO LONG SCRAP',
+  'BÊN B: CÔNG TY MẪU AN BÌNH THỬ', ...(value ? ['Tổng giá trị hợp đồng là 450.000.000 đồng.'] : []), 'Hợp đồng có hiệu lực kể từ 10/01/2026 đến hết 09/01/2027.']);
 const form = (file: Buffer, name: string, fields: Record<string, string> = {}) => {
   const f = new FormData();
   for (const [k, v] of Object.entries(fields)) f.append(k, v);
@@ -691,6 +712,79 @@ async function main() {
       process.env.ANTHROPIC_API_KEY = k;
       process.env.CONTRACTS_ASSISTANT_KEY = a;
       for (const x of made) await call(t.ad, 'DELETE', `/contracts/${x}`);
+    }
+  });
+
+  await test('B đọc trước (chủ 02/01/2027 16:43): đủ ô bắt buộc thì không gọi A; thiếu giá trị thì gọi A; Đọc lại bằng AI một lần, trên máy chủ và trên Host', async () => {
+    const k = process.env.ANTHROPIC_API_KEY!;
+    const a = process.env.CONTRACTS_ASSISTANT_KEY!;
+    const HUB = 'khoa-hub-gia-lap-0123456789-abcdefghijklmnopq';
+    const host = async (p: string, body: unknown = {}) =>
+      parse(await fetch(root() + '/assistant/contracts/reader' + p, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${HUB}` }, body: JSON.stringify(body) }));
+    const draft = async (id: string) => (await call(t.ad, 'GET', '/contracts')).json.drafts.find((d: any) => d.id === id);
+    const by = async (id: string) => ((await db.$queryRawUnsafe(`SELECT "reading"->>'by' AS "b","reading"->>'why' AS "w" FROM "ContractRecord" WHERE "id"=$1`, id)) as any[])[0];
+    const made: string[] = [];
+    const no = () => `B5-${randomUUID().slice(0, 6)}/HĐMB`;
+    try {
+      // 1. every needed field on the paper: B alone, no call to A, in well under 20 s
+      calls = { fast: 0, check: 0, second: 0 };
+      const t0 = Date.now();
+      const f = await upload(t.ad, salePdf(no()), 'mua-ban.pdf');
+      assert.equal(f.status, 201, f.text);
+      made.push(f.json.data.id);
+      assert.ok(Date.now() - t0 < 20_000);
+      const x = f.json.data;
+      assert.deepEqual([x.readState, x.checkState, x.party, x.value, x.signedDate, x.endDate, x.canAskA], ['READ', 'DONE', 'CÔNG TY MẪU AN BÌNH THỬ', '450000000', '2026-01-10', '2027-01-09', true]);
+      assert.match(x.note, /đọc bằng máy/);
+      assert.ok(x.unsure.length > 0, 'fields B read are yellow');
+      assert.deepEqual(await by(x.id), { b: 'B', w: 'FIRST' });
+      await new Promise((r) => setTimeout(r, 300));
+      assert.equal(calls.fast + calls.check + calls.second, 0, 'A is not called');
+
+      // 2. the amount is not on the paper: A is asked, as before
+      paper = lease(40, 'CÔNG TY MẪU THIẾU GIÁ TRỊ');
+      const m = await upload(t.ad, salePdf(no(), false), 'thieu-gia-tri.pdf');
+      made.push(m.json.data.id);
+      assert.ok(calls.fast >= 1, 'A read it');
+      assert.equal(m.json.data.party, 'CÔNG TY MẪU THIẾU GIÁ TRỊ');
+      assert.equal(m.json.data.canAskA, false);
+      assert.equal((await by(m.json.data.id)).b, null);
+
+      // 3. Đọc lại bằng AI on B's draft: A reads it in the background, once; a double press makes one reading; rights as the page's
+      assert.equal((await call(t.kt, 'POST', `/contracts/${x.id}/ask-a`)).status, 403);
+      assert.equal((await call(t.sab, 'POST', `/contracts/${x.id}/ask-a`)).status, 404);
+      calls = { fast: 0, check: 0, second: 0 };
+      const two = await Promise.all([call(t.ad, 'POST', `/contracts/${x.id}/ask-a`), call(t.sa, 'POST', `/contracts/${x.id}/ask-a`)]);
+      assert.deepEqual(two.map((r) => r.status).sort(), [200, 409]);
+      await until(async () => (await draft(x.id))?.checkState === 'DONE');
+      const d = await draft(x.id);
+      assert.equal(d.party, 'CÔNG TY MẪU THIẾU GIÁ TRỊ', "A's reading fills the draft");
+      assert.equal(d.canAskA, false);
+      assert.equal(calls.check, 1);
+      assert.ok((await call(t.ad, 'GET', `/contracts/${x.id}`)).json.data.history.some((h: any) => /Đọc lại bằng AI/.test(h.text)));
+      assert.equal((await call(t.ad, 'POST', `/contracts/${x.id}/ask-a`)).status, 409, 'once per file');
+
+      // 4. on the Host: B's draft, then Đọc lại bằng AI queues it for the reader; A down there, B takes it again, the button stays gone
+      delete process.env.ANTHROPIC_API_KEY;
+      delete process.env.CONTRACTS_ASSISTANT_KEY;
+      process.env.HUB_WRITE_TOKEN = HUB;
+      const h = await upload(t.ad, salePdf(no()), 'tren-host.pdf');
+      made.push(h.json.data.id);
+      assert.deepEqual([h.json.data.checkState, h.json.data.canAskA], ['DONE', true]);
+      assert.equal((await host('/claim')).status, 204, 'nothing for A');
+      const q = await call(t.ad, 'POST', `/contracts/${h.json.data.id}/ask-a`);
+      assert.equal(q.status, 200, q.text);
+      assert.deepEqual([q.json.data.readState, q.json.data.checkState, q.json.data.party], ['READING', 'PENDING', 'CÔNG TY MẪU AN BÌNH THỬ']);
+      assert.equal((await host('/claim')).json.data.id, h.json.data.id);
+      assert.equal((await host(`/${h.json.data.id}/check`, { failed: 'A_DOWN', why: 'NETWORK' })).status, 200);
+      const e = await draft(h.json.data.id);
+      assert.deepEqual([e.readState, e.checkState, e.canAskA], ['READ', 'DONE', false]);
+      assert.deepEqual(await by(h.json.data.id), { b: 'B', w: 'NETWORK' });
+    } finally {
+      delete process.env.HUB_WRITE_TOKEN;
+      process.env.ANTHROPIC_API_KEY = k;
+      process.env.CONTRACTS_ASSISTANT_KEY = a;
+      for (const id of made) await call(t.ad, 'DELETE', `/contracts/${id}`);
     }
   });
 

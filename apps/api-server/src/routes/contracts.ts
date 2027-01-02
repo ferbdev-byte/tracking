@@ -59,6 +59,11 @@ router.post("/:id/save", safe(async (req, res) => {
   const who = await by(req);
   res.json({ data: (await prisma.$transaction((tx) => records.save(tx, who, req.params.id, req.body?.values))).contract });
 }));
+// "Đọc lại bằng AI" on a draft B read: once per file; a second press, or a file that is not such a draft, is 409
+router.post("/:id/ask-a", safe(async (req, res) => {
+  if (!(await records.askA(prisma, await by(req), req.params.id))) return res.status(409).json({ error: "Tệp này đã đọc lại bằng AI hoặc không còn là bản nháp." });
+  res.json({ data: await records.get(prisma, org(req), req.params.id) });
+}));
 router.post("/:id/handle", safe(async (req, res) => {
   const who = await by(req);
   await prisma.$transaction((tx) => records.handle(tx, who, req.params.id, req.body));
